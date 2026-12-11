@@ -1,9 +1,9 @@
 {
-  "version": "2.2.0",
+  "version": "2.2.1",
   "released": "2026-12-11",
-  "notes": "v2.2.0 — 첫 화면 원클릭(자동 제작+유튜브 예약 업로드), 로이 원격 명령(0원·중복 방지), 영상미·해설·컷-음성 동기화 강화",
-  "zip": "https://github.com/lsj1266/history-maker/releases/download/v2.2.0/history-maker-2.2.0.zip",
+  "notes": "v2.2.1 — 실행 bat 한글 깨짐 수정(순수 ASCII·CRLF), 바탕화면에 히스토리메이커 바로가기 자동 생성(C:\\히스토리메이커 우선)",
+  "zip": "https://github.com/lsj1266/history-maker/releases/download/v2.2.1/history-maker-2.2.1.zip",
   "zipFallback": "https://codeload.github.com/lsj1266/history-maker/zip/refs/heads/main",
-  "sha256": "aac6cb8c243d77e563321c8a3864cac52f311ebf4e0b45ba23d83044b83ff9a0",
-  "size": 155814
+  "sha256": "0d41952a99bbe0412a6785d9632bf54ab338c89db1fefedc3ea7202dfd25547d",
+  "size": 163986
 }

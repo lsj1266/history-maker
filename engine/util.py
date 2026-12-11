@@ -80,6 +80,8 @@ DEFAULT_SETTINGS = {
     "autoUpdate": True,
     # v2.2 원격 명령 (로이가 cmd 브랜치에 올린 remote_cmd.json → 이 PC에서 실행, 0원)
     "remoteCmd": True,
+    # v2.2.1 바탕화면 바로가기 생성 여부 (한 번만 만든다)
+    "shortcutCreated": False,
 }
 
 ENGINES = ("free", "nano3", "flash")
@@ -108,6 +110,7 @@ def load_settings():
     s["veoOpening"] = bool(s.get("veoOpening"))
     s["autoUpdate"] = bool(s.get("autoUpdate", True))
     s["remoteCmd"] = bool(s.get("remoteCmd", True))
+    s["shortcutCreated"] = bool(s.get("shortcutCreated", False))
     s["imageFallback"] = bool(s.get("imageFallback", True))
     try:
         s["bgmVolume"] = float(s.get("bgmVolume", 0.11))

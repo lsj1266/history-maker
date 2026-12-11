@@ -14,6 +14,7 @@ import zipfile
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 TOP = "히스토리메이커"
+BAT_NAME = "히스토리메이커_실행.bat"
 
 SKIP_DIRS = {"__pycache__", ".git", ".idea", ".vscode", ".venv", "venv",
              "영상", "output", ".tts_cache", "cache", "tools", "logs", "_e2e_tmp"}
@@ -33,6 +34,39 @@ def wanted(rel, name):
     return not any(p in SKIP_DIRS for p in parts[:-1])
 
 
+def check_ascii_bat(path=None, fix=True):
+    """실행 bat은 100% 순수 ASCII + CRLF 여야 cmd 창에서 한글이 깨지지 않는다.
+
+    · UTF-8 BOM은 제거하고, 줄바꿈은 모두 CRLF로 맞춘다 (원본 파일 자체를 고침).
+    · ASCII가 아닌 바이트가 있으면 배포를 중단한다 (조용히 깨진 파일을 내보내지 않음).
+    · ZIP에는 이 파일을 변환 없이 바이트 그대로 넣는다.
+    """
+    path = path or os.path.join(ROOT, BAT_NAME)
+    with open(path, "rb") as f:
+        raw = f.read()
+    changed = False
+    if raw[:3] == b"\xef\xbb\xbf":
+        raw = raw[3:]
+        changed = True
+    bad = [i for i, b in enumerate(raw) if b > 127]
+    if bad:
+        raise RuntimeError("%s 에 ASCII가 아닌 바이트 %d개가 있습니다(위치 %s). "
+                           "bat은 순수 ASCII로 유지해야 합니다." % (BAT_NAME, len(bad), bad[:5]))
+    norm = raw.replace(b"\r\n", b"\n").replace(b"\r", b"\n").replace(b"\n", b"\r\n")
+    if norm != raw:
+        raw = norm
+        changed = True
+    if changed:
+        if not fix:
+            raise RuntimeError("%s 의 줄바꿈이 CRLF가 아닙니다." % BAT_NAME)
+        with open(path, "wb") as f:
+            f.write(raw)
+    lone_lf = raw.replace(b"\r\n", b"").count(b"\n")
+    return {"path": path, "bytes": len(raw), "changed": changed, "ascii": True,
+            "crlf": raw.count(b"\r\n"), "lone_lf": lone_lf,
+            "ends_crlf": raw.endswith(b"\r\n")}
+
+
 def collect():
     out = []
     for dirpath, dirnames, filenames in os.walk(ROOT):
@@ -46,11 +80,26 @@ def collect():
 
 
 def build(dest, prefix=TOP + "/"):
+    info = check_ascii_bat()
+    print("BAT  :", BAT_NAME, "= 순수 ASCII · CRLF",
+          "(%d bytes, %d줄%s)" % (info["bytes"], info["crlf"],
+                                 ", 줄바꿈 교정" if info["changed"] else ""))
     files = collect()
+    if not any(rel == BAT_NAME for _full, rel in files):
+        raise RuntimeError("%s 가 배포 ZIP 목록에 없습니다." % BAT_NAME)
     os.makedirs(os.path.dirname(os.path.abspath(dest)) or ".", exist_ok=True)
     with zipfile.ZipFile(dest, "w", zipfile.ZIP_DEFLATED) as z:
         for full, rel in files:
             z.write(full, prefix + rel)
+    # ZIP 안의 실행 bat이 원본과 바이트까지 같은지 확인한다 (변환 없이 그대로 들어갔는가)
+    with open(os.path.join(ROOT, BAT_NAME), "rb") as f:
+        src_bat = f.read()
+    with zipfile.ZipFile(dest) as z:
+        zip_bat = z.read(prefix + BAT_NAME)
+    if zip_bat != src_bat:
+        raise RuntimeError("ZIP 안의 %s 가 원본과 다릅니다." % BAT_NAME)
+    print("확인 : ZIP 안 bat == 원본 (%d bytes, sha256 %s)"
+          % (len(zip_bat), hashlib.sha256(zip_bat).hexdigest()[:16]))
     h = hashlib.sha256()
     with open(dest, "rb") as f:
         while True:

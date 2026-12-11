@@ -45,6 +45,7 @@ from engine import music as music_mod          # noqa: E402
 from engine import omni as omni_mod            # noqa: E402
 from engine import remote_cmd as remote_mod    # noqa: E402
 from engine import script as script_mod        # noqa: E402
+from engine import shortcut as shortcut_mod    # noqa: E402
 from engine import sources as src_mod          # noqa: E402
 from engine import speech as speech_mod        # noqa: E402
 from engine import thumbnail as thumb_mod      # noqa: E402
@@ -962,11 +963,22 @@ class Handler(BaseHTTPRequestHandler):
             shutil.copyfileobj(f, self.wfile)
 
     # -------------------------------------------------- GET
+    def _page(self):
+        """index.html — 버전 표시는 {{VER}}/{{VERSION}} 자리표시자로 채운다."""
+        try:
+            with open(os.path.join(HERE, "index.html"), encoding="utf-8") as f:
+                html = f.read()
+        except Exception as ex:
+            return self._send(500, "index.html을 읽지 못했습니다: %s" % ex, "text/plain; charset=utf-8")
+        html = (html.replace("{{VER}}", "v" + version_mod.VERSION)
+                    .replace("{{VERSION}}", version_mod.VERSION))
+        return self._send(200, html, "text/html; charset=utf-8")
+
     def do_GET(self):
         u = urllib.parse.urlparse(self.path)
         p = urllib.parse.unquote(u.path)
         if p in ("/", "/index.html"):
-            return self._file(os.path.join(HERE, "index.html"), "text/html; charset=utf-8")
+            return self._page()
         if p == "/api/state":
             return self._json(state_payload())
         m = re.match(r"^/api/job/([\w-]+)$", p)
@@ -1369,6 +1381,9 @@ def main():
     updater_mod.start_background(
         is_idle=_is_idle, log=_upd_log, on_updated=_request_restart,
         enabled_fn=lambda: bool(util.load_settings().get("autoUpdate", True)))
+    # v2.2.1 바탕화면 바로가기 — 없으면 한 번만 조용히 만든다 (C:\히스토리메이커 우선)
+    shortcut_mod.ensure_shortcut_async(
+        delay=3.0, log=lambda m: print("  * " + str(m), flush=True))
     # v2.2 원격 명령 — 로이가 cmd 브랜치에 올린 명령을 15초마다 확인해 같은 큐에 넣는다
     if util.load_settings().get("remoteCmd", True):
         print("  * 원격 명령: 15초마다 확인 (원격 실행도 이 PC에서 0원)")
