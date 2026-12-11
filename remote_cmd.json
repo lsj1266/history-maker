@@ -1,6 +1,1 @@
-{
-  "enabled": true,
-  "updated": "2026-12-11T16:00:00+09:00",
-  "note": "로이가 여기에 명령을 한 건씩 올립니다. approved=true 인 명령만 이 PC에서 실행됩니다.",
-  "commands": []
-}
+{"commands":[{"id":"2026-12-11-hm-test-01","kind":"auto_batch","count":1,"topic":"","minutes":5,"sceneSec":12,"publishMode":"local","approved":true}]}
