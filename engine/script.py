@@ -1,0 +1,479 @@
+# -*- coding: utf-8 -*-
+"""2단계 — 대본: 무료 Gemini API (여러 키 자동 순환, 429 자동 대기)."""
+import json
+import re
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+
+API = "https://generativelanguage.googleapis.com/v1beta/models/"
+
+# 자료가 부족해도 쓸 수 있는 추천 주제 (성재님 요청 주제 포함)
+CURATED_TOPICS = [
+    {"title": "경주 신라 로마 유리잔", "hook": "1,500년 전 신라 무덤에서 왜 로마 유리잔이 나왔을까"},
+    {"title": "정복자 티무르", "hook": "유라시아를 피로 물들인 외눈 사내의 마지막 선택"},
+    {"title": "타이타닉 침몰의 비밀", "hook": "빙산보다 먼저 배를 죽인 것은 무엇이었나"},
+    {"title": "스파르타 멸망의 진짜 이유", "hook": "300 용사의 나라는 왜 흔적도 없이 사라졌나"},
+    {"title": "명량해전 13척의 비밀", "hook": "330척을 막은 것은 용기가 아니라 조류였다"},
+    {"title": "이집트 피라미드 건설자", "hook": "노예가 아니라 월급 받는 정규직 기술자였다"},
+    {"title": "십자군 전쟁의 진실", "hook": "성전이라 불린 전쟁의 진짜 목적지"},
+    {"title": "바그다드 몽골 침공", "hook": "세계 지식의 수도가 7일 만에 사라진 날"},
+    {"title": "네덜란드 튤립 광풍", "hook": "꽃 한 송이가 집 한 채 값이던 1637년"},
+    {"title": "흑사병과 월급의 탄생", "hook": "인구 절반이 죽고 나서 세상이 바뀌었다"},
+    {"title": "폼페이 최후의 날", "hook": "화산 폭발 마지막 2시간의 기록"},
+    {"title": "1차 세계대전 크리스마스 휴전", "hook": "적군끼리 축구를 한 그 밤"},
+    {"title": "조선왕조실록 사관의 비밀", "hook": "왕도 볼 수 없게 막아 둔 기록의 힘"},
+    {"title": "잉카 제국 황금의 비극", "hook": "방 하나를 금으로 채우면 풀어주겠다는 약속"},
+    {"title": "콜럼버스보다 500년 빠른 바이킹", "hook": "아메리카에 먼저 닿았던 북유럽 사람들"},
+    {"title": "임진왜란 명량해전 13척", "hook": "물길이 좁아지는 순간 모든 것이 뒤집혔다"},
+    {"title": "체르노빌 지하의 결사대", "hook": "유럽 절반을 구한 3명의 다이버"},
+    {"title": "알렉산드리아 도서관의 최후", "hook": "진짜 범인은 카이사르가 아니었다"},
+    {"title": "1918년 스페인 독감", "hook": "스페인에서 시작된 게 아닌 이유"},
+    {"title": "남극 샤클턴 28명의 생환", "hook": "배가 부서지고도 전원 살아 돌아온 기적"},
+    {"title": "버뮤다 삼각지대 19편대", "hook": "실종 사건의 실제 항해 기록"},
+    {"title": "로마 제국 붕괴의 진짜 원인", "hook": "화폐 조작과 내부 사기"},
+    # 한국 대하소설·명작 (원문 인용 없이 재해설)
+    {"title": "박경리 토지 20권 한눈에", "hook": "최참판댁에서 시작된 60년, 한 여자의 일생"},
+    {"title": "조정래 태백산맥 핵심 줄거리", "hook": "빨치산과 토벌대, 같은 마을 사람들이었던 사람들"},
+    {"title": "이광수 무정, 100년 전 서울", "hook": "경성의 전차 소리와 첫 자유연애"},
+    {"title": "염상섭 삼대, 한집안의 몰락", "hook": "조상의 돈과 아들의 명예가 부딪힌 순간"},
+    # 한국 도시사
+    {"title": "하동·통영 도시 이야기", "hook": "섬과 강이 만든 두 도시의 100년"},
+    {"title": "경주, 천 년 수도의 탄생", "hook": "왜 하필 이 땅이었나"},
+    {"title": "부산 피란 도시의 탄생", "hook": "전쟁이 만든 대한민국 최대 항구도시"},
+    {"title": "전주·군산 근대 도시 이야기", "hook": "쌀과 철도가 바꾼 두 도시"},
+]
+
+
+class GeminiError(RuntimeError):
+    pass
+
+
+def _http(url, payload=None, timeout=180):
+    data = None if payload is None else json.dumps(payload).encode("utf-8")
+    req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return json.loads(r.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        body = e.read().decode("utf-8", "replace")
+        try:
+            j = json.loads(body)
+        except Exception:
+            j = {"error": {"message": body[:300]}}
+        j["_status"] = e.code
+        return j
+
+
+def _retry_delay(j, default=20):
+    try:
+        for d in j.get("error", {}).get("details", []):
+            v = d.get("retryDelay") or ""
+            m = re.match(r"([\d.]+)s", v)
+            if m:
+                return min(90.0, max(3.0, float(m.group(1)) + 1))
+    except Exception:
+        pass
+    return default
+
+
+class Gemini:
+    """키 여러 개를 돌려 쓰며 429를 자동으로 넘긴다."""
+
+    def __init__(self, keys, log=print):
+        self.keys = [k.strip() for k in (keys or []) if k and k.strip()]
+        if not self.keys:
+            raise GeminiError("무료 Gemini API 키가 없습니다. 화면 오른쪽 위 ⚙ 설정에서 키를 넣어 주세요.")
+        self.log = log
+        self.cool = {k: 0.0 for k in self.keys}
+        self.dead = set()
+        self.i = 0
+        self.models = []
+        self.no_thinking = False
+
+    # -------------------------------------------------- 모델 목록
+    def _list_models(self, key):
+        d = _http(API + "?key=" + urllib.parse.quote(key) + "&pageSize=200")
+        if d.get("_status") or "error" in d:
+            return None, d
+        out = []
+        for m in d.get("models", []):
+            name = (m.get("name") or "").replace("models/", "")
+            methods = m.get("supportedGenerationMethods") or []
+            if "generateContent" not in methods:
+                continue
+            low = name.lower()
+            if "flash" not in low or any(x in low for x in ("tts", "image", "live", "thinking", "exp")):
+                continue
+            out.append(name)
+        return out, d
+
+    def discover_models(self):
+        if self.models:
+            return self.models
+        last_msg = ""
+        for k in self.keys:
+            models, d = self._list_models(k)
+            if models:
+                def score(n):
+                    s = 0
+                    for tag, w in (("3.5", 50), ("3.", 40), ("2.5", 30), ("2.0", 20), ("1.5", 10)):
+                        if tag in n:
+                            s += w
+                            break
+                    if "lite" in n:
+                        s -= 5
+                    return -s
+                self.models = sorted(models, key=score)
+                self.log("무료 Gemini 모델: " + ", ".join(self.models[:4]))
+                return self.models
+            msg = str(d.get("error", {}).get("message", ""))[:160]
+            last_msg = msg or last_msg
+            low = msg.lower()
+            if "api key" in low or "api_key" in low:
+                self.log("키 오류: " + msg)
+                self.dead.add(k)
+                continue
+        if "not valid" in last_msg.lower() or "invalid" in last_msg.lower():
+            raise GeminiError("Gemini API 키가 올바르지 않습니다. 설정에서 키를 다시 확인해 주세요.")
+        raise GeminiError("Gemini에 연결하지 못했습니다. 인터넷 연결과 API 키를 확인해 주세요. (%s)"
+                         % (last_msg or "응답 없음"))
+
+    # -------------------------------------------------- 호출
+    def _pick(self):
+        now = time.time()
+        keys = [k for k in self.keys if k not in self.dead]
+        if not keys:
+            raise GeminiError("사용할 수 있는 Gemini API 키가 없습니다. 설정에서 키를 확인해 주세요.")
+        for _ in range(len(keys)):
+            k = keys[self.i % len(keys)]
+            self.i += 1
+            if self.cool.get(k, 0) <= now:
+                return k
+        # 전부 한도 대기 중 → 가장 빨리 풀리는 키까지 대기
+        k = min(keys, key=lambda x: self.cool.get(x, 0))
+        wait = max(1.0, self.cool.get(k, now) - now)
+        self.log("무료 한도 대기 %.0f초…" % min(wait, 60))
+        time.sleep(min(wait, 60))
+        return k
+
+    def generate(self, prompt, max_tokens=3000, temperature=0.9, json_mode=False, tries=8):
+        models = self.discover_models()
+        last = None
+        for attempt in range(tries):
+            key = self._pick()
+            model = models[min(attempt // 3, len(models) - 1)]
+            payload = {
+                "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+                "generationConfig": {"temperature": temperature, "maxOutputTokens": max_tokens,
+                                     "topP": 0.95},
+                "safetySettings": [{"category": c, "threshold": "BLOCK_ONLY_HIGH"} for c in
+                                   ("HARM_CATEGORY_HARASSMENT", "HARM_CATEGORY_HATE_SPEECH",
+                                    "HARM_CATEGORY_SEXUALLY_EXPLICIT", "HARM_CATEGORY_DANGEROUS_CONTENT")],
+            }
+            if json_mode:
+                payload["generationConfig"]["responseMimeType"] = "application/json"
+            if re.match(r"gemini-(2\.5|3)", model) and not self.no_thinking:
+                payload["generationConfig"]["thinkingConfig"] = {"thinkingBudget": 0}
+            url = API + urllib.parse.quote(model) + ":generateContent?key=" + urllib.parse.quote(key)
+            d = _http(url, payload)
+            if not d.get("_status") and "error" not in d:
+                text = ""
+                for c in (d.get("candidates") or [])[:1]:
+                    for p in (c.get("content", {}).get("parts") or []):
+                        text += p.get("text", "")
+                if text.strip():
+                    return text.strip()
+                last = "빈 응답(%s)" % (d.get("candidates", [{}])[0].get("finishReason"))
+                continue
+
+            status = d.get("_status") or 0
+            msg = str(d.get("error", {}).get("message", ""))[:200]
+            last = "%s %s" % (status, msg)
+            if status == 429:
+                delay = _retry_delay(d)
+                self.cool[key] = time.time() + delay
+                self.log("무료 한도(429) — 다음 키로 넘어갑니다")
+                continue
+            if status in (400,) and ("API key" in msg or "API_KEY" in msg):
+                self.dead.add(key)
+                self.log("키가 유효하지 않아 제외합니다")
+                continue
+            if status in (400,) and "thinking" in msg.lower():
+                self.no_thinking = True
+                continue
+            if status in (403,) and ("PERMISSION" in msg or "not found" in msg.lower()):
+                self.dead.add(key)
+                continue
+            if status in (404,) or "not found for API version" in msg:
+                # 모델명 문제 → 다음 모델
+                self.models = models = models[1:] or models
+                continue
+            if status in (500, 502, 503, 504):
+                time.sleep(min(30, 4 * (attempt + 1)))
+                continue
+            time.sleep(2)
+        raise GeminiError("Gemini 호출에 실패했습니다 (%s). 잠시 뒤 다시 시도해 주세요." % last)
+
+
+# ------------------------------------------------------------------ 대본
+STYLE = """당신은 한국 유튜브 역사 다큐 채널 '역사를 읽다'의 메인 작가입니다. 시청자가 1초도 이탈하지 않게 쓰는 것이 유일한 목표입니다.
+
+[절대 규칙]
+- 백과사전 말투 금지. '~였다', '~에 따르면' 같은 건조한 설명 대신 장면과 인물로 보여 준다.
+- '잡학다식한 만물상'처럼 시청자에게 말을 거는 이야기꾼 톤. ("여기서 잠깐", "기억하시나요?", "이 장면에서 모두가 오해합니다") 단, 같은 표현을 반복하지 않는다.
+- 소설·책·드라마의 원문을 그대로 옮겨 적지 않는다. 줄거리·인물·갈등을 자기 말로 재해설하고, 작품명과 작가는 정확히 밝힌다. 해석은 '~로 읽힌다', '~라는 해석이 있다'처럼 해설임을 드러낸다.
+- 도시사·인문학 주제는 연도·인구·행정구역 변화를 사실과 맞춘다. 확인되지 않은 일화는 '~라는 이야기가 전한다'로 표현한다.
+- 첫 30초는 강력한 질문·미스터리·반전으로 시작한다. 인사말·채널 소개·"안녕하세요" 금지.
+- 사건의 숨은 배경, 이해관계, 돈, 권력, 배신, 우연 같은 인간적 디테일을 중심에 둔다.
+- 숫자·연도는 말하듯 자연스럽게 읽는다. (예: 1,500년 → 천오백 년)
+- 확인되지 않은 것은 단정하지 않고 '~라는 기록이 있다', '~로 추정된다'로 표현한다.
+- 내레이션만 쓴다. 지문·괄호·영어·이모지·마크다운(**, ##) 금지.
+- 문장은 짧게 끊는다. 한 문장은 45자 이내.
+- 시청자를 직접 부르지 않는다('여러분' 남용 금지). 영상은 담담하게, 그러나 긴장감 있게.
+- 2~3분에 한 번(대략 8~12문장마다) 시청자의 긴장을 다시 끌어올리는 전환 문장(Pattern Interrupt)을 넣는다. 예: '그런데 진짜 반전은 여기서 시작됩니다', '문제는 그다음이었습니다', '이때 아무도 예상하지 못한 일이 벌어집니다'. 같은 표현을 반복하지 않는다.
+- 마지막 3문장은 다음 영상으로 이어지는 여운과 질문으로 끝낸다.
+"""
+
+
+def _extract_json(text):
+    t = text.strip()
+    t = re.sub(r"^```(?:json)?|```$", "", t, flags=re.M).strip()
+    i, j = t.find("{"), t.rfind("}")
+    if i >= 0 and j > i:
+        t = t[i:j + 1]
+    return json.loads(t)
+
+
+def plan_scenes(g: Gemini, facts, keyword, minutes, n_scenes, log=print):
+    prompt = STYLE + f"""
+[임무] 아래 자료로 유튜브 역사 다큐 영상의 설계도를 만든다.
+[영상 길이] 약 {minutes}분, 총 {n_scenes}개 장면
+[자료]
+{facts}
+
+[출력] JSON 하나만. 다른 말 금지.
+{{
+ "title": "클릭하고 싶은 한국어 제목 (28자 이내, 스포일러 없이 궁금증 유발)",
+ "hook": "첫 30초에 던질 한 문장 (질문형)",
+ "scenes": [
+   {{"heading": "장면 제목 (한국어 14자 이내)",
+     "keyword_ko": "이미지 검색용 한국어 명사 2~3개",
+     "keyword_en": "English image search terms 2-4 words",
+     "shot": "wide establishing / medium / over-the-shoulder / close-up / low angle 중 하나",
+     "imagePromptEn": "English visual prompt for a cinematic painting of this scene. No text in image. Describe place, people, light, mood, period-accurate objects."}}
+ ]
+}}
+- scenes는 정확히 {n_scenes}개. 사건의 시간 순서나 인과 순서를 따라 자연스럽게 이어지게 구성한다.
+- imagePromptEn은 반드시 영어. 그림에 글자가 들어가지 않게 'no text'를 염두에 두고 시각 요소만 쓴다. 같은 인물·장소가 이어지면 외형 묘사를 일관되게 유지한다.
+- [그림체] 싸구려 만화·애니·플라스틱 3D 느낌 금지. 사실적이고 분위기 있는 사극/다큐 영화 스틸컷, 또는 미술관급 역사 유화 톤으로 쓴다. (no cartoon, no anime, no plastic 3D look, no modern objects)
+- [한국 주제] 한국사·한국 소설·한국 도시 이야기라면 반드시 'authentic Korean historical setting, Korean faces and traditional/period attire'를 넣고, 한옥·조선/개화기/근현대 한국 복장·한국 시골/도시 풍경을 구체적으로 묘사한다. (예: hanbok robes, tiled hanok roofs, dirt market streets, 1930s Gyeongseong)
+- [세계사 주제] 같은 영화 스틸컷/명화 톤으로 통일한다. (realistic cinematic film still or museum-grade historical oil painting, dramatic chiaroscuro lighting, rich natural textures)
+- [구도] wide establishing shot / medium shot / over-the-shoulder shot / close-up / low angle을 장면마다 교차한다.
+- 자료에 없는 사실을 지어내지 않는다. 자료가 얕으면 배경지식으로 보강하되 연도·인물·수치는 자료와 일치시킨다.
+"""
+    txt = g.generate(prompt, max_tokens=2400, temperature=0.85, json_mode=True)
+    try:
+        d = _extract_json(txt)
+    except Exception:
+        log("설계도 JSON 해석 실패 — 다시 요청합니다")
+        txt = g.generate(prompt, max_tokens=2400, temperature=0.6, json_mode=True)
+        d = _extract_json(txt)
+    scenes = d.get("scenes") or []
+    if not scenes:
+        raise GeminiError("장면 설계를 만들지 못했습니다.")
+    out = []
+    for i, s in enumerate(scenes[:n_scenes]):
+        ko = str(s.get("keyword_ko") or keyword).strip()
+        en = str(s.get("keyword_en") or "").strip()
+        ip = str(s.get("imagePromptEn") or "").strip()
+        if not ip:
+            ip = "%s, historical scene" % (en or ko)
+        out.append({
+            "no": i + 1,
+            "heading": str(s.get("heading") or "장면 %d" % (i + 1)).strip()[:40],
+            "keyword_ko": ko,
+            "keyword_en": en,
+            "imagePromptEn": ip,
+            "shot": str(s.get("shot") or "").strip(),
+        })
+    while len(out) < n_scenes:
+        out.append({"no": len(out) + 1, "heading": "이어지는 이야기",
+                    "keyword_ko": keyword, "keyword_en": "", "imagePromptEn": "", "shot": ""})
+    return {"title": (d.get("title") or keyword).strip(), "hook": (d.get("hook") or "").strip(),
+            "scenes": out}
+
+
+def _clean_narration(t):
+    t = re.sub(r"^\s*#{1,6}\s*", "", t, flags=re.M)
+    t = t.replace("**", "").replace("__", "")
+    t = re.sub(r"\([^)]*\)", "", t)
+    t = re.sub(r"[ \t]+", " ", t)
+    t = re.sub(r"\n{3,}", "\n\n", t)
+    return t.strip()
+
+
+def write_scenes(g: Gemini, plan, facts, minutes, chars_per_scene, log=print, progress=None,
+                 should_stop=None):
+    """장면 6개씩 나눠 집필하고 이어 붙인다."""
+    scenes = plan["scenes"]
+    chunks = [scenes[i:i + 6] for i in range(0, len(scenes), 6)]
+    full = []
+    prev_tail = ""
+    for ci, ch in enumerate(chunks):
+        if should_stop and should_stop():
+            raise InterruptedError("사용자가 중지했습니다")
+        heads = " / ".join("%d. %s" % (s["no"], s["heading"]) for s in scenes)
+        lo = 2 if chars_per_scene <= 75 else 3
+        hi = 3 if chars_per_scene <= 75 else 5
+        body = "\n".join("%d. %s (검색어: %s | %s)" % (s["no"], s["heading"], s["keyword_ko"], s["keyword_en"])
+                         for s in ch)
+        prompt = STYLE + f"""
+[영상 제목] {plan["title"]}
+[첫 30초 후킹] {plan["hook"]}
+[전체 장면 목록] {heads}
+[지난 내레이션 끝부분] {prev_tail[-260:] or "(없음)"}
+
+[이번에 쓸 장면]
+{body}
+
+[자료]
+{facts}
+
+[임무] 이번 장면들의 내레이션을 쓴다. 장면당 약 {chars_per_scene}자(±15%), 문장 {lo}~{hi}개.
+- 장면 사이가 매끄럽게 이어지게 쓴다. 각 장면 첫 문장은 앞 장면을 받아 시작해도 좋다.
+- 마지막 장면은 다음 장면으로 자연스럽게 넘긴다. (영상 마지막 장면이면 여운 있는 마무리)
+- 설명조 금지. 구체적 장면·인물·숫자·반전으로 끌고 간다.
+
+[출력 형식] 정확히 이 형식만. 다른 말 금지.
+[장면: {ch[0]["keyword_ko"]} | Romanized or English image keywords]
+(내레이션 문장들)
+
+[장면: ...]
+(내레이션 문장들)
+"""
+        txt = g.generate(prompt, max_tokens=int(chars_per_scene * len(ch) * 2.4) + 700,
+                         temperature=0.92)
+        got = parse_script(txt)
+        if not got:
+            # 마커를 빠뜨린 경우: 문단을 장면 수로 나눠 배분
+            paras = [p.strip() for p in re.split(r"\n{2,}", _clean_narration(txt)) if len(p.strip()) > 20]
+            got = [{"keyword_ko": ch[i]["keyword_ko"] if i < len(ch) else ch[-1]["keyword_ko"],
+                    "keyword_en": ch[i]["keyword_en"] if i < len(ch) else ch[-1]["keyword_en"],
+                    "text": p} for i, p in enumerate(paras)]
+        for i, item in enumerate(got):
+            src = ch[i] if i < len(ch) else ch[-1]
+            item["heading"] = src["heading"]
+            item["no"] = src["no"]
+            if not item.get("keyword_ko"):
+                item["keyword_ko"] = src["keyword_ko"]
+            if not item.get("keyword_en"):
+                item["keyword_en"] = src["keyword_en"]
+            item["imagePromptEn"] = src.get("imagePromptEn", "")
+            item["shot"] = src.get("shot", "")
+            if len(item["text"]) < 15 and ci == len(chunks) - 1:
+                continue
+        full.extend([x for x in got if len(x["text"]) > 15])
+        prev_tail = full[-1]["text"] if full else prev_tail
+        if progress:
+            progress(int((ci + 1) * 100 / len(chunks)), "%d/%d 묶음 집필 완료" % (ci + 1, len(chunks)))
+        log("대본 %d/%d 묶음 완료 (누적 %d자)" % (ci + 1, len(chunks), sum(len(x["text"]) for x in full)))
+    return full
+
+
+MARK = re.compile(r"^\s*[\[\(]\s*장면\s*[:：]?\s*(.+?)\s*[\]\)]\s*$")
+
+
+def parse_script(text):
+    """'[장면: 한글 | English]' 마커로 내레이션을 나눈다."""
+    out = []
+    cur = None
+    for raw in (text or "").splitlines():
+        line = raw.rstrip()
+        m = MARK.match(line)
+        if m:
+            if cur and len(cur["text"].strip()) > 10:
+                out.append(cur)
+            inside = m.group(1)
+            parts = [p.strip() for p in re.split(r"[|｜/]", inside)]
+            ko = parts[0] if parts else ""
+            en = parts[1] if len(parts) > 1 else ""
+            cur = {"keyword_ko": ko[:60], "keyword_en": en[:80], "text": ""}
+        else:
+            if cur is not None:
+                cur["text"] += line + "\n"
+    if cur and len(cur["text"].strip()) > 10:
+        out.append(cur)
+    res = []
+    for i, s in enumerate(out):
+        t = _clean_narration(s["text"])
+        if t:
+            res.append({"no": i + 1, "heading": "", "keyword_ko": s["keyword_ko"],
+                        "keyword_en": s["keyword_en"], "text": t})
+    return res
+
+
+def script_to_text(plan, scenes):
+    """저장·편집용 대본 문자열."""
+    title = plan.get("title") or ""
+    lines = ["# %s" % title, ""]
+    if plan.get("hook"):
+        lines += ["(후킹) " + plan["hook"], ""]
+    for s in scenes:
+        lines.append("[장면: %s | %s]" % (s.get("keyword_ko", ""), s.get("keyword_en", "")))
+        lines.append(s["text"].strip())
+        lines.append("")
+    return "\n".join(lines).strip() + "\n"
+
+
+# ------------------------------------------------------------------ 유튜브 메타
+def yt_meta(g, title, scenes, pages, minutes):
+    body = "\n".join(s["text"] for s in scenes)[:9000]
+    prompt = f"""역사 다큐 유튜브 영상의 업로드 정보를 만든다.
+[제목(가제)] {title}
+[길이] 약 {minutes}분
+[대본 앞부분]
+{body}
+
+[출력] JSON만.
+{{"titles": ["클릭률 높은 제목 5개 (각 30자 이내, 자극적이되 낚시 금지)"],
+ "description": "설명 3~5문장. 첫 문장은 궁금증 유발. 마지막에 시청자 참여 유도 한 문장.",
+ "hashtags": ["#역사", "#다큐", "..."]}}
+"""
+    try:
+        d = _extract_json(g.generate(prompt, max_tokens=1400, temperature=0.9, json_mode=True))
+        return {"titles": [t.strip() for t in d.get("titles", []) if t.strip()][:5],
+                "description": str(d.get("description") or "").strip(),
+                "hashtags": [h.strip() for h in d.get("hashtags", []) if h.strip()][:10]}
+    except Exception:
+        first = scenes[0]["text"][:120] if scenes else ""
+        return {"titles": [title], "description": first, "hashtags": ["#역사", "#다큐", "#역사를읽다"]}
+
+
+def suggest_topics(keys, count=5, exclude=None, log=print):
+    """새 역사 미스터리 주제 5개 (Gemini). 실패하면 내장 목록에서 고른다."""
+    exclude = exclude or []
+    try:
+        g = Gemini(keys, log=lambda *_: None)
+        prompt = ("""한국 유튜브 '잡학다식한 만물상' 스타일 30분 스토리텔링 채널의 기획자다. 시청자가 클릭하지 않고 못 배기는 주제 %d개를 고른다.
+조건: 세계사·한국사·한국 대하소설/명작·한국 도시사(인문학)를 고루 섞는다.
+ - 역사: 사건·인물·유물 중심, 교과서에서 못 들은 반전
+ - 대하소설/명작: 박경리 토지, 조정래 태백산맥, 염상섭 삼대처럼 30분에 풀어낼 만한 작품 (원문 인용 없이 재해설 전제)
+ - 도시사: 하동·통영·경주·부산·전주처럼 지명과 사람 냄새가 나는 도시 이야기
+한 줄 후킹 포함. 작품·도시 이름은 실제로 존재하는 것으로만.
+이미 쓴 주제(제외): %s
+
+JSON만: {"topics":[{"title":"20자 이내","hook":"궁금증을 자극하는 한 줄"}]}
+""" % (count, ", ".join(exclude[:40]) or "(없음)"))
+        d = _extract_json(g.generate(prompt, max_tokens=900, temperature=1.0, json_mode=True))
+        items = [{"title": str(x.get("title", "")).strip(), "hook": str(x.get("hook", "")).strip()}
+                 for x in d.get("topics", []) if str(x.get("title", "")).strip()]
+        if items:
+            return items[:count]
+    except Exception as ex:
+        log("주제 추천 실패: %s" % str(ex)[:100])
+    import random
+    pool = [t for t in CURATED_TOPICS if t["title"] not in exclude]
+    random.shuffle(pool)
+    return pool[:count]

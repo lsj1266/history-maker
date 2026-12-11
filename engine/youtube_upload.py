@@ -1,0 +1,671 @@
+# -*- coding: utf-8 -*-
+"""유튜브 자동 업로드 (YouTube Data API v3) — v2.1
+
+· 구글 OAuth2 '설치된 앱' 흐름을 표준 라이브러리(urllib)만으로 구현
+  (google-auth / google-api-python-client 같은 무거운 패키지 설치 불필요)
+· 로컬 콜백(127.0.0.1 임의 포트) + PKCE + state 검증
+  → 브라우저가 자동으로 열리고, 구글 로그인 후 '연결 완료' 페이지만 보면 끝
+· 본편 업로드(제목·설명·태그·커스텀 썸네일) + 예약 발행(publishAt) + 쇼츠 업로드
+
+파일
+  client_secrets.json   구글 클라우드 콘솔에서 받은 OAuth 클라이언트 JSON (사용자 등록)
+  youtube_token.json    연결 토큰(refresh_token 포함) — 절대 남에게 주지 말 것
+"""
+import base64
+import hashlib
+import json
+import os
+import secrets
+import threading
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+import webbrowser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+from . import util
+
+AUTH_ENDPOINT = "https://accounts.google.com/o/oauth2/v2/auth"
+TOKEN_ENDPOINT = "https://oauth2.googleapis.com/token"
+REVOKE_ENDPOINT = "https://oauth2.googleapis.com/revoke"
+API = "https://www.googleapis.com/youtube/v3"
+UPLOAD = "https://www.googleapis.com/upload/youtube/v3"
+SCOPES = ("https://www.googleapis.com/auth/youtube.upload "
+          "https://www.googleapis.com/auth/youtube.readonly")
+
+CLIENT_FILE = "client_secrets.json"
+TOKEN_FILE = "youtube_token.json"
+CHUNK = 8 * 1024 * 1024          # 리줌어블 업로드 청크(256KB 배수)
+UA = "HistoryMaker/2.1 (personal offline history documentary tool; python-urllib)"
+
+CATEGORY_EDUCATION = "27"
+CATEGORY_ENTERTAINMENT = "24"
+
+_FLOWS = {}                       # state → LoopbackFlow
+LAST_ERROR = ""
+
+
+class YouTubeError(RuntimeError):
+    pass
+
+
+# ------------------------------------------------------------------ 경로/파일
+def client_path():
+    return os.path.join(util.BASE, CLIENT_FILE)
+
+
+def token_path():
+    return os.path.join(util.BASE, TOKEN_FILE)
+
+
+def _b64url(b):
+    return base64.urlsafe_b64encode(b).rstrip(b"=").decode("ascii")
+
+
+def _pkce_pair():
+    verifier = _b64url(secrets.token_bytes(64))
+    challenge = _b64url(hashlib.sha256(verifier.encode("ascii")).digest())
+    return verifier, challenge
+
+
+# ------------------------------------------------------------------ HTTP
+def _http(method, url, data=None, headers=None, timeout=120):
+    """(status, headers(dict 소문자), body(bytes)) — HTTP 오류도 예외 없이 돌려준다."""
+    req = urllib.request.Request(url, data=data, headers=headers or {}, method=method)
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return r.status, {str(k).lower(): v for k, v in r.headers.items()}, r.read()
+    except urllib.error.HTTPError as e:
+        try:
+            body = e.read()
+        except Exception:
+            body = b""
+        return e.code, {str(k).lower(): v for k, v in (e.headers or {}).items()}, body
+    except urllib.error.URLError as e:
+        raise YouTubeError("인터넷에 연결하지 못했습니다. (%s)" % getattr(e, "reason", e))
+    except Exception as e:                                    # noqa: BLE001
+        raise YouTubeError("유튜브 서버와 통신하지 못했습니다. (%s)" % str(e)[:120])
+
+
+def _json_body(body):
+    try:
+        return json.loads((body or b"").decode("utf-8", "replace") or "{}")
+    except Exception:
+        return {}
+
+
+def _api_error(status, body):
+    d = _json_body(body)
+    err = d.get("error") or {}
+    if isinstance(err, str):
+        msg = err
+        reason = ""
+    else:
+        msg = str(err.get("message") or "")
+        reasons = [x.get("reason") for x in (err.get("errors") or []) if isinstance(x, dict)]
+        reason = reasons[0] if reasons else ""
+    low = (msg + " " + str(reason)).lower()
+    if status == 401:
+        return "유튜브 로그인이 만료되었습니다. 설정에서 계정을 다시 연결해 주세요."
+    if status == 403 and ("quota" in low or "limit" in low):
+        return "유튜브 업로드 한도를 넘었습니다. 내일 다시 시도해 주세요. (%s)" % (msg[:120] or reason)
+    if status == 403 and ("thumbnail" in low or "verified" in low):
+        return "커스텀 썸네일은 채널 전화번호 인증 후 사용할 수 있습니다. (영상은 정상 업로드됩니다)"
+    if status == 403:
+        return "유튜브가 이 작업을 거부했습니다. (%s)" % (msg[:160] or reason or "권한 없음")
+    if status == 400 and ("publishat" in low or "invalid" in low):
+        return "예약 시각이 올바르지 않습니다. 미래 시각인지 확인해 주세요. (%s)" % msg[:160]
+    if status == 404:
+        return "유튜브 주소를 찾지 못했습니다. (%s)" % msg[:160]
+    if status >= 500:
+        return "유튜브 서버가 잠시 응답하지 않습니다. 잠시 뒤 다시 시도해 주세요. (%s)" % status
+    return "유튜브 오류 %s: %s" % (status, (msg or reason or "알 수 없음")[:180])
+
+
+# ------------------------------------------------------------------ 클라이언트 키
+def normalize_client(raw):
+    """client_secrets.json(또는 붙여넣은 JSON)을 {client_id, client_secret, type}으로."""
+    if raw is None:
+        raise YouTubeError("클라이언트 JSON이 비어 있습니다.")
+    if isinstance(raw, str):
+        txt = raw.strip()
+        if not txt:
+            raise YouTubeError("클라이언트 JSON이 비어 있습니다.")
+        try:
+            raw = json.loads(txt)
+        except Exception:
+            raise YouTubeError("JSON 형식이 아닙니다. 구글 클라우드 콘솔에서 받은 "
+                               "client_secrets.json 파일 내용을 그대로 붙여넣어 주세요.")
+    if not isinstance(raw, dict):
+        raise YouTubeError("client_secrets.json 형식이 아닙니다.")
+    kind = "installed" if "installed" in raw else ("web" if "web" in raw else "")
+    node = raw.get(kind) if kind else raw
+    if not isinstance(node, dict):
+        raise YouTubeError("client_secrets.json 형식이 아닙니다. ('installed' 항목이 없습니다)")
+    cid = str(node.get("client_id") or "").strip()
+    sec = str(node.get("client_secret") or "").strip()
+    if not cid or not sec:
+        raise YouTubeError("client_id / client_secret 이 없습니다. "
+                           "구글 클라우드 콘솔 → 사용자 인증 정보 → OAuth 클라이언트 ID(데스크톱 앱) JSON을 사용하세요.")
+    if not cid.endswith(".apps.googleusercontent.com"):
+        raise YouTubeError("client_id 형식이 올바르지 않습니다. (…apps.googleusercontent.com 으로 끝나야 합니다)")
+    return {"client_id": cid, "client_secret": sec, "type": kind or "installed",
+            "project_id": str(node.get("project_id") or "")}
+
+
+def save_client(raw):
+    c = normalize_client(raw)
+    with open(client_path(), "w", encoding="utf-8") as f:
+        json.dump({"installed": {"client_id": c["client_id"], "client_secret": c["client_secret"],
+                                 "project_id": c["project_id"],
+                                 "auth_uri": AUTH_ENDPOINT, "token_uri": TOKEN_ENDPOINT}},
+                  f, ensure_ascii=False, indent=2)
+    try:
+        os.chmod(client_path(), 0o600)
+    except Exception:
+        pass
+    return c
+
+
+def load_client():
+    p = client_path()
+    if not os.path.isfile(p):
+        return None
+    try:
+        with open(p, encoding="utf-8") as f:
+            return normalize_client(json.load(f))
+    except YouTubeError:
+        raise
+    except Exception:
+        return None
+
+
+def clear_client():
+    for p in (client_path(),):
+        if os.path.isfile(p):
+            try:
+                os.remove(p)
+            except Exception:
+                pass
+    clear_token()
+
+
+def load_token():
+    p = token_path()
+    if not os.path.isfile(p):
+        return {}
+    return util.read_json(p, {}) or {}
+
+
+def save_token(tok):
+    util.write_json(token_path(), tok)
+    try:
+        os.chmod(token_path(), 0o600)
+    except Exception:
+        pass
+
+
+def clear_token():
+    if os.path.isfile(token_path()):
+        try:
+            os.remove(token_path())
+        except Exception:
+            pass
+
+
+# ------------------------------------------------------------------ OAuth
+def auth_url(client, redirect_uri, state, challenge, login_hint=""):
+    q = {"client_id": client["client_id"], "redirect_uri": redirect_uri,
+         "response_type": "code", "scope": SCOPES, "access_type": "offline",
+         "include_granted_scopes": "true", "prompt": "consent",
+         "state": state, "code_challenge": challenge, "code_challenge_method": "S256"}
+    if login_hint:
+        q["login_hint"] = login_hint
+    return AUTH_ENDPOINT + "?" + urllib.parse.urlencode(q)
+
+
+def _token_request(payload):
+    data = urllib.parse.urlencode(payload).encode("utf-8")
+    status, _h, body = _http("POST", TOKEN_ENDPOINT, data=data,
+                             headers={"Content-Type": "application/x-www-form-urlencoded",
+                                      "User-Agent": UA})
+    d = _json_body(body)
+    if status != 200 or not d.get("access_token"):
+        msg = str(d.get("error_description") or d.get("error") or "")
+        if "invalid_grant" in msg.lower():
+            raise YouTubeError("유튜브 연결이 만료되었습니다. 설정에서 계정을 다시 연결해 주세요.")
+        if "invalid_client" in msg.lower():
+            raise YouTubeError("클라이언트 ID/보안 비밀이 올바르지 않습니다. "
+                               "client_secrets.json을 다시 등록해 주세요.")
+        raise YouTubeError("구글 로그인 토큰을 받지 못했습니다. (%s)" % (msg[:160] or status))
+    exp = int(d.get("expires_in") or 3500)
+    d["expires_at"] = time.time() + exp - 60
+    return d
+
+
+def exchange_code(client, code, redirect_uri, verifier):
+    tok = _token_request({"code": code, "client_id": client["client_id"],
+                          "client_secret": client["client_secret"],
+                          "redirect_uri": redirect_uri, "grant_type": "authorization_code",
+                          "code_verifier": verifier})
+    return tok
+
+
+def refresh(client, refresh_token):
+    return _token_request({"refresh_token": refresh_token, "client_id": client["client_id"],
+                           "client_secret": client["client_secret"], "grant_type": "refresh_token"})
+
+
+def access_token(force=False):
+    client = load_client()
+    if not client:
+        raise YouTubeError("유튜브 클라이언트 키(client_secrets.json)가 없습니다. 설정에서 먼저 등록해 주세요.")
+    tok = load_token()
+    if not tok.get("refresh_token") and not tok.get("access_token"):
+        raise YouTubeError("유튜브 계정이 연결되어 있지 않습니다. 설정에서 '유튜브 계정 연결'을 눌러 주세요.")
+    if not force and tok.get("access_token") and float(tok.get("expires_at") or 0) > time.time() + 30:
+        return tok["access_token"]
+    if not tok.get("refresh_token"):
+        if tok.get("access_token"):
+            return tok["access_token"]
+        raise YouTubeError("유튜브 연결 정보가 비어 있습니다. 설정에서 다시 연결해 주세요.")
+    fresh = refresh(client, tok["refresh_token"])
+    tok.update({"access_token": fresh["access_token"], "expires_at": fresh["expires_at"],
+                "scope": fresh.get("scope") or tok.get("scope", "")})
+    save_token(tok)
+    return tok["access_token"]
+
+
+def _auth_headers(token=None, ctype="application/json; charset=UTF-8"):
+    return {"Authorization": "Bearer " + (token or access_token()),
+            "Content-Type": ctype, "User-Agent": UA}
+
+
+def channel_info(token=None):
+    tok = token or access_token()
+    status, _h, body = _http("GET", API + "/channels?part=snippet,statistics&mine=true",
+                             headers=_auth_headers(tok, "application/json"))
+    if status != 200:
+        raise YouTubeError(_api_error(status, body))
+    items = _json_body(body).get("items") or []
+    if not items:
+        raise YouTubeError("이 구글 계정에 유튜브 채널이 없습니다. "
+                           "youtube.com에서 채널을 먼저 만들어 주세요.")
+    it = items[0]
+    sn = it.get("snippet") or {}
+    st = it.get("statistics") or {}
+    thumbs = sn.get("thumbnails") or {}
+    return {"id": it.get("id", ""), "title": sn.get("title", ""),
+            "url": "https://www.youtube.com/channel/" + str(it.get("id", "")),
+            "subscribers": st.get("subscriberCount", ""), "videos": st.get("videoCount", ""),
+            "thumbnail": (thumbs.get("default") or {}).get("url", "")}
+
+
+# ------------------------------------------------------------------ 로컬 콜백
+_HELLO = """<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8">
+<title>히스토리메이커 · 유튜브 연결</title>
+<style>body{background:#0a0c11;color:#e9edf6;font-family:"Malgun Gothic",sans-serif;
+display:flex;align-items:center;justify-content:center;height:100vh;margin:0}
+.box{text-align:center;border:1px solid #242b3a;background:#141822;border-radius:18px;padding:36px 44px}
+h1{font-size:19px;margin:0 0 10px}p{color:#95a0b5;font-size:13.5px;line-height:1.7;margin:0}
+b{color:#ffd24a}</style></head><body><div class="box">
+<h1>%s</h1><p>%s</p></div></body></html>"""
+
+
+class LoopbackFlow:
+    """127.0.0.1 임의 포트로 구글 리다이렉트를 받는 1회용 OAuth 흐름."""
+
+    def __init__(self, client, log=print):
+        self.client = client
+        self.log = log
+        self.verifier, self.challenge = _pkce_pair()
+        self.state = secrets.token_urlsafe(18)
+        self.code = None
+        self.error = ""
+        self.tokens = None
+        self.done = threading.Event()
+        outer = self
+
+        class H(BaseHTTPRequestHandler):
+            server_version = "HistoryMakerOAuth/2.1"
+
+            def log_message(self, *a):
+                pass
+
+            def do_GET(self):                                  # noqa: N802
+                u = urllib.parse.urlparse(self.path)
+                if u.path not in ("/oauth2callback", "/"):
+                    self._page(404, "잘못된 주소", "이 창을 닫고 프로그램에서 다시 시도해 주세요.")
+                    return
+                q = urllib.parse.parse_qs(u.query)
+                err = (q.get("error") or [""])[0]
+                code = (q.get("code") or [""])[0]
+                st = (q.get("state") or [""])[0]
+                if err:
+                    outer.error = err
+                    self._page(400, "연결이 취소되었습니다",
+                               "구글 로그인을 마치지 않았습니다. 프로그램으로 돌아가 다시 시도해 주세요.")
+                    outer.done.set()
+                    return
+                if st != outer.state:
+                    outer.error = "state 불일치"
+                    self._page(400, "보안 확인 실패",
+                               "다시 시도해 주세요. (state 값이 맞지 않습니다)")
+                    outer.done.set()
+                    return
+                if not code:
+                    self._page(400, "코드가 없습니다", "다시 시도해 주세요.")
+                    return
+                outer.code = code
+                self._page(200, "✅ 유튜브 연결 준비 완료",
+                           "이 창을 닫고 <b>히스토리메이커</b> 화면으로 돌아가세요. "
+                           "잠시 뒤 채널 이름이 표시됩니다.")
+                outer.done.set()
+
+            def _page(self, status, title, msg):
+                body = (_HELLO % (title, msg)).encode("utf-8")
+                self.send_response(status)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                try:
+                    self.wfile.write(body)
+                except Exception:
+                    pass
+
+        self.httpd = ThreadingHTTPServer(("127.0.0.1", 0), H)
+        self.httpd.daemon_threads = True
+        self.port = self.httpd.server_address[1]
+        self.redirect_uri = "http://127.0.0.1:%d/oauth2callback" % self.port
+
+    # -- url
+    def url(self, login_hint=""):
+        return auth_url(self.client, self.redirect_uri, self.state, self.challenge,
+                        login_hint=login_hint)
+
+    def serve(self):
+        t = threading.Thread(target=self.httpd.serve_forever, daemon=True)
+        t.start()
+        return t
+
+    def close(self):
+        try:
+            self.httpd.shutdown()
+        except Exception:
+            pass
+        try:
+            self.httpd.server_close()
+        except Exception:
+            pass
+
+    # -- 결과
+    def wait(self, timeout=300):
+        ok = self.done.wait(timeout)
+        if not ok:
+            self.close()
+            raise YouTubeError("유튜브 로그인 대기 시간이 지났습니다. 설정에서 다시 연결해 주세요.")
+        return self.complete(self.code)
+
+    def complete(self, code):
+        if not code:
+            raise YouTubeError("구글 로그인 결과 코드가 없습니다. 다시 시도해 주세요.")
+        tok = exchange_code(self.client, code, self.redirect_uri, self.verifier)
+        self.tokens = tok
+        self.close()
+        return finish_tokens(tok)
+
+
+def finish_tokens(tok, log=None):
+    """토큰을 저장하고 채널 정보를 붙여 돌려준다."""
+    cur = load_token()
+    if not tok.get("refresh_token") and cur.get("refresh_token"):
+        tok["refresh_token"] = cur["refresh_token"]
+    data = {"access_token": tok.get("access_token", ""),
+            "refresh_token": tok.get("refresh_token", ""),
+            "expires_at": tok.get("expires_at", time.time() + 3000),
+            "scope": tok.get("scope", SCOPES), "token_type": tok.get("token_type", "Bearer"),
+            "connected_at": time.strftime("%Y-%m-%d %H:%M:%S")}
+    try:
+        info = channel_info(data["access_token"])
+        data["channel"] = info
+    except YouTubeError as ex:
+        data["channel"] = {}
+        if log:
+            log("채널 정보를 읽지 못했습니다: %s" % str(ex)[:120])
+    save_token(data)
+    return data
+
+
+def connect(log=print, open_browser=True, login_hint=""):
+    """연결 시작 — {authUrl, redirectUri, state}. 실제 완료는 watcher 스레드가 처리."""
+    client = load_client()
+    if not client:
+        raise YouTubeError("먼저 구글 클라우드 콘솔에서 받은 client_secrets.json을 등록해 주세요.")
+    if client.get("type") == "web":
+        raise YouTubeError("지금 등록된 키는 '웹 애플리케이션'용입니다. 구글 클라우드 콘솔에서 "
+                           "애플리케이션 유형을 '데스크톱 앱'으로 만든 OAuth 클라이언트 JSON을 등록해 주세요.")
+    for old in list(_FLOWS.values()):          # 이전에 누른 연결은 정리
+        try:
+            old.close()
+        except Exception:
+            pass
+    _FLOWS.clear()
+    flow = LoopbackFlow(client, log=log)
+    flow.serve()
+    _FLOWS[flow.state] = flow
+    url = flow.url(login_hint=login_hint)
+    if open_browser:
+        try:
+            webbrowser.open(url)
+        except Exception:
+            pass
+    return {"authUrl": url, "redirectUri": flow.redirect_uri, "state": flow.state,
+            "port": flow.port}
+
+
+def wait_connect(state, log=print, timeout=300):
+    flow = _FLOWS.get(state)
+    if not flow:
+        raise YouTubeError("진행 중인 유튜브 연결이 없습니다. 다시 연결해 주세요.")
+    try:
+        data = flow.wait(timeout=timeout)
+        log("유튜브 연결 완료: %s" % ((data.get("channel") or {}).get("title") or "채널"))
+        return data
+    finally:
+        _FLOWS.pop(state, None)
+
+
+def complete_manual(code_or_url, log=print, state=None):
+    """로컬 콜백이 막힌 환경용 — 브라우저 주소창의 URL(또는 code)을 붙여넣어 완료."""
+    txt = str(code_or_url or "").strip()
+    flow = _FLOWS.get(state) if state else None
+    if flow is None and _FLOWS:
+        flow = list(_FLOWS.values())[-1]
+    if flow is None:
+        raise YouTubeError("먼저 '유튜브 계정 연결'을 눌러 주세요.")
+    code = txt
+    if "code=" in txt:
+        q = urllib.parse.parse_qs(urllib.parse.urlparse(txt).query or txt.split("?", 1)[-1])
+        code = (q.get("code") or [""])[0]
+    if not code:
+        raise YouTubeError("주소에 code 값이 없습니다.")
+    try:
+        data = flow.complete(code)
+        log("유튜브 연결 완료(직접 입력): %s"
+            % ((data.get("channel") or {}).get("title") or "채널"))
+        return data
+    finally:
+        _FLOWS.pop(flow.state, None)
+
+
+def disconnect(log=print):
+    tok = load_token()
+    if tok.get("refresh_token"):
+        try:
+            _http("POST", REVOKE_ENDPOINT,
+                  data=urllib.parse.urlencode({"token": tok["refresh_token"]}).encode(),
+                  headers={"Content-Type": "application/x-www-form-urlencoded"})
+        except Exception:
+            pass
+    clear_token()
+    log("유튜브 연결을 해제했습니다.")
+
+
+def status():
+    client = None
+    client_err = ""
+    try:
+        client = load_client()
+    except YouTubeError as ex:
+        client_err = str(ex)
+    tok = load_token()
+    ch = tok.get("channel") or {}
+    return {"clientReady": bool(client), "clientType": (client or {}).get("type", ""),
+            "clientIdMasked": util.mask_key((client or {}).get("client_id", "")) if client else "",
+            "clientError": client_err,
+            "connected": bool(tok.get("refresh_token") or tok.get("access_token")),
+            "channel": {"title": ch.get("title", ""), "id": ch.get("id", ""),
+                        "url": ch.get("url", ""), "subscribers": ch.get("subscribers", "")} if ch else {},
+            "connectedAt": tok.get("connected_at", ""),
+            "tokenExpiresAt": int(tok.get("expires_at") or 0)}
+
+
+def is_connected():
+    t = load_token()
+    return bool(t.get("refresh_token") or t.get("access_token"))
+
+
+# ------------------------------------------------------------------ 업로드
+def build_video_body(title, description, tags=None, privacy="private", publish_at=None,
+                     category_id=CATEGORY_EDUCATION, made_for_kids=False, language="ko"):
+    status = {"privacyStatus": privacy if privacy in ("public", "unlisted", "private") else "private",
+              "selfDeclaredMadeForKids": bool(made_for_kids),
+              "embeddable": True, "license": "youtube"}
+    if publish_at:
+        status["privacyStatus"] = "private"
+        status["publishAt"] = publish_at
+    return {"snippet": {"title": str(title)[:100],
+                        "description": str(description or "")[:4900],
+                        "tags": [str(t)[:60] for t in (tags or [])][:40],
+                        "categoryId": str(category_id),
+                        "defaultLanguage": language,
+                        "defaultAudioLanguage": language},
+            "status": status}
+
+
+def upload_video(file_path, title, description, tags=None, privacy="unlisted",
+                 publish_at=None, thumbnail_path=None, category_id=CATEGORY_EDUCATION,
+                 made_for_kids=False, log=print, token=None):
+    """리줌어블 업로드 → (선택) 썸네일 등록. {videoId, url, privacy, publishAt, thumbnail}"""
+    if not os.path.isfile(file_path):
+        raise YouTubeError("업로드할 영상 파일이 없습니다: %s" % file_path)
+    size = os.path.getsize(file_path)
+    if size <= 0:
+        raise YouTubeError("영상 파일이 비어 있습니다: %s" % file_path)
+    tok = token or access_token()
+    body = build_video_body(title, description, tags, privacy, publish_at,
+                            category_id=category_id, made_for_kids=made_for_kids)
+    init_url = (UPLOAD + "/videos?uploadType=resumable&part=snippet,status"
+                "&notifySubscribers=true")
+    status, headers, resp = _http(
+        "POST", init_url,
+        data=json.dumps(body, ensure_ascii=False).encode("utf-8"),
+        headers={"Authorization": "Bearer " + tok,
+                 "Content-Type": "application/json; charset=UTF-8",
+                 "X-Upload-Content-Length": str(size),
+                 "X-Upload-Content-Type": "video/mp4",
+                 "User-Agent": UA}, timeout=120)
+    if status not in (200, 201):
+        raise YouTubeError(_api_error(status, resp))
+    location = headers.get("location") or headers.get("Location")
+    if not location:
+        raise YouTubeError("업로드 주소를 받지 못했습니다. 잠시 뒤 다시 시도해 주세요.")
+    if log:
+        log("업로드 시작: %s (%.1fMB)" % (str(title)[:60], size / 1048576.0))
+
+    video = _put_chunks(location, file_path, size, tok, log=log)
+    vid = str(video.get("id") or "")
+    if not vid:
+        raise YouTubeError("업로드 응답에 영상 ID가 없습니다.")
+    out = {"videoId": vid, "url": "https://youtu.be/" + vid,
+           "privacy": (video.get("status") or {}).get("privacyStatus") or body["status"]["privacyStatus"],
+           "publishAt": (video.get("status") or {}).get("publishAt") or (publish_at or ""),
+           "thumbnail": False, "title": (video.get("snippet") or {}).get("title") or title}
+    if thumbnail_path and os.path.isfile(thumbnail_path):
+        try:
+            set_thumbnail(vid, thumbnail_path, token=tok, log=log)
+            out["thumbnail"] = True
+        except YouTubeError as ex:
+            if log:
+                log("썸네일 등록은 건너뜁니다: %s" % str(ex)[:140])
+    if log:
+        when = ("예약 " + out["publishAt"]) if out.get("publishAt") else out["privacy"]
+        log("업로드 완료: %s (%s)" % (out["url"], when))
+    return out
+
+
+def _put_chunks(location, path, size, token, log=print, tries=3):
+    pos = 0
+    last = {}
+    with open(path, "rb") as f:
+        while pos < size:
+            f.seek(pos)
+            chunk = f.read(CHUNK)
+            end = pos + len(chunk) - 1
+            headers = {"Authorization": "Bearer " + token,
+                       "Content-Type": "video/mp4",
+                       "Content-Length": str(len(chunk)),
+                       "Content-Range": "bytes %d-%d/%d" % (pos, end, size),
+                       "User-Agent": UA}
+            for attempt in range(tries):
+                status, _h, body = _http("PUT", location, data=chunk, headers=headers,
+                                         timeout=600)
+                if status in (200, 201):
+                    if log:
+                        log("업로드 100% 완료")
+                    return _json_body(body)
+                if status == 308:                      # 아직 더 보내야 함
+                    rng = _h.get("range") or ""
+                    if log:
+                        log("업로드 %d%% (%d/%dMB)" % (int(100.0 * (end + 1) / size),
+                                                      (end + 1) // 1048576, size // 1048576))
+                    break
+                if status in (429, 500, 502, 503, 504) and attempt < tries - 1:
+                    time.sleep(2 * (attempt + 1))
+                    continue
+                raise YouTubeError(_api_error(status, body))
+            else:
+                raise YouTubeError("업로드가 계속 실패합니다. 인터넷 연결을 확인해 주세요.")
+            pos = end + 1
+    # 마지막 청크에서 308만 받은 경우(서버가 마무리 중) → 빈 PUT으로 결과 확인
+    for _ in range(5):
+        status, _h, body = _http("PUT", location, data=b"",
+                                 headers={"Authorization": "Bearer " + token,
+                                          "Content-Length": "0",
+                                          "Content-Range": "bytes */%d" % size,
+                                          "User-Agent": UA}, timeout=300)
+        if status in (200, 201):
+            return _json_body(body)
+        time.sleep(2)
+    return last
+
+
+def set_thumbnail(video_id, image_path, token=None, log=print):
+    ctype = "image/png" if str(image_path).lower().endswith(".png") else "image/jpeg"
+    with open(image_path, "rb") as f:
+        data = f.read()
+    status, _h, body = _http("POST", UPLOAD + "/thumbnails/set?videoId=" + urllib.parse.quote(video_id),
+                             data=data,
+                             headers={"Authorization": "Bearer " + (token or access_token()),
+                                      "Content-Type": ctype, "Content-Length": str(len(data)),
+                                      "User-Agent": UA}, timeout=180)
+    if status not in (200, 201):
+        raise YouTubeError(_api_error(status, body))
+    return True
+
+
+def upload_shorts(file_path, title, description, tags=None, privacy="unlisted",
+                  publish_at=None, log=print, token=None):
+    return upload_video(file_path, title, description, tags=tags, privacy=privacy,
+                        publish_at=publish_at, thumbnail_path=None, log=log, token=token)

@@ -1,0 +1,28 @@
+# 사용자 데이터 · 비밀 — 절대 올리지 않는다
+설정.json
+client_secrets.json
+youtube_token.json
+제작이력.json
+.update_state.json
+.update_pending
+.update_failed
+
+# 결과물 · 캐시 · 도구
+영상/
+output/
+.tts_cache/
+cache/
+tools/
+logs/
+*.log
+
+# 임시 · 테스트 산출물
+_e2e_tmp/
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

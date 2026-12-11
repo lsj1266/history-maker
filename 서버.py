@@ -1,0 +1,1336 @@
+# -*- coding: utf-8 -*-
+"""히스토리메이커 v2.1 — 시네마틱 AI 역사 다큐 스튜디오 (로컬 서버).
+
+실행:  히스토리메이커_실행.bat  (또는  python 서버.py)
+화면:  http://127.0.0.1:4320
+
+v2.1
+ · 🔄 자동 업데이트: 새 버전 확인 → 프로그램 파일만 교체 → 스스로 재기동 (설정·영상·토큰 보존)
+ · 🚀 AI 완전 자동 모드: 주제 자동 선정 → 1·3·5편 연속 제작 → 유튜브 자동 업로드/예약 발행
+ · 유튜브 Data API v3 연동 (경량 OAuth2 로컬 콜백 · 썸네일 등록 · 쇼츠 동시 업로드)
+
+v2.0
+ · 그림: Nano Banana 3 (Imagen 후속) 시네마틱 유화 · 장면별 영문 프롬프트
+ · 오프닝(선택): Gemini Omni Flash 3컷 image-to-video (Veo 후속)
+ · 성우(선택): ElevenLabs eleven_multilingual_v2 / 무료 edge-tts
+ · 영상: 아주 느린 켄번즈 + 영화 톤 색보정 + 0.8초 디졸브
+ · BGM: 어둡고 깊은 첼로·저음 앰비언트 드론 (0원 자체 합성)
+"""
+import json
+import os
+import re
+import shutil
+import sys
+import threading
+import time
+import traceback
+import urllib.parse
+import webbrowser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+for _s in (sys.stdout, sys.stderr):
+    try:
+        _s.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
+
+from engine import auto as auto_mod            # noqa: E402
+from engine import cost as cost_mod            # noqa: E402
+from engine import eleven as eleven_mod        # noqa: E402
+from engine import images as img_mod           # noqa: E402
+from engine import media as media_mod          # noqa: E402
+from engine import music as music_mod          # noqa: E402
+from engine import omni as omni_mod            # noqa: E402
+from engine import script as script_mod        # noqa: E402
+from engine import sources as src_mod          # noqa: E402
+from engine import speech as speech_mod        # noqa: E402
+from engine import thumbnail as thumb_mod      # noqa: E402
+from engine import updater as updater_mod      # noqa: E402
+from engine import util                        # noqa: E402
+from engine import version as version_mod      # noqa: E402
+from engine import video as video_mod          # noqa: E402
+from engine import youtube_upload as yt_mod    # noqa: E402
+
+PORT = 4320
+JOBS = {}
+BATCHES = {}
+LOCK = threading.Lock()
+RUNNING = {"id": None}
+UPDATE_REQ = {"restart": False, "httpd": None}
+
+STEPS = [
+    ("자료 수집", 8),
+    ("대본 작성", 25),
+    ("시네마틱 그림", 27),
+    ("성우·BGM 생성", 18),
+    ("영상 조립", 22),
+]
+
+
+class Interrupted(Exception):
+    pass
+
+
+class Job:
+    def __init__(self, user_input, minutes, folder=None, base=None):
+        self.id = time.strftime("%y%m%d-%H%M%S") + "-" + str(int(time.time() * 1000) % 1000)
+        self.input = user_input
+        self.minutes = minutes
+        self.status = "running"
+        self.step = 0
+        self.step_pct = 0.0
+        self.message = "시작 준비 중…"
+        self.logs = []
+        self.stop = threading.Event()
+        self.started = time.time()
+        self.result = {}
+        self.folder = folder
+        self.base = base or {}
+        self.error = ""
+        self.stats = {}
+
+    def log(self, msg):
+        line = time.strftime("%H:%M:%S  ") + str(msg)
+        self.logs.append(line)
+        if len(self.logs) > 300:
+            self.logs = self.logs[-300:]
+
+    def set_step(self, idx, pct, msg=""):
+        self.step = idx
+        self.step_pct = max(0.0, min(100.0, float(pct)))
+        if msg:
+            self.message = msg
+
+    def overall(self):
+        done = sum(w for _, w in STEPS[:max(0, self.step - 1)])
+        if 1 <= self.step <= len(STEPS):
+            done += STEPS[self.step - 1][1] * self.step_pct / 100.0
+        elif self.step > len(STEPS):
+            done = 100
+        return round(min(100.0, done), 1)
+
+    def state(self):
+        return {
+            "id": self.id, "status": self.status, "step": self.step,
+            "stepName": STEPS[self.step - 1][0] if 1 <= self.step <= len(STEPS) else "완료",
+            "steps": [s[0] for s in STEPS],
+            "stepPct": round(self.step_pct, 1), "overall": self.overall(),
+            "message": self.message, "logs": self.logs[-40:],
+            "elapsed": int(time.time() - self.started),
+            "error": self.error, "result": self.result, "minutes": self.minutes,
+            "input": self.input, "folder": self.folder or "",
+            "cost": job_cost(self),
+        }
+
+
+class BatchJob:
+    """v2.1 완전 자동 모드 — 여러 편을 이어서 만들고 편마다 유튜브에 올린다."""
+
+    FINISHED = ("done", "error", "cancelled")
+
+    def __init__(self, topics, minutes, base, plan):
+        self.id = "auto" + time.strftime("%y%m%d-%H%M%S") + "-" + str(int(time.time() * 1000) % 1000)
+        self.topics = topics
+        self.minutes = minutes
+        self.base = base or {}
+        self.plan = plan
+        self.status = "running"
+        self.message = "자동 제작을 준비하는 중…"
+        self.error = ""
+        self.logs = []
+        self.stop_ev = threading.Event()
+        self.started = time.time()
+        self.current = None
+        self.episodes = [{"no": i + 1, "topic": t.get("title", ""), "hook": t.get("hook", ""),
+                          "status": "pending", "title": "", "folder": "", "error": "",
+                          "jobId": "", "upload": {}, "duration": 0}
+                         for i, t in enumerate(topics)]
+
+    def log(self, msg):
+        self.logs.append(time.strftime("%H:%M:%S  ") + str(msg))
+        if len(self.logs) > 400:
+            self.logs = self.logs[-400:]
+
+    def stop(self):
+        self.stop_ev.set()
+        if self.current:
+            self.current.stop.set()
+
+    def overall(self):
+        n = max(1, len(self.episodes))
+        done = sum(1 for e in self.episodes if e["status"] in self.FINISHED)
+        frac = 0.0
+        if self.current is not None and self.current.status == "running" \
+                and self.current.overall() < 100:
+            frac = self.current.overall() / 100.0
+        return round(min(100.0, (done + frac) / n * 100.0), 1)
+
+    def state(self):
+        cur = None
+        if self.current is not None:
+            c = self.current
+            cur = {"id": c.id, "input": c.input, "status": c.status, "step": c.step,
+                   "stepName": c.state()["stepName"], "overall": c.overall(),
+                   "message": c.message, "logs": c.logs[-30:], "error": c.error}
+        return {
+            "id": self.id, "status": self.status, "message": self.message,
+            "overall": self.overall(), "elapsed": int(time.time() - self.started),
+            "count": len(self.episodes), "minutes": self.minutes,
+            "action": self.plan.get("action"), "actionLabel": self.plan.get("label"),
+            "slots": self.plan.get("slots"), "intervalDays": self.plan.get("intervalDays"),
+            "intervalLabel": self.plan.get("intervalLabel"),
+            "episodes": self.episodes, "logs": self.logs[-60:], "error": self.error,
+            "current": cur,
+        }
+
+
+def job_cost(job):
+    """실제 사용량 기준 비용(원)."""
+    st = job.stats or {}
+    parts = []
+    if st.get("ai_images"):
+        parts.append({"key": "image", "label": "시네마틱 그림 %d장" % st["ai_images"],
+                      "won": cost_mod.won(st.get("image_usd", 0))})
+    if st.get("video_clips"):
+        parts.append({"key": "video", "label": "오프닝 영상 %d컷" % st["video_clips"],
+                      "won": cost_mod.won(st.get("video_usd", 0))})
+    if st.get("voice_chars") and st.get("voice_engine") == "elevenlabs":
+        parts.append({"key": "voice", "label": "ElevenLabs 성우 %d자" % st["voice_chars"],
+                      "won": cost_mod.won(cost_mod.VOICE_MODELS["elevenlabs"]["per_1k_chars_usd"]
+                                          * st["voice_chars"] / 1000.0)})
+    return {"parts": parts, "total": sum(p["won"] for p in parts)}
+
+
+def _check_stop(job):
+    if job.stop.is_set():
+        raise Interrupted("중지되었습니다")
+
+
+def _budget(minutes, scene_sec=12):
+    """장면 수와 장면당 글자 수.
+
+    실측: 다큐 성우(-4%, -2Hz)는 쉼표·마침표 쉼을 포함해 초당 약 3.4자를 읽는다.
+    장면 전환 속도(18/12/8초)에 따라 장면 수 = 목표초 / scene_sec.
+    """
+    target_sec = minutes * 60
+    sec = float(scene_sec or 12)
+    n = max(8, int(round(target_sec / sec)))
+    per = int(target_sec * 3.4 / n)
+    return n, max(25, min(110, per))
+
+
+def _progress(job, idx, base, span):
+    def fn(p, m=""):
+        job.set_step(idx, base + span * max(0.0, min(100.0, p)) / 100.0, m)
+        _check_stop(job)
+    return fn
+
+
+# ------------------------------------------------------------------ 파이프라인
+def run_pipeline(job, plan_override=None, script_override=None):
+    try:
+        s = util.load_settings()
+        if not s.get("geminiKeys"):
+            raise RuntimeError("무료 Gemini API 키가 없습니다. 화면 오른쪽 위 ⚙ 설정에서 키를 넣어 주세요.")
+        if plan_override and script_override:
+            data = plan_override.get("_data") or {}
+            plan = plan_override
+            scenes = script_override
+            job.folder = job.folder or plan_override.get("_folder")
+        else:
+            # 1) 자료 수집
+            job.set_step(1, 0, "자료를 모으는 중…")
+            job.log("주제: " + job.input)
+            data = src_mod.collect(job.input, log=job.log, progress=_progress(job, 1, 0, 100))
+            _check_stop(job)
+            if data.get("ko") or data.get("en"):
+                job.log("자료 출처: " + ", ".join("%s(%s)" % (p["title"], p["site"]) for p in data["pages"][:3]))
+            job.folder = job.folder or os.path.join(
+                util.OUTPUT_ROOT, time.strftime("%Y-%m-%d_%H%M") + "_" + util.safe_name(data["title"]))
+            util.ensure_dir(job.folder)
+
+            n_scenes, per = _budget(job.minutes, (job.base or {}).get("sceneSec") or s.get("sceneSec", 12))
+            g = script_mod.Gemini(s.get("geminiKeys"), log=job.log)
+
+            # 2) 대본
+            job.set_step(2, 2, "설계도(장면 구성) 만드는 중…")
+            facts = src_mod.facts_text(data)
+            plan = script_mod.plan_scenes(g, facts, data["title"], job.minutes, n_scenes, log=job.log)
+            plan["_data"] = data
+            plan["_folder"] = job.folder
+            job.log("제목: %s · 장면 %d개" % (plan["title"], len(plan["scenes"])))
+            job.set_step(2, 10, "대본 집필 중…")
+            scenes = script_mod.write_scenes(
+                g, plan, facts, job.minutes, per, log=job.log,
+                progress=_progress(job, 2, 10, 90),
+                should_stop=job.stop.is_set)
+            _check_stop(job)
+            chars = sum(len(x["text"]) for x in scenes)
+            job.log("대본 완성: %d장면 · %d자" % (len(scenes), chars))
+            script_text = script_mod.script_to_text(plan, scenes)
+            with open(os.path.join(job.folder, "대본.md"), "w", encoding="utf-8") as f:
+                f.write(script_text)
+            job.result = {"script": script_text, "title": plan["title"],
+                          "folder": job.folder, "plan": {"title": plan["title"], "hook": plan.get("hook", ""),
+                                                         "scenes": plan_slim(plan, scenes)}}
+
+        util.write_json(os.path.join(job.folder, "작업상태.json"),
+                        {"title": plan.get("title"), "input": job.input, "minutes": job.minutes,
+                         "sources": [p for p in (data.get("pages") or []) if p.get("url")],
+                         "scenes": [{"heading": s.get("heading"), "text": s["text"],
+                                     "keyword_ko": s.get("keyword_ko"), "keyword_en": s.get("keyword_en"),
+                                     "imagePromptEn": s.get("imagePromptEn"), "shot": s.get("shot")}
+                                    for s in scenes]})
+        _check_stop(job)
+
+        # 3) 그림 (무료 사진 / 시네마틱 AI)
+        job.set_step(3, 0, "장면 그림을 준비하는 중…")
+        reuse = _reuse_images(job.folder, len(scenes))
+        if reuse:
+            scene_images = reuse
+            job.log("이전에 받아 둔 사진 %d장을 그대로 씁니다" % len(reuse))
+        else:
+            scene_images = img_mod.build_image_plan(
+                scenes, data, job.folder, log=job.log, progress=_progress(job, 3, 0, 100),
+                should_stop=job.stop.is_set, settings=s, stats=job.stats)
+        _check_stop(job)
+        if not scene_images:
+            raise RuntimeError("그림을 준비하지 못했습니다.")
+
+        opening = None
+        if s.get("veoOpening"):
+            job.set_step(3, 78, "오프닝 움직이는 영상 만드는 중…")
+            opening = omni_mod.make_opening(
+                scenes, scene_images, job.folder, s, log=job.log,
+                progress=_progress(job, 3, 78, 22), should_stop=job.stop.is_set, stats=job.stats)
+            if opening:
+                job.log("오프닝 영상 %.1f초를 첫 장면에 넣습니다" % opening["seconds"])
+            else:
+                job.log("오프닝 영상을 만들지 못해 그림으로 진행합니다")
+
+        # 4) 성우 + BGM
+        job.set_step(4, 0, "성우 녹음 준비…")
+        narration = speech_mod.build_narration(
+            scenes, job.folder, s, log=job.log, progress=_progress(job, 4, 0, 85),
+            should_stop=job.stop.is_set)
+        _check_stop(job)
+        job.stats["voice_chars"] = sum(len(x["text"]) for x in scenes)
+        job.stats["voice_engine"] = narration.get("engine", "free")
+        job.set_step(4, 88, "다큐 BGM 만드는 중…")
+        total_audio = narration["duration"]
+        bgm_path = os.path.join(job.folder, "audio", "bgm.wav")
+        music_mod.make_bgm(bgm_path, total_audio + 6, volume=s.get("bgmVolume", 0.11), style="doc")
+        mixed = os.path.join(job.folder, "audio", "mix.wav")
+        music_mod.mix_audio(narration["wav"], bgm_path, mixed, narration["ffmpeg"],
+                            volume=s.get("bgmVolume", 0.11), total=total_audio)
+        job.log("내레이션 + 첼로 BGM 믹싱 완료 (%.0f초)" % total_audio)
+
+        # 5) 영상
+        job.set_step(5, 0, "영상 조립 중…")
+        scene_plan = []
+        for i, sc in enumerate(narration["scenes"]):
+            scene_plan.append({"image": scene_images[i]["path"],
+                               "duration": round(sc["duration"] + 1.5, 3)})
+        if opening:
+            scene_plan[0] = {"video": opening["path"], "duration": scene_plan[0]["duration"]}
+        final = video_mod.render(scene_plan, job.folder, mixed, log=job.log,
+                                 progress=_progress(job, 5, 0, 100),
+                                 should_stop=job.stop.is_set, bgm_volume=s.get("bgmVolume", 0.11))
+        video_path = os.path.join(job.folder, "본편.mp4")
+        if os.path.abspath(final) != os.path.abspath(video_path):
+            if os.path.isfile(video_path):
+                os.remove(video_path)
+            os.replace(final, video_path)
+        _check_stop(job)
+
+        # 6) 유튜브 메타 (제목 3안·썸네일·설명·재생목록·고정댓글) + 30초 예고편
+        job.set_step(5, 97, "유튜브 제목·썸네일 만드는 중…")
+        dur = util.probe_duration(video_path, narration["ffprobe"])
+        meta = _make_meta(s, plan, scenes, data, job.minutes)
+        thumb_img = _pick_thumb_source(scene_images, scenes)
+        thumb_path = os.path.join(job.folder, "썸네일.png")
+        try:
+            thumb_mod.make_thumbnail(thumb_img, thumb_path, meta.get("thumbnail_lines") or [])
+        except Exception as ex:
+            job.log("썸네일 생성 실패: %s" % str(ex)[:100])
+            thumb_path = None
+        chapters = _chapters(scene_plan, plan, scenes)
+        ad_breaks = _ad_breaks(scene_plan, dur)
+        credits = _credits(scene_images)
+        shorts = ""
+        if job.base.get("shorts", True):
+            job.set_step(5, 98, "홍보용 30초 예고편 만드는 중…")
+            try:
+                sp = os.path.join(job.folder, "쇼츠_예고편.mp4")
+                video_mod.make_shorts(video_path, sp, narration["ffmpeg"], 0.0, 30.0)
+                shorts = os.path.basename(sp)
+                job.log("홍보용 예고편 완성 (9:16 · 30초)")
+            except Exception as ex:
+                job.log("예고편 실패: %s" % str(ex)[:100])
+        _write_meta_files(job.folder, meta, chapters, plan, data, dur, scenes,
+                          credits=credits, ad_breaks=ad_breaks)
+        # 유튜브에 올릴 최종 설명란(챕터·출처·해시태그 포함)을 그대로 결과에 담는다
+        full_desc = _description_text(meta, chapters, data, credits)
+        _cleanup(job.folder)
+
+        job.result = {
+            "script": script_mod.script_to_text(plan, scenes),
+            "title": plan["title"], "titles": meta.get("titles") or [plan["title"]],
+            "description": full_desc,
+            "hashtags": meta.get("hashtags", []),
+            "tags": meta.get("tags", []),
+            "chapters": chapters,
+            "adBreaks": ad_breaks,
+            "credits": credits,
+            "pinned_comment": meta.get("pinned_comment", ""),
+            "playlist": meta.get("playlist", ""),
+            "thumbnail": os.path.basename(thumb_path) if thumb_path else "",
+            "video": os.path.basename(video_path),
+            "shorts": shorts,
+            "folder": job.folder,
+            "duration": int(dur),
+            "scenes": len(scenes),
+            "chars": sum(len(x["text"]) for x in scenes),
+            "sources": [p.get("url") for p in (data.get("pages") or [])][:5],
+            "opening": bool(opening),
+            "aiNotice": AI_NOTICE,
+        }
+        job.status = "done"
+        job.set_step(len(STEPS) + 1, 100, "완성!")
+        job.log("완성: %s (약 %d분 %02d초)" % (video_path, int(dur // 60), int(dur % 60)))
+    except Interrupted as ex:
+        job.status = "cancelled"
+        job.message = str(ex) or "중지되었습니다"
+        job.log("작업 중지")
+    except Exception as ex:
+        job.status = "error"
+        job.error = str(ex)
+        job.message = str(ex)[:300]
+        job.log("오류: " + str(ex)[:400])
+        traceback.print_exc()
+    finally:
+        with LOCK:
+            if RUNNING.get("id") == job.id:
+                RUNNING["id"] = None
+
+
+# ------------------------------------------------------------------ 완전 자동(배치)
+def run_batch(batch):
+    """1편씩 파이프라인을 돌리고, 끝난 편마다 유튜브 업로드를 붙인다."""
+    action = (batch.plan or {}).get("action") or "local"
+    slots = (batch.plan or {}).get("slots") or []
+    yt_ready = False
+    try:
+        if action != "local":
+            yt_ready = yt_mod.is_connected()
+            if yt_ready:
+                batch.log("유튜브 연결 확인 ✓ — 편마다 자동 업로드합니다")
+            else:
+                batch.log("유튜브 계정이 연결되어 있지 않아 업로드를 건너뛰고 내 PC에만 저장합니다")
+        for i, ep in enumerate(batch.episodes):
+            if batch.stop_ev.is_set():
+                batch.status = "cancelled"
+                batch.message = "사용자가 중지했습니다"
+                batch.log("자동 제작 중지")
+                break
+            n = len(batch.episodes)
+            batch.message = "%d/%d편 제작 중 — %s" % (i + 1, n, ep["topic"])
+            batch.log("%d/%d편 시작: %s" % (i + 1, n, ep["topic"]))
+            job = Job(ep["topic"], batch.minutes)
+            job.base = dict(batch.base or {})
+            JOBS[job.id] = job
+            ep["jobId"] = job.id
+            ep["status"] = "running"
+            batch.current = job
+            with LOCK:
+                RUNNING["id"] = batch.id
+            run_pipeline(job)
+            ep["title"] = job.result.get("title") or job.input
+            ep["folder"] = job.folder or ""
+            ep["duration"] = int(job.result.get("duration") or 0)
+            if job.status == "cancelled" or batch.stop_ev.is_set():
+                ep["status"] = "cancelled"
+                batch.status = "cancelled"
+                batch.message = "사용자가 중지했습니다"
+                batch.log("자동 제작 중지")
+                break
+            if job.status != "done":
+                ep["status"] = "error"
+                ep["error"] = job.error or job.message or "알 수 없는 오류"
+                batch.log("%d편 실패: %s" % (i + 1, ep["error"][:200]))
+                continue
+            up = {}
+            if action == "local":
+                up = {"status": "skipped", "reason": "내 PC에만 저장"}
+            elif not yt_ready:
+                up = {"status": "skipped", "reason": "유튜브 미연결"}
+            else:
+                ep["status"] = "uploading"
+                batch.message = "%d/%d편 유튜브 업로드 중…" % (i + 1, n)
+                batch.log("유튜브 업로드 중: %s" % ep["title"])
+                try:
+                    up = auto_mod.upload_episode(job.result, action, slots[i] if i < len(slots) else None,
+                                                 log=batch.log)
+                except Exception as ex:
+                    up = {"status": "error", "error": str(ex)[:300]}
+                    batch.log("업로드 실패: %s" % str(ex)[:200])
+            ep["upload"] = up
+            ep["status"] = "done"
+            auto_mod.add_history({
+                "title": ep["title"], "input": ep["topic"], "folder": ep["folder"],
+                "videoId": up.get("videoId", ""),
+                "shortsId": (up.get("shorts") or {}).get("videoId", ""),
+                "action": action, "privacy": up.get("privacy", ""),
+                "publishAt": up.get("publishAt", ""), "duration": ep["duration"],
+                "batch": batch.id})
+            batch.log("%d편 완료: %s" % (i + 1, ep["title"]))
+        if batch.status == "running":
+            ok = sum(1 for e in batch.episodes if e["status"] == "done" and not e.get("error"))
+            err = sum(1 for e in batch.episodes if e["status"] == "error")
+            if ok == len(batch.episodes):
+                batch.status = "done"
+                batch.message = "자동 제작 완료 — %d편" % ok
+            elif ok:
+                batch.status = "partial"
+                batch.message = "%d편 성공 · %d편 실패" % (ok, err)
+            else:
+                batch.status = "error"
+                batch.message = "제작에 실패했습니다"
+            batch.log(batch.message)
+    except Exception as ex:
+        batch.status = "error"
+        batch.error = str(ex)
+        batch.message = str(ex)[:300]
+        batch.log("오류: " + str(ex)[:400])
+        traceback.print_exc()
+    finally:
+        with LOCK:
+            if RUNNING.get("id") == batch.id:
+                RUNNING["id"] = None
+
+
+def _manual_upload(job, action, publish_at):
+    """완성된 편 하나를 화면의 업로드 버튼으로 올릴 때."""
+    try:
+        up = auto_mod.upload_episode(job.result, action, publish_at, log=job.log)
+        job.result["upload"] = up
+        if up.get("status") == "done":
+            auto_mod.add_history({
+                "title": job.result.get("title") or job.input, "input": job.input,
+                "folder": job.result.get("folder", job.folder or ""),
+                "videoId": up.get("videoId", ""),
+                "shortsId": (up.get("shorts") or {}).get("videoId", ""),
+                "action": action, "privacy": up.get("privacy", ""),
+                "publishAt": up.get("publishAt", ""),
+                "duration": job.result.get("duration", 0)})
+    except Exception as ex:
+        job.result["upload"] = {"status": "error", "error": str(ex)[:300]}
+        job.log("업로드 실패: %s" % str(ex)[:200])
+
+
+def _yt_wait(state):
+    try:
+        yt_mod.wait_connect(state, log=lambda m: print("[유튜브] " + str(m), flush=True),
+                            timeout=300)
+    except Exception as ex:
+        print("[유튜브] 연결 실패: %s" % str(ex)[:200], flush=True)
+
+
+def plan_slim(plan, scenes):
+    out = []
+    for i, s in enumerate(scenes):
+        h = ""
+        if i < len(plan.get("scenes", [])):
+            h = plan["scenes"][i].get("heading", "")
+        out.append({"heading": h, "keyword_ko": s.get("keyword_ko", ""),
+                    "keyword_en": s.get("keyword_en", ""), "chars": len(s["text"])})
+    return out
+
+
+def _reuse_images(folder, n):
+    d = os.path.join(folder, "images")
+    if not os.path.isdir(d):
+        return None
+    files = sorted([f for f in os.listdir(d) if re.match(r"scene_\d+\.jpg$", f)])
+    if len(files) != n:
+        return None
+    meta = util.read_json(os.path.join(d, "출처.json"), []) or []
+    out = []
+    for i, f in enumerate(files):
+        m = meta[i] if i < len(meta) else {}
+        out.append({"path": os.path.join(d, f), "credit": m.get("credit", ""),
+                    "license": m.get("license", ""), "title": m.get("file", f),
+                    "page": m.get("page", ""), "source": m.get("source", "")})
+    return out
+
+
+def _make_meta(s, plan, scenes, data, minutes):
+    try:
+        g = script_mod.Gemini(s.get("geminiKeys"), log=lambda *_: None)
+        body = "\n".join(x["text"] for x in scenes)[:9000]
+        prompt = f"""역사 다큐 유튜브 영상의 조회수를 높이는 업로드 세트를 만든다.
+[제목(가제)] {plan["title"]}
+[길이] 약 {minutes}분
+[대본 앞부분]
+{body}
+
+[출력] JSON만.
+{{"titles": ["상식 뒤집기·반전·궁금증 유발 제목 3개. 각 32자 이내. 낚시 금지, 사실에 근거"],
+ "thumbnail_lines": ["썸네일용 굵은 문구 1~2줄. 각 8자 이내, 강렬하게"],
+ "description": "설명란 3~5문장. 첫 문장은 충격적 사실로 시작. 마지막에 구독·댓글 유도 한 문장.",
+ "hashtags": ["#역사", "#다큐", "#미스터리"],
+ "tags": ["유튜브 검색 태그 10개. 실제로 검색할 법한 명사형 키워드, 15자 이내, # 없이"],
+ "playlist": "이 영상을 넣으면 좋은 재생목록 이름 (12자 이내)",
+ "pinned_comment": "고정 댓글 초안 2~3문장. 시청자에게 질문을 던져 댓글을 유도"}}
+"""
+        d = script_mod._extract_json(g.generate(prompt, max_tokens=1600, temperature=0.9, json_mode=True))
+        return {
+            "titles": [t.strip() for t in d.get("titles", []) if str(t).strip()][:3] or [plan["title"]],
+            "thumbnail_lines": [t.strip() for t in d.get("thumbnail_lines", []) if str(t).strip()][:2],
+            "description": str(d.get("description") or "").strip(),
+            "hashtags": [h.strip() for h in d.get("hashtags", []) if str(h).strip()][:8],
+            "tags": [t.strip().lstrip("#") for t in d.get("tags", []) if str(t).strip()][:10],
+            "playlist": str(d.get("playlist") or "").strip(),
+            "pinned_comment": str(d.get("pinned_comment") or "").strip(),
+        }
+    except Exception:
+        first = scenes[0]["text"][:150] if scenes else ""
+        return {"titles": [plan["title"]], "thumbnail_lines": [plan["title"][:8]],
+                "description": first, "hashtags": ["#역사", "#다큐"],
+                "tags": [", ".join(plan["title"].split())],
+                "playlist": "역사 미스터리", "pinned_comment": "여러분의 생각은 어떠신가요?"}
+
+
+def _pick_thumb_source(scene_images, scenes):
+    """가장 강렬한(큰·가로형) 사진 1장."""
+    best, best_score = None, -1
+    for i, im in enumerate(scene_images[:18]):
+        try:
+            from PIL import Image
+            with Image.open(im["path"]) as p:
+                w, h = p.size
+            score = w * (1.6 if w > h else 0.8) - i * 1500
+            if score > best_score:
+                best, best_score = im["path"], score
+        except Exception:
+            continue
+    return best or scene_images[0]["path"]
+
+
+def _chapters(scene_plan, plan, scenes):
+    out = [{"t": 0, "label": "오프닝"}]
+    acc = 0.0
+    last = 0.0
+    for i, sc in enumerate(scene_plan):
+        head = ""
+        if i < len(plan.get("scenes", [])):
+            head = plan["scenes"][i].get("heading") or ""
+        if acc - last >= 100 and head:
+            out.append({"t": int(acc), "label": head})
+            last = acc
+        acc += sc["duration"] - 0.8
+    return out
+
+
+def _ts(sec):
+    return "%02d:%02d" % (int(sec) // 60, int(sec) % 60)
+
+
+def _ad_breaks(scene_plan, dur):
+    """8분 이상 영상: 중간광고 넣기 좋은 장면 전환 시점."""
+    if dur < 480:
+        return []
+    bounds = []
+    acc = 0.0
+    for sc in scene_plan:
+        acc += sc["duration"] - 0.8
+        bounds.append(acc)
+    targets = [dur * f for f in (0.22, 0.45, 0.68, 0.88)]
+    out = []
+    for t in targets:
+        best = min(bounds, key=lambda b: abs(b - t))
+        if all(abs(best - x) >= 60 for x in out) and 30 < best < dur - 30:
+            out.append(round(best))
+    return sorted(out)
+
+
+def _credits(scene_images):
+    seen, out = set(), []
+    for im in scene_images:
+        if im.get("source") == "ai":
+            continue
+        t = (im.get("title") or "").replace("File:", "").strip()
+        if not t or t in seen:
+            continue
+        seen.add(t)
+        out.append({"file": t, "artist": im.get("credit") or "", "license": im.get("license") or "",
+                    "page": im.get("page") or ""})
+    return out
+
+
+AI_NOTICE = ("[안내] 본 영상 속 장면은 AI로 재현한 이미지·영상이며, "
+             "기록·줄거리를 바탕으로 재구성한 해설 영상입니다.")
+
+
+def _description_text(meta, chapters, data, credits=None):
+    """유튜브 설명란(후킹 + AI 안내 + 챕터 타임스탬프 + 자료 + 해시태그 + 이미지 출처)."""
+    desc = [meta.get("description", "").strip(), "", AI_NOTICE, ""]
+    if chapters:
+        desc.append("00:00 오프닝")
+        for c in chapters[1:]:
+            desc.append("%s %s" % (_ts(c["t"]), c["label"]))
+        desc.append("")
+    srcs = [p for p in (data.get("pages") or []) if p.get("url")]
+    if srcs:
+        desc.append("자료: " + " · ".join(p["site"] + " " + p["url"] for p in srcs))
+    if meta.get("hashtags"):
+        desc.append("")
+        desc.append(" ".join(meta["hashtags"]))
+    if credits:
+        desc.append("")
+        desc.append("── 이미지 출처 ──")
+        for c in credits[:24]:
+            line = "· " + c["file"]
+            if c.get("artist"):
+                line += " / " + c["artist"]
+            if c.get("license"):
+                line += " / " + c["license"]
+            desc.append(line)
+        desc.append("이미지: Wikimedia Commons (퍼블릭 도메인·CC)")
+    return "\n".join(desc).strip()
+
+
+def _write_meta_files(folder, meta, chapters, plan, data, dur, scenes, credits=None, ad_breaks=None):
+    desc_text = _description_text(meta, chapters, data, credits)
+    text = ["■ 추천 제목 3안"]
+    for i, t in enumerate(meta.get("titles", []), 1):
+        text.append("%d. %s" % (i, t))
+    text += ["", "■ 설명란", desc_text, "",
+             "■ 검색 태그(유튜브 태그칸에 붙여넣기)", ", ".join(meta.get("tags", [])), "",
+             "■ 재생목록 추천", meta.get("playlist", ""), "",
+             "■ 고정 댓글 초안", meta.get("pinned_comment", ""), "",
+             "■ 중간광고 넣기 좋은 시점", (" , ".join(_ts(x) for x in (ad_breaks or []))
+                                       or ("8분 이상 영상에서만 해당됩니다" if dur < 480 else "자동 배치 권장")), "",
+             "■ 영상 정보", "길이: %d분 %02d초 · 장면 %d개 · 대본 %d자"
+             % (int(dur // 60), int(dur % 60), len(scenes), sum(len(s["text"]) for s in scenes))]
+    with open(os.path.join(folder, "유튜브_제목설명.txt"), "w", encoding="utf-8") as f:
+        f.write("\n".join(text) + "\n")
+    util.write_json(os.path.join(folder, "메타.json"), {
+        "title": plan["title"], "titles": meta.get("titles"), "description": desc_text,
+        "hashtags": meta.get("hashtags"), "tags": meta.get("tags"),
+        "playlist": meta.get("playlist"),
+        "pinned_comment": meta.get("pinned_comment"), "thumbnail_lines": meta.get("thumbnail_lines"),
+        "chapters": [{"time": _ts(c["t"]), "label": c["label"]} for c in chapters],
+        "adBreaks": [_ts(x) for x in (ad_breaks or [])],
+        "credits": credits or [],
+        "aiNotice": AI_NOTICE,
+        "duration": int(dur), "sources": [p.get("url") for p in (data.get("pages") or [])],
+        "created": time.strftime("%Y-%m-%d %H:%M"),
+    })
+
+
+def _cleanup(folder):
+    r = os.path.join(folder, "render")
+    if os.path.isdir(r):
+        shutil.rmtree(r, ignore_errors=True)
+    for f in ("본편_무음.mp4",):
+        p = os.path.join(folder, f)
+        if os.path.isfile(p):
+            try:
+                os.remove(p)
+            except Exception:
+                pass
+
+
+# ------------------------------------------------------------------ 설정/견적
+def estimates_now(s):
+    sc = s.get("sceneSec", 12)
+    return {str(m): cost_mod.estimate(m, s.get("imageEngine", "free"),
+                                      bool(s.get("veoOpening")), s.get("voiceEngine", "free"),
+                                      sec_per_scene=sc)
+            for m in (5, 15, 30)}
+
+
+def state_payload():
+    s = util.load_settings()
+    return {
+        "version": version_mod.VERSION,
+        "update": updater_mod.status(enabled=bool(s.get("autoUpdate", True))),
+        "hasKey": bool(s.get("geminiKeys")),
+        "keyCount": len(s.get("geminiKeys") or []),
+        "keys": [util.mask_key(k) for k in s.get("geminiKeys") or []],
+        "paidKeyMasked": util.mask_key(s.get("paidGeminiKey")) if s.get("paidGeminiKey") else "",
+        "imageEngine": s.get("imageEngine", "free"),
+        "imageFallback": bool(s.get("imageFallback", True)),
+        "veoOpening": bool(s.get("veoOpening")),
+        "voiceEngine": s.get("voiceEngine", "free"),
+        "elevenKeyMasked": util.mask_key(s.get("elevenKey")) if s.get("elevenKey") else "",
+        "elevenVoiceId": s.get("elevenVoiceId", ""),
+        "elevenModel": s.get("elevenModel", "eleven_multilingual_v2"),
+        "voice": s.get("voice"),
+        "bgmVolume": s.get("bgmVolume", 0.11),
+        "sceneSec": s.get("sceneSec", 12),
+        "topics": script_mod.CURATED_TOPICS,
+        "estimates": estimates_now(s),
+        "usdKrw": cost_mod.USD_KRW,
+        "running": RUNNING.get("id"),
+        "youtube": yt_mod.status(),
+        "auto": {
+            "counts": list(auto_mod.COUNTS), "actions": list(auto_mod.ACTIONS),
+            "intervals": list(auto_mod.INTERVALS),
+            "defaults": {"count": s.get("autoCount", 1), "action": s.get("autoAction", "local"),
+                         "intervalDays": s.get("autoInterval", 1), "hour": s.get("autoHour", 10)},
+            "historyCount": len(auto_mod.load_history()),
+            "actionLabels": dict(auto_mod.ACTION_LABEL),
+            "intervalLabels": {str(k): v for k, v in auto_mod.INTERVAL_LABEL.items()},
+        },
+        "models": {"images": {k: v["label"] for k, v in cost_mod.IMAGE_MODELS.items()},
+                   "video": cost_mod.VIDEO["label"],
+                   "voice": {k: v["label"] for k, v in cost_mod.VOICE_MODELS.items()}},
+    }
+
+
+# ------------------------------------------------------------------ HTTP
+class Handler(BaseHTTPRequestHandler):
+    server_version = "HistoryMaker/" + version_mod.VERSION
+
+    def log_message(self, fmt, *args):
+        pass
+
+    def _send(self, code, body, ctype="application/json; charset=utf-8", extra=None):
+        if isinstance(body, str):
+            body = body.encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        for k, v in (extra or {}).items():
+            self.send_header(k, v)
+        self.end_headers()
+        try:
+            self.wfile.write(body)
+        except Exception:
+            pass
+
+    def _json(self, data, code=200):
+        self._send(code, json.dumps(data, ensure_ascii=False))
+
+    def _body(self):
+        n = int(self.headers.get("Content-Length") or 0)
+        if not n:
+            return {}
+        try:
+            return json.loads(self.rfile.read(n).decode("utf-8"))
+        except Exception:
+            return {}
+
+    def _file(self, path, ctype=None):
+        if not path or not os.path.isfile(path):
+            self._send(404, "파일 없음", "text/plain; charset=utf-8")
+            return
+        ctype = ctype or "application/octet-stream"
+        size = os.path.getsize(path)
+        rng = self.headers.get("Range")
+        if rng:
+            m = re.match(r"bytes=(\d*)-(\d*)", rng)
+            start = int(m.group(1) or 0) if m else 0
+            end = int(m.group(2)) if (m and m.group(2)) else size - 1
+            end = min(end, size - 1)
+            length = max(0, end - start + 1)
+            self.send_response(206)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Range", "bytes %d-%d/%d" % (start, end, size))
+            self.send_header("Accept-Ranges", "bytes")
+            self.send_header("Content-Length", str(length))
+            self.end_headers()
+            with open(path, "rb") as f:
+                f.seek(start)
+                left = length
+                while left > 0:
+                    chunk = f.read(min(262144, left))
+                    if not chunk:
+                        break
+                    self.wfile.write(chunk)
+                    left -= len(chunk)
+            return
+        self.send_response(200)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(size))
+        self.send_header("Accept-Ranges", "bytes")
+        self.end_headers()
+        with open(path, "rb") as f:
+            shutil.copyfileobj(f, self.wfile)
+
+    # -------------------------------------------------- GET
+    def do_GET(self):
+        u = urllib.parse.urlparse(self.path)
+        p = urllib.parse.unquote(u.path)
+        if p in ("/", "/index.html"):
+            return self._file(os.path.join(HERE, "index.html"), "text/html; charset=utf-8")
+        if p == "/api/state":
+            return self._json(state_payload())
+        m = re.match(r"^/api/job/([\w-]+)$", p)
+        if m:
+            job = JOBS.get(m.group(1))
+            if not job:
+                return self._json({"error": "없는 작업입니다"}, 404)
+            return self._json(job.state())
+        m = re.match(r"^/api/batch/([\w-]+)$", p)
+        if m:
+            b = BATCHES.get(m.group(1))
+            if not b:
+                return self._json({"error": "없는 자동 작업입니다"}, 404)
+            return self._json(b.state())
+        if p == "/api/youtube/status":
+            return self._json({"ok": True, "youtube": yt_mod.status()})
+        if p == "/api/update":
+            s = util.load_settings()
+            return self._json({"ok": True, "update": updater_mod.status(enabled=bool(s.get("autoUpdate", True)))})
+        m = re.match(r"^/video/([\w-]+)\.mp4$", p)
+        if m:
+            job = JOBS.get(m.group(1))
+            if job and job.result.get("video"):
+                return self._file(os.path.join(job.result["folder"], job.result["video"]), "video/mp4")
+            return self._send(404, "영상 없음", "text/plain; charset=utf-8")
+        m = re.match(r"^/thumb/([\w-]+)\.png$", p)
+        if m:
+            job = JOBS.get(m.group(1))
+            if job and job.result.get("thumbnail"):
+                return self._file(os.path.join(job.result["folder"], job.result["thumbnail"]), "image/png")
+            return self._send(404, "썸네일 없음", "text/plain; charset=utf-8")
+        return self._send(404, "없음", "text/plain; charset=utf-8")
+
+    # -------------------------------------------------- POST
+    def do_POST(self):
+        u = urllib.parse.urlparse(self.path)
+        p = urllib.parse.unquote(u.path)
+        b = self._body()
+        try:
+            if p == "/api/keys":
+                keys = b.get("keys")
+                if isinstance(keys, str):
+                    keys = re.split(r"[\n,;]+", keys)
+                keys = [str(k).strip() for k in (keys or []) if str(k).strip()]
+                s = util.load_settings()
+                s["geminiKeys"] = list(dict.fromkeys(keys))
+                util.save_settings(s)
+                status = _validate_keys(s["geminiKeys"])
+                return self._json({"ok": True, "count": len(s["geminiKeys"]), "status": status,
+                                   "keys": [util.mask_key(k) for k in s["geminiKeys"]]})
+            if p == "/api/settings":
+                s = util.load_settings()
+                if "paidGeminiKey" in b:
+                    s["paidGeminiKey"] = str(b.get("paidGeminiKey") or "").strip()
+                if "imageEngine" in b and b["imageEngine"] in cost_mod.IMAGE_MODELS:
+                    s["imageEngine"] = b["imageEngine"]
+                if "imageFallback" in b:
+                    s["imageFallback"] = bool(b["imageFallback"])
+                if "veoOpening" in b:
+                    s["veoOpening"] = bool(b["veoOpening"])
+                if "voiceEngine" in b and b["voiceEngine"] in cost_mod.VOICE_MODELS:
+                    s["voiceEngine"] = b["voiceEngine"]
+                if "elevenKey" in b:
+                    v = str(b.get("elevenKey") or "").strip()
+                    if v:
+                        s["elevenKey"] = v
+                if b.get("clearElevenKey"):
+                    s["elevenKey"] = ""
+                if "elevenVoiceId" in b:
+                    s["elevenVoiceId"] = str(b.get("elevenVoiceId") or "").strip()
+                if "elevenModel" in b and b["elevenModel"]:
+                    s["elevenModel"] = str(b.get("elevenModel")).strip()
+                if "bgmVolume" in b:
+                    try:
+                        s["bgmVolume"] = max(0.02, min(0.4, float(b["bgmVolume"])))
+                    except Exception:
+                        pass
+                if "autoUpdate" in b:
+                    s["autoUpdate"] = bool(b.get("autoUpdate"))
+                if "sceneSec" in b:
+                    try:
+                        sc = int(b["sceneSec"])
+                        if sc in util.PACES:
+                            s["sceneSec"] = sc
+                    except Exception:
+                        pass
+                util.save_settings(s)
+                chk = {"paid": {"ok": None}, "eleven": {"ok": None}}
+                if s.get("paidGeminiKey") and b.get("validate", True):
+                    chk["paid"] = _validate_paid(s["paidGeminiKey"])
+                if s.get("elevenKey") and b.get("validate", True):
+                    chk["eleven"] = _validate_eleven(s["elevenKey"])
+                return self._json({"ok": True, "state": state_payload(), "check": chk})
+            if p == "/api/voices":
+                s = util.load_settings()
+                key = str(b.get("elevenKey") or "").strip() or s.get("elevenKey") or ""
+                return self._json({"ok": True, "voices": eleven_mod.list_voices(key)})
+            if p == "/api/estimate":
+                s = util.load_settings()
+                eng = b.get("imageEngine") or s.get("imageEngine", "free")
+                veo = b.get("veoOpening", s.get("veoOpening"))
+                vc = b.get("voiceEngine") or s.get("voiceEngine", "free")
+                minutes = int(b.get("minutes") or 5)
+                if minutes not in (5, 15, 30):
+                    minutes = 5
+                try:
+                    sc = int(b.get("sceneSec") or s.get("sceneSec", 12))
+                except Exception:
+                    sc = s.get("sceneSec", 12)
+                if sc not in util.PACES:
+                    sc = 12
+                return self._json({"ok": True, "estimate": cost_mod.estimate(minutes, eng, bool(veo), vc, sec_per_scene=sc)})
+            if p == "/api/topics":
+                s = util.load_settings()
+                ex = b.get("exclude") or []
+                items = script_mod.suggest_topics(s.get("geminiKeys") or [], 5, exclude=ex, log=lambda *_: None)
+                return self._json({"ok": True, "topics": items})
+            # ---------------------------------------------- v2.1 유튜브
+            if p == "/api/update":
+                s = util.load_settings()
+                if "enabled" in b:
+                    s["autoUpdate"] = bool(b.get("enabled"))
+                    util.save_settings(s)
+                out = {"ok": True}
+                if b.get("check"):
+                    out["result"] = updater_mod.check_and_update(
+                        base=HERE, log=_upd_log, enabled=bool(s.get("autoUpdate", True)), apply=False)
+                if b.get("now"):
+                    if not _is_idle():
+                        return self._json({"error": "영상을 만드는 중에는 업데이트할 수 없습니다. 끝난 뒤 자동으로 진행됩니다."}, 409)
+                    out["result"] = updater_mod.check_and_update(
+                        base=HERE, log=_upd_log, enabled=bool(s.get("autoUpdate", True)), apply=True)
+                    if out["result"].get("status") == "updated":
+                        out["restarting"] = True
+                        _request_restart()
+                out["update"] = updater_mod.status(enabled=bool(util.load_settings().get("autoUpdate", True)))
+                return self._json(out)
+            if p == "/api/youtube/client":
+                if b.get("clear"):
+                    yt_mod.clear_client()
+                    return self._json({"ok": True, "youtube": yt_mod.status()})
+                try:
+                    c = yt_mod.save_client(b.get("json") or b.get("text") or "")
+                except yt_mod.YouTubeError as ex:
+                    return self._json({"error": str(ex)}, 400)
+                return self._json({"ok": True, "youtube": yt_mod.status(),
+                                   "projectId": c.get("project_id", ""),
+                                   "clientType": c.get("type")})
+            if p == "/api/youtube/connect":
+                try:
+                    flow = yt_mod.connect(
+                        log=lambda m: print("[유튜브] " + str(m), flush=True),
+                        open_browser=bool(b.get("open", True)))
+                except yt_mod.YouTubeError as ex:
+                    return self._json({"error": str(ex)}, 400)
+                threading.Thread(target=_yt_wait, args=(flow["state"],), daemon=True).start()
+                return self._json({"ok": True, "authUrl": flow["authUrl"],
+                                   "redirectUri": flow["redirectUri"], "state": flow["state"],
+                                   "youtube": yt_mod.status()})
+            if p == "/api/youtube/code":
+                try:
+                    yt_mod.complete_manual(
+                        b.get("code") or "",
+                        log=lambda m: print("[유튜브] " + str(m), flush=True),
+                        state=b.get("state") or "")
+                except yt_mod.YouTubeError as ex:
+                    return self._json({"error": str(ex)}, 400)
+                return self._json({"ok": True, "youtube": yt_mod.status()})
+            if p == "/api/youtube/disconnect":
+                yt_mod.disconnect(log=lambda m: print("[유튜브] " + str(m), flush=True))
+                return self._json({"ok": True, "youtube": yt_mod.status()})
+            # ---------------------------------------------- v2.1 완전 자동 모드
+            if p == "/api/auto/start":
+                with LOCK:
+                    if RUNNING.get("id"):
+                        return self._json({"error": "이미 작업이 진행 중입니다. 끝나거나 중지된 뒤 다시 눌러 주세요."}, 409)
+                minutes = int(b.get("minutes") or 5)
+                if minutes not in (5, 15, 30):
+                    minutes = 5
+                count = auto_mod.clamp_count(b.get("count"))
+                action = auto_mod.clamp_action(b.get("action"))
+                interval = auto_mod.clamp_interval(b.get("intervalDays"))
+                hour = auto_mod.clamp_hour(b.get("hour"))
+                s = util.load_settings()
+                if not s.get("geminiKeys"):
+                    return self._json({"error": "무료 Gemini API 키를 먼저 넣어 주세요. (⚙ 설정 ①)"}, 400)
+                if s.get("imageEngine", "free") != "free" and not s.get("paidGeminiKey"):
+                    return self._json({"error": "유료 그림 엔진을 쓰려면 설정 ②에 유료 Gemini 키가 필요합니다. "
+                                                "(또는 그림 엔진을 '무료'로 바꿔 주세요)"}, 400)
+                if s.get("veoOpening") and not s.get("paidGeminiKey"):
+                    return self._json({"error": "오프닝 영상을 쓰려면 유료 Gemini 키가 필요합니다."}, 400)
+                try:
+                    sc = int(b.get("sceneSec") or s.get("sceneSec", 12))
+                except Exception:
+                    sc = s.get("sceneSec", 12)
+                if sc not in util.PACES:
+                    sc = 12
+                given = str(b.get("input") or "").strip()[:200]
+                exclude = auto_mod.history_titles() + [str(x) for x in (b.get("exclude") or [])]
+                if given:
+                    exclude.append(given)
+                need = count - (1 if given else 0)
+                picked = auto_mod.pick_topics(
+                    need, exclude=exclude, keys=s.get("geminiKeys"),
+                    log=lambda m: print("[자동] " + str(m), flush=True)) if need > 0 else []
+                topics = ([{"title": given, "hook": ""}] if given else []) + picked
+                plan = auto_mod.plan_batch(count, action, b.get("startDate"), interval, hour, 0)
+                batch = BatchJob(topics, minutes,
+                                 {"shorts": bool(b.get("shorts", True)), "sceneSec": sc}, plan)
+                batch.log("자동 설계: %d편 · %s%s" % (
+                    count, plan["label"],
+                    (" · %s %s부터" % (plan["intervalLabel"], plan["slots"][0][:10]))
+                    if action == "scheduled" and plan["slots"] else ""))
+                for i, t in enumerate(topics, 1):
+                    batch.log("  %d편 주제: %s%s" % (i, t["title"], (" — " + t["hook"]) if t.get("hook") else ""))
+                BATCHES[batch.id] = batch
+                with LOCK:
+                    RUNNING["id"] = batch.id
+                s["autoCount"], s["autoAction"] = count, action
+                s["autoInterval"], s["autoHour"], s["sceneSec"] = interval, hour, sc
+                util.save_settings(s)
+                threading.Thread(target=run_batch, args=(batch,), daemon=True).start()
+                warn = ""
+                if action != "local" and not yt_mod.is_connected():
+                    warn = "유튜브가 연결되어 있지 않아 업로드를 건너뛰고 내 PC에만 저장합니다."
+                return self._json({"ok": True, "id": batch.id, "topics": topics,
+                                   "slots": plan["slots"], "warning": warn})
+            if p == "/api/auto/stop":
+                batch = BATCHES.get(str(b.get("id") or ""))
+                if not batch:
+                    return self._json({"error": "없는 자동 작업입니다"}, 404)
+                batch.stop()
+                return self._json({"ok": True})
+            if p == "/api/upload":
+                job = JOBS.get(str(b.get("id") or ""))
+                if not job or job.status != "done" or not job.result.get("video"):
+                    return self._json({"error": "먼저 영상을 완성해 주세요."}, 400)
+                if not yt_mod.is_connected():
+                    return self._json({"error": "유튜브 계정을 먼저 연결해 주세요. (⚙ 설정 → ④ 유튜브)"}, 400)
+                action = auto_mod.clamp_action(b.get("action") or "unlisted")
+                if action == "local":
+                    action = "unlisted"
+                publish_at = str(b.get("publishAt") or "").strip() or None
+                if action == "scheduled" and not publish_at:
+                    return self._json({"error": "예약 발행 시각을 정해 주세요."}, 400)
+                cur = job.result.get("upload") or {}
+                if cur.get("status") in ("running", "done"):
+                    return self._json({"error": "이미 업로드했거나 업로드 중입니다."}, 409)
+                job.result["upload"] = {"status": "running"}
+                threading.Thread(target=_manual_upload, args=(job, action, publish_at), daemon=True).start()
+                return self._json({"ok": True, "started": True})
+            if p == "/api/start":
+                with LOCK:
+                    if RUNNING.get("id"):
+                        return self._json({"error": "이미 작업이 진행 중입니다. 끝나거나 중지된 뒤 다시 눌러 주세요."}, 409)
+                text = str(b.get("input") or "").strip()
+                minutes = int(b.get("minutes") or 5)
+                if minutes not in (5, 15, 30):
+                    minutes = 5
+                if not text:
+                    return self._json({"error": "주제나 위키 주소를 입력해 주세요."}, 400)
+                s = util.load_settings()
+                if not s.get("geminiKeys"):
+                    return self._json({"error": "무료 Gemini API 키를 먼저 넣어 주세요."}, 400)
+                if s.get("imageEngine", "free") != "free" and not s.get("paidGeminiKey"):
+                    return self._json({"error": "유료 그림 엔진을 쓰려면 설정에 유료 Gemini 키가 필요합니다. "
+                                                "(또는 그림 엔진을 '무료'로 바꿔 주세요)"}, 400)
+                if s.get("veoOpening") and not s.get("paidGeminiKey"):
+                    return self._json({"error": "오프닝 영상을 쓰려면 유료 Gemini 키가 필요합니다."}, 400)
+                job = Job(text, minutes)
+                try:
+                    sc = int(b.get("sceneSec") or s.get("sceneSec", 12))
+                except Exception:
+                    sc = s.get("sceneSec", 12)
+                if sc not in util.PACES:
+                    sc = 12
+                s["sceneSec"] = sc
+                util.save_settings(s)
+                job.base = {"shorts": bool(b.get("shorts", True)), "sceneSec": sc}
+                JOBS[job.id] = job
+                with LOCK:
+                    RUNNING["id"] = job.id
+                threading.Thread(target=run_pipeline, args=(job,), daemon=True).start()
+                return self._json({"ok": True, "id": job.id})
+            if p == "/api/stop":
+                job = JOBS.get(str(b.get("id") or ""))
+                if not job:
+                    return self._json({"error": "없는 작업입니다"}, 404)
+                job.stop.set()
+                return self._json({"ok": True})
+            if p == "/api/rerender":
+                job = JOBS.get(str(b.get("id") or ""))
+                if not job:
+                    return self._json({"error": "없는 작업입니다"}, 404)
+                script_text = str(b.get("script") or "")
+                with LOCK:
+                    if RUNNING.get("id"):
+                        return self._json({"error": "이미 작업이 진행 중입니다."}, 409)
+                scenes = script_mod.parse_script(script_text)
+                if len(scenes) < 3:
+                    return self._json({"error": "대본 형식을 확인해 주세요. '[장면: 검색어 | keyword]' 줄이 필요합니다."}, 400)
+                st = util.read_json(os.path.join(job.folder, "작업상태.json"), {})
+                plan = {"title": job.result.get("title") or st.get("title") or "역사 다큐",
+                        "hook": "", "scenes": []}
+                old = (st.get("scenes") or [])
+                for i, sc in enumerate(scenes):
+                    h, ip, shot = "", "", ""
+                    if i < len(old):
+                        h = old[i].get("heading") or ""
+                        ip = old[i].get("imagePromptEn") or ""
+                        shot = old[i].get("shot") or ""
+                    scenes[i]["imagePromptEn"] = ip
+                    scenes[i]["shot"] = shot
+                    plan["scenes"].append({"heading": h, "keyword_ko": sc.get("keyword_ko", ""),
+                                           "keyword_en": sc.get("keyword_en", ""),
+                                           "imagePromptEn": ip, "shot": shot})
+                data = {"pages": st.get("sources") or [], "title": plan["title"],
+                        "image_queries": [plan["title"]]}
+                newjob = Job(job.input, job.minutes, folder=job.folder)
+                newjob.base = {"plan": plan, "shorts": job.base.get("shorts", True)}
+                JOBS[newjob.id] = newjob
+                with LOCK:
+                    RUNNING["id"] = newjob.id
+                threading.Thread(target=run_pipeline, args=(newjob, plan, scenes), daemon=True).start()
+                return self._json({"ok": True, "id": newjob.id})
+            if p == "/api/shorts":
+                job = JOBS.get(str(b.get("id") or ""))
+                if not job or not job.result.get("video"):
+                    return self._json({"error": "먼저 영상을 완성해 주세요."}, 400)
+                ffmpeg, ffprobe = util.find_ffmpeg()
+                src = os.path.join(job.result["folder"], job.result["video"])
+                out = os.path.join(job.result["folder"], "쇼츠_예고편.mp4")
+                video_mod.make_shorts(src, out, ffmpeg, 0.0, 30.0)
+                job.result["shorts"] = os.path.basename(out)
+                return self._json({"ok": True, "shorts": os.path.basename(out)})
+            if p == "/api/open":
+                job = JOBS.get(str(b.get("id") or ""))
+                folder = (job.folder if job else "") or str(b.get("path") or "")
+                folder = os.path.abspath(folder)
+                if not folder.startswith(os.path.abspath(util.OUTPUT_ROOT)) or not os.path.isdir(folder):
+                    return self._json({"error": "폴더를 찾지 못했습니다."}, 400)
+                _open_folder(folder)
+                return self._json({"ok": True, "folder": folder})
+        except script_mod.GeminiError as ex:
+            return self._json({"error": str(ex)}, 400)
+        except Exception as ex:
+            traceback.print_exc()
+            return self._json({"error": str(ex)[:300]}, 500)
+        return self._json({"error": "없는 경로"}, 404)
+
+
+def _validate_keys(keys):
+    out = []
+    for k in keys:
+        try:
+            g = script_mod.Gemini([k], log=lambda *_: None)
+            models = g.discover_models()
+            out.append({"key": util.mask_key(k), "ok": True, "models": len(models)})
+        except Exception as ex:
+            out.append({"key": util.mask_key(k), "ok": False, "error": str(ex)[:120]})
+    return out
+
+
+def _validate_paid(key):
+    try:
+        models = media_mod.list_models(key)
+        return {"ok": True, "models": models[:8], "count": len(models)}
+    except Exception as ex:
+        return {"ok": False, "error": str(ex)[:200]}
+
+
+def _validate_eleven(key):
+    try:
+        voices = eleven_mod.list_voices(key)
+        return {"ok": True, "count": len(voices), "voices": voices[:12]}
+    except Exception as ex:
+        return {"ok": False, "error": str(ex)[:200]}
+
+
+def _open_folder(path):
+    try:
+        if os.name == "nt":
+            os.startfile(path)  # noqa: S606
+        elif sys.platform == "darwin":
+            os.system('open "%s"' % path)
+        else:
+            os.system('xdg-open "%s"' % path)
+    except Exception:
+        pass
+
+
+# ------------------------------------------------------------------ 자동 업데이트
+def _upd_log(msg):
+    print("[업데이트] " + str(msg))
+
+
+def _is_idle():
+    """영상 만들기·자동 제작이 돌고 있지 않은가."""
+    if RUNNING.get("id"):
+        return False
+    for b in list(BATCHES.values()):
+        if getattr(b, "status", "") not in BatchJob.FINISHED:
+            return False
+    return True
+
+
+def _request_restart(_info=None):
+    """업데이트 적용 후 서버를 스스로 다시 시작한다."""
+    UPDATE_REQ["restart"] = True
+    httpd = UPDATE_REQ.get("httpd")
+
+    def _shut():
+        time.sleep(0.7)
+        try:
+            if httpd is not None:
+                httpd.shutdown()
+        except Exception:
+            pass
+
+    threading.Thread(target=_shut, daemon=True).start()
+
+
+def main():
+    util.ensure_dir(util.OUTPUT_ROOT)
+    port = PORT
+    for _ in range(12):
+        try:
+            httpd = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+            break
+        except OSError:
+            port += 1
+    else:
+        print("포트를 열 수 없습니다.")
+        return
+    UPDATE_REQ["httpd"] = httpd
+    url = "http://127.0.0.1:%d" % port
+    print("=" * 58)
+    print("  히스토리메이커 v%s — 완전 자동 · 유튜브 업로드" % version_mod.VERSION)
+    print("  화면: " + url)
+    print("  (이 창을 닫으면 프로그램이 종료됩니다)")
+    print("=" * 58)
+    refreshed = updater_mod.mark_started()
+    if refreshed.get("applied"):
+        print("  * 새 버전 %s 로 업데이트되었습니다." % refreshed["applied"])
+    updater_mod.start_background(
+        is_idle=_is_idle, log=_upd_log, on_updated=_request_restart,
+        enabled_fn=lambda: bool(util.load_settings().get("autoUpdate", True)))
+    threading.Timer(1.0, lambda: webbrowser.open(url)).start()
+    try:
+        httpd.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    try:
+        httpd.server_close()
+    except Exception:
+        pass
+    if UPDATE_REQ["restart"]:
+        print("\n[업데이트] 새 버전으로 다시 시작합니다…")
+        if not updater_mod.restart(os.path.join(HERE, "서버.py")):
+            print("[업데이트] 다시 시작하지 못했습니다. 히스토리메이커_실행.bat 으로 다시 켜 주세요.")
+            sys.exit(updater_mod.RESTART_CODE)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,279 @@
+# -*- coding: utf-8 -*-
+"""v2.1 완전 자동 모드 — 주제 자동 선정 → 연속 제작 큐 → 유튜브 업로드/예약 발행.
+
+여기에는 UI·서버와 분리해 시험할 수 있는 순수 로직만 둔다.
+ · plan_batch / schedule_slots : 편수·예약 시각 계산
+ · pick_topics                : 이미 만든 주제를 피해 새 주제 고르기
+ · upload_payload             : 유튜브 제목·설명·태그·쇼츠 문구 만들기
+ · upload_episode             : 본편 + 30초 예고편 업로드(모의 업로더 주입 가능)
+"""
+import json
+import os
+import re
+import time
+from datetime import date, datetime, timedelta, timezone
+
+from . import script as script_mod
+from . import util
+
+ACTIONS = ("local", "unlisted", "scheduled")
+INTERVALS = (1, 2, 3)
+COUNTS = (1, 3, 5)
+HISTORY_FILE = "제작이력.json"
+KST = timezone(timedelta(hours=9))
+
+ACTION_LABEL = {"local": "내 PC에만 저장", "unlisted": "유튜브 일부공개 업로드",
+                "scheduled": "유튜브 예약 발행"}
+INTERVAL_LABEL = {1: "매일", 2: "2일마다", 3: "3일마다"}
+
+AI_NOTICE = ("[안내] 본 영상 속 장면은 AI로 재현한 이미지·영상이며, "
+             "기록·줄거리를 바탕으로 재구성한 해설 영상입니다.")
+
+
+# ------------------------------------------------------------------ 기본값
+def clamp_count(n):
+    try:
+        n = int(n)
+    except Exception:
+        n = 1
+    return n if n in COUNTS else 1
+
+
+def clamp_action(a):
+    a = str(a or "").strip().lower()
+    return a if a in ACTIONS else "local"
+
+
+def clamp_interval(n):
+    try:
+        n = int(n)
+    except Exception:
+        n = 1
+    return n if n in INTERVALS else 1
+
+
+def clamp_hour(h):
+    try:
+        h = int(h)
+    except Exception:
+        h = 10
+    return h if 0 <= h <= 23 else 10
+
+
+def parse_date(v, today=None):
+    """'YYYY-MM-DD' / 'YYYY.MM.DD' / date / datetime → date. 실패하면 내일."""
+    today = today or datetime.now(KST).date()
+    if isinstance(v, datetime):
+        return v.date()
+    if isinstance(v, date):
+        return v
+    s = str(v or "").strip()
+    m = re.match(r"^(\d{4})[-./년\s]+(\d{1,2})[-./월\s]+(\d{1,2})", s)
+    if m:
+        try:
+            return date(int(m.group(1)), int(m.group(2)), int(m.group(3)))
+        except Exception:
+            pass
+    return today + timedelta(days=1)
+
+
+def _iso(dt):
+    return dt.isoformat(timespec="seconds")
+
+
+def schedule_slots(count, start_date=None, interval_days=1, hour=10, minute=0,
+                   tz=KST, now=None):
+    """예약 발행 시각 목록(ISO-8601). 지난 시각이면 간격만큼 뒤로 밀어 미래로 만든다."""
+    count = clamp_count(count)
+    days = clamp_interval(interval_days)
+    hour = clamp_hour(hour)
+    minute = int(minute) if 0 <= int(minute or 0) <= 59 else 0
+    now = now or datetime.now(tz)
+    if now.tzinfo is None:
+        now = now.replace(tzinfo=tz)
+    d0 = parse_date(start_date, today=now.date())
+    d = d0
+    first = datetime(d.year, d.month, d.day, hour, minute, 0, tzinfo=tz)
+    guard = 0
+    # 예약은 최소 15분 뒤여야 유튜브가 받아 준다
+    while first <= now + timedelta(minutes=15) and guard < 4000:
+        d = d + timedelta(days=days)
+        first = datetime(d.year, d.month, d.day, hour, minute, 0, tzinfo=tz)
+        guard += 1
+    out = []
+    for i in range(count):
+        out.append(_iso(first + timedelta(days=days * i)))
+    return out
+
+
+def plan_batch(count=1, action="local", start_date=None, interval_days=1, hour=10,
+               minute=0, tz=KST, now=None):
+    """{count, action, intervalDays, slots[]} — 큐 설계."""
+    count = clamp_count(count)
+    action = clamp_action(action)
+    days = clamp_interval(interval_days)
+    slots = schedule_slots(count, start_date, days, hour, minute, tz=tz, now=now) \
+        if action == "scheduled" else [""] * count
+    return {"count": count, "action": action, "intervalDays": days,
+            "slots": slots, "hour": clamp_hour(hour), "minute": minute,
+            "label": ACTION_LABEL[action],
+            "intervalLabel": INTERVAL_LABEL[days] if action == "scheduled" else ""}
+
+
+# ------------------------------------------------------------------ 제작 이력
+def history_path():
+    return os.path.join(util.BASE, HISTORY_FILE)
+
+
+def load_history():
+    d = util.read_json(history_path(), [])
+    return d if isinstance(d, list) else []
+
+
+def add_history(entry):
+    rows = load_history()
+    entry = dict(entry or {})
+    entry.setdefault("created", time.strftime("%Y-%m-%d %H:%M:%S"))
+    rows.append(entry)
+    util.write_json(history_path(), rows[-500:])
+    return entry
+
+
+def history_titles():
+    return [str(r.get("title") or "") for r in load_history() if str(r.get("title") or "").strip()]
+
+
+def normalize_title(t):
+    """중복 비교용 — 공백·문장부호·대소문자 제거."""
+    return re.sub(r"[\s\W_]+", "", str(t or "")).lower()
+
+
+def dedupe_titles(items, exclude=None):
+    seen = {normalize_title(x) for x in (exclude or []) if normalize_title(x)}
+    out = []
+    for it in items or []:
+        title = str((it.get("title") if isinstance(it, dict) else it) or "").strip()
+        key = normalize_title(title)
+        if not key or key in seen:
+            continue
+        seen.add(key)
+        out.append(it if isinstance(it, dict) else {"title": title, "hook": ""})
+    return out
+
+
+def pick_topics(count, exclude=None, keys=(), log=print, curated=None):
+    """이미 만든 주제·이번 묶음에서 고른 주제를 뺀 새 주제 count개."""
+    count = max(1, int(count or 1))
+    exclude = [str(x) for x in (exclude or []) if str(x or "").strip()]
+    got = []
+    # 1) 무료 Gemini 추천 (실패하면 내장 목록으로 알아서 넘어간다)
+    try:
+        cand = script_mod.suggest_topics(list(keys or []), max(count * 2, count),
+                                         exclude=exclude, log=log) or []
+        got = dedupe_titles(cand, exclude)[:count]
+    except Exception as ex:
+        if log:
+            log("AI 주제 추천 실패 → 내장 주제에서 고릅니다 (%s)" % str(ex)[:90])
+        got = []
+    # 2) 내장 목록에서 보충
+    if len(got) < count:
+        pool = curated if curated is not None else script_mod.CURATED_TOPICS
+        used = exclude + [g["title"] for g in got]
+        for it in dedupe_titles(pool, used):
+            got.append({"title": it["title"], "hook": it.get("hook", "")})
+            if len(got) >= count:
+                break
+    # 3) 그래도 모자라면 번호를 붙여 채운다
+    while len(got) < count:
+        base = script_mod.CURATED_TOPICS[(len(got) + len(exclude)) % len(script_mod.CURATED_TOPICS)]
+        got.append({"title": "%s 2부" % base["title"], "hook": base.get("hook", "")})
+    return got[:count]
+
+
+# ------------------------------------------------------------------ 유튜브 메타
+def _clip_tags(tags, limit=460):
+    out, used = [], 0
+    for t in tags:
+        t = str(t or "").strip().lstrip("#").strip()
+        if not t or t in out:
+            continue
+        if used + len(t) + 1 > limit:
+            break
+        out.append(t)
+        used += len(t) + 1
+    return out[:30]
+
+
+def upload_payload(result):
+    """job.result → 유튜브 업로드에 쓸 제목·설명·태그·파일 경로."""
+    result = result or {}
+    folder = result.get("folder") or ""
+    titles = [str(t).strip() for t in (result.get("titles") or []) if str(t or "").strip()]
+    title = (titles[0] if titles else str(result.get("title") or "역사 다큐")).strip()
+    title = title[:100]
+    hashtags = [str(h).strip() for h in (result.get("hashtags") or []) if str(h or "").strip()]
+    desc = str(result.get("description") or "").strip()
+    if AI_NOTICE not in desc:
+        desc = (desc + "\n\n" + AI_NOTICE).strip()
+    if hashtags and not any(h in desc for h in hashtags):
+        desc = (desc + "\n\n" + " ".join(hashtags)).strip()
+    tags = _clip_tags(list(result.get("tags") or []) + [h.lstrip("#") for h in hashtags])
+    video = result.get("video") or ""
+    shorts = result.get("shorts") or ""
+    thumb = result.get("thumbnail") or ""
+    return {
+        "title": title,
+        "description": desc[:4900],
+        "tags": tags,
+        "video_path": os.path.join(folder, video) if video else "",
+        "shorts_path": os.path.join(folder, shorts) if shorts else "",
+        "thumbnail_path": os.path.join(folder, thumb) if thumb else "",
+        "shorts_title": (title + " #Shorts")[:100],
+        "hashtags": hashtags,
+    }
+
+
+def shorts_description(payload, main_url):
+    lines = ["본편 전체 영상 ▶ " + (main_url or "")]
+    if payload.get("hashtags"):
+        lines.append("")
+        lines.append(" ".join(payload["hashtags"][:4]))
+    lines += ["", "#Shorts", "", AI_NOTICE]
+    return "\n".join(lines).strip()[:4900]
+
+
+def upload_episode(result, action="unlisted", publish_at=None, log=print, uploader=None,
+                   token=None):
+    """본편 + 30초 세로 예고편 업로드. uploader 주입으로 시험 가능."""
+    if uploader is None:
+        from . import youtube_upload
+        uploader = youtube_upload.upload_video
+    action = clamp_action(action)
+    if action == "local":
+        return {"status": "skipped", "reason": "로컬 저장만 선택됨"}
+    p = upload_payload(result)
+    if not p["video_path"] or not os.path.isfile(p["video_path"]):
+        raise RuntimeError("업로드할 본편 파일을 찾지 못했습니다: %s" % p["video_path"])
+    privacy = "private" if action == "scheduled" else "unlisted"
+    at = publish_at if action == "scheduled" else None
+    main = uploader(p["video_path"], p["title"], p["description"], tags=p["tags"],
+                    privacy=privacy, publish_at=at, thumbnail_path=p["thumbnail_path"],
+                    log=log, token=token)
+    out = {"status": "done", "action": action, "videoId": main.get("videoId", ""),
+           "url": main.get("url", ""), "privacy": main.get("privacy", privacy),
+           "publishAt": main.get("publishAt") or (at or ""),
+           "thumbnail": bool(main.get("thumbnail")), "title": main.get("title") or p["title"],
+           "shorts": {}}
+    if p["shorts_path"] and os.path.isfile(p["shorts_path"]):
+        try:
+            sh = uploader(p["shorts_path"], p["shorts_title"],
+                          shorts_description(p, out["url"]), tags=p["tags"],
+                          privacy=privacy, publish_at=at, thumbnail_path="",
+                          log=log, token=token)
+            out["shorts"] = {"videoId": sh.get("videoId", ""), "url": sh.get("url", ""),
+                             "publishAt": sh.get("publishAt") or (at or "")}
+        except Exception as ex:
+            out["shorts"] = {"error": str(ex)[:200]}
+            if log:
+                log("예고편 업로드는 건너뜁니다: %s" % str(ex)[:140])
+    return out

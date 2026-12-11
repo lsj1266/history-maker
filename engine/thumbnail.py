@@ -1,0 +1,101 @@
+# -*- coding: utf-8 -*-
+"""0원 유튜브 역사 다큐 스튜디오 — 썸네일 생성기 (Pillow)."""
+import os
+
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
+
+FONT_CANDIDATES = [
+    r"C:\Windows\Fonts\malgunbd.ttf",
+    r"C:\Windows\Fonts\malgun.ttf",
+    r"C:\Windows\Fonts\NanumGothicBold.ttf",
+    r"C:\Windows\Fonts\gulim.ttc",
+    "/usr/share/fonts/pickle-hwp/NotoSansCJKkr-Regular.otf",
+    "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc",
+    "/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc",
+    "/System/Library/Fonts/AppleSDGothicNeo.ttc",
+]
+
+
+def find_font():
+    for p in FONT_CANDIDATES:
+        if os.path.isfile(p):
+            return p
+    return None
+
+
+def _cover(im, w, h):
+    im = im.convert("RGB")
+    s = max(w / im.width, h / im.height)
+    im = im.resize((int(im.width * s + 0.5), int(im.height * s + 0.5)), Image.LANCZOS)
+    x = (im.width - w) // 2
+    y = (im.height - h) // 2
+    return im.crop((x, y, x + w, y + h))
+
+
+def _fit_font(draw, lines, font_path, max_w, max_size=150, min_size=48):
+    size = max_size
+    while size >= min_size:
+        f = ImageFont.truetype(font_path, size)
+        ok = True
+        for ln in lines:
+            b = draw.textbbox((0, 0), ln, font=f, stroke_width=6)
+            if b[2] - b[0] > max_w:
+                ok = False
+                break
+        if ok:
+            return f
+        size -= 6
+    return ImageFont.truetype(font_path, min_size)
+
+
+def make_thumbnail(image_path, out_path, lines, w=1280, h=720,
+                   accent=(255, 214, 0), default_text="역사의 반전"):
+    """강렬한 사진 1장 + 8자 이내 굵은 글씨 1~2줄."""
+    lines = [str(x).strip() for x in (lines or []) if str(x).strip()][:2]
+    if not lines:
+        lines = [default_text]
+    img = Image.open(image_path)
+    img = _cover(img, w, h)
+
+    # 가독성: 전체 살짝 어둡게 + 아래쪽 그라데이션
+    dark = Image.new("RGB", (w, h), (0, 0, 0))
+    img = Image.blend(img, dark, 0.22)
+    grad = Image.new("L", (1, h), 0)
+    for y in range(h):
+        t = y / h
+        grad.putpixel((0, y), int(252 * max(0.0, (t - 0.32)) ** 1.05))
+    grad = grad.resize((w, h))
+    img = Image.composite(Image.new("RGB", (w, h), (4, 4, 6)), img, grad)
+
+    draw = ImageDraw.Draw(img)
+    fp = find_font()
+    if not fp:
+        img.save(out_path)
+        return out_path
+
+    max_w = int(w * 0.88)
+    font = _fit_font(draw, lines, fp, max_w)
+    # 줄 간격과 전체 높이 계산
+    heights = []
+    for ln in lines:
+        b = draw.textbbox((0, 0), ln, font=font, stroke_width=8)
+        heights.append(b[3] - b[1])
+    gap = int(font.size * 0.14)
+    total_h = sum(heights) + gap * (len(lines) - 1)
+    y = h - int(h * 0.075) - total_h
+    colors = [accent, (255, 255, 255)]
+
+    for i, ln in enumerate(lines):
+        b = draw.textbbox((0, 0), ln, font=font, stroke_width=8)
+        tw = b[2] - b[0]
+        x = int((w - tw) / 2) - b[0]
+        draw.text((x + 5, y + 6), ln, font=font, fill=(0, 0, 0), stroke_width=8,
+                  stroke_fill=(0, 0, 0))
+        draw.text((x, y), ln, font=font, fill=colors[i % 2], stroke_width=8,
+                  stroke_fill=(10, 10, 10))
+        y += heights[i] + gap
+
+    # 좌상단 얇은 포인트 바
+    draw.rectangle([0, 0, w, max(6, int(w * 0.007))], fill=accent)
+    img.save(out_path, "PNG")
+    return out_path
