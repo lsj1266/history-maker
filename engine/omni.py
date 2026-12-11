@@ -11,7 +11,8 @@ import subprocess
 
 from . import media
 from .cost import VIDEO
-from .util import ensure_dir, find_ffmpeg, probe_duration, run
+from .util import (ensure_dir, ffmpeg_banner, filter_complex_args, find_ffmpeg,
+                   probe_duration, run)
 
 MOTION = ("slow cinematic camera push-in with subtle parallax, atmospheric dust drifting in the light, "
           "cloth and torch flames moving gently, faces calm and still, historically accurate, "
@@ -51,17 +52,14 @@ def _merge(clips, out_path, log):
                      % (last, k, xf, off, out))
         last = out
     total = sum(durs) - xf * (len(clips) - 1)
-    script = os.path.join(os.path.dirname(out_path), "opening_filter.txt")
-    with open(script, "w", encoding="utf-8") as f:
-        f.write("\n".join(lines))
+    # 필터는 파일로 넘기지 않고 명령줄에 직접 넣는다 — 모든 ffmpeg 빌드에서 동작
     cmd = [ffmpeg, "-v", "error", "-y"]
     for c in clips:
         cmd += ["-i", c]
-    from .util import filter_script_args
-    cmd += [*filter_script_args(ffmpeg, script), "-map", "[%s]" % last,
+    cmd += [*filter_complex_args(ffmpeg, "".join(lines).rstrip(";")), "-map", "[%s]" % last,
             "-t", "%.3f" % total, "-r", "25", "-c:v", "libx264", "-preset", "medium",
             "-crf", "18", "-pix_fmt", "yuv420p", "-an", "-movflags", "+faststart", out_path]
-    run(cmd, check=True)
+    run(cmd, check=True, banner=ffmpeg_banner(ffmpeg))
     return out_path, total
 
 

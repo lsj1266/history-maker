@@ -171,7 +171,7 @@ class Logger:
 
 
 # ---------------------------------------------------------------- 실행
-def run(cmd, cwd=None, log=None, timeout=None, check=False, env=None):
+def run(cmd, cwd=None, log=None, timeout=None, check=False, env=None, banner=None):
     if log:
         log("$ " + " ".join(str(c) for c in cmd[:8]) + (" …" if len(cmd) > 8 else ""))
     e = dict(os.environ)
@@ -184,7 +184,10 @@ def run(cmd, cwd=None, log=None, timeout=None, check=False, env=None):
         if log:
             log("! 종료코드 %s: %s" % (p.returncode, tail.replace("\n", " ")[-400:]))
         if check:
-            raise RuntimeError("명령 실패: %s" % tail[-600:])
+            msg = "명령 실패: %s" % tail[-600:]
+            if banner is not None:
+                msg += "\n영상 엔진: %s" % (banner or "(버전 확인 실패)")
+            raise RuntimeError(msg)
     return p
 
 
@@ -286,26 +289,61 @@ def download_ffmpeg(log=None):
 
 
 _VER = {}
+_BANNER = {}
+
+# Windows 명령줄 길이 한계(cmd.exe 8191자 · CreateProcess 32767자)보다 넉넉히 아래로 잡은 안전선.
+# 필터는 파일이 아니라 명령줄에 그대로 넣으므로, 이 값을 넘지 않게 묶음을 쪼갠다.
+MAX_CMD = 6000
 
 
 def ffmpeg_version(ffmpeg):
+    """(major, minor). 'ffmpeg version n9.0.2-…' 같은 git 빌드 숫자도 읽는다."""
     if ffmpeg in _VER:
         return _VER[ffmpeg]
     v = (0, 0)
-    try:
-        p = subprocess.run([ffmpeg, "-version"], capture_output=True, text=True, timeout=30)
-        m = re.search(r"ffmpeg version n?(\d+)\.(\d+)", p.stdout or "")
+    for line in (ffmpeg_banner(ffmpeg) or "").splitlines():
+        m = re.search(r"ffmpeg version\s+n?(\d+)\.(\d+)", line)
         if m:
             v = (int(m.group(1)), int(m.group(2)))
-    except Exception:
-        pass
+            break
     _VER[ffmpeg] = v
     return v
 
 
-def filter_script_args(ffmpeg, path):
-    """ffmpeg 버전에 맞는 필터 스크립트 인자."""
-    v = ffmpeg_version(ffmpeg)
-    if v >= (7, 0):
-        return ["-/filter_complex", path]
-    return ["-filter_complex_script", path]
+def ffmpeg_banner(ffmpeg):
+    """`ffmpeg -version` 첫 줄 — 실패 로그에 함께 남겨 진단을 쉽게 한다."""
+    if ffmpeg in _BANNER:
+        return _BANNER[ffmpeg]
+    line = ""
+    try:
+        p = subprocess.run([ffmpeg, "-version"], capture_output=True, text=True,
+                           timeout=30, encoding="utf-8", errors="replace")
+        out = (p.stdout or "") + "\n" + (p.stderr or "")
+        first = [ln.strip() for ln in out.splitlines() if ln.strip()]
+        line = first[0] if first else ""
+        if line and "ffmpeg version" not in line.lower():
+            # 첫 줄이 안내 문구인 빌드도 있어 'ffmpeg version' 줄을 우선한다
+            for ln in first[:5]:
+                if "ffmpeg version" in ln.lower():
+                    line = ln
+                    break
+    except Exception:
+        line = ""
+    _BANNER[ffmpeg] = line
+    return line
+
+
+def filter_complex_args(ffmpeg, text):
+    """필터 그래프를 명령줄에 직접 넘기는 인자.
+
+    '파일에서 필터 읽기' 옵션(필터 스크립트 경로)은 ffmpeg 8에서 제거됐고, ffmpeg 7의
+    대체 문법(-/filter_complex)도 빌드에 따라 없으며, 구버전·특수 빌드(imageio-ffmpeg 등)에는
+    아예 없다. 인라인 -filter_complex 는 ffmpeg 2.x부터 모든 빌드에 있으므로 이것만 쓴다.
+    긴 그래프는 호출부에서 묶음을 쪼개 MAX_CMD 아래로 유지한다.
+    """
+    return ["-filter_complex", text]
+
+
+def cmd_length(cmd):
+    """명령줄 길이(따옴표·공백 포함 추정). Windows 한계와 비교하는 데 쓴다."""
+    return sum(len(str(c)) + 3 for c in cmd)

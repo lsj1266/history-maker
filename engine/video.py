@@ -5,12 +5,19 @@
 · 영화 톤 색보정 (contrast 1.06 · saturation 0.86 · vignette)
 · 0.8초 부드러운 디졸브
 · 오프닝 움직이는 영상(Gemini Omni Flash) 클립을 첫 장면에 사용
+
+v2.2.4 — 필터를 파일로 넘기지 않고 명령줄에 직접 넣는다(-filter_complex).
+'파일에서 필터 읽기' 옵션은 ffmpeg 8에서 사라져 ffmpeg 8/9 빌드에서
+"Unrecognized option" 오류로 죽었다. 인라인 -filter_complex 는
+ffmpeg 2.x부터 모든 빌드에 있다. 명령줄이 길어지면 묶음을 절반으로 쪼개 굽고
+xfade로 이어 붙여 Windows 8191자 한계에도 걸리지 않는다.
 """
 import os
 import re
 import subprocess
 
-from .util import filter_script_args, find_ffmpeg, probe_duration, run
+from .util import (MAX_CMD, cmd_length, ffmpeg_banner, filter_complex_args,
+                   find_ffmpeg, probe_duration, run)
 
 FPS = 25
 XFADE = 0.8
@@ -110,7 +117,67 @@ def _xfade_chain(n, durations, start_label=0, xfade=XFADE):
     return lines, last, total
 
 
-def _run_ffmpeg(cmd, cwd, total, log, progress, should_stop, base_pct, span_pct):
+# ---------------------------------------------------------------- 필터 그래프 (인라인)
+def _scene_graph(inputs, durs, idxs, w=W, h=H, sw=SW, sh=SH, grade=GRADE):
+    """묶음 하나의 필터 그래프 문자열(한 줄) + 마지막 라벨 + 길이."""
+    parts = []
+    for k, gi in enumerate(idxs):
+        if inputs[gi][0] == "video":
+            parts.append(_video_filter(k, durs[gi], w, h, sw, sh, grade) + ";")
+        else:
+            frames = max(2, int(round(durs[gi] * FPS)))
+            parts.append(_image_filter(k, frames, durs[gi], w, h, sw, sh, grade) + ";")
+    chain, last, total = _xfade_chain(len(idxs), [durs[i] for i in idxs])
+    text = "".join(parts + chain).rstrip(";")
+    return text, last, total
+
+
+def _merge_graph(files, bdurs):
+    """이미 구운 mp4들을 디졸브로 잇는 그래프 + 마지막 라벨 + 길이."""
+    parts = []
+    for k, _f in enumerate(files):
+        parts.append("[%d:v]setsar=1,format=yuv420p,fps=%d,trim=duration=%.3f,"
+                     "setpts=PTS-STARTPTS[v%d];" % (k, FPS, bdurs[k], k))
+    chain, last, total = _xfade_chain(len(files), bdurs)
+    return "".join(parts + chain).rstrip(";"), last, total
+
+
+def _input_args(inputs, idxs):
+    a = []
+    for gi in idxs:
+        kind, rel = inputs[gi]
+        if kind == "video":
+            a += ["-stream_loop", "-1", "-i", rel]
+        else:
+            a += ["-loop", "1", "-framerate", str(FPS), "-i", rel]
+    return a
+
+
+def _encode_cmd(ffmpeg, inputs, idxs, text, last, total, out,
+                crf="20", maxrate="6M", bufsize="12M", threads="2"):
+    return ([ffmpeg, "-v", "error", "-y"] + _input_args(inputs, idxs)
+            + filter_complex_args(ffmpeg, text)
+            + ["-map", "[%s]" % last, "-t", "%.3f" % total, "-r", str(FPS),
+               "-c:v", "libx264", "-preset", "veryfast", "-crf", str(crf),
+               "-maxrate", maxrate, "-bufsize", bufsize,
+               "-pix_fmt", "yuv420p", "-threads", str(threads),
+               "-progress", "pipe:1", "-nostats", out])
+
+
+def _merge_cmd(ffmpeg, files, text, last, total, out,
+               crf="22", maxrate="5M", bufsize="10M"):
+    cmd = [ffmpeg, "-v", "error", "-y"]
+    for f in files:
+        cmd += ["-i", f]
+    cmd += filter_complex_args(ffmpeg, text)
+    cmd += ["-map", "[%s]" % last, "-t", "%.3f" % total, "-r", str(FPS),
+            "-c:v", "libx264", "-preset", "veryfast", "-crf", str(crf),
+            "-maxrate", maxrate, "-bufsize", bufsize,
+            "-pix_fmt", "yuv420p", "-progress", "pipe:1", "-nostats", out]
+    return cmd
+
+
+def _run_ffmpeg(cmd, cwd, total, log, progress, should_stop, base_pct, span_pct, ffmpeg=None):
     p = subprocess.Popen(cmd, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                          text=True, encoding="utf-8", errors="replace", bufsize=1)
     err = []
@@ -122,6 +189,10 @@ def _run_ffmpeg(cmd, cwd, total, log, progress, should_stop, base_pct, span_pct)
                 p.wait(5)
             except Exception:
                 p.kill()
+            try:
+                p.stdout.close()
+            except Exception:
+                pass
             raise InterruptedError("사용자가 중지했습니다")
         m = re.match(r"out_time_ms=(\d+)", line) or re.match(r"out_time_us=(\d+)", line)
         if m and total > 0 and progress:
@@ -134,9 +205,72 @@ def _run_ffmpeg(cmd, cwd, total, log, progress, should_stop, base_pct, span_pct)
             if len(err) > 80:
                 err = err[-80:]
     p.wait()
+    try:
+        p.stdout.close()
+    except Exception:
+        pass
     if p.returncode != 0:
-        raise RuntimeError("ffmpeg 렌더 실패 (code %s):\n%s"
-                           % (p.returncode, "\n".join(err[-25:])[-1200:]))
+        raise RuntimeError("ffmpeg 렌더 실패 (code %s)\n영상 엔진: %s\n%s"
+                           % (p.returncode,
+                              (ffmpeg_banner(ffmpeg) if ffmpeg else "") or "(버전 확인 실패)",
+                              "\n".join(err[-25:])[-1200:]))
+
+
+def _split2(idxs):
+    mid = len(idxs) // 2
+    return idxs[:mid], idxs[mid:]
+
+
+def _encode_group(ffmpeg, ffprobe, work, inputs, durs, idxs, tag, log, progress,
+                  should_stop, base_pct, span_pct,
+                  crf="20", maxrate="6M", bufsize="12M", depth=0):
+    """장면 묶음 하나를 mp4로 굽는다.
+
+    · 필터는 인라인 -filter_complex (모든 ffmpeg 빌드에 있음)
+    · 명령줄이 MAX_CMD를 넘으면 절반으로 쪼개 굽고 디졸브로 합친다
+      → 장면이 몇 개든 Windows 명령줄 길이 한계에 걸리지 않는다.
+    · 그래도 ffmpeg가 실패하면 더 작게 나눠 한 번 더 시도한다(구빌드·특수 빌드 대비).
+    """
+    out = tag + ".mp4"
+    text, last, total = _scene_graph(inputs, durs, idxs)
+    cmd = _encode_cmd(ffmpeg, inputs, idxs, text, last, total, out,
+                      crf=crf, maxrate=maxrate, bufsize=bufsize)
+    if len(idxs) > 1 and cmd_length(cmd) > MAX_CMD:
+        log("명령줄이 길어 묶음을 나눠 굽습니다 (%d컷, %d자 → 2묶음)"
+            % (len(idxs), cmd_length(cmd)))
+        return _encode_split(ffmpeg, ffprobe, work, inputs, durs, idxs, tag, log, progress,
+                             should_stop, base_pct, span_pct, crf, maxrate, bufsize, depth)
+    try:
+        _run_ffmpeg(cmd, work, total, log, progress, should_stop, base_pct, span_pct, ffmpeg)
+        return out
+    except RuntimeError as ex:
+        if len(idxs) <= 1 or depth >= 2:
+            raise
+        log("묶음 렌더 실패 — 더 작게 나눠 다시 시도합니다: %s" % str(ex)[:200])
+        return _encode_split(ffmpeg, ffprobe, work, inputs, durs, idxs, tag, log, progress,
+                             should_stop, base_pct, span_pct, crf, maxrate, bufsize, depth)
+
+
+def _encode_split(ffmpeg, ffprobe, work, inputs, durs, idxs, tag, log, progress,
+                  should_stop, base_pct, span_pct, crf, maxrate, bufsize, depth=0):
+    a, b = _split2(idxs)
+    fa = _encode_group(ffmpeg, ffprobe, work, inputs, durs, a, tag + "a", log, progress,
+                       should_stop, base_pct, span_pct, crf, maxrate, bufsize, depth + 1)
+    fb = _encode_group(ffmpeg, ffprobe, work, inputs, durs, b, tag + "b", log, progress,
+                       should_stop, base_pct, span_pct, crf, maxrate, bufsize, depth + 1)
+    return _xfade_merge(ffmpeg, ffprobe, work, [fa, fb], tag + ".mp4", log, progress,
+                        should_stop, base_pct, span_pct * 0.2)
+
+
+def _xfade_merge(ffmpeg, ffprobe, work, files, out, log, progress, should_stop,
+                 base_pct=85.0, span_pct=5.0, crf="22", maxrate="5M", bufsize="10M"):
+    """구운 mp4들을 디졸브로 이어 붙인다(묶음 병합·쪼갠 묶음 재결합 공용)."""
+    bdurs = [_dur(os.path.join(work, f), ffprobe) for f in files]
+    text, last, total = _merge_graph(files, bdurs)
+    cmd = _merge_cmd(ffmpeg, files, text, last, total, out,
+                     crf=crf, maxrate=maxrate, bufsize=bufsize)
+    _run_ffmpeg(cmd, work, total, log, progress, should_stop, base_pct, span_pct, ffmpeg)
+    return out
 
 
 def render(scene_plan, workdir, audio_wav, log=print, progress=None, should_stop=None,
@@ -146,10 +280,10 @@ def render(scene_plan, workdir, audio_wav, log=print, progress=None, should_stop
     audio_wav : 내레이션+BGM 믹싱이 끝난 wav
     """
     ffmpeg, ffprobe = find_ffmpeg(log)
+    banner = ffmpeg_banner(ffmpeg)
+    log("영상 엔진: " + (banner or "(버전 확인 실패)"))
     work = os.path.join(workdir, "render")
     os.makedirs(work, exist_ok=True)
-    w, h, sw, sh = W, H, SW, SH
-    color = GRADE
 
     inputs = []
     for s in scene_plan:
@@ -159,6 +293,8 @@ def render(scene_plan, workdir, audio_wav, log=print, progress=None, should_stop
             inputs.append(("image", os.path.relpath(s["image"], work).replace("\\", "/")))
     durs = [round(float(s["duration"]), 3) for s in scene_plan]
     n = len(scene_plan)
+    if n == 0:
+        raise RuntimeError("장면이 없습니다")
 
     batches = [list(range(i, min(i + BATCH, n))) for i in range(0, n, BATCH)]
     batch_files = []
@@ -168,33 +304,12 @@ def render(scene_plan, workdir, audio_wav, log=print, progress=None, should_stop
     for bi, idxs in enumerate(batches):
         if should_stop and should_stop():
             raise InterruptedError("사용자가 중지했습니다")
-        lines = []
-        for k, gi in enumerate(idxs):
-            if inputs[gi][0] == "video":
-                lines.append(_video_filter(k, durs[gi], w, h, sw, sh, color) + ";")
-            else:
-                frames = max(2, int(round(durs[gi] * FPS)))
-                lines.append(_image_filter(k, frames, durs[gi], w, h, sw, sh, color) + ";")
-        chain, last, btotal = _xfade_chain(len(idxs), [durs[i] for i in idxs])
-        script = "\n".join(lines + chain)
-        with open(os.path.join(work, "filter_%02d.txt" % bi), "w", encoding="utf-8") as f:
-            f.write(script)
-        out = "batch_%02d.mp4" % bi
-        cmd = [ffmpeg, "-v", "error", "-y"]
-        for gi in idxs:
-            kind, rel = inputs[gi]
-            if kind == "video":
-                cmd += ["-stream_loop", "-1", "-i", rel]
-            else:
-                cmd += ["-loop", "1", "-framerate", str(FPS), "-i", rel]
-        cmd += [*filter_script_args(ffmpeg, "filter_%02d.txt" % bi), "-map", "[%s]" % last,
-                "-t", "%.3f" % btotal, "-r", str(FPS), "-c:v", "libx264", "-preset", "veryfast",
-                "-crf", "20", "-maxrate", "6M", "-bufsize", "12M",
-                "-pix_fmt", "yuv420p", "-threads", "2", "-progress", "pipe:1", "-nostats", out]
+        btotal = sum(durs[i] for i in idxs) - XFADE * (len(idxs) - 1)
         log("영상 묶음 %d/%d 렌더링 (%.0f초 분량)" % (bi + 1, len(batches), btotal))
         base = 5 + 80 * (done_dur / max(1, total_all))
         span = 80 * (btotal / max(1, total_all))
-        _run_ffmpeg(cmd, work, btotal, log, progress, should_stop, base, span)
+        out = _encode_group(ffmpeg, ffprobe, work, inputs, durs, idxs, "batch_%02d" % bi,
+                            log, progress, should_stop, base, span)
         batch_files.append(out)
         done_dur += btotal
         if progress:
@@ -210,25 +325,9 @@ def render(scene_plan, workdir, audio_wav, log=print, progress=None, should_stop
             if len(g) == 1:
                 new_files.append(g[0])
                 continue
-            lines = []
-            bdurs = [_dur(os.path.join(work, f), ffprobe) for f in g]
-            for k, f in enumerate(g):
-                lines.append("[%d:v]setsar=1,format=yuv420p,fps=%d,trim=duration=%.3f,"
-                             "setpts=PTS-STARTPTS[v%d];" % (k, FPS, bdurs[k], k))
-            chain, last, btotal = _xfade_chain(len(g), bdurs)
-            with open(os.path.join(work, "merge_%d_%d.txt" % (level, gi)), "w", encoding="utf-8") as fh:
-                fh.write("\n".join(lines + chain))
-            out = "merged_%d_%02d.mp4" % (level, gi)
-            cmd = [ffmpeg, "-v", "error", "-y"]
-            for f in g:
-                cmd += ["-i", f]
-            cmd += [*filter_script_args(ffmpeg, "merge_%d_%d.txt" % (level, gi)),
-                    "-map", "[%s]" % last, "-t", "%.3f" % btotal, "-r", str(FPS),
-                    "-c:v", "libx264", "-preset", "veryfast", "-crf", "22",
-                    "-maxrate", "5M", "-bufsize", "10M",
-                    "-pix_fmt", "yuv420p", "-progress", "pipe:1", "-nostats", out]
             log("영상 합치는 중 %d단계 %d/%d" % (level, gi + 1, len(groups)))
-            _run_ffmpeg(cmd, work, btotal, log, progress, should_stop, 85, 5)
+            out = "merged_%d_%02d.mp4" % (level, gi)
+            _xfade_merge(ffmpeg, ffprobe, work, g, out, log, progress, should_stop, 85, 5)
             new_files.append(out)
         batch_files = new_files
         merged = batch_files[0]
@@ -242,7 +341,11 @@ def render(scene_plan, workdir, audio_wav, log=print, progress=None, should_stop
            "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2",
            "-af", "afade=t=out:st=%.2f:d=2" % fade_st,
            "-movflags", "+faststart", final]
-    run(cmd, cwd=work, check=True)
+    try:
+        run(cmd, cwd=work, check=True, banner=banner)
+    except Exception as ex:
+        raise RuntimeError("음성·영상 합치기 실패 — %s\n영상 엔진: %s"
+                           % (str(ex)[:600], banner or "(버전 확인 실패)"))
     log("본편 영상 완성: " + final)
     if progress:
         progress(100, "영상 완료")
@@ -259,14 +362,15 @@ def make_shorts(video, out_path, ffmpeg, start=0.0, dur=29.0):
           "setsar=1,format=yuv420p")
     run([ffmpeg, "-v", "error", "-y", "-ss", "%.2f" % start, "-t", "%.2f" % dur,
          "-i", video, "-vf", vf, "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
-         "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", out_path], check=True)
+         "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", out_path],
+        check=True, banner=ffmpeg_banner(ffmpeg))
     return out_path
 
 
 def thumbnail(video, out_jpg, ffmpeg, at=4.0):
     try:
         run([ffmpeg, "-v", "error", "-y", "-ss", "%.1f" % at, "-i", video, "-frames:v", "1",
-             "-q:v", "2", out_jpg], check=True)
+             "-q:v", "2", out_jpg], check=True, banner=ffmpeg_banner(ffmpeg))
         return out_jpg
     except Exception:
         return None
