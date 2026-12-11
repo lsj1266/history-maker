@@ -327,7 +327,15 @@ def poll_once(url=None, seen_path_=None, execute=None, log=None, timeout=TIMEOUT
         return {"ok": False, "status": "error", "error": err}
 
     cmds = parse_payload(text or "")
-    _set(lastCheck=_now_text(), lastResult="idle", lastError="")
+    # 확인은 됐지만 명령이 없을 때: 지난번 '명령 실패'는 보이게 남겨 두고,
+    # 인터넷 오류였다면 연결이 돌아온 것이므로 지운다.
+    with _LOCK:
+        _STATE["lastCheck"] = _now_text()
+        if _STATE["lastResult"] == "error":
+            _STATE["lastResult"] = "idle"
+            _STATE["lastError"] = ""
+        elif not _STATE["lastResult"]:
+            _STATE["lastResult"] = "idle"
     if not cmds:
         return {"ok": True, "status": "idle", "count": 0}
 

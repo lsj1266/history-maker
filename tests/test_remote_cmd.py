@@ -263,6 +263,9 @@ class PollTest(unittest.TestCase):
                            log=self.logs.append)
         self.assertEqual(out["status"], "idle")
         self.assertEqual(self.calls, [])
+        # 15초 뒤 명령이 없어도 실패 안내는 사라지면 안 된다
+        self.assertEqual(rc.status(path=self.seen)["lastResult"], "failed")
+        self.assertIn("유튜브", rc.status(path=self.seen)["lastError"])
 
     def test_execute_raises(self):
         self.srv.put("remote_cmd.json", CMD_OK)
@@ -302,6 +305,15 @@ class PollTest(unittest.TestCase):
                            execute=self._execute, log=self.logs.append, timeout=2)
         self.assertEqual(out["status"], "error")
         self.assertEqual(rc.status()["lastResult"], "error")
+
+    def test_network_error_clears_on_next_success(self):
+        rc.poll_once(url="http://127.0.0.1:1/remote_cmd.json", seen_path_=self.seen,
+                     execute=self._execute, log=self.logs.append, timeout=1)
+        self.assertEqual(rc.status(path=self.seen)["lastResult"], "error")
+        self.srv.put("remote_cmd.json", {"enabled": True, "commands": []})
+        rc.poll_once(url=self.url, seen_path_=self.seen, execute=self._execute, log=self.logs.append)
+        self.assertEqual(rc.status(path=self.seen)["lastResult"], "idle")
+        self.assertEqual(rc.status(path=self.seen)["lastError"], "")
 
     def test_status_for_ui(self):
         self.srv.put("remote_cmd.json", CMD_OK)
