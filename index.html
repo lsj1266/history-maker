@@ -581,6 +581,8 @@ function tomorrowIso(){
 }
 function renderHeroStatus(){
   const el = document.getElementById('heroStatus'); if(!el) return;
+  const note = document.getElementById('oneClickNote');
+  if(note) note.textContent = `기본값 그대로 — AI가 새 주제를 고르고 · ${S.minutes}분 다큐 1편 · 내일 오전 10시 예약 발행`;
   const s = S.st || {}; const yt = s.youtube || {};
   if(!s.hasKey){ el.textContent = '⚠ 먼저 ⚙ 설정에서 무료 Gemini 키를 넣어 주세요. (0원)'; return; }
   if(S.batchLive){ el.textContent = '▶ 지금 제작이 돌고 있습니다. 끝난 뒤 다시 누르면 새로 시작합니다.'; return; }
