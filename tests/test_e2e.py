@@ -371,7 +371,7 @@ def fake_yt_http(method, url, data=None, headers=None, timeout=120):
     return 404, {}, b'{"error":{"message":"unexpected"}}'
 
 
-def fake_collect(query, log=print, progress=None):
+def fake_collect(query, log=print, progress=None, keywords=None):
     """자료 수집 모의 — 네트워크 없이 빠르게 (E2E 속도용)."""
     if progress:
         progress(100, "자료 수집 완료(모의)")
@@ -379,7 +379,7 @@ def fake_collect(query, log=print, progress=None):
             "ko": ("테스트 자료 본문입니다. " * 30), "en": "",
             "pages": [{"title": "위키백과 테스트", "site": "위키백과(한국어)",
                        "url": "https://ko.wikipedia.org/wiki/test"}],
-            "image_queries": [str(query)]}
+            "image_queries": [str(query)], "keywords": list(keywords or [])}
 
 
 # 완전 자동 E2E용 — 3장면 × 짧은 내레이션(빨리 끝나는 영상)

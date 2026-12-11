@@ -13,6 +13,48 @@ from .util import BROWSER_UA, UA
 
 TIMEOUT = 25
 
+# 검색어에서 떼어 낼 조사·수식어 — 긴 AI 제목을 핵심어로 쪼갤 때 쓴다
+_PARTICLES = ("으로부터", "에게서", "에서는", "에서도", "으로는", "이라는", "라는",
+              "에게", "께서", "에서", "으로", "부터", "까지", "이나", "의", "과", "와",
+              "은", "는", "이", "가", "을", "를", "에", "로", "도", "만", "께", "나")
+STOPWORDS = {
+    "숨겨진", "비극", "결단", "진실", "비밀", "이야기", "사건", "미스터리", "그날",
+    "최후", "탄생", "전말", "배경", "충격", "모든", "것", "수수께끼", "진짜", "왜",
+    "어떻게", "핏빛", "피비린내", "대반전", "반전", "의혹", "진상", "기록", "그리고",
+    "하지만", "그러나", "운명", "선택", "마지막", "처음", "세계", "한국", "대한민국",
+}
+
+
+def _strip_particle(w):
+    """'이순신의' → '이순신', '결단과' → '결단' (2자 이상일 때만)."""
+    w = str(w or "").strip()
+    for p in _PARTICLES:
+        if len(w) - len(p) >= 2 and w.endswith(p):
+            return w[:-len(p)]
+    return w
+
+
+def split_keywords(text, limit=6):
+    """긴 문장 → 검색용 핵심어 2~6개. 예: '통영 이순신의 핏빛 결단과 박경리 토지의 숨겨진 비극'
+    → ['통영', '이순신', '박경리', '토지']"""
+    t = str(text or "")
+    t = re.sub(r"\([^)]*\)|\[[^\]]*\]|[\"'“”‘’]", " ", t)
+    out = []
+    for raw in re.split(r"[^\w가-힣]+", t):
+        w = _strip_particle(raw.strip())
+        if len(w) < 2 or w.lower() in STOPWORDS:
+            continue
+        if re.fullmatch(r"[\d.]+|[a-zA-Z]", w):
+            continue
+        if w not in out:
+            out.append(w)
+    return out[:limit]
+
+
+def meaningful_query(text):
+    """자료가 없어도 AI 지식으로 시도해 볼 만한 문자열인가 (명백한 기호·한 글자 제외)."""
+    return bool(re.search(r"[가-힣]{2,}|[A-Za-z]{2,}", str(text or "")))
+
 
 def _get(url, timeout=TIMEOUT, raw=False, browser=False):
     last = None
@@ -190,8 +232,96 @@ def split_input(text):
     return {"kind": "keyword", "value": t}
 
 
-def collect(user_input, log=print, progress=None):
-    """자료 수집 결과 dict."""
+def _fallback_queries(kw, keywords=None, limit=6):
+    """전체 문장 검색이 0건일 때 다시 시도할 핵심어 목록 (중복·전체 문장 제외)."""
+    whole = re.sub(r"\s+", "", str(kw or ""))
+    out = []
+    for q in list(keywords or []) + split_keywords(kw):
+        q = str(q or "").strip()
+        if len(q) < 2 or q in out or re.sub(r"\s+", "", q) == whole:
+            continue
+        out.append(q)
+    return out[:limit]
+
+
+def _fallback_collect(kw, keywords, result, log, prog):
+    """핵심어 1~2개씩으로 나누어 재검색하고 문서를 합친다."""
+    queries = _fallback_queries(kw, keywords)
+    if log:
+        log("핵심어로 다시 찾습니다: " + ", ".join(queries[:6]))
+    ko_parts, en_parts, pages = [], [], []
+    en_title = ""
+    used = []
+    for i, q in enumerate(queries):
+        prog(62 + min(30, i * 6), "핵심어 '%s'로 다시 찾는 중…" % q)
+        try:
+            namu = fetch_namu(q, None)
+        except Exception:
+            namu = None
+        if namu:
+            ko_parts.append("[나무위키 · %s]\n%s" % (q, namu["text"][:9000]))
+            pages.append({"site": "나무위키", "title": namu["title"], "url": namu["url"]})
+            used.append(q)
+        try:
+            ko_titles = wiki_search("ko", q, 3)
+        except Exception:
+            ko_titles = []
+        for t in ko_titles[:2]:
+            ex = wiki_extract("ko", t)
+            if not ex or len(ex["text"]) < 120:
+                continue
+            ko_parts.append("[위키백과 · %s]\n%s" % (ex["title"], ex["text"][:9000]))
+            pages.append({"site": "위키백과(한국어)", "title": ex["title"],
+                          "url": "https://ko.wikipedia.org/wiki/"
+                                 + urllib.parse.quote(ex["title"].replace(" ", "_"))})
+            if not result.get("title") or result["title"] == kw:
+                result["title"] = ex["title"]
+            if not used or used[-1] != q:
+                used.append(q)
+            break
+        if len(ko_parts) >= 2 and not en_parts:
+            try:
+                en_cands = wiki_search("en", q, 2)
+            except Exception:
+                en_cands = []
+            if en_cands:
+                ex = wiki_extract("en", en_cands[0])
+                if ex and len(ex["text"]) > 120:
+                    en_parts.append("[Wikipedia · %s]\n%s" % (ex["title"], ex["text"][:7000]))
+                    en_title = ex["title"]
+                    pages.append({"site": "Wikipedia (English)", "title": ex["title"],
+                                  "url": "https://en.wikipedia.org/wiki/"
+                                         + urllib.parse.quote(ex["title"].replace(" ", "_"))})
+        if len(ko_parts) >= 3:
+            break
+    if ko_parts:
+        result["ko"] = "\n\n".join(dict.fromkeys(ko_parts))[:14000]
+        if log:
+            log("핵심어 재검색으로 자료 %d건 확보" % len(ko_parts))
+    if en_parts:
+        result["en"] = "\n\n".join(dict.fromkeys(en_parts))[:10000]
+        result["en_title"] = en_title
+    result["pages"].extend(pages)
+    if used:
+        result["fallback_queries"] = used
+    if (not result.get("title") or result["title"] == kw) and pages:
+        result["title"] = pages[0].get("title") or kw
+
+
+def knowledge_stub(text):
+    """자료를 못 찾았을 때 — Gemini가 가진 역사 지식으로 1차 개요를 만들게 한다."""
+    kw = str(text or "").strip()
+    return {"input": kw, "keyword": kw, "pages": [], "namu": None, "ko": "", "en": "",
+            "title": kw, "image_queries": [kw] + split_keywords(kw, 4),
+            "en_title": "", "knowledge": True}
+
+
+def collect(user_input, log=print, progress=None, keywords=None):
+    """자료 수집 결과 dict.
+
+    긴 AI 제목을 통째로 검색해 0건이 나오면, 조사·수식어를 떼어 낸 핵심어로 다시 찾아
+    문서를 합친다. 그래도 없으면 run_pipeline이 AI 지식 개요로 넘어간다.
+    """
     info = split_input(user_input)
     kw = info["value"]
     if not kw:
@@ -202,7 +332,8 @@ def collect(user_input, log=print, progress=None):
             progress(p, msg)
 
     result = {"input": user_input, "keyword": kw, "pages": [], "namu": None,
-              "ko": "", "en": "", "title": kw, "image_queries": []}
+              "ko": "", "en": "", "title": kw, "image_queries": [],
+              "keywords": list(keywords or []) or split_keywords(kw)}
 
     # 1) 나무위키
     namu = None
@@ -258,6 +389,9 @@ def collect(user_input, log=print, progress=None):
             log("Wikipedia '%s' %d자" % (ex["title"], len(ex["text"])))
 
     if not result["ko"] and not result["en"] and not namu:
+        prog(60, "전체 문장으로 찾지 못했습니다 — 핵심어로 다시 찾는 중…")
+        _fallback_collect(kw, keywords, result, log, prog)
+    if not result["ko"] and not result["en"] and not namu:
         raise RuntimeError("자료를 찾지 못했습니다. 주제를 더 구체적으로 적거나 위키백과 주소를 넣어 주세요.")
 
     # 4) 이미지 검색어 후보
@@ -265,6 +399,8 @@ def collect(user_input, log=print, progress=None):
     if en_title:
         q.append(en_title)
     q.append(kw)
+    q.extend(result.get("keywords") or [])
+    q.extend(split_keywords(kw, 4))
     result["image_queries"] = [x for x in dict.fromkeys([s for s in q if s])]
     result["en_title"] = en_title or ""
     prog(100, "자료 수집 완료")
@@ -273,6 +409,12 @@ def collect(user_input, log=print, progress=None):
 
 def facts_text(data, budget=22000):
     """Gemini 프롬프트에 넣을 자료 본문."""
+    data = data or {}
+    if data.get("knowledge"):
+        return ("[자료 없음] 온라인 사전·백과에서 자료를 찾지 못했다. "
+                "아래 주제에 대해 확인된 역사적 사실만으로 개요를 구성하라. "
+                "연도·인물·수치가 불확실하면 단정하지 말고 '~로 전해진다'로 쓴다. "
+                "주제: " + str(data.get("title") or data.get("keyword") or ""))
     parts = []
     if data.get("namu"):
         parts.append("[나무위키] " + data["namu"]["title"])

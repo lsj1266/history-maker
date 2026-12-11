@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>히스토리메이커 v2.2 · 시네마틱 AI 역사 다큐 · 완전 자동 유튜브 업로드</title>
+<link rel="icon" type="image/x-icon" href="/favicon.ico">
+<link rel="apple-touch-icon" href="/favicon.ico">
 <style>
 :root{
   --bg:#0a0c11; --bg2:#0f121a; --card:#141822; --card2:#1a1f2b; --line:#242b3a;
@@ -243,6 +245,11 @@ code{background:#0d1219;border:1px solid #26303f;border-radius:5px;padding:1px 5
 
     <label class="blk">주제 (선택 — 비우면 AI가 자동으로 고름)</label>
     <input type="text" id="autoTopic" placeholder="예: 경주 신라 로마 유리잔 — 비우면 AI가 새 주제를 골라 줍니다">
+    <label class="blk">분야 (선택)</label>
+    <select id="autoCategory">
+      <option value="">AI가 여러 분야를 골고루 (덜 다룬 분야부터)</option>
+    </select>
+    <div class="hint">사건·미스터리는 공식 조사·판결·보도에 근거한 다큐 톤으로 만들고, 제목·썸네일의 자극적 표현은 자동으로 걸러냅니다.</div>
     <div class="hint" id="autoHint"></div>
 
     <div class="cost" id="autoCostBox">
@@ -563,6 +570,7 @@ async function boot(){
     document.getElementById('keyTxt').textContent = s.hasKey ? `키 ${s.keyCount}개 연결됨` : 'API 키 등록 필요';
     fillSettings(s);
     renderChips();
+    fillCategories(s);
     fillAuto(s);
     renderYt(s.youtube);
     renderUpdate(s.update);
@@ -769,7 +777,8 @@ async function newTopics(ev){
   const old = btn.textContent; btn.textContent = '고르는 중…';
   try{
     const ex = S.topics.map(t=>t.title).concat(S.newList.map(t=>t.title));
-    const r = await api('/api/topics', {exclude:ex});
+    const catSel = document.getElementById('autoCategory');
+    const r = await api('/api/topics', {exclude:ex, category:(catSel && catSel.value) || ''});
     S.newList = r.topics || [];
     const box = document.getElementById('newChips');
     box.innerHTML='';
@@ -781,6 +790,19 @@ async function newTopics(ev){
     if(!S.newList.length) toast('새 주제를 받지 못했습니다. 잠시 뒤 다시 눌러 주세요.');
   }catch(e){ toast(e.message); }
   btn.disabled=false; btn.textContent=old;
+}
+
+function fillCategories(s){
+  const sel = document.getElementById('autoCategory'); if(!sel) return;
+  const cats = (s && s.categories) || [];
+  const keep = (s && s.auto && s.auto.defaults && s.auto.defaults.category) || '';
+  sel.innerHTML = '<option value="">AI가 여러 분야를 골고루 (덜 다룬 분야부터)</option>';
+  cats.forEach(c=>{
+    const o = document.createElement('option');
+    o.value = c.key; o.textContent = c.label + (c.count ? ` (${c.count})` : '');
+    if(c.key===keep) o.selected = true;
+    sel.appendChild(o);
+  });
 }
 
 /* ================= v2.1 완전 자동 모드 ================= */
@@ -873,6 +895,7 @@ async function startAuto(){
       count: S.auto.count, action: S.auto.action, minutes: S.minutes, sceneSec: S.sceneSec,
       shorts: document.getElementById('shortsOpt').checked,
       input: document.getElementById('autoTopic').value.trim(),
+      category: (document.getElementById('autoCategory')||{}).value || '',
       startDate: document.getElementById('startDate').value,
       intervalDays: S.auto.interval, hour: S.auto.hour
     });

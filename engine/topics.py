@@ -1,0 +1,279 @@
+# -*- coding: utf-8 -*-
+"""주제 분야와 사건·미스터리 안전 가드 (v2.2.2).
+
+· CATEGORIES       : 화면·주제 추천에 쓰는 분야 목록
+· CURATED_TOPICS   : 자료가 없어도 쓸 수 있는 내장 주제 (분야 표시 포함)
+· CASE_TOPICS      : 한국 근대·현대(개항기·일제강점기·해방·6·25·1960~2000년대) 사건·재난·미스터리
+· case_tone()      : 대본·제목·썸네일 프롬프트에 넣는 노란딱지·명예훼손 회피 지침
+· guard_title()    : 제목·썸네일 문구의 자극적 금지어를 중립 표현으로 바꾼다
+· audit()          : 남은 금지어 점검 (테스트·로그용)
+· image_guard()    : 사건 주제 그림 프롬프트에 붙는 영문 금지 지침
+· detect_category(): 제목 → 분야
+· category_rotation()/next_category() : 이미 만든 주제를 보고 다음 분야를 돌린다
+"""
+import re
+
+CASE_KEY = "korea_case"
+CASE_LABEL = "한국 근대·현대 주요 사건·미스터리"
+
+CATEGORIES = [
+    {"key": "world", "label": "세계사",
+     "desc": "세계 고대·중세·근대의 사건과 인물, 문명의 반전"},
+    {"key": "korea_history", "label": "한국사",
+     "desc": "삼국·고려·조선부터 근대까지 한국사의 사건과 유물"},
+    {"key": "korea_novel", "label": "한국 대하소설·명작",
+     "desc": "토지·태백산맥처럼 30분에 풀어낼 한국 문학 (원문 인용 없이 재해설)"},
+    {"key": "korea_city", "label": "한국 도시사",
+     "desc": "지명과 사람 냄새가 나는 도시의 100년"},
+    {"key": CASE_KEY, "label": CASE_LABEL,
+     "desc": "개항기·일제강점기·해방·6·25부터 1960~2000년대까지 실제 사건·재난·미제 사건을 "
+             "공식 기록과 보도로 재구성 (다큐 톤)"},
+]
+CATEGORY_KEYS = tuple(c["key"] for c in CATEGORIES)
+CATEGORY_LABEL = {c["key"]: c["label"] for c in CATEGORIES}
+
+# 한국 근대·현대 사건·재난·미스터리 — 공식 조사·판결·보도로 확인 가능한 사건만
+CASE_TOPICS = [
+    # 개항기·대한제국
+    {"title": "임오군란", "hook": "1882년 서울, 굶주린 군인들이 무기를 들었다"},
+    {"title": "갑신정변 3일", "hook": "1884년 한밤중 정변, 왜 사흘 만에 끝났나"},
+    {"title": "동학농민운동", "hook": "1894년 전봉준과 농민군은 무엇을 요구했나"},
+    {"title": "을미사변", "hook": "1895년 경복궁 안에서 벌어진 일, 기록은 무엇을 말하나"},
+    {"title": "아관파천", "hook": "1896년 왕이 러시아 공사관으로 간 까닭"},
+    # 일제강점기·해방
+    {"title": "3·1운동", "hook": "1919년 봄, 전국으로 퍼진 만세 소리는 어떻게 시작됐나"},
+    {"title": "관동대지진 조선인 학살", "hook": "1923년 일본의 혼란 속에 남겨진 기록"},
+    {"title": "윤봉길 의거", "hook": "1932년 상하이, 한 청년의 선택이 남긴 것"},
+    {"title": "제주 4·3 사건", "hook": "1948년 섬에서 시작된 비극, 진상은 어떻게 밝혀졌나"},
+    {"title": "여순사건", "hook": "1948년 순천·여수, 군인들이 돌아선 밤"},
+    {"title": "여운형 암살 사건", "hook": "1947년 서울, 해방 직후의 정치 지형이 바뀐 날"},
+    # 6·25 전쟁
+    {"title": "인천상륙작전", "hook": "1950년 9월, 조수가 결정한 역전의 순간"},
+    {"title": "흥남 철수", "hook": "1950년 겨울, 바다로 향한 사람들"},
+    {"title": "노근리 사건", "hook": "1950년 마을 앞 철길에서 무슨 일이 있었나"},
+    # 1960년대 이후
+    {"title": "와우아파트 붕괴", "hook": "준공 5개월 만에 무너진 15층, 그날의 기록은 무엇을 말하나"},
+    {"title": "성수대교 붕괴", "hook": "출근길 다리가 사라진 1994년 가을, 무엇이 먼저 무너졌나"},
+    {"title": "삼풍백화점 붕괴", "hook": "개점 5년 만에 무너진 서울의 상징, 마지막까지 남은 사람들"},
+    {"title": "실미도 684부대", "hook": "가도 오도 못 간 섬에 남겨진 특수부대의 마지막 선택"},
+    {"title": "아웅산 묘소 폭발", "hook": "1983년 해외 순방 중 벌어진 참변, 남은 것은 무엇이었나"},
+    {"title": "KAL 858기 폭파", "hook": "폭발 20분 전 내려준 두 사람, 그들은 왜 붙잡혔나"},
+    {"title": "KAL 007기 격추", "hook": "밤하늘에서 사라진 여객기, 마지막 교신은 무엇을 말했나"},
+    {"title": "1·21 청와대 습격", "hook": "1968년 새벽, 청와대 500미터 앞에서 무슨 일이 있었나"},
+    {"title": "화성 연쇄살인 사건", "hook": "33년 만에 DNA가 가리킨 한 사람, 법원은 무엇을 판단했나"},
+    {"title": "개구리 소년 실종", "hook": "1991년 봄, 다섯 아이의 마지막 목격은 어디였나"},
+    {"title": "박종철 고문치사 사건", "hook": "1987년 1월, 남은 것은 한 장의 진술서였다"},
+    {"title": "전태일 분신 사건", "hook": "1970년 평화시장, 한 노동자의 외침이 남긴 것"},
+    {"title": "4·19 혁명", "hook": "1960년 봄, 총칼 앞에 앉은 대학생들은 무엇을 요구했나"},
+    {"title": "6월 민주항쟁", "hook": "1987년 여름, 거리로 나온 사람들이 바꾼 것"},
+    {"title": "대구 지하철 화재", "hook": "2003년, 지하철 한 칸에서 시작된 재난의 기록"},
+    {"title": "세월호 참사", "hook": "2014년 봄, 바다에 남은 질문은 무엇인가"},
+    {"title": "태안 기름 유출 사고", "hook": "2007년 서해, 검은 파도가 남긴 것"},
+    {"title": "숭례문 화재", "hook": "600년 문루가 타 버린 밤, 무엇이 남았나"},
+    {"title": "장영자 어음 사기 사건", "hook": "1982년, 종이 한 장이 흔든 금융가의 기록"},
+    {"title": "남영동 대공분실", "hook": "1985년, 한 진술서가 드러낸 것은 무엇이었나"},
+    {"title": "이태원 참사", "hook": "2022년 10월, 좁은 골목에 모인 사람들"},
+]
+
+# 기존 내장 주제 — 분야 표시를 붙여 그대로 유지 (화면·추천 순서도 그대로)
+_BASE_TOPICS = [
+    ("경주 신라 로마 유리잔", "1,500년 전 신라 무덤에서 왜 로마 유리잔이 나왔을까", "korea_history"),
+    ("정복자 티무르", "유라시아를 피로 물들인 외눈 사내의 마지막 선택", "world"),
+    ("타이타닉 침몰의 비밀", "빙산보다 먼저 배를 죽인 것은 무엇이었나", "world"),
+    ("스파르타 멸망의 진짜 이유", "300 용사의 나라는 왜 흔적도 없이 사라졌나", "world"),
+    ("명량해전 13척의 비밀", "330척을 막은 것은 용기가 아니라 조류였다", "korea_history"),
+    ("이집트 피라미드 건설자", "노예가 아니라 월급 받는 정규직 기술자였다", "world"),
+    ("십자군 전쟁의 진실", "성전이라 불린 전쟁의 진짜 목적지", "world"),
+    ("바그다드 몽골 침공", "세계 지식의 수도가 7일 만에 사라진 날", "world"),
+    ("네덜란드 튤립 광풍", "꽃 한 송이가 집 한 채 값이던 1637년", "world"),
+    ("흑사병과 월급의 탄생", "인구 절반이 죽고 나서 세상이 바뀌었다", "world"),
+    ("폼페이 최후의 날", "화산 폭발 마지막 2시간의 기록", "world"),
+    ("1차 세계대전 크리스마스 휴전", "적군끼리 축구를 한 그 밤", "world"),
+    ("조선왕조실록 사관의 비밀", "왕도 볼 수 없게 막아 둔 기록의 힘", "korea_history"),
+    ("잉카 제국 황금의 비극", "방 하나를 금으로 채우면 풀어주겠다는 약속", "world"),
+    ("콜럼버스보다 500년 빠른 바이킹", "아메리카에 먼저 닿았던 북유럽 사람들", "world"),
+    ("임진왜란 명량해전 13척", "물길이 좁아지는 순간 모든 것이 뒤집혔다", "korea_history"),
+    ("체르노빌 지하의 결사대", "유럽 절반을 구한 3명의 다이버", "world"),
+    ("알렉산드리아 도서관의 최후", "진짜 범인은 카이사르가 아니었다", "world"),
+    ("1918년 스페인 독감", "스페인에서 시작된 게 아닌 이유", "world"),
+    ("남극 샤클턴 28명의 생환", "배가 부서지고도 전원 살아 돌아온 기적", "world"),
+    ("버뮤다 삼각지대 19편대", "실종 사건의 실제 항해 기록", "world"),
+    ("로마 제국 붕괴의 진짜 원인", "화폐 조작과 내부 사기", "world"),
+    # 한국 대하소설·명작 (원문 인용 없이 재해설)
+    ("박경리 토지 20권 한눈에", "최참판댁에서 시작된 60년, 한 여자의 일생", "korea_novel"),
+    ("조정래 태백산맥 핵심 줄거리", "빨치산과 토벌대, 같은 마을 사람들이었던 사람들", "korea_novel"),
+    ("이광수 무정, 100년 전 서울", "경성의 전차 소리와 첫 자유연애", "korea_novel"),
+    ("염상섭 삼대, 한집안의 몰락", "조상의 돈과 아들의 명예가 부딪힌 순간", "korea_novel"),
+    # 한국 도시사
+    ("하동·통영 도시 이야기", "섬과 강이 만든 두 도시의 100년", "korea_city"),
+    ("경주, 천 년 수도의 탄생", "왜 하필 이 땅이었나", "korea_city"),
+    ("부산 피란 도시의 탄생", "전쟁이 만든 대한민국 최대 항구도시", "korea_city"),
+    ("전주·군산 근대 도시 이야기", "쌀과 철도가 바꾼 두 도시", "korea_city"),
+]
+
+CURATED_TOPICS = ([{"title": t, "hook": h, "category": c} for t, h, c in _BASE_TOPICS]
+                  + [dict(t, category=CASE_KEY) for t in CASE_TOPICS])
+
+
+# ------------------------------------------------------------------ 안전 가드
+# 노란딱지(광고 제한)·명예훼손을 부르는 자극적·선정적 표현
+GUARD_WORDS = ("충격", "경악", "소름", "섬뜩", "피바다", "잔혹", "참혹", "잔인", "엽기",
+               "선정적", "선정성", "유혈", "시신", "사체", "혈흔", "살인마", "괴물",
+               "악마", "미치광이", "공포")
+
+# 제목·썸네일용 중립 표현 (긴 표현부터 바꾼다)
+REPLACEMENTS = {
+    "충격적": "", "충격": "", "경악": "", "소름": "", "섬뜩": "", "피바다": "",
+    "잔혹": "", "참혹": "", "잔인": "", "엽기": "", "선정적": "", "선정성": "",
+    "유혈": "", "시신": "희생자", "사체": "희생자", "혈흔": "현장",
+    "살인마": "가해자", "괴물": "", "악마": "", "미치광이": "", "공포": "긴장",
+}
+
+CASE_TONE = """
+[사건·미스터리 편 — 노란딱지·명예훼손 회피 규칙]
+- 실제로 일어난 한국 근대·현대의 사건·재난·미제 사건을 다룬다. 공식 조사보고서, 법원 판결·수사 기록, 국가기록원·통계청 자료, 당시 언론 보도로 확인된 사실만 쓴다.
+- 확인되지 않은 의혹·추측은 '~라는 의혹이 제기됐다', '~로 추정된다', '아직 밝혀지지 않았다'로만 말한다. 원인과 책임을 단정하지 않는다.
+- 유죄가 확정되지 않은 사람은 실명·얼굴·직업·가족을 특정하지 않는다. 판결이 끝난 사건도 '법원은 ~로 판단했다'처럼 절차와 판결 내용으로만 전한다.
+- 피해자와 유족을 존중한다. 신상·사생활을 캐지 않고, 희생자를 '피해자'·'당시 희생자'로 부른다.
+- 잔혹·선정 묘사 금지: 피, 시신, 상해, 절규, 고통을 직접 묘사하지 않는다. 사건의 무게는 현장의 침묵, 남겨진 기록과 물건, 사람들의 표정으로 전한다.
+- '충격', '경악', '소름', '피바다', '잔혹', '참혹', '엽기', '선정적' 같은 낚시·자극 표현을 쓰지 않는다. 사실과 질문으로 긴장을 만든다.
+- 폭력·성·약물을 미화하거나 방법을 설명하지 않는다. 범행 수법·도구·시간 순서를 상세히 재현하지 않는다.
+- 제목과 썸네일도 같은 기준이다. 확인된 사실만, 추모와 기록의 태도로, 낚시성 표현 없이 쓴다.
+- 마지막은 희생자와 남은 사람을 향한 존중, 그리고 '기록으로 남긴다'는 태도로 맺는다.
+""".strip()
+
+# 영문 그림 프롬프트에 붙는 금지 지침 (사건·재난 편)
+CASE_IMAGE_NEGATIVE = ("restrained documentary reconstruction, respectful and somber mood, "
+                       "no blood, no gore, no visible injury, no corpses, no weapons aimed at people, "
+                       "no graphic violence, no sensational reenactment, no distressed faces in close-up")
+
+CASE_HINTS = ("삼풍", "성수대교", "와우아파트", "실미도", "아웅산", "KAL 858", "KAL 858기",
+              "KAL 007", "1·21", "1.21", "화성 연쇄", "개구리 소년", "박종철", "전태일",
+              "4·19", "4.19", "6월 민주", "대구 지하철", "세월호", "태안", "숭례문",
+              "장영자", "남영동", "이태원 참사",
+              "임오군란", "갑신정변", "동학", "을미사변", "아관파천", "3·1운동", "3.1운동",
+              "관동대지진", "윤봉길", "제주 4·3", "여순", "여운형", "인천상륙", "흥남",
+              "노근리", "한국전쟁", "6·25")
+
+
+def _norm(t):
+    return re.sub(r"[\s\W_]+", "", str(t or "")).lower()
+
+
+_INDEX = {_norm(t["title"]): t["category"] for t in CURATED_TOPICS}
+
+
+def is_category(key):
+    return str(key or "").strip() in CATEGORY_KEYS
+
+
+def is_case(key):
+    return str(key or "").strip() == CASE_KEY
+
+
+def category_of(title):
+    """내장 주제 제목 → 분야. 모르면 빈 문자열."""
+    key = _norm(title)
+    if not key:
+        return ""
+    if key in _INDEX:
+        return _INDEX[key]
+    for k, cat in _INDEX.items():
+        if len(k) >= 4 and (k in key or key in k):
+            return cat
+    return ""
+
+
+def detect_category(title, explicit=""):
+    """제목·키워드로 분야를 알아낸다. 화면에서 고른 분야가 있으면 그것을 먼저 쓴다."""
+    explicit = str(explicit or "").strip()
+    if is_category(explicit):
+        return explicit
+    cat = category_of(title)
+    if cat:
+        return cat
+    key = _norm(title)
+    for h in CASE_HINTS:
+        if _norm(h) and _norm(h) in key:
+            return CASE_KEY
+    return ""
+
+
+def pool(category=""):
+    """분야별 내장 주제. 분야가 없으면 전체."""
+    category = str(category or "").strip()
+    if not category:
+        return list(CURATED_TOPICS)
+    return [t for t in CURATED_TOPICS if t["category"] == category]
+
+
+def usage(exclude=None):
+    """이미 만든 주제들의 분야별 개수."""
+    counts = {k: 0 for k in CATEGORY_KEYS}
+    for t in (exclude or []):
+        cat = category_of(t)
+        if cat:
+            counts[cat] = counts.get(cat, 0) + 1
+    return counts
+
+
+def category_rotation(exclude=None, first=""):
+    """적게 다룬 분야부터 순서대로. first가 있으면 그 분야를 맨 앞에."""
+    counts = usage(exclude)
+    order = sorted(CATEGORY_KEYS, key=lambda k: (counts.get(k, 0), CATEGORY_KEYS.index(k)))
+    first = str(first or "").strip()
+    if first in order:
+        order.remove(first)
+        order.insert(0, first)
+    return order
+
+
+def next_category(exclude=None):
+    """다음에 고를 분야 — 가장 적게 다룬 분야(같으면 기본 순서)."""
+    return category_rotation(exclude)[0]
+
+
+def ordered_pool(exclude=None):
+    """내장 주제를 분야 순환 순서로 늘어놓는다 (한 분야에 쏠리지 않게)."""
+    out = []
+    for cat in category_rotation(exclude):
+        out.extend(t for t in CURATED_TOPICS if t["category"] == cat)
+    return out
+
+
+def case_tone():
+    return CASE_TONE
+
+
+def image_guard(category=""):
+    return CASE_IMAGE_NEGATIVE if is_case(category) else ""
+
+
+def audit(text):
+    """남아 있는 자극적 금지어 목록."""
+    t = str(text or "")
+    return [w for w in GUARD_WORDS if w in t]
+
+
+def guard_title(text, limit=40, fallback=""):
+    """제목·썸네일 문구에서 자극적 금지어를 중립 표현으로 바꾼다."""
+    t = str(text or "")
+    for w in sorted(REPLACEMENTS, key=len, reverse=True):
+        t = t.replace(w, REPLACEMENTS[w])
+    t = re.sub(r"[!！]{2,}", "!", t)
+    t = re.sub(r"\s+", " ", t).strip(" -·,;:!?\"'")
+    if not t:
+        t = str(fallback or "기록으로 남은 사건").strip()
+    return t[:limit].strip()
+
+
+def guard_lines(lines, limit=12, count=2):
+    """썸네일 문구 목록 — 금지어 제거 후 짧게."""
+    out = []
+    for ln in (lines or []):
+        g = guard_title(ln, limit)
+        if g and g not in out:
+            out.append(g)
+        if len(out) >= count:
+            break
+    return out

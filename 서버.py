@@ -1,8 +1,15 @@
 # -*- coding: utf-8 -*-
-"""히스토리메이커 v2.1 — 시네마틱 AI 역사 다큐 스튜디오 (로컬 서버).
+"""히스토리메이커 v2.2.2 — 시네마틱 AI 역사 다큐 스튜디오 (로컬 서버).
 
 실행:  히스토리메이커_실행.bat  (또는  python 서버.py)
 화면:  http://127.0.0.1:4320
+
+v2.2.2
+ · 🧭 분야 선택: 한국 근대·현대 주요 사건·미스터리(개항기~2000년대) 포함 · 덜 다룬 분야 자동 순환
+ · 🛡 사건·재난 편은 공식 기록 기반 다큐 톤 · 자극적 제목/썸네일 문구 자동 정화 (노란딱지·명예훼손 가드)
+ · 🔎 긴 AI 주제도 실패 없음: 핵심어 재검색 → 그래도 0건이면 AI 역사 지식 개요로 보완
+ · 🎨 색깔 아이콘: 바탕화면 바로가기 IconLocation + /favicon.ico
+ · 🖥 한국어 Windows `바탕 화면`·리다이렉트된 실제 바탕화면에도 바로가기 생성/아이콘 갱신
 
 v2.1
  · 🔄 자동 업데이트: 새 버전 확인 → 프로그램 파일만 교체 → 스스로 재기동 (설정·영상·토큰 보존)
@@ -40,6 +47,7 @@ from engine import auto as auto_mod            # noqa: E402
 from engine import cost as cost_mod            # noqa: E402
 from engine import eleven as eleven_mod        # noqa: E402
 from engine import images as img_mod           # noqa: E402
+from engine import icon as icon_mod            # noqa: E402
 from engine import media as media_mod          # noqa: E402
 from engine import music as music_mod          # noqa: E402
 from engine import omni as omni_mod            # noqa: E402
@@ -49,6 +57,7 @@ from engine import shortcut as shortcut_mod    # noqa: E402
 from engine import sources as src_mod          # noqa: E402
 from engine import speech as speech_mod        # noqa: E402
 from engine import thumbnail as thumb_mod      # noqa: E402
+from engine import topics as topics_mod       # noqa: E402
 from engine import updater as updater_mod      # noqa: E402
 from engine import util                        # noqa: E402
 from engine import version as version_mod      # noqa: E402
@@ -146,6 +155,7 @@ class BatchJob:
         self.started = time.time()
         self.current = None
         self.episodes = [{"no": i + 1, "topic": t.get("title", ""), "hook": t.get("hook", ""),
+                          "keys": t.get("keys") or [],
                           "status": "pending", "title": "", "folder": "", "error": "",
                           "jobId": "", "upload": {}, "duration": 0}
                          for i, t in enumerate(topics)]
@@ -231,6 +241,23 @@ def _progress(job, idx, base, span):
 
 
 # ------------------------------------------------------------------ 파이프라인
+def collect_for_job(user_input, keywords=None, log=print, progress=None):
+    """자료 수집 — 0건이어도 바로 죽지 않고 AI 역사 지식 개요로 보완한다.
+
+    의미 없는 문자열(기호·한 글자)만 실패로 돌려보낸다.
+    """
+    try:
+        return src_mod.collect(user_input, log=log, progress=progress, keywords=keywords)
+    except RuntimeError as ex:
+        if "자료를 찾지 못했습니다" not in str(ex):
+            raise
+        if not src_mod.meaningful_query(user_input):
+            raise RuntimeError("주제를 알아볼 수 없습니다. 다시 적어 주세요. (%s)"
+                               % str(user_input or "")[:60])
+        log("사전·백과에서 자료를 찾지 못해 AI 역사 지식으로 개요를 보완합니다")
+        return src_mod.knowledge_stub(user_input)
+
+
 def run_pipeline(job, plan_override=None, script_override=None):
     try:
         s = util.load_settings()
@@ -242,10 +269,12 @@ def run_pipeline(job, plan_override=None, script_override=None):
             scenes = script_override
             job.folder = job.folder or plan_override.get("_folder")
         else:
-            # 1) 자료 수집
+            # 1) 자료 수집 (긴 AI 제목은 핵심어로 재검색, 그래도 0건이면 AI 지식 개요)
             job.set_step(1, 0, "자료를 모으는 중…")
             job.log("주제: " + job.input)
-            data = src_mod.collect(job.input, log=job.log, progress=_progress(job, 1, 0, 100))
+            kws = (job.base or {}).get("keywords") or []
+            data = collect_for_job(job.input, kws, log=job.log,
+                                   progress=_progress(job, 1, 0, 100))
             _check_stop(job)
             if data.get("ko") or data.get("en"):
                 job.log("자료 출처: " + ", ".join("%s(%s)" % (p["title"], p["site"]) for p in data["pages"][:3]))
@@ -255,11 +284,15 @@ def run_pipeline(job, plan_override=None, script_override=None):
 
             n_scenes, per = _budget(job.minutes, (job.base or {}).get("sceneSec") or s.get("sceneSec", 12))
             g = script_mod.Gemini(s.get("geminiKeys"), log=job.log)
+            cat = topics_mod.detect_category(job.input, (job.base or {}).get("category"))
+            if topics_mod.is_case(cat):
+                job.log("사건·미스터리 편 — 공식 기록 기반 다큐 톤 · 노란딱지/명예훼손 가드 적용")
 
             # 2) 대본
             job.set_step(2, 2, "설계도(장면 구성) 만드는 중…")
             facts = src_mod.facts_text(data)
-            plan = script_mod.plan_scenes(g, facts, data["title"], job.minutes, n_scenes, log=job.log)
+            plan = script_mod.plan_scenes(g, facts, data["title"], job.minutes, n_scenes,
+                                          log=job.log, category=cat)
             plan["_data"] = data
             plan["_folder"] = job.folder
             job.log("제목: %s · 장면 %d개" % (plan["title"], len(plan["scenes"])))
@@ -452,6 +485,7 @@ def run_batch(batch):
             batch.log("%d/%d편 시작: %s" % (i + 1, n, ep["topic"]))
             job = Job(ep["topic"], batch.minutes)
             job.base = dict(batch.base or {})
+            job.base["keywords"] = ep.get("keys") or []
             JOBS[job.id] = job
             ep["jobId"] = job.id
             ep["status"] = "running"
@@ -558,23 +592,29 @@ def start_auto_batch(b):
     if sc not in util.PACES:
         sc = 12
     given = str(b.get("input") or "").strip()[:200]
+    category = str(b.get("category") or "").strip()
+    if category and not topics_mod.is_category(category):
+        category = ""
     exclude = auto_mod.history_titles() + [str(x) for x in (b.get("exclude") or [])]
     if given:
         exclude.append(given)
     need = count - (1 if given else 0)
     picked = auto_mod.pick_topics(
         need, exclude=exclude, keys=s.get("geminiKeys"),
-        log=lambda m: print("[자동] " + str(m), flush=True)) if need > 0 else []
+        log=lambda m: print("[자동] " + str(m), flush=True), category=category) if need > 0 else []
     topics = ([{"title": given, "hook": ""}] if given else []) + picked
     if not topics:
         return 400, {"error": "주제를 고르지 못했습니다. 잠시 뒤 다시 시도해 주세요."}
     plan = auto_mod.plan_batch(count, action, b.get("startDate"), interval, hour, 0)
     batch = BatchJob(topics, minutes,
-                     {"shorts": bool(b.get("shorts", True)), "sceneSec": sc}, plan)
+                     {"shorts": bool(b.get("shorts", True)), "sceneSec": sc,
+                      "category": category}, plan)
     batch.log("자동 설계: %d편 · %s%s" % (
         count, plan["label"],
         (" · %s %s부터" % (plan["intervalLabel"], plan["slots"][0][:10]))
         if action == "scheduled" and plan["slots"] else ""))
+    if category:
+        batch.log("분야: %s" % topics_mod.CATEGORY_LABEL.get(category, category))
     for i, t in enumerate(topics, 1):
         batch.log("  %d편 주제: %s%s" % (i, t["title"], (" — " + t["hook"]) if t.get("hook") else ""))
     BATCHES[batch.id] = batch
@@ -582,6 +622,7 @@ def start_auto_batch(b):
         RUNNING["id"] = batch.id
     s["autoCount"], s["autoAction"] = count, action
     s["autoInterval"], s["autoHour"], s["sceneSec"] = interval, hour, sc
+    s["autoCategory"] = category
     util.save_settings(s)
     threading.Thread(target=run_batch, args=(batch,), daemon=True).start()
     warn = ""
@@ -668,25 +709,29 @@ def _make_meta(s, plan, scenes, data, minutes):
     try:
         g = script_mod.Gemini(s.get("geminiKeys"), log=lambda *_: None)
         body = "\n".join(x["text"] for x in scenes)[:9000]
+        cat = plan.get("category") or topics_mod.detect_category(plan.get("title", ""))
+        tone = ("\n" + topics_mod.case_tone() + "\n") if topics_mod.is_case(cat) else ""
         prompt = f"""역사 다큐 유튜브 영상의 조회수를 높이는 업로드 세트를 만든다.
 [제목(가제)] {plan["title"]}
 [길이] 약 {minutes}분
 [대본 앞부분]
 {body}
-
+{tone}
 [출력] JSON만.
 {{"titles": ["상식 뒤집기·반전·궁금증 유발 제목 3개. 각 32자 이내. 낚시 금지, 사실에 근거"],
  "thumbnail_lines": ["썸네일용 굵은 문구 1~2줄. 각 8자 이내, 강렬하게"],
- "description": "설명란 3~5문장. 첫 문장은 충격적 사실로 시작. 마지막에 구독·댓글 유도 한 문장.",
+ "description": "설명란 3~5문장. 첫 문장은 핵심 사실로 시작. 마지막에 구독·댓글 유도 한 문장.",
  "hashtags": ["#역사", "#다큐", "#미스터리"],
  "tags": ["유튜브 검색 태그 10개. 실제로 검색할 법한 명사형 키워드, 15자 이내, # 없이"],
  "playlist": "이 영상을 넣으면 좋은 재생목록 이름 (12자 이내)",
  "pinned_comment": "고정 댓글 초안 2~3문장. 시청자에게 질문을 던져 댓글을 유도"}}
 """
         d = script_mod._extract_json(g.generate(prompt, max_tokens=1600, temperature=0.9, json_mode=True))
+        titles = [topics_mod.guard_title(t, 60, fallback=plan["title"])
+                  for t in d.get("titles", []) if str(t).strip()][:3]
         return {
-            "titles": [t.strip() for t in d.get("titles", []) if str(t).strip()][:3] or [plan["title"]],
-            "thumbnail_lines": [t.strip() for t in d.get("thumbnail_lines", []) if str(t).strip()][:2],
+            "titles": titles or [plan["title"]],
+            "thumbnail_lines": topics_mod.guard_lines(d.get("thumbnail_lines", [])),
             "description": str(d.get("description") or "").strip(),
             "hashtags": [h.strip() for h in d.get("hashtags", []) if str(h).strip()][:8],
             "tags": [t.strip().lstrip("#") for t in d.get("tags", []) if str(t).strip()][:10],
@@ -871,6 +916,7 @@ def state_payload():
         "bgmVolume": s.get("bgmVolume", 0.11),
         "sceneSec": s.get("sceneSec", 12),
         "topics": script_mod.CURATED_TOPICS,
+        "categories": [dict(c, count=len(topics_mod.pool(c["key"]))) for c in topics_mod.CATEGORIES],
         "estimates": estimates_now(s),
         "usdKrw": cost_mod.USD_KRW,
         "running": RUNNING.get("id"),
@@ -880,7 +926,8 @@ def state_payload():
             "counts": list(auto_mod.COUNTS), "actions": list(auto_mod.ACTIONS),
             "intervals": list(auto_mod.INTERVALS),
             "defaults": {"count": s.get("autoCount", 1), "action": s.get("autoAction", "local"),
-                         "intervalDays": s.get("autoInterval", 1), "hour": s.get("autoHour", 10)},
+                         "intervalDays": s.get("autoInterval", 1), "hour": s.get("autoHour", 10),
+                         "category": s.get("autoCategory", "")},
             "historyCount": len(auto_mod.load_history()),
             "actionLabels": dict(auto_mod.ACTION_LABEL),
             "intervalLabels": {str(k): v for k, v in auto_mod.INTERVAL_LABEL.items()},
@@ -979,6 +1026,8 @@ class Handler(BaseHTTPRequestHandler):
         p = urllib.parse.unquote(u.path)
         if p in ("/", "/index.html"):
             return self._page()
+        if p in ("/favicon.ico", "/" + icon_mod.ICON_NAME):
+            return self._file(icon_mod.ensure_icon(), "image/x-icon")
         if p == "/api/state":
             return self._json(state_payload())
         m = re.match(r"^/api/job/([\w-]+)$", p)
@@ -1097,7 +1146,9 @@ class Handler(BaseHTTPRequestHandler):
             if p == "/api/topics":
                 s = util.load_settings()
                 ex = b.get("exclude") or []
-                items = script_mod.suggest_topics(s.get("geminiKeys") or [], 5, exclude=ex, log=lambda *_: None)
+                items = script_mod.suggest_topics(s.get("geminiKeys") or [], 5, exclude=ex,
+                                                  log=lambda *_: None,
+                                                  category=b.get("category") or None)
                 return self._json({"ok": True, "topics": items})
             # ---------------------------------------------- v2.1 유튜브
             if p == "/api/update":
@@ -1208,7 +1259,8 @@ class Handler(BaseHTTPRequestHandler):
                     sc = 12
                 s["sceneSec"] = sc
                 util.save_settings(s)
-                job.base = {"shorts": bool(b.get("shorts", True)), "sceneSec": sc}
+                job.base = {"shorts": bool(b.get("shorts", True)), "sceneSec": sc,
+                            "keywords": b.get("keywords") or []}
                 JOBS[job.id] = job
                 with LOCK:
                     RUNNING["id"] = job.id

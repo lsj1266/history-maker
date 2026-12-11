@@ -7,43 +7,14 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+from . import sources as sources_mod
+from . import topics as topics_mod
+
 API = "https://generativelanguage.googleapis.com/v1beta/models/"
 
-# 자료가 부족해도 쓸 수 있는 추천 주제 (성재님 요청 주제 포함)
-CURATED_TOPICS = [
-    {"title": "경주 신라 로마 유리잔", "hook": "1,500년 전 신라 무덤에서 왜 로마 유리잔이 나왔을까"},
-    {"title": "정복자 티무르", "hook": "유라시아를 피로 물들인 외눈 사내의 마지막 선택"},
-    {"title": "타이타닉 침몰의 비밀", "hook": "빙산보다 먼저 배를 죽인 것은 무엇이었나"},
-    {"title": "스파르타 멸망의 진짜 이유", "hook": "300 용사의 나라는 왜 흔적도 없이 사라졌나"},
-    {"title": "명량해전 13척의 비밀", "hook": "330척을 막은 것은 용기가 아니라 조류였다"},
-    {"title": "이집트 피라미드 건설자", "hook": "노예가 아니라 월급 받는 정규직 기술자였다"},
-    {"title": "십자군 전쟁의 진실", "hook": "성전이라 불린 전쟁의 진짜 목적지"},
-    {"title": "바그다드 몽골 침공", "hook": "세계 지식의 수도가 7일 만에 사라진 날"},
-    {"title": "네덜란드 튤립 광풍", "hook": "꽃 한 송이가 집 한 채 값이던 1637년"},
-    {"title": "흑사병과 월급의 탄생", "hook": "인구 절반이 죽고 나서 세상이 바뀌었다"},
-    {"title": "폼페이 최후의 날", "hook": "화산 폭발 마지막 2시간의 기록"},
-    {"title": "1차 세계대전 크리스마스 휴전", "hook": "적군끼리 축구를 한 그 밤"},
-    {"title": "조선왕조실록 사관의 비밀", "hook": "왕도 볼 수 없게 막아 둔 기록의 힘"},
-    {"title": "잉카 제국 황금의 비극", "hook": "방 하나를 금으로 채우면 풀어주겠다는 약속"},
-    {"title": "콜럼버스보다 500년 빠른 바이킹", "hook": "아메리카에 먼저 닿았던 북유럽 사람들"},
-    {"title": "임진왜란 명량해전 13척", "hook": "물길이 좁아지는 순간 모든 것이 뒤집혔다"},
-    {"title": "체르노빌 지하의 결사대", "hook": "유럽 절반을 구한 3명의 다이버"},
-    {"title": "알렉산드리아 도서관의 최후", "hook": "진짜 범인은 카이사르가 아니었다"},
-    {"title": "1918년 스페인 독감", "hook": "스페인에서 시작된 게 아닌 이유"},
-    {"title": "남극 샤클턴 28명의 생환", "hook": "배가 부서지고도 전원 살아 돌아온 기적"},
-    {"title": "버뮤다 삼각지대 19편대", "hook": "실종 사건의 실제 항해 기록"},
-    {"title": "로마 제국 붕괴의 진짜 원인", "hook": "화폐 조작과 내부 사기"},
-    # 한국 대하소설·명작 (원문 인용 없이 재해설)
-    {"title": "박경리 토지 20권 한눈에", "hook": "최참판댁에서 시작된 60년, 한 여자의 일생"},
-    {"title": "조정래 태백산맥 핵심 줄거리", "hook": "빨치산과 토벌대, 같은 마을 사람들이었던 사람들"},
-    {"title": "이광수 무정, 100년 전 서울", "hook": "경성의 전차 소리와 첫 자유연애"},
-    {"title": "염상섭 삼대, 한집안의 몰락", "hook": "조상의 돈과 아들의 명예가 부딪힌 순간"},
-    # 한국 도시사
-    {"title": "하동·통영 도시 이야기", "hook": "섬과 강이 만든 두 도시의 100년"},
-    {"title": "경주, 천 년 수도의 탄생", "hook": "왜 하필 이 땅이었나"},
-    {"title": "부산 피란 도시의 탄생", "hook": "전쟁이 만든 대한민국 최대 항구도시"},
-    {"title": "전주·군산 근대 도시 이야기", "hook": "쌀과 철도가 바꾼 두 도시"},
-]
+# 자료가 부족해도 쓸 수 있는 추천 주제 (분야 표시 포함 · engine/topics.py)
+# 1960년대 이후 한국 사건·미스터리(CASE_TOPICS)도 같은 목록에 들어 있다.
+CURATED_TOPICS = topics_mod.CURATED_TOPICS
 
 
 class GeminiError(RuntimeError):
@@ -252,7 +223,9 @@ def _extract_json(text):
     return json.loads(t)
 
 
-def plan_scenes(g: Gemini, facts, keyword, minutes, n_scenes, log=print):
+def plan_scenes(g: Gemini, facts, keyword, minutes, n_scenes, log=print, category=""):
+    cat = topics_mod.detect_category(keyword, category)
+    tone = ("\n" + topics_mod.case_tone() + "\n") if topics_mod.is_case(cat) else ""
     prompt = STYLE + f"""
 [임무] 아래 자료로 유튜브 역사 다큐 영상의 설계도를 만든다.
 [영상 길이] 약 {minutes}분, 총 {n_scenes}개 장면
@@ -280,7 +253,7 @@ def plan_scenes(g: Gemini, facts, keyword, minutes, n_scenes, log=print):
 - [세계사 주제] 같은 영화 스틸컷/명화 톤으로 통일한다. (realistic cinematic film still, museum-grade historical oil painting, dramatic chiaroscuro lighting, rich natural textures)
 - [구도] wide establishing shot / medium shot / over-the-shoulder shot / close-up / low angle을 장면마다 교차한다. 인물 얼굴만 계속 나오지 않게 넓은 풍경컷을 섞는다.
 - 자료에 없는 사실을 지어내지 않는다. 자료가 얕으면 배경지식으로 보강하되 연도·인물·수치는 자료와 일치시킨다.
-"""
+""" + tone
     txt = g.generate(prompt, max_tokens=2400, temperature=0.85, json_mode=True)
     try:
         d = _extract_json(txt)
@@ -305,12 +278,15 @@ def plan_scenes(g: Gemini, facts, keyword, minutes, n_scenes, log=print):
             "keyword_en": en,
             "imagePromptEn": ip,
             "shot": str(s.get("shot") or "").strip(),
+            "category": cat,
         })
     while len(out) < n_scenes:
         out.append({"no": len(out) + 1, "heading": "이어지는 이야기",
-                    "keyword_ko": keyword, "keyword_en": "", "imagePromptEn": "", "shot": ""})
-    return {"title": (d.get("title") or keyword).strip(), "hook": (d.get("hook") or "").strip(),
-            "scenes": out}
+                    "keyword_ko": keyword, "keyword_en": "", "imagePromptEn": "",
+                    "shot": "", "category": cat})
+    title = topics_mod.guard_title(d.get("title") or keyword, 60, fallback=keyword)
+    return {"title": title, "hook": (d.get("hook") or "").strip(),
+            "category": cat, "scenes": out}
 
 
 def _clean_narration(t):
@@ -326,6 +302,8 @@ def write_scenes(g: Gemini, plan, facts, minutes, chars_per_scene, log=print, pr
                  should_stop=None):
     """장면 6개씩 나눠 집필하고 이어 붙인다."""
     scenes = plan["scenes"]
+    cat = plan.get("category") or topics_mod.detect_category(plan.get("title", ""))
+    tone = ("\n" + topics_mod.case_tone() + "\n") if topics_mod.is_case(cat) else ""
     chunks = [scenes[i:i + 6] for i in range(0, len(scenes), 6)]
     full = []
     prev_tail = ""
@@ -363,7 +341,7 @@ def write_scenes(g: Gemini, plan, facts, minutes, chars_per_scene, log=print, pr
 
 [장면: ...]
 (내레이션 문장들)
-"""
+""" + tone
         txt = g.generate(prompt, max_tokens=int(chars_per_scene * len(ch) * 2.4) + 700,
                          temperature=0.92)
         got = parse_script(txt)
@@ -483,7 +461,8 @@ def yt_meta(g, title, scenes, pages, minutes):
 """
     try:
         d = _extract_json(g.generate(prompt, max_tokens=1400, temperature=0.9, json_mode=True))
-        return {"titles": [t.strip() for t in d.get("titles", []) if t.strip()][:5],
+        return {"titles": [topics_mod.guard_title(t, 60) for t in d.get("titles", [])
+                           if str(t).strip()][:5],
                 "description": str(d.get("description") or "").strip(),
                 "hashtags": [h.strip() for h in d.get("hashtags", []) if h.strip()][:10]}
     except Exception:
@@ -491,29 +470,58 @@ def yt_meta(g, title, scenes, pages, minutes):
         return {"titles": [title], "description": first, "hashtags": ["#역사", "#다큐", "#역사를읽다"]}
 
 
-def suggest_topics(keys, count=5, exclude=None, log=print):
-    """새 역사 미스터리 주제 5개 (Gemini). 실패하면 내장 목록에서 고른다."""
+def suggest_topics(keys, count=5, exclude=None, log=print, category=None):
+    """새 역사 미스터리 주제 (Gemini). 실패하면 내장 목록에서 고른다.
+
+    category를 주면 그 분야에서만 고르고, 비우면 최근에 덜 다룬 분야부터 돌린다.
+    """
     exclude = exclude or []
+    cat = str(category or "").strip()
+    if cat and not topics_mod.is_category(cat):
+        cat = ""
+    if cat:
+        mix = "이번 주제는 반드시 '%s' 분야에서만 고른다." % topics_mod.CATEGORY_LABEL[cat]
+    else:
+        mix = ("분야를 고루 섞되 최근에 덜 다룬 분야를 먼저 고른다. 분야: "
+               + " · ".join(c["label"] for c in topics_mod.CATEGORIES))
+    case_rule = ""
+    if topics_mod.is_case(cat):
+        case_rule = ("\n - 실제로 일어난 한국 근대·현대의 사건·재난·미제 사건만 고른다. 공식 조사보고서·법원 판결·"
+                     "당시 보도로 확인 가능한 것만 쓰고, 확인되지 않은 의혹이나 용의자 지목은 하지 않는다."
+                     "\n - 잔혹·선정적 표현 없이, 기록과 질문으로 승부하는 제목을 쓴다.")
     try:
         g = Gemini(keys, log=lambda *_: None)
         prompt = ("""한국 유튜브 '잡학다식한 만물상' 스타일 30분 스토리텔링 채널의 기획자다. 시청자가 클릭하지 않고 못 배기는 주제 %d개를 고른다.
-조건: 세계사·한국사·한국 대하소설/명작·한국 도시사(인문학)를 고루 섞는다.
+조건: %s
  - 역사: 사건·인물·유물 중심, 교과서에서 못 들은 반전
  - 대하소설/명작: 박경리 토지, 조정래 태백산맥, 염상섭 삼대처럼 30분에 풀어낼 만한 작품 (원문 인용 없이 재해설 전제)
  - 도시사: 하동·통영·경주·부산·전주처럼 지명과 사람 냄새가 나는 도시 이야기
+ - 사건·미스터리: 개항기·일제강점기·해방·6·25부터 1960~2000년대까지 한국의 실제 사건·재난·미제 사건 (공식 기록 기반 다큐 톤)%s
 한 줄 후킹 포함. 작품·도시 이름은 실제로 존재하는 것으로만.
 이미 쓴 주제(제외): %s
 
-JSON만: {"topics":[{"title":"20자 이내","hook":"궁금증을 자극하는 한 줄"}]}
-""" % (count, ", ".join(exclude[:40]) or "(없음)"))
+JSON만: {"topics":[{"title":"20자 이내","hook":"궁금증을 자극하는 한 줄","keys":["검색용 핵심어 2~4개"]}]}
+- keys는 위키백과·나무위키에서 실제로 검색될 짧은 고유명사·지명·인물명으로 쓴다.
+  (예: "통영 이순신의 숨겨진 비극" → ["통영", "이순신"])
+""" % (count, mix, case_rule, ", ".join(exclude[:40]) or "(없음)"))
         d = _extract_json(g.generate(prompt, max_tokens=900, temperature=1.0, json_mode=True))
-        items = [{"title": str(x.get("title", "")).strip(), "hook": str(x.get("hook", "")).strip()}
+        items = [{"title": str(x.get("title", "")).strip(), "hook": str(x.get("hook", "")).strip(),
+                  "keys": [str(k).strip() for k in (x.get("keys") or x.get("keywords") or [])
+                           if str(k).strip()][:4]}
                  for x in d.get("topics", []) if str(x.get("title", "")).strip()]
+        for it in items:
+            if not it["keys"]:
+                it["keys"] = sources_mod.split_keywords(it["title"], 4)
         if items:
             return items[:count]
     except Exception as ex:
         log("주제 추천 실패: %s" % str(ex)[:100])
     import random
-    pool = [t for t in CURATED_TOPICS if t["title"] not in exclude]
-    random.shuffle(pool)
-    return pool[:count]
+    if cat:
+        pool = [t for t in topics_mod.pool(cat) if t["title"] not in exclude]
+        random.shuffle(pool)
+    else:
+        pool = [t for t in topics_mod.ordered_pool(exclude) if t["title"] not in exclude]
+    return [{"title": t["title"], "hook": t["hook"], "category": t.get("category", ""),
+             "keys": sources_mod.split_keywords(t["title"], 4)}
+            for t in pool[:count]]

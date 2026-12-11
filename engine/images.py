@@ -17,6 +17,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 from . import media
+from . import topics as topics_mod
 from .cost import IMAGE_MODELS
 from .util import UA, ensure_dir
 
@@ -41,15 +42,20 @@ NEGATIVE = ("no lettering, no captions, no watermark, no logo, no signage, no su
             "historically accurate period detail")
 
 
-def scene_prompt(scene, i=0):
-    """장면 → 영문 시네마틱 프롬프트."""
+def scene_prompt(scene, i=0, category=""):
+    """장면 → 영문 시네마틱 프롬프트. 사건·재난 편은 절제된 다큐 재현 지침을 붙인다."""
     p = (scene.get("imagePromptEn") or "").strip()
     if not p:
         p = (scene.get("imagePromptEn") or scene.get("keyword_en") or scene.get("heading") or "").strip()
     shot = (scene.get("shot") or SHOTS[i % len(SHOTS)]).strip()
+    cat = category or scene.get("category") or ""
+    neg = NEGATIVE
+    extra = topics_mod.image_guard(cat)
+    if extra:
+        neg = neg + ", " + extra
     if p.lower().startswith(STYLE[:20].lower()):
-        return "%s. %s. %s" % (p, NEGATIVE, shot)
-    return "%s. %s. %s. %s" % (p, STYLE, shot, NEGATIVE)
+        return "%s. %s. %s" % (p, neg, shot)
+    return "%s. %s. %s. %s" % (p, STYLE, shot, neg)
 
 
 # ------------------------------------------------------------------ 무료: 위키미디어

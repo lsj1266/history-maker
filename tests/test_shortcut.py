@@ -11,6 +11,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, ROOT)
 
+from engine import icon  # noqa: E402
 from engine import shortcut  # noqa: E402
 from engine import util  # noqa: E402
 
@@ -80,7 +81,9 @@ class ScriptTest(unittest.TestCase):
                                "C:\\히스토리메이커\\히스토리메이커_실행.bat",
                                "C:\\히스토리메이커")
         self.assertIn("New-Object -ComObject WScript.Shell", s)
-        self.assertIn("$sc.TargetPath = 'C:\\히스토리메이커\\히스토리메이커_실행.bat'", s)
+        # Windows 11 작업표시줄 고정을 위해 cmd.exe를 거친다
+        self.assertIn('$sc.TargetPath = "$env:SystemRoot\\System32\\cmd.exe"', s)
+        self.assertIn("$sc.Arguments = '/c \"C:\\히스토리메이커\\히스토리메이커_실행.bat\"'", s)
         self.assertIn("$sc.WorkingDirectory = 'C:\\히스토리메이커'", s)
         self.assertIn("CreateShortcut('C:\\Users\\김\\Desktop\\히스토리메이커.lnk')", s)
         self.assertIn("$sc.Save()", s)
@@ -88,7 +91,7 @@ class ScriptTest(unittest.TestCase):
     def test_ps1_escapes_single_quote(self):
         s = shortcut.build_ps1("D:\\O'Brien\\Desktop\\히스토리메이커.lnk", "D:\\O'Brien\\run.bat")
         self.assertIn("'D:\\O''Brien\\Desktop\\히스토리메이커.lnk'", s)
-        self.assertIn("'D:\\O''Brien\\run.bat'", s)
+        self.assertIn("'/c \"D:\\O''Brien\\run.bat\"'", s)
 
     def test_ps1_workdir_defaults_to_bat_folder(self):
         s = shortcut.build_ps1("C:\\d\\x.lnk", "C:\\히스토리메이커\\히스토리메이커_실행.bat")
@@ -109,7 +112,7 @@ class EnsureTest(unittest.TestCase):
         self.env = {"USERPROFILE": self.user, "OneDrive": self.od}
         self.settings = os.path.join(self.td, "설정.json")
         with open(self.settings, "w", encoding="utf-8") as f:
-            json.dump({"autoUpdate": False}, f)
+            json.dump({"autoUpdate": False, "shortcutIconVersion": icon.ICON_VERSION}, f)
         self.calls = []
 
     def tearDown(self):
@@ -158,7 +161,7 @@ class EnsureTest(unittest.TestCase):
 
     def test_flag_prevents_repeat(self):
         with open(self.settings, "w", encoding="utf-8") as f:
-            json.dump({"shortcutCreated": True}, f)
+            json.dump({"shortcutCreated": True, "shortcutIconVersion": icon.ICON_VERSION}, f)
         r = shortcut.ensure_shortcut(env=self.env, platform="win32", settings_path=self.settings,
                                      base=ROOT, home_dir=self.td, runner=self._runner(0))
         self.assertEqual(r["status"], "skipped")

@@ -17,6 +17,7 @@ import sys
 import tempfile
 import threading
 
+from engine import icon as icon_mod
 from engine import util
 
 BASE = util.BASE
@@ -85,16 +86,21 @@ def resolve_bat(env=None, base=None, home_dir=None):
 
 
 def desktop_dirs(env=None):
-    """지금 실제로 있는 바탕화면 폴더만 — USERPROFILE 먼저, OneDrive 폴더들 다음(중복 제거)."""
+    """지금 실제로 있는 바탕화면 폴더 — 한국어 Windows의 `바탕 화면`도 포함한다.
+
+    USERPROFILE 폴더 먼저, OneDrive 폴더들 다음(중복 제거).
+    실제 Windows에서는 ensure_shortcut이 [Environment]::GetFolderPath('Desktop') 결과를
+    맨 앞에 넣어 리다이렉트된 진짜 바탕화면을 놓치지 않는다.
+    """
     env = os.environ if env is None else env
     cands = []
     up = env.get("USERPROFILE")
     if up:
-        cands.append(os.path.join(up, "Desktop"))
+        cands += [os.path.join(up, "Desktop"), os.path.join(up, "바탕 화면")]
     for key in ("OneDrive", "OneDriveConsumer", "OneDriveCommercial"):
         root = env.get(key)
         if root:
-            cands.append(os.path.join(root, "Desktop"))
+            cands += [os.path.join(root, "Desktop"), os.path.join(root, "바탕 화면")]
     out, seen = [], set()
     for p in cands:
         try:
@@ -108,6 +114,28 @@ def desktop_dirs(env=None):
         seen.add(key)
         out.append(p)
     return out
+
+
+def query_windows_desktop(timeout=10):
+    """PowerShell [Environment]::GetFolderPath('Desktop') — 리다이렉트된 실제 바탕화면."""
+    try:
+        kw = {}
+        if os.name == "nt":
+            kw["creationflags"] = CREATE_NO_WINDOW
+        p = subprocess.run(
+            [_powershell(), "-NoProfile", "-NonInteractive", "-Command",
+             "[Environment]::GetFolderPath('Desktop')"],
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+            timeout=timeout, **kw)
+        if p.returncode != 0:
+            return ""
+        for line in reversed((p.stdout or "").splitlines()):
+            line = line.strip()
+            if line and os.path.isdir(line):
+                return line
+    except Exception:
+        pass
+    return ""
 
 
 def lnk_paths(env=None):
@@ -128,17 +156,26 @@ def _q(path):
     return "'" + str(path).replace("'", "''") + "'"
 
 
-def build_ps1(lnk, bat, workdir=None):
-    """바로가기 하나를 만드는 PowerShell 스크립트."""
+def build_ps1(lnk, bat, workdir=None, icon=None):
+    """바로가기 하나를 만드는 PowerShell 스크립트.
+
+    Windows 11은 `.bat`을 직접 가리키는 바로가기의 작업표시줄 고정을 막는다.
+    그래서 TargetPath는 `cmd.exe`, 실행할 bat은 Arguments(`/c "..."`)로 넘긴다.
+    """
     if workdir is None:
         workdir = _dirname(bat)
     lines = [
         "$ErrorActionPreference = 'Stop'",
         "$ws = New-Object -ComObject WScript.Shell",
         "$sc = $ws.CreateShortcut(%s)" % _q(lnk),
-        "$sc.TargetPath = %s" % _q(bat),
+        "$sc.TargetPath = \"$env:SystemRoot\\System32\\cmd.exe\"",
+        "$sc.Arguments = %s" % _q('/c "%s"' % str(bat)),
         "$sc.WorkingDirectory = %s" % _q(workdir),
         "$sc.Description = %s" % _q(DESCRIPTION),
+    ]
+    if icon:
+        lines.append("$sc.IconLocation = %s" % _q(str(icon) + ",0"))
+    lines += [
         "$sc.Save()",
         "if (Test-Path -LiteralPath %s) { exit 0 }" % _q(lnk),
         "exit 1",
@@ -207,55 +244,108 @@ def _mark_created(settings_path=None):
 
 
 # ---------------------------------------------------------------- 실행
-def ensure_shortcut(env=None, platform=None, settings_path=None, base=None,
-                    home_dir=None, runner=None, log=None, force=False):
-    """바탕화면 바로가기가 없으면 만든다. 결과 dict만 돌려주고 예외를 던지지 않는다.
+def _icon_flag(settings_path=None):
+    try:
+        return str(util.read_json(_settings_path(settings_path), {}).get("shortcutIconVersion") or "")
+    except Exception:
+        return ""
 
-    status: skipped(비Windows·설정 플래그·바탕화면 없음) / already(이미 있음)
-            / created / partial(일부 실패) / failed
+
+def _mark_icon_version(version, settings_path=None):
+    path = _settings_path(settings_path)
+    try:
+        data = util.read_json(path, {}) or {}
+        if not isinstance(data, dict):
+            data = {}
+        if str(data.get("shortcutIconVersion") or "") == str(version):
+            return True
+        data["shortcutIconVersion"] = str(version)
+        util.write_json(path, data)
+        return True
+    except Exception:
+        return False
+
+
+def ensure_shortcut(env=None, platform=None, settings_path=None, base=None,
+                    home_dir=None, runner=None, log=None, force=False,
+                    desktop_probe=None):
+    """바탕화면 바로가기를 만들거나 색깔 아이콘으로 갱신한다. 예외를 던지지 않는다.
+
+    status: skipped(비Windows·설정 플래그·바탕화면 없음) / already(이미 최신)
+            / created / updated(아이콘 갱신) / partial / failed
     """
     env = dict(os.environ if env is None else env)
     platform = sys.platform if platform is None else platform
     runner = runner or _run_powershell
-    res = {"status": "skipped", "reason": "", "bat": "", "created": [], "failed": []}
+    res = {"status": "skipped", "reason": "", "bat": "", "icon": "",
+           "created": [], "updated": [], "failed": []}
     if platform != "win32":
         res["reason"] = "not-windows"
         return res
-    if _flag(settings_path) and not force:
+
+    icon = icon_mod.ensure_icon()
+    res["icon"] = icon or ""
+    need_icon = bool(icon) and _icon_flag(settings_path) != icon_mod.ICON_VERSION
+    if _flag(settings_path) and not force and not need_icon:
         res["reason"] = "already-marked"
         return res
+
     dirs = desktop_dirs(env=env)
+    probe = desktop_probe
+    if probe is None and os.name == "nt":
+        probe = query_windows_desktop
+    if probe:
+        try:
+            real = str(probe() or "").strip()
+        except Exception:
+            real = ""
+        if real and os.path.isdir(real):
+            key = os.path.normcase(os.path.abspath(real))
+            dirs = [d for d in dirs if os.path.normcase(os.path.abspath(d)) != key]
+            dirs.insert(0, real)
     if not dirs:
         res["reason"] = "no-desktop"
         return res
+
     bat = resolve_bat(env=env, base=base, home_dir=home_dir)
     res["bat"] = bat
-    # 한 곳이라도 이미 있으면 사용자가 가진 바로가기로 본다 — 더 만들지 않는다.
-    if any(os.path.isfile(os.path.join(d, LNK_NAME)) for d in dirs):
+    existing = [os.path.join(d, LNK_NAME) for d in dirs
+                if os.path.isfile(os.path.join(d, LNK_NAME))]
+    if existing and not force and not need_icon:
         _mark_created(settings_path)
         res["status"] = "already"
         return res
-    missing = [os.path.join(d, LNK_NAME) for d in dirs]
-    for lnk in missing:
+    refreshing = bool(existing) and not force
+    targets = existing if refreshing else [os.path.join(d, LNK_NAME) for d in dirs]
+
+    for lnk in targets:
         try:
-            code, out = runner(build_ps1(lnk, bat, _dirname(bat)), TIMEOUT)
+            code, out = runner(build_ps1(lnk, bat, _dirname(bat),
+                                         icon=icon or None), TIMEOUT)
         except Exception as ex:
             code, out = 1, str(ex)[:300]
         if code == 0:
             res["created"].append(lnk)
+            if refreshing:
+                res["updated"].append(lnk)
         else:
             res["failed"].append(lnk)
             if log:
                 try:
-                    log("바로가기를 만들지 못했습니다: %s (%s)" % (lnk, str(out).replace("\n", " ")[:160]))
+                    log("바로가기를 만들지 못했습니다: %s (%s)"
+                        % (lnk, str(out).replace("\n", " ")[:160]))
                 except Exception:
                     pass
+
     if res["created"] and not res["failed"]:
-        res["status"] = "created"
+        res["status"] = "updated" if refreshing else "created"
         _mark_created(settings_path)
+        if icon:
+            _mark_icon_version(icon_mod.ICON_VERSION, settings_path)
         if log:
             try:
-                log("바탕화면 바로가기를 만들었습니다: " + res["created"][0])
+                log(("바로가기 아이콘을 색깔 아이콘으로 바꿨습니다: " if refreshing
+                     else "바탕화면 바로가기를 만들었습니다: ") + res["created"][0])
             except Exception:
                 pass
     elif res["created"]:

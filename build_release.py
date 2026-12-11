@@ -15,6 +15,7 @@ import zipfile
 ROOT = os.path.dirname(os.path.abspath(__file__))
 TOP = "히스토리메이커"
 BAT_NAME = "히스토리메이커_실행.bat"
+ICON_NAME = "히스토리메이커.ico"
 
 SKIP_DIRS = {"__pycache__", ".git", ".idea", ".vscode", ".venv", "venv",
              "영상", "output", ".tts_cache", "cache", "tools", "logs", "_e2e_tmp"}
@@ -84,9 +85,20 @@ def build(dest, prefix=TOP + "/"):
     print("BAT  :", BAT_NAME, "= 순수 ASCII · CRLF",
           "(%d bytes, %d줄%s)" % (info["bytes"], info["crlf"],
                                  ", 줄바꿈 교정" if info["changed"] else ""))
+    # 색깔 아이콘 — 없거나 낡았으면 만들어 ZIP에 넣는다
+    try:
+        sys.path.insert(0, ROOT)
+        from engine import icon as icon_mod
+        icon = icon_mod.ensure_icon()
+        print("ICON :", ICON_NAME, "(%s bytes)" % os.path.getsize(icon))
+    except Exception as ex:
+        icon = ""
+        print("ICON : 만들지 못했습니다 —", str(ex)[:120])
     files = collect()
     if not any(rel == BAT_NAME for _full, rel in files):
         raise RuntimeError("%s 가 배포 ZIP 목록에 없습니다." % BAT_NAME)
+    if icon and not any(rel == ICON_NAME for _full, rel in files):
+        raise RuntimeError("%s 가 배포 ZIP 목록에 없습니다." % ICON_NAME)
     os.makedirs(os.path.dirname(os.path.abspath(dest)) or ".", exist_ok=True)
     with zipfile.ZipFile(dest, "w", zipfile.ZIP_DEFLATED) as z:
         for full, rel in files:

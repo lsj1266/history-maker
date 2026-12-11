@@ -1,9 +1,9 @@
 {
-  "version": "2.2.1",
+  "version": "2.2.2",
   "released": "2026-12-11",
-  "notes": "v2.2.1 — 실행 bat 한글 깨짐 수정(순수 ASCII·CRLF), 바탕화면에 히스토리메이커 바로가기 자동 생성(C:\\히스토리메이커 우선)",
-  "zip": "https://github.com/lsj1266/history-maker/releases/download/v2.2.1/history-maker-2.2.1.zip",
+  "notes": "v2.2.2 — 분야 「한국 근대·현대 주요 사건·미스터리」(개항기·일제강점기·해방·6·25·1960~2000년대) 추가 + 노란딱지·명예훼손 회피 다큐 톤 가드 · 긴 AI 주제 0건 실패 수정(핵심어 재검색→AI 지식 개요) · 색깔 아이콘(바탕화면·브라우저 탭) · 한국어 바탕 화면/작업표시줄 고정(cmd.exe 경유)",
+  "zip": "https://github.com/lsj1266/history-maker/releases/download/v2.2.2/history-maker-2.2.2.zip",
   "zipFallback": "https://codeload.github.com/lsj1266/history-maker/zip/refs/heads/main",
-  "sha256": "0d41952a99bbe0412a6785d9632bf54ab338c89db1fefedc3ea7202dfd25547d",
-  "size": 163986
+  "sha256": "e67de95d1bf99cd5e8b2d3b9c30d8fd477294644b20675b34a5c19018261714f",
+  "size": 243631
 }

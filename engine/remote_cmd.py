@@ -125,6 +125,7 @@ def normalize(raw):
         "created": str(raw.get("created") or raw.get("at") or "")[:40],
         "note": str(raw.get("note") or raw.get("message") or "").strip()[:200],
         "topic": str(raw.get("topic") or raw.get("input") or "").strip()[:200],
+        "category": str(raw.get("category") or raw.get("field") or "").strip()[:40],
         "count": clamp_count(raw.get("count")),
         "minutes": clamp_minutes(raw.get("minutes")),
         "sceneSec": clamp_scene_sec(raw.get("sceneSec")),
@@ -187,6 +188,7 @@ def build_request(cmd):
     return {
         "count": clamp_count(cmd.get("count")),
         "input": str(cmd.get("topic") or "").strip(),
+        "category": str(cmd.get("category") or "").strip(),
         "minutes": clamp_minutes(cmd.get("minutes")),
         "action": publish_action(cmd.get("action") or cmd.get("publishMode")),
         "sceneSec": clamp_scene_sec(cmd.get("sceneSec")),

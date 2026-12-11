@@ -14,6 +14,8 @@ import time
 from datetime import date, datetime, timedelta, timezone
 
 from . import script as script_mod
+from . import sources as sources_mod
+from . import topics as topics_mod
 from . import util
 
 ACTIONS = ("local", "unlisted", "scheduled")
@@ -161,15 +163,24 @@ def dedupe_titles(items, exclude=None):
     return out
 
 
-def pick_topics(count, exclude=None, keys=(), log=print, curated=None):
-    """이미 만든 주제·이번 묶음에서 고른 주제를 뺀 새 주제 count개."""
+def pick_topics(count, exclude=None, keys=(), log=print, curated=None, category=None):
+    """이미 만든 주제·이번 묶음에서 고른 주제를 뺀 새 주제 count개.
+
+    category를 주면 그 분야에서만, 비우면 덜 다룬 분야부터 돌려 고른다.
+    """
     count = max(1, int(count or 1))
     exclude = [str(x) for x in (exclude or []) if str(x or "").strip()]
+    category = str(category or "").strip()
+    if category and not topics_mod.is_category(category):
+        category = ""
     got = []
     # 1) 무료 Gemini 추천 (실패하면 내장 목록으로 알아서 넘어간다)
     try:
         cand = script_mod.suggest_topics(list(keys or []), max(count * 2, count),
-                                         exclude=exclude, log=log) or []
+                                         exclude=exclude, log=log,
+                                         category=category or None) or []
+        cand = [dict(c, keys=(c.get("keys") or sources_mod.split_keywords(c.get("title", ""), 4)))
+                for c in cand if isinstance(c, dict)]
         got = dedupe_titles(cand, exclude)[:count]
     except Exception as ex:
         if log:
@@ -177,16 +188,24 @@ def pick_topics(count, exclude=None, keys=(), log=print, curated=None):
         got = []
     # 2) 내장 목록에서 보충
     if len(got) < count:
-        pool = curated if curated is not None else script_mod.CURATED_TOPICS
+        if curated is not None:
+            pool = curated
+        elif category:
+            pool = topics_mod.pool(category)
+        else:
+            pool = topics_mod.ordered_pool(exclude)
         used = exclude + [g["title"] for g in got]
         for it in dedupe_titles(pool, used):
-            got.append({"title": it["title"], "hook": it.get("hook", "")})
+            got.append({"title": it["title"], "hook": it.get("hook", ""),
+                        "keys": sources_mod.split_keywords(it["title"], 4)})
             if len(got) >= count:
                 break
     # 3) 그래도 모자라면 번호를 붙여 채운다
+    base_pool = curated if curated is not None else (topics_mod.pool(category) or script_mod.CURATED_TOPICS)
     while len(got) < count:
-        base = script_mod.CURATED_TOPICS[(len(got) + len(exclude)) % len(script_mod.CURATED_TOPICS)]
-        got.append({"title": "%s 2부" % base["title"], "hook": base.get("hook", "")})
+        base = base_pool[(len(got) + len(exclude)) % len(base_pool)]
+        got.append({"title": "%s 2부" % base["title"], "hook": base.get("hook", ""),
+                    "keys": sources_mod.split_keywords(base["title"], 4)})
     return got[:count]
 
 
@@ -210,7 +229,7 @@ def upload_payload(result):
     folder = result.get("folder") or ""
     titles = [str(t).strip() for t in (result.get("titles") or []) if str(t or "").strip()]
     title = (titles[0] if titles else str(result.get("title") or "역사 다큐")).strip()
-    title = title[:100]
+    title = topics_mod.guard_title(title, 100, fallback="역사 다큐")
     hashtags = [str(h).strip() for h in (result.get("hashtags") or []) if str(h or "").strip()]
     desc = str(result.get("description") or "").strip()
     if AI_NOTICE not in desc:

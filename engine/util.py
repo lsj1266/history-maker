@@ -82,6 +82,8 @@ DEFAULT_SETTINGS = {
     "remoteCmd": True,
     # v2.2.1 바탕화면 바로가기 생성 여부 (한 번만 만든다)
     "shortcutCreated": False,
+    # v2.2.2 색깔 아이콘(.ico)을 바로가기에 적용한 버전 — 낡으면 한 번 갱신
+    "shortcutIconVersion": "",
 }
 
 ENGINES = ("free", "nano3", "flash")
@@ -111,6 +113,7 @@ def load_settings():
     s["autoUpdate"] = bool(s.get("autoUpdate", True))
     s["remoteCmd"] = bool(s.get("remoteCmd", True))
     s["shortcutCreated"] = bool(s.get("shortcutCreated", False))
+    s["shortcutIconVersion"] = str(s.get("shortcutIconVersion") or "")
     s["imageFallback"] = bool(s.get("imageFallback", True))
     try:
         s["bgmVolume"] = float(s.get("bgmVolume", 0.11))
