@@ -76,9 +76,9 @@ def _repair(text):
                     j += 1
                 nxt = t[j] if j < n else ""
                 prev = t[i - 1] if i > 0 else ""
-                closes = (nxt in (",", ":", "}", "]", "") or nxt == quote and prev not in "\"'")
                 if quote == "'":
                     # 작은따옴표 문자열은 큰따옴표 문자열로 바꿔 준다
+                    closes = (nxt in (",", ":", "}", "]", "") or nxt == quote)
                     if closes:
                         out.append('"')
                         in_str = False
@@ -86,6 +86,23 @@ def _repair(text):
                         out.append("\\'")
                     i += 1
                     continue
+                if nxt == quote and prev not in "\"'\\":
+                    # 닫는 따옴표가 중복된 경우("..."")
+                    k = j + 1
+                    while k < n and t[k] in " \t\r\n":
+                        k += 1
+                    after = t[k] if k < n else ""
+                    if after in (",", ":", "}", "]", ""):
+                        # 뒤 따옴표가 문자열을 닫는다 — 앞 따옴표는 글자 안 인용으로 살린다
+                        out.append('\\"')
+                        i += 1
+                        continue
+                    # 앞 따옴표가 닫고, 뒤 따옴표는 버린다
+                    out.append('"')
+                    in_str = False
+                    i = j + 1
+                    continue
+                closes = (nxt in (",", ":", "}", "]", "") or nxt == quote and prev not in "\"'")
                 if closes:
                     out.append('"')
                     in_str = False

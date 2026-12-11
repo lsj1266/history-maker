@@ -4,6 +4,6 @@
   "notes": "v2.2.3 — 대본 설계 JSON 자동 복구·재요청(문자열 내 따옴표·줄바꿈·쉼표·코드블록 마커, 그래도 실패하면 줄글 설계도) · 노란 큰 버튼은 유튜브 미연결이면 실제 '내 PC 저장'으로 제작 · AI 주제 추천 다양화(고정 예시 제거·회차별 시대/분야 힌트·최근 추천/실패 주제 .history_topics 제외) · 원격 명령 ?t= 캐시 우회(GitHub CDN 5분 캐시 제거)",
   "zip": "https://github.com/lsj1266/history-maker/releases/download/v2.2.3/history-maker-2.2.3.zip",
   "zipFallback": "https://codeload.github.com/lsj1266/history-maker/zip/refs/heads/main",
-  "sha256": "a0ec1f62aeaccd7952490f7e475d9b4cdde3a473851cdad073a79d6cad49ed37",
-  "size": 254468
+  "sha256": "89b698984cfff1c1c6968af611a28b28638b012d9150f91cffbe286b98e18c3e",
+  "size": 254786
 }

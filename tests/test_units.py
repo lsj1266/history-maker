@@ -66,6 +66,14 @@ class JsonRepairTest(unittest.TestCase):
         d = jsonfix.loads_loose('설명입니다.\n```json\n{"a": 1}\n```\n끝.')
         self.assertEqual(d, {"a": 1})
 
+    def test_doubled_closing_quote(self):
+        """이스케이프가 빠져 닫는 따옴표가 겹친 경우("..."")도 글자를 잃지 않는다."""
+        src = '{"heading": "최참판댁 "안방"", "keyword_ko": "박경리", "u": "Park "Kyongni""}'
+        d = jsonfix.loads_loose(src)
+        self.assertEqual(d["heading"], '최참판댁 "안방"')
+        self.assertEqual(d["keyword_ko"], "박경리")
+        self.assertEqual(d["u"], 'Park "Kyongni"')
+
     def test_hard_garbage_raises(self):
         for bad in ("", "이건 JSON이 아닙니다", "{완전 깨짐"):
             with self.assertRaises(ValueError):
