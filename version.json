@@ -4,6 +4,6 @@
   "notes": "v2.1.0 — AI 완전 자동 제작·유튜브 자동 업로드, 그리고 새 버전을 스스로 받아 다시 시작하는 자동 업데이트",
   "zip": "https://github.com/lsj1266/history-maker/releases/download/v2.1.0/history-maker-2.1.0.zip",
   "zipFallback": "https://codeload.github.com/lsj1266/history-maker/zip/refs/heads/main",
-  "sha256": "d105469f4d9f0aeec438210c4d9e2b857911b52b118037d745d60990224ac0be",
-  "size": 133041
+  "sha256": "d25da14a292dcc092270460d8d9647263ccd02bc67f96ee321063e0e89ac2304",
+  "size": 133228
 }

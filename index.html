@@ -529,7 +529,18 @@ async function boot(){
     renderYt(s.youtube);
     renderUpdate(s.update);
     refreshEstimate();
+    setTimeout(heartbeat, 15000);
   }catch(e){ toast(e.message); }
+}
+
+/* 서버가 새 버전으로 다시 시작하면 화면도 저절로 새로 고친다 */
+async function heartbeat(){
+  try{
+    const s = await api('/api/state');
+    if(S.st && s.version && S.st.version !== s.version){ location.reload(); return; }
+    if(s.update) renderUpdate(s.update);
+  }catch(e){ /* 다시 시작하는 중 — 다음 차례에 다시 확인 */ }
+  setTimeout(heartbeat, 60000);
 }
 
 function renderChips(){
