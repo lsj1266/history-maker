@@ -29,13 +29,16 @@ OK_MIME = ("image/jpeg", "image/png", "image/webp")
 
 # 시네마틱 역사 다큐 화풍 고정 문구
 STYLE = ("realistic cinematic film still, museum-grade historical oil painting, "
-         "dramatic chiaroscuro key light and rim light, muted deep shadows, rich natural textures, "
-         "16:9 widescreen, no text, no modern objects")
+         "golden rim light with soft volumetric haze, dramatic chiaroscuro, "
+         "fine 35mm film grain, shallow depth of field, rich natural textures, "
+         "muted filmic color grade, 16:9 widescreen cinematic composition, "
+         "no text, no modern objects")
 SHOTS = ["wide establishing shot", "medium shot", "over-the-shoulder shot",
          "intimate close-up", "low angle dramatic shot", "high wide shot"]
-NEGATIVE = ("no lettering, no captions, no watermark, no modern clothing or objects, "
-            "no photorealistic modern buildings, no cartoon, no anime, no plastic 3D look, "
-            "no illustration outline, historically accurate period detail")
+NEGATIVE = ("no lettering, no captions, no watermark, no logo, no signage, no subtitles, "
+            "no modern clothing or objects, no modern buildings, no photorealistic modern scene, "
+            "no cartoon, no anime, no plastic 3D look, no game render, no illustration outline, "
+            "historically accurate period detail")
 
 
 def scene_prompt(scene, i=0):

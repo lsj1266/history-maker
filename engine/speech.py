@@ -222,4 +222,4 @@ def build_narration(scenes, workdir, settings, log=print, progress=None, should_
     if progress:
         progress(100, "음성 완료")
     return {"scenes": scene_audio, "wav": wav, "duration": total, "ffmpeg": ffmpeg,
-            "ffprobe": ffprobe, "engine": engine}
+            "ffprobe": ffprobe, "engine": engine, "gap": gap}

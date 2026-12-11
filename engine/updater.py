@@ -40,7 +40,7 @@ DL_TIMEOUT = 120              # ZIP 내려받기 제한 시간
 MAX_ZIP = 150 * 1024 * 1024   # 150MB 넘는 ZIP은 받지 않는다
 RESTART_CODE = 42             # bat 재시작 루프가 알아보는 종료 코드
 
-UA = "HistoryMaker-Updater/2.1 (python-urllib)"
+UA = "HistoryMaker-Updater/2.2 (python-urllib)"
 
 # 절대 덮어쓰지 않는 파일 / 폴더 (사용자 데이터)
 PROTECTED_FILES = {
@@ -50,6 +50,8 @@ PROTECTED_FILES = {
     ".update_state.json",
     ".update_pending",
     ".update_failed",
+    ".remote_seen.json",
+    ".remote_state.json",
 }
 PROTECTED_DIRS = {
     "영상",        # 결과물 (OUTPUT_ROOT)

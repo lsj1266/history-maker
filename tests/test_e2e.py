@@ -24,6 +24,7 @@ sys.path.insert(0, ROOT)
 
 from engine import eleven as eleven_mod, media as media_mod, script as script_mod, util  # noqa: E402
 from engine import auto as auto_mod, youtube_upload as yt_mod  # noqa: E402
+from engine import version as version_mod  # noqa: E402
 import importlib.util  # noqa: E402
 
 spec = importlib.util.spec_from_file_location("srv", os.path.join(ROOT, "서버.py"))
@@ -256,15 +257,19 @@ class DocE2ETest(BaseE2E):
             self.assertIn("히스토리메이커", home)
             self.assertIn("자동 제작 시작", home)
             self.assertIn("유튜브 자동 업로드", home)
-            self.assertIn("v2.1.0", home)
+            self.assertIn("AI 완전 자동 제작 + 유튜브 예약 업로드", home)
+            self.assertIn("원격 명령 대기 중", home)
+            self.assertIn("v" + version_mod.VERSION, home)
             self.assertIn("자동 업데이트 켜짐", home)
             st = json.loads(urllib.request.urlopen(base + "/api/state", timeout=10).read())
             self.assertTrue(st["hasKey"])
-            self.assertEqual(st["version"], "2.1.0")
+            self.assertEqual(st["version"], version_mod.VERSION)
             self.assertIn("youtube", st)
             self.assertIn("auto", st)
             self.assertIn("update", st)
-            self.assertEqual(st["update"]["version"], "2.1.0")
+            self.assertIn("remote", st)
+            self.assertFalse(st["remote"]["enabled"] is None)
+            self.assertEqual(st["update"]["version"], version_mod.VERSION)
             self.assertTrue(st["update"]["enabled"])
             self.assertFalse(st["youtube"]["connected"])
             self.assertEqual(st["auto"]["counts"], [1, 3, 5])
@@ -287,8 +292,47 @@ class DocE2ETest(BaseE2E):
                                           headers={"Content-Type": "application/json"})
             est = json.loads(urllib.request.urlopen(req2, timeout=10).read())
             self.assertEqual(est["estimate"]["scenes"], 25)
+            # v2.2 원격 명령 상태
+            rm = json.loads(urllib.request.urlopen(base + "/api/remote", timeout=10).read())
+            self.assertTrue(rm["ok"])
+            self.assertIn("lastCheck", rm["remote"])
+            self.assertEqual(rm["remote"]["interval"], 15)
         finally:
             httpd.shutdown()
+
+    def test_7_audio_quality(self):
+        """내레이션+BGM 믹스가 너무 작거나 크지 않고, 클리핑이 없는지 (0원 edge-tts 경로)."""
+        path = os.path.join(self.job.folder, self.job.result["video"])
+        ff, _ = util.find_ffmpeg()
+        p = subprocess.run([ff, "-hide_banner", "-i", path, "-af", "volumedetect",
+                            "-vn", "-f", "null", "-"], capture_output=True, text=True)
+        mean = maxv = None
+        for line in p.stderr.splitlines():
+            if "mean_volume:" in line:
+                mean = float(line.split("mean_volume:")[1].split("dB")[0])
+            if "max_volume:" in line:
+                maxv = float(line.split("max_volume:")[1].split("dB")[0])
+        self.assertIsNotNone(mean, p.stderr[-600:])
+        self.assertLess(mean, -8.0)
+        self.assertGreater(mean, -32.0)
+        self.assertLessEqual(maxv, 0.0)
+
+    def test_8_upload_bundle(self):
+        """설명란·챔프터·고정댓글·재생목록이 비지 않고 순서가 맞는지."""
+        r = self.job.result
+        desc = r.get("description") or ""
+        for token in ("00:00", "[안내]", "자료:"):
+            self.assertIn(token, desc)
+        ch = r.get("chapters") or []
+        self.assertEqual(ch[0]["t"], 0)
+        times = [c["t"] for c in ch[1:]]
+        self.assertEqual(times, sorted(times))
+        self.assertTrue(r.get("pinned_comment"))
+        self.assertTrue(r.get("playlist"))
+        self.assertLessEqual(len((r.get("titles") or [""])[0]), 100)
+        check = r.get("narrationCheck") or {}
+        self.assertEqual(check.get("scenes"), r.get("scenes"))
+        self.assertIn("sentences", check)
 
 
 # ================================================================== v2.1 완전 자동

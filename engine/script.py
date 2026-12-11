@@ -228,6 +228,12 @@ STYLE = """당신은 한국 유튜브 역사 다큐 채널 '역사를 읽다'의
 - 첫 30초는 강력한 질문·미스터리·반전으로 시작한다. 인사말·채널 소개·"안녕하세요" 금지.
 - 사건의 숨은 배경, 이해관계, 돈, 권력, 배신, 우연 같은 인간적 디테일을 중심에 둔다.
 - 숫자·연도는 말하듯 자연스럽게 읽는다. (예: 1,500년 → 천오백 년)
+- 낭독체 보고서 금지. "~에 따르면", "~로 알려져 있다", "이러한 이유로", "따라서", "즉", "또한" 같은 문어체 연결어를 쓰지 않는다. 대신 "그런데", "그때", "그 순간", "결국"처럼 말하듯 잇는다.
+- 한 문장은 25자 안팎. 길어도 45자를 넘기지 않고, 한 문장에 접속사를 두 번 이상 넣지 않는다.
+- 장면마다 소리·냄새·온도·빛 같은 감각 묘사를 최소 하나 넣는다. (예: "젖은 흙 냄새", "쇠가 부딪는 소리", "볕에 달아오른 돌")
+- 장면의 마지막 문장은 다음 장면으로 넘기는 질문이나 미완의 문장으로 끝내, 컷이 바뀔 때 호흡이 끊기지 않게 한다.
+- 상투어 금지: "충격적입니다", "경악을 금치 못합니다", "놀랍게도", "지금부터 알아보겠습니다", "살펴보겠습니다", "여러분".
+- 인물이 말하는 장면은 긴 인용 대신 짧은 한마디와 표정·몸짓으로 보여 준다.
 - 확인되지 않은 것은 단정하지 않고 '~라는 기록이 있다', '~로 추정된다'로 표현한다.
 - 내레이션만 쓴다. 지문·괄호·영어·이모지·마크다운(**, ##) 금지.
 - 문장은 짧게 끊는다. 한 문장은 45자 이내.
@@ -266,11 +272,13 @@ def plan_scenes(g: Gemini, facts, keyword, minutes, n_scenes, log=print):
  ]
 }}
 - scenes는 정확히 {n_scenes}개. 사건의 시간 순서나 인과 순서를 따라 자연스럽게 이어지게 구성한다.
-- imagePromptEn은 반드시 영어. 그림에 글자가 들어가지 않게 'no text'를 염두에 두고 시각 요소만 쓴다. 같은 인물·장소가 이어지면 외형 묘사를 일관되게 유지한다.
-- [그림체] 싸구려 만화·애니·플라스틱 3D 느낌 금지. 사실적이고 분위기 있는 사극/다큐 영화 스틸컷, 또는 미술관급 역사 유화 톤으로 쓴다. (no cartoon, no anime, no plastic 3D look, no modern objects)
-- [한국 주제] 한국사·한국 소설·한국 도시 이야기라면 반드시 'authentic Korean historical setting, Korean faces and traditional/period attire'를 넣고, 한옥·조선/개화기/근현대 한국 복장·한국 시골/도시 풍경을 구체적으로 묘사한다. (예: hanbok robes, tiled hanok roofs, dirt market streets, 1930s Gyeongseong)
-- [세계사 주제] 같은 영화 스틸컷/명화 톤으로 통일한다. (realistic cinematic film still or museum-grade historical oil painting, dramatic chiaroscuro lighting, rich natural textures)
-- [구도] wide establishing shot / medium shot / over-the-shoulder shot / close-up / low angle을 장면마다 교차한다.
+- imagePromptEn은 반드시 영어. 16:9 와이드 시네마틱 구도(wide cinematic composition)로 쓴다. 그림에 글자·간판·자막·워터마크가 들어가지 않도록 'no text, no lettering, no watermark, no signage'를 전제로 시각 요소만 쓴다.
+- imagePromptEn에는 빛과 공기를 반드시 넣는다: 황금빛 역광(golden rim/back light), 안개·김·먼지(volumetric haze, drifting dust), 영화적 명암(dramatic chiaroscuro). 시대 배경에 맞는 조명만 고른다(밤 장면이면 횃불·달빛).
+- 질감과 렌즈를 지정한다: 35mm film still, shallow depth of field, fine grain, rich natural textures, subtle filmic color grade. 싸구려 만화·애니·플라스틱 3D·게임 그래픽 느낌 금지.
+- 같은 인물·장소가 다시 나오면 **똑같은 짧은 외형 묘사를 그대로 반복**한다(나이·얼굴·머리·복장·색). 장면마다 옷이나 얼굴이 바뀌면 안 된다.
+- [한국 주제] 한국사·한국 소설·한국 도시 이야기라면 반드시 'authentic Korean historical setting, Korean faces and traditional/period attire'를 넣고, 한옥·조선/개화기/근현대 한국 복장·한국 시골/도시 풍경을 구체적으로 묘사한다. (예: hanbok robes, tiled hanok roofs, dirt market streets, 1930s Gyeongseong) 고증에 맞는 소품만 쓰고 현대 물건은 넣지 않는다.
+- [세계사 주제] 같은 영화 스틸컷/명화 톤으로 통일한다. (realistic cinematic film still, museum-grade historical oil painting, dramatic chiaroscuro lighting, rich natural textures)
+- [구도] wide establishing shot / medium shot / over-the-shoulder shot / close-up / low angle을 장면마다 교차한다. 인물 얼굴만 계속 나오지 않게 넓은 풍경컷을 섞는다.
 - 자료에 없는 사실을 지어내지 않는다. 자료가 얕으면 배경지식으로 보강하되 연도·인물·수치는 자료와 일치시킨다.
 """
     txt = g.generate(prompt, max_tokens=2400, temperature=0.85, json_mode=True)
@@ -342,8 +350,11 @@ def write_scenes(g: Gemini, plan, facts, minutes, chars_per_scene, log=print, pr
 {facts}
 
 [임무] 이번 장면들의 내레이션을 쓴다. 장면당 약 {chars_per_scene}자(±15%), 문장 {lo}~{hi}개.
-- 장면 사이가 매끄럽게 이어지게 쓴다. 각 장면 첫 문장은 앞 장면을 받아 시작해도 좋다.
-- 마지막 장면은 다음 장면으로 자연스럽게 넘긴다. (영상 마지막 장면이면 여운 있는 마무리)
+- 장면 사이가 매끄럽게 이어지게 쓴다. 각 장면 첫 문장은 앞 장면의 마지막 상황을 말하듯 받아 시작한다. ("그런데 그 탑에는…")
+- 각 장면 마지막 문장은 다음 장면으로 넘기는 질문·미완의 문장으로 끝낸다. (영상 마지막 장면이면 여운 있는 마무리)
+- 문장은 25자 안팎으로 짧게 끊고, 한 문장에 쉼표를 두 개 이상 넣지 않는다.
+- 장면마다 소리·냄새·온도·빛 중 최소 하나를 감각적으로 넣는다.
+- 낭독체 금지. "~에 따르면", "~로 알려져 있다", "따라서", "즉", "또한", "지금부터", "살펴보겠습니다", "여러분", "충격적입니다", "놀랍게도"를 쓰지 않는다.
 - 설명조 금지. 구체적 장면·인물·숫자·반전으로 끌고 간다.
 
 [출력 형식] 정확히 이 형식만. 다른 말 금지.
@@ -383,6 +394,35 @@ def write_scenes(g: Gemini, plan, facts, minutes, chars_per_scene, log=print, pr
 
 
 MARK = re.compile(r"^\s*[\[\(]\s*장면\s*[:：]?\s*(.+?)\s*[\]\)]\s*$")
+
+# 낭독체 보고서 냄새가 나는 표현 — 대본 점검에만 쓰고 고쳐 쓰지는 않는다
+REPORT_PHRASES = ("에 따르면", "로 알려져 있다", "이러한 이유로", "따라서", "즉,", "또한",
+                  "지금부터", "알아보겠습니다", "살펴보겠습니다", "충격적입니다", "놀랍게도",
+                  "여러분")
+SENSORY_WORDS = ("냄새", "소리", "바람", "볕", "빛", "온기", "추위", "먼지", "김",
+                 "습기", "불빛", "어둠", "달빛", "햇살", "비린", "타는 냄새", "쇠")
+
+
+def narration_report(scenes):
+    """대본이 말하듯 읽히는지 간단 점검 — 숫자만 돌려주고 문장을 고쳐 쓰지는 않는다."""
+    texts = [str(s.get("text") or "") for s in (scenes or [])]
+    sents = []
+    for t in texts:
+        sents += [x for x in re.split(r"(?<=[.!?。…])\s+", t.strip()) if x]
+    long_sents = [s for s in sents if len(s) > 45]
+    banned = sum(1 for t in texts for p in REPORT_PHRASES if p in t)
+    sensory = sum(1 for t in texts if any(w in t for w in SENSORY_WORDS))
+    avg = round(sum(len(s) for s in sents) / len(sents), 1) if sents else 0.0
+    return {"scenes": len(texts), "sentences": len(sents), "avgLen": avg,
+            "longSentences": len(long_sents), "banned": banned, "sensory": sensory}
+
+
+def report_text(rep):
+    """로그·화면에 한 줄로."""
+    rep = rep or {}
+    return ("대본 점검: 문장 %d개 · 평균 %.0f자 · 45자 초과 %d개 · 상투어 %d개 · 감각 묘사 %d/%d장면"
+            % (rep.get("sentences", 0), rep.get("avgLen", 0), rep.get("longSentences", 0),
+               rep.get("banned", 0), rep.get("sensory", 0), rep.get("scenes", 0)))
 
 
 def parse_script(text):

@@ -43,6 +43,7 @@ from engine import images as img_mod           # noqa: E402
 from engine import media as media_mod          # noqa: E402
 from engine import music as music_mod          # noqa: E402
 from engine import omni as omni_mod            # noqa: E402
+from engine import remote_cmd as remote_mod    # noqa: E402
 from engine import script as script_mod        # noqa: E402
 from engine import sources as src_mod          # noqa: E402
 from engine import speech as speech_mod        # noqa: E402
@@ -269,6 +270,7 @@ def run_pipeline(job, plan_override=None, script_override=None):
             _check_stop(job)
             chars = sum(len(x["text"]) for x in scenes)
             job.log("대본 완성: %d장면 · %d자" % (len(scenes), chars))
+            job.log(script_mod.report_text(script_mod.narration_report(scenes)))
             script_text = script_mod.script_to_text(plan, scenes)
             with open(os.path.join(job.folder, "대본.md"), "w", encoding="utf-8") as f:
                 f.write(script_text)
@@ -329,10 +331,18 @@ def run_pipeline(job, plan_override=None, script_override=None):
 
         # 5) 영상
         job.set_step(5, 0, "영상 조립 중…")
+        # 컷 전환(xfade 0.8초)이 내레이션 전환 순간에 맞물리도록
+        # 장면 그림 길이 = 내레이션 길이 + 장면 사이 여백 + 디졸브
+        # (전에는 1.5초 고정이라 장면마다 0.1초씩 어긋나 25장면이면 2.5초 밀렸다)
+        try:
+            gap = float(narration.get("gap", 0.8) or 0.8)
+        except Exception:
+            gap = 0.8
+        tail = video_mod.scene_tail(gap)
         scene_plan = []
         for i, sc in enumerate(narration["scenes"]):
             scene_plan.append({"image": scene_images[i]["path"],
-                               "duration": round(sc["duration"] + 1.5, 3)})
+                               "duration": round(sc["duration"] + tail, 3)})
         if opening:
             scene_plan[0] = {"video": opening["path"], "duration": scene_plan[0]["duration"]}
         final = video_mod.render(scene_plan, job.folder, mixed, log=job.log,
@@ -393,6 +403,7 @@ def run_pipeline(job, plan_override=None, script_override=None):
             "duration": int(dur),
             "scenes": len(scenes),
             "chars": sum(len(x["text"]) for x in scenes),
+            "narrationCheck": script_mod.narration_report(scenes),
             "sources": [p.get("url") for p in (data.get("pages") or [])][:5],
             "opening": bool(opening),
             "aiNotice": AI_NOTICE,
@@ -509,6 +520,92 @@ def run_batch(batch):
         with LOCK:
             if RUNNING.get("id") == batch.id:
                 RUNNING["id"] = None
+
+
+def start_auto_batch(b):
+    """자동 제작 큐에 넣기 — 화면 버튼과 원격 명령이 **같은 큐**를 쓴다.
+
+    반환: (HTTP 코드, 응답 dict). 원격 명령은 이 함수를 그대로 불러
+    수동 제작과 동시에 돌지 않게(409) 막고, 동시에 하나만 돌린다.
+    """
+    b = b or {}
+    with LOCK:
+        if RUNNING.get("id"):
+            return 409, {"error": "이미 작업이 진행 중입니다. 끝나거나 중지된 뒤 다시 눌러 주세요."}
+    try:
+        minutes = int(b.get("minutes") or 5)
+    except Exception:
+        minutes = 5
+    if minutes not in (5, 15, 30):
+        minutes = 5
+    count = auto_mod.clamp_count(b.get("count"))
+    action = auto_mod.clamp_action(b.get("action"))
+    interval = auto_mod.clamp_interval(b.get("intervalDays"))
+    hour = auto_mod.clamp_hour(b.get("hour"))
+    s = util.load_settings()
+    if not s.get("geminiKeys"):
+        return 400, {"error": "무료 Gemini API 키를 먼저 넣어 주세요. (⚙ 설정 ①)"}
+    if s.get("imageEngine", "free") != "free" and not s.get("paidGeminiKey"):
+        return 400, {"error": "유료 그림 엔진을 쓰려면 설정 ②에 유료 Gemini 키가 필요합니다. "
+                                "(또는 그림 엔진을 '무료'로 바꿔 주세요)"}
+    if s.get("veoOpening") and not s.get("paidGeminiKey"):
+        return 400, {"error": "오프닝 영상을 쓰려면 유료 Gemini 키가 필요합니다."}
+    try:
+        sc = int(b.get("sceneSec") or s.get("sceneSec", 12))
+    except Exception:
+        sc = s.get("sceneSec", 12)
+    if sc not in util.PACES:
+        sc = 12
+    given = str(b.get("input") or "").strip()[:200]
+    exclude = auto_mod.history_titles() + [str(x) for x in (b.get("exclude") or [])]
+    if given:
+        exclude.append(given)
+    need = count - (1 if given else 0)
+    picked = auto_mod.pick_topics(
+        need, exclude=exclude, keys=s.get("geminiKeys"),
+        log=lambda m: print("[자동] " + str(m), flush=True)) if need > 0 else []
+    topics = ([{"title": given, "hook": ""}] if given else []) + picked
+    if not topics:
+        return 400, {"error": "주제를 고르지 못했습니다. 잠시 뒤 다시 시도해 주세요."}
+    plan = auto_mod.plan_batch(count, action, b.get("startDate"), interval, hour, 0)
+    batch = BatchJob(topics, minutes,
+                     {"shorts": bool(b.get("shorts", True)), "sceneSec": sc}, plan)
+    batch.log("자동 설계: %d편 · %s%s" % (
+        count, plan["label"],
+        (" · %s %s부터" % (plan["intervalLabel"], plan["slots"][0][:10]))
+        if action == "scheduled" and plan["slots"] else ""))
+    for i, t in enumerate(topics, 1):
+        batch.log("  %d편 주제: %s%s" % (i, t["title"], (" — " + t["hook"]) if t.get("hook") else ""))
+    BATCHES[batch.id] = batch
+    with LOCK:
+        RUNNING["id"] = batch.id
+    s["autoCount"], s["autoAction"] = count, action
+    s["autoInterval"], s["autoHour"], s["sceneSec"] = interval, hour, sc
+    util.save_settings(s)
+    threading.Thread(target=run_batch, args=(batch,), daemon=True).start()
+    warn = ""
+    if action != "local" and not yt_mod.is_connected():
+        warn = "유튜브가 연결되어 있지 않아 업로드를 건너뛰고 내 PC에만 저장합니다."
+    return 200, {"ok": True, "id": batch.id, "topics": topics,
+                 "slots": plan["slots"], "warning": warn}
+
+
+def _remote_execute(cmd):
+    """원격 명령 1건 → 자동 제작 큐. 실패 이유를 상태에 그대로 남긴다."""
+    kind = str((cmd or {}).get("kind") or "auto_batch")
+    if kind != "auto_batch":
+        return {"ok": False, "error": "지원하지 않는 명령 종류: %s" % kind}
+    req = remote_mod.build_request(cmd)
+    if req.get("action") != "local" and not yt_mod.is_connected():
+        return {"ok": False,
+                "error": "유튜브가 연결되어 있지 않습니다. 설정 ④에서 연결한 뒤 로이에게 다시 명령해 주세요."}
+    code, out = start_auto_batch(req)
+    if code != 200:
+        msg = str(out.get("error") or "자동 제작을 시작하지 못했습니다")[:200]
+        return {"ok": False, "retry": code == 409, "error": msg}
+    return {"ok": True, "batchId": out.get("id", ""),
+            "topics": [str(t.get("title") or "") for t in out.get("topics") or []],
+            "warning": out.get("warning", "")}
 
 
 def _manual_upload(job, action, publish_at):
@@ -777,6 +874,7 @@ def state_payload():
         "usdKrw": cost_mod.USD_KRW,
         "running": RUNNING.get("id"),
         "youtube": yt_mod.status(),
+        "remote": remote_mod.status(enabled=bool(s.get("remoteCmd", True))),
         "auto": {
             "counts": list(auto_mod.COUNTS), "actions": list(auto_mod.ACTIONS),
             "intervals": list(auto_mod.INTERVALS),
@@ -885,6 +983,9 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(b.state())
         if p == "/api/youtube/status":
             return self._json({"ok": True, "youtube": yt_mod.status()})
+        if p == "/api/remote":
+            s = util.load_settings()
+            return self._json({"ok": True, "remote": remote_mod.status(enabled=bool(s.get("remoteCmd", True)))})
         if p == "/api/update":
             s = util.load_settings()
             return self._json({"ok": True, "update": updater_mod.status(enabled=bool(s.get("autoUpdate", True)))})
@@ -1042,60 +1143,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json({"ok": True, "youtube": yt_mod.status()})
             # ---------------------------------------------- v2.1 완전 자동 모드
             if p == "/api/auto/start":
-                with LOCK:
-                    if RUNNING.get("id"):
-                        return self._json({"error": "이미 작업이 진행 중입니다. 끝나거나 중지된 뒤 다시 눌러 주세요."}, 409)
-                minutes = int(b.get("minutes") or 5)
-                if minutes not in (5, 15, 30):
-                    minutes = 5
-                count = auto_mod.clamp_count(b.get("count"))
-                action = auto_mod.clamp_action(b.get("action"))
-                interval = auto_mod.clamp_interval(b.get("intervalDays"))
-                hour = auto_mod.clamp_hour(b.get("hour"))
-                s = util.load_settings()
-                if not s.get("geminiKeys"):
-                    return self._json({"error": "무료 Gemini API 키를 먼저 넣어 주세요. (⚙ 설정 ①)"}, 400)
-                if s.get("imageEngine", "free") != "free" and not s.get("paidGeminiKey"):
-                    return self._json({"error": "유료 그림 엔진을 쓰려면 설정 ②에 유료 Gemini 키가 필요합니다. "
-                                                "(또는 그림 엔진을 '무료'로 바꿔 주세요)"}, 400)
-                if s.get("veoOpening") and not s.get("paidGeminiKey"):
-                    return self._json({"error": "오프닝 영상을 쓰려면 유료 Gemini 키가 필요합니다."}, 400)
-                try:
-                    sc = int(b.get("sceneSec") or s.get("sceneSec", 12))
-                except Exception:
-                    sc = s.get("sceneSec", 12)
-                if sc not in util.PACES:
-                    sc = 12
-                given = str(b.get("input") or "").strip()[:200]
-                exclude = auto_mod.history_titles() + [str(x) for x in (b.get("exclude") or [])]
-                if given:
-                    exclude.append(given)
-                need = count - (1 if given else 0)
-                picked = auto_mod.pick_topics(
-                    need, exclude=exclude, keys=s.get("geminiKeys"),
-                    log=lambda m: print("[자동] " + str(m), flush=True)) if need > 0 else []
-                topics = ([{"title": given, "hook": ""}] if given else []) + picked
-                plan = auto_mod.plan_batch(count, action, b.get("startDate"), interval, hour, 0)
-                batch = BatchJob(topics, minutes,
-                                 {"shorts": bool(b.get("shorts", True)), "sceneSec": sc}, plan)
-                batch.log("자동 설계: %d편 · %s%s" % (
-                    count, plan["label"],
-                    (" · %s %s부터" % (plan["intervalLabel"], plan["slots"][0][:10]))
-                    if action == "scheduled" and plan["slots"] else ""))
-                for i, t in enumerate(topics, 1):
-                    batch.log("  %d편 주제: %s%s" % (i, t["title"], (" — " + t["hook"]) if t.get("hook") else ""))
-                BATCHES[batch.id] = batch
-                with LOCK:
-                    RUNNING["id"] = batch.id
-                s["autoCount"], s["autoAction"] = count, action
-                s["autoInterval"], s["autoHour"], s["sceneSec"] = interval, hour, sc
-                util.save_settings(s)
-                threading.Thread(target=run_batch, args=(batch,), daemon=True).start()
-                warn = ""
-                if action != "local" and not yt_mod.is_connected():
-                    warn = "유튜브가 연결되어 있지 않아 업로드를 건너뛰고 내 PC에만 저장합니다."
-                return self._json({"ok": True, "id": batch.id, "topics": topics,
-                                   "slots": plan["slots"], "warning": warn})
+                code, out = start_auto_batch(b)
+                return self._json(out, code)
             if p == "/api/auto/stop":
                 batch = BATCHES.get(str(b.get("id") or ""))
                 if not batch:
@@ -1265,6 +1314,10 @@ def _upd_log(msg):
     print("[업데이트] " + str(msg))
 
 
+def _remote_log(msg):
+    print("[원격] " + str(msg), flush=True)
+
+
 def _is_idle():
     """영상 만들기·자동 제작이 돌고 있지 않은가."""
     if RUNNING.get("id"):
@@ -1316,6 +1369,12 @@ def main():
     updater_mod.start_background(
         is_idle=_is_idle, log=_upd_log, on_updated=_request_restart,
         enabled_fn=lambda: bool(util.load_settings().get("autoUpdate", True)))
+    # v2.2 원격 명령 — 로이가 cmd 브랜치에 올린 명령을 15초마다 확인해 같은 큐에 넣는다
+    if util.load_settings().get("remoteCmd", True):
+        print("  * 원격 명령: 15초마다 확인 (원격 실행도 이 PC에서 0원)")
+        remote_mod.start_background(
+            execute=_remote_execute, log=_remote_log,
+            is_enabled=lambda: bool(util.load_settings().get("remoteCmd", True)))
     threading.Timer(1.0, lambda: webbrowser.open(url)).start()
     try:
         httpd.serve_forever()

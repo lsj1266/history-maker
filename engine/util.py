@@ -17,7 +17,7 @@ TOOLS = os.path.join(BASE, "tools")
 OUTPUT_ROOT = os.path.join(BASE, "영상")
 SETTINGS_PATH = os.path.join(BASE, "설정.json")
 
-UA = "HistoryMaker/2.1 (personal offline history documentary tool; python-urllib) python-urllib/3.12"
+UA = "HistoryMaker/2.2 (personal offline history documentary tool; python-urllib) python-urllib/3.12"
 BROWSER_UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
               "(KHTML, like Gecko) Chrome/126.0 Safari/537.36")
 
@@ -78,6 +78,8 @@ DEFAULT_SETTINGS = {
     "autoHour": 10,
     # 자동 업데이트 (원격 version.json 확인 → 새 버전이면 자동 적용·재기동)
     "autoUpdate": True,
+    # v2.2 원격 명령 (로이가 cmd 브랜치에 올린 remote_cmd.json → 이 PC에서 실행, 0원)
+    "remoteCmd": True,
 }
 
 ENGINES = ("free", "nano3", "flash")
@@ -105,6 +107,7 @@ def load_settings():
     s["sceneSec"] = sc if sc in PACES else 12
     s["veoOpening"] = bool(s.get("veoOpening"))
     s["autoUpdate"] = bool(s.get("autoUpdate", True))
+    s["remoteCmd"] = bool(s.get("remoteCmd", True))
     s["imageFallback"] = bool(s.get("imageFallback", True))
     try:
         s["bgmVolume"] = float(s.get("bgmVolume", 0.11))

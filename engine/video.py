@@ -64,6 +64,37 @@ def _video_filter(k, dur, w, h, sw, sh, grade):
             % (k, sw, sh, sw, sh, FPS, grade, dur, w, h, k))
 
 
+def scene_tail(gap=0.8, xfade=XFADE):
+    """장면 그림 길이에 더할 꼬리(초).
+
+    그림 길이 = 내레이션 + gap + xfade 로 두면, 디졸브가 시작되는 순간이
+    다음 장면 내레이션이 시작되는 순간과 정확히 같아진다(장면 수와 무관).
+    전처럼 1.5초 고정으로 두면 장면마다 0.1초씩 밀려 25장면에서 2.5초 어긋난다.
+    """
+    try:
+        g = max(0.0, float(gap))
+    except Exception:
+        g = 0.8
+    return round(g + xfade, 3)
+
+
+def sequence_offsets(narr_durs, gap=0.8, xfade=XFADE):
+    """장면별 (그림 시작, 음성 시작) 시각 — 두 값이 같아야 컷과 내레이션이 따로 놀지 않는다."""
+    tail = scene_tail(gap, xfade)
+    pic = aud = 0.0
+    out = []
+    for d in narr_durs or []:
+        try:
+            d = max(0.3, float(d))
+        except Exception:
+            d = 0.3
+        out.append({"pictureStart": round(pic, 3), "voiceStart": round(aud, 3),
+                    "duration": round(d + tail, 3)})
+        pic += d + tail - xfade
+        aud += d + gap
+    return out
+
+
 def _xfade_chain(n, durations, start_label=0, xfade=XFADE):
     lines = []
     last = "v%d" % start_label

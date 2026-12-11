@@ -1,0 +1,432 @@
+# -*- coding: utf-8 -*-
+"""v2.2 원격 명령 — 로이창고와 같은 방식(공개 저장소 폴링, 0원).
+
+흐름
+  1. 사용자가 로이에게 지시하면 로이가 공개 저장소 `cmd` 브랜치에 `remote_cmd.json`만 올린다
+     (main의 version.json과 분리해 자동 업데이트 커밋과 부딪히지 않게)
+  2. 이 PC의 히스토리메이커가 15초마다 표준 urllib으로 그 파일을 읽는다 (토큰·크레딧 없음)
+  3. `approved: true` 이고 아직 처리하지 않은 id만 골라 기존 자동 제작 큐에 넣는다
+  4. 처리한 id는 `.remote_seen.json`에 남겨 다시 실행하지 않는다 (프로그램을 껐다 켜도 유지)
+
+원칙
+  · 영상 제작·유튜브 업로드는 전부 이 PC에서 돈다 — 피클 크레딧을 쓰지 않는다.
+  · 지금 작업이 돌고 있으면 끼어들지 않고 15초 뒤에 다시 본다 (409 → 재시도).
+  · 같은 id는 어떤 경우에도 두 번 실행하지 않는다. 승인(approved) 없는 명령은 실행하지 않는다.
+"""
+import json
+import os
+import threading
+import time
+import urllib.error
+import urllib.request
+
+from . import util
+
+BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+CMD_URL = "https://raw.githubusercontent.com/lsj1266/history-maker/cmd/remote_cmd.json"
+SEEN_PATH = os.path.join(BASE, ".remote_seen.json")
+
+INTERVAL = 15                 # 확인 주기 (초)
+START_DELAY = 8               # 프로그램을 켠 뒤 첫 확인까지 (초)
+TIMEOUT = 12                  # 요청 제한 시간
+MAX_BYTES = 256 * 1024        # 256KB 넘는 파일은 읽지 않는다
+SEEN_MAX = 200                # 기억할 명령 id 수
+MAX_BUSY_POLLS = 1440         # 작업 중이라 기다리는 최대 횟수 (15초 × 1440 = 6시간)
+KINDS = ("auto_batch",)
+UA = "HistoryMaker-Remote/2.2 (python-urllib)"
+
+# publishMode → 기존 자동 모드 action
+PUBLISH_ACTIONS = {
+    "youtube_schedule": "scheduled", "scheduled": "scheduled",
+    "youtube_unlisted": "unlisted", "unlisted": "unlisted",
+    "local": "local", "none": "local", "": "local",
+}
+COUNTS = (1, 3, 5)
+MINUTES = (5, 15, 30)
+PACES = (18, 12, 8)
+
+_LOCK = threading.Lock()
+_STATE = {
+    "enabled": True,
+    "lastCheck": "",
+    "lastResult": "",      # idle | ran | busy | ignored | error
+    "lastId": "",
+    "lastTitle": "",
+    "lastAt": "",
+    "lastError": "",
+    "current": "",         # 실행 중인 명령 설명
+    "lastMessage": "",
+}
+_POLLS = {}                # id → 기다린 횟수 (실행 중이라 미룬 경우)
+_REPORTED = set()          # 이번 실행에서 이미 콘솔에 알린 id (같은 경고 반복 방지)
+
+
+def _now_text():
+    return time.strftime("%Y-%m-%d %H:%M:%S")
+
+
+def _nearest(value, allowed, default):
+    try:
+        v = int(value)
+    except Exception:
+        return default
+    if v in allowed:
+        return v
+    return min(allowed, key=lambda x: (abs(x - v), -x))
+
+
+def clamp_count(v):
+    """1·3·5편만 지원 — 2편처럼 어중간한 값은 가장 가까운 값으로."""
+    return _nearest(v, COUNTS, 1)
+
+
+def clamp_minutes(v):
+    return _nearest(v, MINUTES, 5)
+
+
+def clamp_scene_sec(v):
+    return _nearest(v, PACES, 12)
+
+
+def clamp_interval(v):
+    return _nearest(v, (1, 2, 3), 1)
+
+
+def clamp_hour(v):
+    try:
+        h = int(v)
+    except Exception:
+        return 10
+    return h if 0 <= h <= 23 else 10
+
+
+def publish_action(mode):
+    key = str(mode or "").strip().lower()
+    return PUBLISH_ACTIONS.get(key, "local")
+
+
+# ------------------------------------------------------------------ 명령 해석
+def normalize(raw):
+    """remote_cmd.json의 한 항목 → 실행에 필요한 값만 추린 dict. 형식이 틀리면 None."""
+    if not isinstance(raw, dict):
+        return None
+    cid = str(raw.get("id") or raw.get("commandId") or "").strip()
+    if not cid or len(cid) > 120:
+        return None
+    if any(ch in cid for ch in "\r\n\t"):
+        return None
+    kind = str(raw.get("kind") or raw.get("type") or "auto_batch").strip().lower()
+    return {
+        "id": cid,
+        "kind": kind,
+        "supported": kind in KINDS,
+        "approved": bool(raw.get("approved", False)),
+        "created": str(raw.get("created") or raw.get("at") or "")[:40],
+        "note": str(raw.get("note") or raw.get("message") or "").strip()[:200],
+        "topic": str(raw.get("topic") or raw.get("input") or "").strip()[:200],
+        "count": clamp_count(raw.get("count")),
+        "minutes": clamp_minutes(raw.get("minutes")),
+        "sceneSec": clamp_scene_sec(raw.get("sceneSec")),
+        "action": publish_action(raw.get("publishMode") or raw.get("action") or raw.get("mode")),
+        "shorts": bool(raw.get("shorts", True)),
+        "startDate": str(raw.get("startDate") or "")[:20],
+        "intervalDays": clamp_interval(raw.get("intervalDays")),
+        "hour": clamp_hour(raw.get("hour")),
+    }
+
+
+def parse_payload(payload):
+    """remote_cmd.json 전체 → 명령 리스트.
+
+    지원 형식
+      {"commands": [ {...}, ... ]}   (권장)
+      {"command": {...}}
+      {...}                          (명령 하나만)
+      [ {...}, ... ]
+      상단 "enabled": false → 빈 목록 (전체 중지)
+    """
+    if payload is None:
+        return []
+    if isinstance(payload, (bytes, bytearray)):
+        payload = payload.decode("utf-8-sig", "replace")
+    if isinstance(payload, str):
+        text = payload.strip()
+        if not text:
+            return []
+        try:
+            payload = json.loads(text)
+        except Exception:
+            return []
+    if isinstance(payload, dict):
+        if payload.get("enabled") is False:
+            return []
+        for key in ("commands", "cmds", "queue", "items"):
+            v = payload.get(key)
+            if isinstance(v, list):
+                items = v
+                break
+        else:
+            inner = payload.get("command")
+            items = [inner] if isinstance(inner, dict) else [payload]
+    elif isinstance(payload, list):
+        items = payload
+    else:
+        return []
+    out = []
+    for it in items:
+        c = normalize(it)
+        if c:
+            out.append(c)
+    return out
+
+
+def build_request(cmd):
+    """명령 → /api/auto/start 와 같은 형태의 요청 dict."""
+    cmd = cmd or {}
+    return {
+        "count": clamp_count(cmd.get("count")),
+        "input": str(cmd.get("topic") or "").strip(),
+        "minutes": clamp_minutes(cmd.get("minutes")),
+        "action": publish_action(cmd.get("action") or cmd.get("publishMode")),
+        "sceneSec": clamp_scene_sec(cmd.get("sceneSec")),
+        "shorts": bool(cmd.get("shorts", True)),
+        "startDate": str(cmd.get("startDate") or "").strip(),
+        "intervalDays": clamp_interval(cmd.get("intervalDays")),
+        "hour": clamp_hour(cmd.get("hour")),
+    }
+
+
+def command_label(cmd):
+    """헤더에 짧게 보여 줄 이름."""
+    cmd = cmd or {}
+    topic = str(cmd.get("topic") or "").strip()
+    n = clamp_count(cmd.get("count"))
+    if topic:
+        return "%s · %d편" % (topic[:24], n) if n > 1 else topic[:34]
+    return "주제 자동 선정 · %d편" % n
+
+
+# ------------------------------------------------------------------ 처리 기록
+def seen_path(path=None):
+    return path or SEEN_PATH
+
+
+def load_seen(path=None):
+    d = util.read_json(seen_path(path), {})
+    if not isinstance(d, dict):
+        return {}
+    seen = d.get("seen")
+    if isinstance(seen, dict):
+        return seen
+    # 예전 형식(리스트)도 읽어 준다
+    if isinstance(d.get("ids"), list):
+        return {str(x): {"at": "", "status": "done"} for x in d["ids"]}
+    return {}
+
+
+def mark_seen(cmd, status="done", detail=None, path=None):
+    """처리한 명령 id를 남긴다. 실패해도 실행 자체를 막지는 않는다."""
+    p = seen_path(path)
+    with _LOCK:
+        seen = load_seen(p)
+        cid = str((cmd or {}).get("id") or "").strip()
+        if not cid:
+            return seen
+        seen[cid] = {"at": _now_text(), "status": str(status), "detail": detail or {}}
+        if len(seen) > SEEN_MAX:
+            for k in sorted(seen, key=lambda x: str((seen.get(x) or {}).get("at") or ""))[:len(seen) - SEEN_MAX]:
+                seen.pop(k, None)
+        try:
+            util.write_json(p, {"seen": seen, "updated": _now_text()})
+        except Exception:
+            pass
+        return seen
+
+
+def is_seen(cmd, path=None):
+    cid = str((cmd or {}).get("id") or "").strip()
+    return bool(cid) and cid in load_seen(path)
+
+
+# ------------------------------------------------------------------ 상태(화면)
+def _reset_state_for_tests():
+    with _LOCK:
+        for k in ("lastCheck", "lastResult", "lastId", "lastTitle", "lastAt",
+                  "lastError", "current", "lastMessage"):
+            _STATE[k] = ""
+        _POLLS.clear()
+        _REPORTED.clear()
+
+
+def status(enabled=True, path=None):
+    with _LOCK:
+        st = dict(_STATE)
+    st["enabled"] = bool(enabled)
+    st["url"] = CMD_URL
+    st["interval"] = INTERVAL
+    st["seenCount"] = len(load_seen(path))
+    # 실패는 30분 동안만 눈에 띄게 (그 뒤로는 조용히 대기)
+    if st["lastResult"] in ("error", "failed") and st.get("lastAt"):
+        try:
+            from datetime import datetime
+            then = datetime.strptime(st["lastAt"], "%Y-%m-%d %H:%M:%S")
+            if (datetime.now() - then).total_seconds() > 1800:
+                st["lastResult"] = "idle"
+                st["lastError"] = ""
+        except Exception:
+            pass
+    return st
+
+
+def _set(**kw):
+    with _LOCK:
+        _STATE.update(kw)
+
+
+# ------------------------------------------------------------------ 원격 읽기
+def fetch(url=None, timeout=TIMEOUT):
+    """remote_cmd.json을 읽는다. 404(아직 없음)는 오류가 아니라 '명령 없음'."""
+    url = url or CMD_URL
+    req = urllib.request.Request(url, headers={
+        "User-Agent": UA, "Accept": "application/json", "Cache-Control": "no-cache"})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            if getattr(r, "status", 200) != 200:
+                return None, "HTTP %s" % getattr(r, "status", "?")
+            raw = r.read(MAX_BYTES + 1)
+    except urllib.error.HTTPError as ex:
+        if ex.code == 404:
+            return "", ""          # 아직 올라온 명령 파일이 없음
+        return None, "원격 주소 응답 %s" % ex.code
+    except urllib.error.URLError as ex:
+        return None, "인터넷 연결 실패 (%s)" % str(getattr(ex, "reason", ex))[:120]
+    except Exception as ex:
+        return None, "원격 확인 실패: %s" % str(ex)[:120]
+    if len(raw) > MAX_BYTES:
+        return None, "명령 파일이 너무 큽니다"
+    try:
+        return raw.decode("utf-8-sig"), ""
+    except Exception:
+        return None, "명령 파일을 읽지 못했습니다 (UTF-8 아님)"
+
+
+def poll_once(url=None, seen_path_=None, execute=None, log=None, timeout=TIMEOUT):
+    """한 번 확인하고, 실행할 명령이 있으면 execute(cmd)를 부른다.
+
+    execute(cmd) → {"ok": bool, "retry": bool(작업 중이라 나중에), "error": str,
+                    "batchId": str, "topics": [str]}
+    """
+    log = log or (lambda *_: None)
+    text, err = fetch(url, timeout=timeout)
+    if err:
+        _set(lastCheck=_now_text(), lastResult="error", lastError=err, lastAt=_now_text())
+        if err not in _REPORTED:
+            _REPORTED.add(err)
+            log("원격 명령 확인 실패: " + err)
+        return {"ok": False, "status": "error", "error": err}
+
+    cmds = parse_payload(text or "")
+    _set(lastCheck=_now_text(), lastResult="idle", lastError="")
+    if not cmds:
+        return {"ok": True, "status": "idle", "count": 0}
+
+    seen = load_seen(seen_path_)
+    pending = [c for c in cmds if c["id"] not in seen]
+    if not pending:
+        return {"ok": True, "status": "idle", "count": 0}
+
+    cmd = pending[0]
+    if not cmd["approved"]:
+        _set(lastResult="ignored", lastId=cmd["id"], lastTitle=command_label(cmd),
+             lastAt=_now_text(), lastMessage="승인되지 않은 명령입니다")
+        if cmd["id"] not in _REPORTED:
+            _REPORTED.add(cmd["id"])
+            log("원격 명령 %s 는 approved=true 가 아니라 건너뜁니다" % cmd["id"])
+        return {"ok": True, "status": "ignored", "id": cmd["id"]}
+
+    if not cmd["supported"]:
+        mark_seen(cmd, "ignored", {"reason": "지원하지 않는 kind"}, seen_path_)
+        _set(lastResult="ignored", lastId=cmd["id"], lastTitle=command_label(cmd),
+             lastAt=_now_text(), lastMessage="지원하지 않는 명령 종류: %s" % cmd["kind"])
+        log("원격 명령 %s: 지원하지 않는 종류(%s)라 건너뜁니다" % (cmd["id"], cmd["kind"]))
+        return {"ok": True, "status": "ignored", "id": cmd["id"]}
+
+    label = command_label(cmd)
+    if execute is None:
+        return {"ok": True, "status": "idle", "id": cmd["id"]}
+
+    _set(current=label, lastResult="running", lastId=cmd["id"], lastTitle=label,
+         lastAt=_now_text(), lastMessage="실행 중")
+    log("원격 명령 실행: %s (%s)" % (cmd["id"], label))
+    try:
+        res = execute(cmd) or {}
+    except Exception as ex:
+        res = {"ok": False, "error": str(ex)[:200]}
+
+    if res.get("ok"):
+        detail = {"batchId": res.get("batchId", ""), "topics": res.get("topics") or []}
+        mark_seen(cmd, "done", detail, seen_path_)
+        _POLLS.pop(cmd["id"], None)
+        _set(lastResult="ran", current="", lastMessage="실행 완료")
+        log("원격 명령 접수 완료: %s → %s" % (cmd["id"], ", ".join(detail["topics"]) or detail["batchId"]))
+        return {"ok": True, "status": "ran", "id": cmd["id"], "detail": detail}
+
+    msg = str(res.get("error") or "실행하지 못했습니다")[:200]
+    if res.get("retry"):
+        n = _POLLS.get(cmd["id"], 0) + 1
+        _POLLS[cmd["id"]] = n
+        _set(lastResult="busy", current="", lastMessage=msg)
+        if n == 1:
+            log("원격 명령 %s — 지금 작업이 돌고 있어 끝난 뒤 실행합니다" % cmd["id"])
+        if n > MAX_BUSY_POLLS:
+            mark_seen(cmd, "expired", {"reason": msg}, seen_path_)
+            _POLLS.pop(cmd["id"], None)
+            _set(lastResult="failed", lastMessage="기다리다 만료됨: " + msg)
+            log("원격 명령 %s — 6시간 넘게 기다려 만료했습니다" % cmd["id"])
+        return {"ok": False, "status": "busy", "id": cmd["id"], "error": msg}
+
+    mark_seen(cmd, "failed", {"reason": msg}, seen_path_)
+    _POLLS.pop(cmd["id"], None)
+    _set(lastResult="failed", current="", lastError=msg, lastMessage=msg)
+    log("원격 명령 %s 실패: %s" % (cmd["id"], msg))
+    return {"ok": False, "status": "failed", "id": cmd["id"], "error": msg}
+
+
+# ------------------------------------------------------------------ 백그라운드
+_BUSY = {"polling": False}
+
+
+def start_background(execute=None, is_enabled=None, interval=INTERVAL, delay=START_DELAY,
+                     url=None, seen_path_=None, log=None):
+    """서버가 켜질 때 한 번 부르면, 이후 주기적으로 원격 명령을 확인하는 스레드를 띄운다."""
+    def _loop():
+        if delay:
+            time.sleep(delay)
+        while True:
+            enabled = True
+            if is_enabled:
+                try:
+                    enabled = bool(is_enabled())
+                except Exception:
+                    enabled = True
+            if not enabled:
+                _set(lastResult="idle", current="", lastMessage="원격 명령이 꺼져 있습니다")
+                time.sleep(interval)
+                continue
+            if _BUSY["polling"]:
+                time.sleep(interval)
+                continue
+            _BUSY["polling"] = True
+            try:
+                poll_once(url=url, seen_path_=seen_path_, execute=execute, log=log)
+            except Exception as ex:
+                if log:
+                    log("원격 명령 처리 오류: %s" % str(ex)[:150])
+            finally:
+                _BUSY["polling"] = False
+            time.sleep(interval)
+
+    t = threading.Thread(target=_loop, name="hm-remote-cmd", daemon=True)
+    t.start()
+    return t

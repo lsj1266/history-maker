@@ -1,9 +1,9 @@
 {
-  "version": "2.1.0",
+  "version": "2.2.0",
   "released": "2026-12-11",
-  "notes": "v2.1.0 — AI 완전 자동 제작·유튜브 자동 업로드, 그리고 새 버전을 스스로 받아 다시 시작하는 자동 업데이트",
-  "zip": "https://github.com/lsj1266/history-maker/releases/download/v2.1.0/history-maker-2.1.0.zip",
+  "notes": "v2.2.0 — 첫 화면 원클릭(자동 제작+유튜브 예약 업로드), 로이 원격 명령(0원·중복 방지), 영상미·해설·컷-음성 동기화 강화",
+  "zip": "https://github.com/lsj1266/history-maker/releases/download/v2.2.0/history-maker-2.2.0.zip",
   "zipFallback": "https://codeload.github.com/lsj1266/history-maker/zip/refs/heads/main",
-  "sha256": "d25da14a292dcc092270460d8d9647263ccd02bc67f96ee321063e0e89ac2304",
-  "size": 133228
+  "sha256": "c853754b5bf00409542c49d4e28a5bf898ee3771a9996e165c89598a9f215783",
+  "size": 155540
 }
