@@ -38,6 +38,7 @@ class Updateserver:
 
     def __init__(self, root):
         self.root = root
+        self.hits = []
         outer = self
 
         class H(BaseHTTPRequestHandler):
@@ -45,6 +46,7 @@ class Updateserver:
                 pass
 
             def do_GET(self):
+                outer.hits.append(self.path)
                 name = self.path.split("?")[0].lstrip("/")
                 p = os.path.join(outer.root, name)
                 if not os.path.isfile(p):
@@ -73,6 +75,14 @@ class Updateserver:
 
 
 class VersionTest(unittest.TestCase):
+    def test_cache_bust(self):
+        self.assertEqual(updater.cache_bust("https://x/version.json", now=1700000000),
+                         "https://x/version.json?t=1700000000")
+        self.assertEqual(updater.cache_bust("https://x/v.json?a=1", now=7),
+                         "https://x/v.json?a=1&t=7")
+        self.assertEqual(updater.cache_bust("https://x/v.json?t=1", now=8),
+                         "https://x/v.json?t=8")
+
     def test_parse(self):
         self.assertEqual(updater.parse_version("2.1.0"), (2, 1, 0))
         self.assertEqual(updater.parse_version("v2.1"), (2, 1, 0))
@@ -219,6 +229,12 @@ class RemoteFlowTest(unittest.TestCase):
         out = updater.check_and_update(base=self.base)
         self.assertEqual(out["status"], "uptodate")
         self.assertEqual(read(os.path.join(self.base, "서버.py")), b"old")
+
+    def test_version_json_fetched_without_cache(self):
+        self._version_json(version=updater.current_version())
+        updater.check_and_update(base=self.base)
+        self.assertTrue(any("?t=" in p and p.startswith("/version.json") for p in self.http.hits),
+                        self.http.hits)
 
     def test_disabled(self):
         out = updater.check_and_update(base=self.base, enabled=False)

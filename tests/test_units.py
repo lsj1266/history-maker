@@ -15,7 +15,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, ROOT)
 
-from engine import auto, cost, eleven, images, media, music, script, sources, thumbnail, util, video  # noqa: E402
+from engine import auto, cost, eleven, images, jsonfix, media, music, script, sources, thumbnail, util, video  # noqa: E402
 from engine import youtube_upload as yt  # noqa: E402
 
 
@@ -28,6 +28,95 @@ def load_server(name="srv_unit"):
 
 
 srv = load_server()
+
+
+class JsonRepairTest(unittest.TestCase):
+    """v2.2.3 — Gemini가 흘린 따옴표·줄바꿈·쉼표를 살려서 해석한다."""
+
+    def test_plain_json_untouched(self):
+        d = {"title": "정상", "scenes": [{"h": 1}]}
+        self.assertEqual(jsonfix.loads_loose(json.dumps(d, ensure_ascii=False)), d)
+
+    def test_unescaped_quotes_inside_string(self):
+        bad = '{"title": "박경리 토지 숨은 비극", "hook": "왜 "토지"였을까", "n": 1}'
+        d = jsonfix.loads_loose(bad)
+        self.assertEqual(d["title"], "박경리 토지 숨은 비극")
+        self.assertEqual(d["hook"], '왜 "토지"였을까')
+        self.assertEqual(d["n"], 1)
+
+    def test_code_fence_and_trailing_comma(self):
+        txt = '```json\n{"title": "a", "scenes": [{"h": 1},],}\n```'
+        self.assertEqual(jsonfix.loads_loose(txt), {"title": "a", "scenes": [{"h": 1}]})
+
+    def test_raw_newline_and_tab_inside_string(self):
+        d = jsonfix.loads_loose('{"t": "첫 줄\n둘째 줄", "u": "탭\t들어감"}')
+        self.assertEqual(d["t"], "첫 줄\n둘째 줄")
+        self.assertEqual(d["u"], "탭\t들어감")
+
+    def test_single_quotes_and_python_literals(self):
+        d = jsonfix.loads_loose("{'title': '토지', 'ok': True, 'n': None}")
+        self.assertEqual(d, {"title": "토지", "ok": True, "n": None})
+
+    def test_truncated_json_is_closed(self):
+        d = jsonfix.loads_loose('{"title": "a", "scenes": [{"h": "a"}, {"h": "b"}')
+        self.assertEqual(d["title"], "a")
+        self.assertEqual([s["h"] for s in d["scenes"]], ["a", "b"])
+
+    def test_explanation_around_json(self):
+        d = jsonfix.loads_loose('설명입니다.\n```json\n{"a": 1}\n```\n끝.')
+        self.assertEqual(d, {"a": 1})
+
+    def test_hard_garbage_raises(self):
+        for bad in ("", "이건 JSON이 아닙니다", "{완전 깨짐"):
+            with self.assertRaises(ValueError):
+                jsonfix.loads_loose(bad)
+        self.assertEqual(jsonfix.loads_or("깨짐", {"d": 1}), {"d": 1})
+
+    def test_script_extract_json_uses_repair(self):
+        bad = '{"title": "a", "hook": "그는 "안녕"이라고", "scenes": []}'
+        self.assertEqual(script._extract_json(bad)["title"], "a")
+
+
+class PlanJsonRetryTest(unittest.TestCase):
+    """깨진 설계도 JSON — 복구 → 재요청(형식 지시) → 줄글 설계도 순서로 이어진다."""
+
+    class G:
+        def __init__(self, replies):
+            self.replies = list(replies)
+            self.prompts = []
+
+        def generate(self, prompt, **kw):
+            self.prompts.append(prompt)
+            return self.replies[min(len(self.prompts) - 1, len(self.replies) - 1)]
+
+    GOOD = json.dumps({"title": "토지의 밤", "hook": "왜", "scenes": [
+        {"heading": "장면 %d" % i, "keyword_ko": "검색어%d" % i, "keyword_en": "kw %d" % i,
+         "imagePromptEn": "a scene %d" % i} for i in range(3)]}, ensure_ascii=False)
+
+    def test_repair_avoids_second_call(self):
+        broken = self.GOOD.replace('"hook": "왜"', '"hook": "왜 "그때"였나"')
+        g = self.G([broken])
+        plan = script.plan_scenes(g, "자료", "박경리 토지", 5, 3, log=lambda *_: None)
+        self.assertEqual(len(g.prompts), 1, "복구되면 다시 묻지 않는다")
+        self.assertEqual(len(plan["scenes"]), 3)
+
+    def test_retry_with_strict_instruction(self):
+        g = self.G(["이건 JSON이 아닙니다", self.GOOD])
+        plan = script.plan_scenes(g, "자료", "주제", 5, 3, log=lambda *_: None)
+        self.assertEqual(len(g.prompts), 2)
+        self.assertIn("순수 JSON", g.prompts[1])
+        self.assertIn("작은따옴표", g.prompts[1])
+        self.assertEqual(len(plan["scenes"]), 3)
+
+    def test_line_fallback_when_json_never_works(self):
+        lines = "\n".join("%d. 장면 %d | 검색어%d | english %d" % (i + 1, i + 1, i + 1, i + 1)
+                          for i in range(3))
+        g = self.G(["JSON 아님", "JSON 아님", "JSON 아님", lines])
+        plan = script.plan_scenes(g, "자료", "주제", 5, 3, log=lambda *_: None)
+        self.assertEqual(len(g.prompts), 4, "JSON 3회 + 줄글 1회")
+        self.assertIn("줄글", g.prompts[3])
+        self.assertEqual([s["heading"] for s in plan["scenes"]], ["장면 1", "장면 2", "장면 3"])
+        self.assertEqual(plan["scenes"][0]["keyword_en"], "english 1")
 
 
 class ParseTest(unittest.TestCase):

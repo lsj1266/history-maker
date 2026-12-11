@@ -7,6 +7,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+from . import jsonfix
 from . import sources as sources_mod
 from . import topics as topics_mod
 
@@ -215,12 +216,18 @@ STYLE = """당신은 한국 유튜브 역사 다큐 채널 '역사를 읽다'의
 
 
 def _extract_json(text):
-    t = text.strip()
-    t = re.sub(r"^```(?:json)?|```$", "", t, flags=re.M).strip()
-    i, j = t.find("{"), t.rfind("}")
-    if i >= 0 and j > i:
-        t = t[i:j + 1]
-    return json.loads(t)
+    """깨진 JSON도 살려서 해석한다 (engine/jsonfix.py — v2.2.3)."""
+    return jsonfix.loads_loose(text)
+
+
+# JSON 재요청 때 덧붙이는 형식 지시 (Gemini가 따옴표·쉼표를 흘리는 것을 막는다)
+JSON_STRICT = """
+[출력 형식 — 이번에는 반드시 지킨다]
+- 설명·인사·코드블록 표시 없이 순수 JSON 하나만 출력한다.
+- 문자열 안에서는 큰따옴표를 쓰지 않는다. 인용이 필요하면 작은따옴표(')를 쓴다.
+- 모든 문자열은 한 줄로 쓴다. 줄바꿈은 \\n 으로만 쓴다.
+- 마지막 항목 뒤에 쉼표를 남기지 않는다.
+"""
 
 
 def plan_scenes(g: Gemini, facts, keyword, minutes, n_scenes, log=print, category=""):
@@ -254,13 +261,32 @@ def plan_scenes(g: Gemini, facts, keyword, minutes, n_scenes, log=print, categor
 - [구도] wide establishing shot / medium shot / over-the-shoulder shot / close-up / low angle을 장면마다 교차한다. 인물 얼굴만 계속 나오지 않게 넓은 풍경컷을 섞는다.
 - 자료에 없는 사실을 지어내지 않는다. 자료가 얕으면 배경지식으로 보강하되 연도·인물·수치는 자료와 일치시킨다.
 """ + tone
-    txt = g.generate(prompt, max_tokens=2400, temperature=0.85, json_mode=True)
-    try:
-        d = _extract_json(txt)
-    except Exception:
-        log("설계도 JSON 해석 실패 — 다시 요청합니다")
-        txt = g.generate(prompt, max_tokens=2400, temperature=0.6, json_mode=True)
-        d = _extract_json(txt)
+    # 1) JSON 그대로 → 2) 형식 지시를 붙여 재요청 → 3) 그래도 안 되면 줄글 설계도
+    d = None
+    best = None
+    need = max(2, (int(n_scenes or 1) + 1) // 2)
+    for attempt in range(3):
+        ask = prompt if attempt == 0 else prompt + JSON_STRICT
+        temp = (0.85, 0.5, 0.25)[attempt]
+        try:
+            txt = g.generate(ask, max_tokens=2400, temperature=temp, json_mode=True, tries=4)
+            got = _extract_json(txt)
+            if isinstance(got, dict) and (got.get("scenes") or []):
+                if len(got["scenes"]) >= need:
+                    d = got
+                    break
+                best = best or got
+                log("설계도 장면이 %d개뿐입니다 (%d/%d개 필요) — 다시 요청합니다"
+                    % (len(got["scenes"]), need, n_scenes))
+            else:
+                log("설계도에 장면이 없습니다 (%d/3) — 다시 요청합니다" % (attempt + 1))
+        except Exception as ex:
+            log("설계도 JSON 해석 실패 (%d/3): %s — 다시 요청합니다" % (attempt + 1, str(ex)[:90]))
+    if d is None:
+        d = best
+    if d is None:
+        log("설계도 JSON을 세 번 받지 못해 줄글 설계도로 계속합니다")
+        d = _plan_from_lines(g, facts, keyword, minutes, n_scenes, log=log, cat=cat)
     scenes = d.get("scenes") or []
     if not scenes:
         raise GeminiError("장면 설계를 만들지 못했습니다.")
@@ -287,6 +313,44 @@ def plan_scenes(g: Gemini, facts, keyword, minutes, n_scenes, log=print, categor
     title = topics_mod.guard_title(d.get("title") or keyword, 60, fallback=keyword)
     return {"title": title, "hook": (d.get("hook") or "").strip(),
             "category": cat, "scenes": out}
+
+
+def _plan_from_lines(g, facts, keyword, minutes, n_scenes, log=print, cat=""):
+    """JSON이 계속 깨질 때 쓰는 마지막 수단 — 줄글 목록으로 장면 설계를 받는다."""
+    prompt = f"""한국 유튜브 역사 다큐 영상의 장면 설계를 '줄글 목록'으로 만든다.
+[영상 길이] 약 {minutes}분, 총 {n_scenes}개 장면
+[주제] {keyword}
+[자료]
+{facts}
+
+[출력] 다른 말·설명·번호 머리말 없이 아래 형식의 줄을 정확히 {n_scenes}개.
+장면 제목 | 한국어 검색어 | English image search terms
+- 장면 제목은 14자 이내. 검색어는 명사 2~3개. 영어 검색어는 2~4단어.
+- 사건의 시간·인과 순서를 따라 자연스럽게 이어지게 구성한다.
+- 자료에 없는 사실을 지어내지 않는다.
+"""
+    txt = g.generate(prompt, max_tokens=1200, temperature=0.7, tries=4)
+    scenes = []
+    for raw in (txt or "").splitlines():
+        line = raw.strip()
+        if not line or line.startswith("[") or line.startswith("#"):
+            continue
+        line = re.sub(r"^\s*[-*•]?\s*\d+\s*[.)]\s*", "", line).strip()
+        parts = [p.strip() for p in re.split(r"[|｜]", line)]
+        if not parts or not parts[0]:
+            continue
+        heading = parts[0][:40]
+        ko = parts[1] if len(parts) > 1 and parts[1] else keyword
+        en = parts[2] if len(parts) > 2 else ""
+        scenes.append({"heading": heading, "keyword_ko": ko, "keyword_en": en,
+                       "imagePromptEn": "%s, historical documentary scene" % (en or ko),
+                       "shot": "", "category": cat})
+        if len(scenes) >= n_scenes:
+            break
+    if not scenes:
+        raise GeminiError("장면 설계를 만들지 못했습니다. 잠시 뒤 다시 시도해 주세요.")
+    return {"title": topics_mod.guard_title(keyword, 60, fallback=keyword), "hook": "",
+            "category": cat, "scenes": scenes}
 
 
 def _clean_narration(t):
@@ -474,11 +538,18 @@ def suggest_topics(keys, count=5, exclude=None, log=print, category=None):
     """새 역사 미스터리 주제 (Gemini). 실패하면 내장 목록에서 고른다.
 
     category를 주면 그 분야에서만 고르고, 비우면 최근에 덜 다룬 분야부터 돌린다.
+    v2.2.3 — 프롬프트에서 특정 작품·도시 예시를 뺀다. 모델이 예시를 그대로 베끼면
+    "박경리 토지"만 반복 선택된다. 대신 회차마다 무작위 시대·분야 힌트를 주고,
+    최근 추천·실패 기록(.history_topics)을 빼고 고르게 한다.
     """
-    exclude = exclude or []
+    exclude = [str(x) for x in (exclude or []) if str(x or "").strip()]
     cat = str(category or "").strip()
     if cat and not topics_mod.is_category(cat):
         cat = ""
+    # 최근에 추천했거나 만들다 실패한 주제는 다시 고르지 않는다
+    for t in topics_mod.topic_memory_titles(60):
+        if t not in exclude:
+            exclude.append(t)
     if cat:
         mix = "이번 주제는 반드시 '%s' 분야에서만 고른다." % topics_mod.CATEGORY_LABEL[cat]
     else:
@@ -489,30 +560,48 @@ def suggest_topics(keys, count=5, exclude=None, log=print, category=None):
         case_rule = ("\n - 실제로 일어난 한국 근대·현대의 사건·재난·미제 사건만 고른다. 공식 조사보고서·법원 판결·"
                      "당시 보도로 확인 가능한 것만 쓰고, 확인되지 않은 의혹이나 용의자 지목은 하지 않는다."
                      "\n - 잔혹·선정적 표현 없이, 기록과 질문으로 승부하는 제목을 쓴다.")
+    hints = topics_mod.pick_hints()
     try:
         g = Gemini(keys, log=lambda *_: None)
         prompt = ("""한국 유튜브 '잡학다식한 만물상' 스타일 30분 스토리텔링 채널의 기획자다. 시청자가 클릭하지 않고 못 배기는 주제 %d개를 고른다.
 조건: %s
  - 역사: 사건·인물·유물 중심, 교과서에서 못 들은 반전
- - 대하소설/명작: 박경리 토지, 조정래 태백산맥, 염상섭 삼대처럼 30분에 풀어낼 만한 작품 (원문 인용 없이 재해설 전제)
- - 도시사: 하동·통영·경주·부산·전주처럼 지명과 사람 냄새가 나는 도시 이야기
+ - 대하소설·명작: 30분에 풀어낼 만한 한국 장편 명작 한 편 (원문 인용 없이 재해설 전제)
+ - 도시사: 지명과 사람 냄새가 나는 도시 이야기
  - 사건·미스터리: 개항기·일제강점기·해방·6·25부터 1960~2000년대까지 한국의 실제 사건·재난·미제 사건 (공식 기록 기반 다큐 톤)%s
-한 줄 후킹 포함. 작품·도시 이름은 실제로 존재하는 것으로만.
+
+[이번 회차 — 반복 금지]
+ - 참고 취향: %s 시기 · %s 쪽 소재를 우선 고려한다. (더 좋은 소재가 있으면 다른 시기·분야여도 된다)
+ - 회차 난수 %d. 위 취향과 무관하게 늘 나오는 단골 소재는 피한다.
+ - %d개는 서로 다른 시대·분야·지역이어야 한다. 같은 작품·같은 사건의 다른 편은 넣지 않는다.
+ - 널리 알려진 작품·도시·인물을 또 고르지 않는다. 위 '이미 쓴 주제'에 있는 것은 절대 쓰지 않는다.
+ - 이 지시문에 특정 작품명·지명이 예시로 없다는 점을 기억한다. 스스로 새로운 소재를 찾아라.
+한 줄 후킹 포함. 작품·도시·인물 이름은 실제로 존재하는 것으로만.
 이미 쓴 주제(제외): %s
 
 JSON만: {"topics":[{"title":"20자 이내","hook":"궁금증을 자극하는 한 줄","keys":["검색용 핵심어 2~4개"]}]}
 - keys는 위키백과·나무위키에서 실제로 검색될 짧은 고유명사·지명·인물명으로 쓴다.
-  (예: "통영 이순신의 숨겨진 비극" → ["통영", "이순신"])
-""" % (count, mix, case_rule, ", ".join(exclude[:40]) or "(없음)"))
-        d = _extract_json(g.generate(prompt, max_tokens=900, temperature=1.0, json_mode=True))
+""" % (count, mix, case_rule, hints["era"], hints["field"], hints["seed"], count,
+               ", ".join(exclude[:60]) or "(없음)"))
+        d = _extract_json(g.generate(prompt, max_tokens=900, temperature=1.05, json_mode=True))
         items = [{"title": str(x.get("title", "")).strip(), "hook": str(x.get("hook", "")).strip(),
                   "keys": [str(k).strip() for k in (x.get("keys") or x.get("keywords") or [])
                            if str(k).strip()][:4]}
                  for x in d.get("topics", []) if str(x.get("title", "")).strip()]
+        # 같은 응답 안의 중복 제거
+        seen, uniq = set(), []
+        for it in items:
+            k = topics_mod.norm_title(it["title"])
+            if not k or k in seen:
+                continue
+            seen.add(k)
+            uniq.append(it)
+        items = uniq
         for it in items:
             if not it["keys"]:
                 it["keys"] = sources_mod.split_keywords(it["title"], 4)
         if items:
+            topics_mod.remember_topics([it["title"] for it in items], "suggested")
             return items[:count]
     except Exception as ex:
         log("주제 추천 실패: %s" % str(ex)[:100])

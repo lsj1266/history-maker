@@ -21,7 +21,7 @@ SKIP_DIRS = {"__pycache__", ".git", ".idea", ".vscode", ".venv", "venv",
              "영상", "output", ".tts_cache", "cache", "tools", "logs", "_e2e_tmp"}
 SKIP_FILES = {"설정.json", "client_secrets.json", "youtube_token.json", "제작이력.json",
               "version.json", ".update_state.json", ".update_pending", ".update_failed",
-              ".remote_seen.json", ".remote_state.json",
+              ".remote_seen.json", ".remote_state.json", ".history_topics",
               ".DS_Store", "Thumbs.db"}
 SKIP_EXT = (".pyc", ".pyo", ".log", ".tmp")
 

@@ -1,8 +1,14 @@
 # -*- coding: utf-8 -*-
-"""히스토리메이커 v2.2.2 — 시네마틱 AI 역사 다큐 스튜디오 (로컬 서버).
+"""히스토리메이커 v2.2.3 — 시네마틱 AI 역사 다큐 스튜디오 (로컬 서버).
 
 실행:  히스토리메이커_실행.bat  (또는  python 서버.py)
 화면:  http://127.0.0.1:4320
+
+v2.2.3
+ · 🧩 깨진 JSON 자동 복구·재요청: 문자열 안 따옴표·줄바꿈·쉼표·코드블록 마커를 살려 해석 (Expecting ',' delimiter 해결)
+ · 🚀 노란 큰 버튼: 유튜브 미연결이면 처음부터 '내 PC에만 저장'으로 실제 제작
+ · 🎲 주제 다양화: 고정 예시 제거 · 회차별 시대/분야 힌트 · 최근 추천·실패 주제(.history_topics) 제외
+ · 📡 원격 명령·version.json ?t= 캐시 우회: GitHub CDN 5분 캐시 없이 즉시 반영
 
 v2.2.2
  · 🧭 분야 선택: 한국 근대·현대 주요 사건·미스터리(개항기~2000년대) 포함 · 덜 다룬 분야 자동 순환
@@ -506,6 +512,11 @@ def run_batch(batch):
                 ep["status"] = "error"
                 ep["error"] = job.error or job.message or "알 수 없는 오류"
                 batch.log("%d편 실패: %s" % (i + 1, ep["error"][:200]))
+                # 실패한 주제는 기억해 두었다가 다음 주제 추천에서 뺀다
+                try:
+                    topics_mod.remember_topics([ep["topic"], ep.get("title") or ""], "failed")
+                except Exception:
+                    pass
                 continue
             up = {}
             if action == "local":
@@ -575,6 +586,13 @@ def start_auto_batch(b):
         minutes = 5
     count = auto_mod.clamp_count(b.get("count"))
     action = auto_mod.clamp_action(b.get("action"))
+    # v2.2.3 — 유튜브 미연결이면 예약·일부공개를 받아 주지 않고 실제 '내 PC 저장'으로 내린다.
+    # 화면 안내문("지금 누르면 업로드만 건너뛰고 내 PC에 저장합니다")과 실제 동작을 맞춘다.
+    # (원격 명령의 명시적 youtube_schedule 거부 가드는 _remote_execute에 그대로 남아 있다)
+    yt_warn = ""
+    if action != "local" and not yt_mod.is_connected():
+        yt_warn = "유튜브가 연결되어 있지 않아 업로드를 건너뛰고 내 PC에만 저장합니다."
+        action = "local"
     interval = auto_mod.clamp_interval(b.get("intervalDays"))
     hour = auto_mod.clamp_hour(b.get("hour"))
     s = util.load_settings()
@@ -624,12 +642,14 @@ def start_auto_batch(b):
     s["autoInterval"], s["autoHour"], s["sceneSec"] = interval, hour, sc
     s["autoCategory"] = category
     util.save_settings(s)
+    # 이번에 고른 주제는 기억해 둔다 — 다음 회차에 또 나오지 않게
+    try:
+        topics_mod.remember_topics([t.get("title") for t in topics], "started")
+    except Exception:
+        pass
     threading.Thread(target=run_batch, args=(batch,), daemon=True).start()
-    warn = ""
-    if action != "local" and not yt_mod.is_connected():
-        warn = "유튜브가 연결되어 있지 않아 업로드를 건너뛰고 내 PC에만 저장합니다."
     return 200, {"ok": True, "id": batch.id, "topics": topics,
-                 "slots": plan["slots"], "warning": warn}
+                 "slots": plan["slots"], "action": action, "warning": yt_warn}
 
 
 def _remote_execute(cmd):

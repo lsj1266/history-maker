@@ -30,3 +30,6 @@ Thumbs.db
 # v2.2 원격 명령 처리 기록 (이 PC 전용)
 .remote_seen.json
 .remote_state.json
+
+# v2.2.3 주제 기억 (이 PC 전용 — 같은 주제 반복 금지)
+.history_topics

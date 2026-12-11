@@ -15,6 +15,7 @@
 import hashlib
 import json
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -166,11 +167,23 @@ def _open(url, timeout=TIMEOUT, headers=None):
     return urllib.request.urlopen(req, timeout=timeout)
 
 
+def cache_bust(url, now=None):
+    """raw.githubusercontent.com의 5분 CDN 캐시를 피해 매번 새 version.json을 받는다 (v2.2.3)."""
+    u = str(url or "")
+    if not u:
+        return u
+    t = int(now if now is not None else time.time())
+    if re.search(r"([?&])t=\d+", u):
+        return re.sub(r"([?&])t=\d+", r"\g<1>t=%d" % t, u, count=1)
+    return "%s%st=%d" % (u, "&" if "?" in u else "?", t)
+
+
 def fetch_remote(version_url=None, timeout=TIMEOUT):
     """원격 version.json을 읽는다. 실패하면 RuntimeError."""
-    url = version_url or VERSION_URL
+    url = cache_bust(version_url or VERSION_URL)
     try:
-        with _open(url, timeout=timeout) as r:
+        with _open(url, timeout=timeout,
+                   headers={"Cache-Control": "no-cache, no-store, max-age=0", "Pragma": "no-cache"}) as r:
             if getattr(r, "status", 200) != 200:
                 raise RuntimeError("HTTP %s" % r.status)
             raw = r.read(2 * 1024 * 1024)

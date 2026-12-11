@@ -170,6 +170,10 @@ def pick_topics(count, exclude=None, keys=(), log=print, curated=None, category=
     """
     count = max(1, int(count or 1))
     exclude = [str(x) for x in (exclude or []) if str(x or "").strip()]
+    # 최근에 추천했거나 만들다 실패한 주제도 다시 고르지 않는다 (.history_topics)
+    for t in topics_mod.topic_memory_titles(60):
+        if t not in exclude:
+            exclude.append(t)
     category = str(category or "").strip()
     if category and not topics_mod.is_category(category):
         category = ""

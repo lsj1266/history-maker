@@ -7,6 +7,7 @@
   2. 이 PC의 히스토리메이커가 15초마다 표준 urllib으로 그 파일을 읽는다 (토큰·크레딧 없음)
   3. `approved: true` 이고 아직 처리하지 않은 id만 골라 기존 자동 제작 큐에 넣는다
   4. 처리한 id는 `.remote_seen.json`에 남겨 다시 실행하지 않는다 (프로그램을 껐다 켜도 유지)
+  5. 매 확인마다 `?t=<시각>`과 `Cache-Control: no-cache`를 붙여 GitHub CDN의 5분 캐시를 건너뛴다 (v2.2.3)
 
 원칙
   · 영상 제작·유튜브 업로드는 전부 이 PC에서 돈다 — 피클 크레딧을 쓰지 않는다.
@@ -15,6 +16,7 @@
 """
 import json
 import os
+import re
 import threading
 import time
 import urllib.error
@@ -287,11 +289,24 @@ def _set(**kw):
 
 
 # ------------------------------------------------------------------ 원격 읽기
+def cache_bust(url, now=None):
+    """raw.githubusercontent.com 의 5분 CDN 캐시를 피하려고 매 요청에 ?t=<시각> 을 붙인다."""
+    u = str(url or "")
+    if not u:
+        return u
+    t = int(now if now is not None else time.time())
+    if re.search(r"([?&])t=\d+", u):
+        return re.sub(r"([?&])t=\d+", r"\g<1>t=%d" % t, u, count=1)
+    sep = "&" if "?" in u else "?"
+    return "%s%st=%d" % (u, sep, t)
+
+
 def fetch(url=None, timeout=TIMEOUT):
     """remote_cmd.json을 읽는다. 404(아직 없음)는 오류가 아니라 '명령 없음'."""
     url = url or CMD_URL
-    req = urllib.request.Request(url, headers={
-        "User-Agent": UA, "Accept": "application/json", "Cache-Control": "no-cache"})
+    req = urllib.request.Request(cache_bust(url), headers={
+        "User-Agent": UA, "Accept": "application/json",
+        "Cache-Control": "no-cache, no-store, max-age=0", "Pragma": "no-cache"})
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
             if getattr(r, "status", 200) != 200:

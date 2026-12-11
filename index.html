@@ -590,7 +590,10 @@ function tomorrowIso(){
 function renderHeroStatus(){
   const el = document.getElementById('heroStatus'); if(!el) return;
   const note = document.getElementById('oneClickNote');
-  if(note) note.textContent = `기본값 그대로 — AI가 새 주제를 고르고 · ${S.minutes}분 다큐 1편 · 내일 오전 10시 예약 발행`;
+  const s0 = S.st || {}; const yt0 = s0.youtube || {};
+  if(note) note.textContent = yt0.connected
+    ? `기본값 그대로 — AI가 새 주제를 고르고 · ${S.minutes}분 다큐 1편 · 내일 오전 10시 예약 발행`
+    : `기본값 그대로 — AI가 새 주제를 고르고 · ${S.minutes}분 다큐 1편 · 유튜브 연결 전이라 내 PC(영상 폴더)에 저장`;
   const s = S.st || {}; const yt = s.youtube || {};
   if(!s.hasKey){ el.textContent = '⚠ 먼저 ⚙ 설정에서 무료 Gemini 키를 넣어 주세요. (0원)'; return; }
   if(S.batchLive){ el.textContent = '▶ 지금 제작이 돌고 있습니다. 끝난 뒤 다시 누르면 새로 시작합니다.'; return; }
@@ -610,17 +613,21 @@ function oneClickStart(){
     document.getElementById('heroStatus').textContent = '⚠ 무료 Gemini 키가 필요합니다. 설정에서 키를 넣어 주세요.';
     openSettings(); return;
   }
-  S.auto.count = 1; S.auto.action = 'scheduled'; S.auto.interval = 1;
-  markSeg('cntSeg','1'); markSeg('actSeg','scheduled'); markSeg('intSeg','1');
-  document.getElementById('schedFields').style.display='block';
+  S.auto.count = 1;
+  // 유튜브가 연결되지 않았으면 처음부터 '내 PC에만 저장'으로 실제 제작한다 (v2.2.3)
+  const ytOk = !!(S.st && S.st.youtube && S.st.youtube.connected);
+  S.auto.action = ytOk ? 'scheduled' : 'local'; S.auto.interval = 1;
+  markSeg('cntSeg','1'); markSeg('actSeg', S.auto.action); markSeg('intSeg','1');
+  const schedEl = document.getElementById('schedFields');
+  if(schedEl) schedEl.style.display = ytOk ? 'block' : 'none';
   const d = document.getElementById('startDate');
   if(d && !d.value) d.value = tomorrowIso();
   const topicEl = document.getElementById('autoTopic'); if(topicEl) topicEl.value = '';
   updateSlotPreview();
   const note = document.getElementById('heroStatus');
-  note.textContent = (S.st.youtube && S.st.youtube.connected)
+  note.textContent = ytOk
     ? '시작합니다 — 이 창을 닫지 마세요.'
-    : '유튜브 미연결 — 업로드 없이 내 PC에만 저장합니다.';
+    : '유튜브 미연결 — 업로드 없이 영상만 만들어 내 PC(영상 폴더)에 저장합니다.';
   startAuto();
 }
 

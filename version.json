@@ -1,9 +1,9 @@
 {
-  "version": "2.2.2",
+  "version": "2.2.3",
   "released": "2026-12-11",
-  "notes": "v2.2.2 — 분야 「한국 근대·현대 주요 사건·미스터리」(개항기·일제강점기·해방·6·25·1960~2000년대) 추가 + 노란딱지·명예훼손 회피 다큐 톤 가드 · 긴 AI 주제 0건 실패 수정(핵심어 재검색→AI 지식 개요) · 색깔 아이콘(바탕화면·브라우저 탭) · 한국어 바탕 화면/작업표시줄 고정(cmd.exe 경유)",
-  "zip": "https://github.com/lsj1266/history-maker/releases/download/v2.2.2/history-maker-2.2.2.zip",
+  "notes": "v2.2.3 — 대본 설계 JSON 자동 복구·재요청(문자열 내 따옴표·줄바꿈·쉼표·코드블록 마커, 그래도 실패하면 줄글 설계도) · 노란 큰 버튼은 유튜브 미연결이면 실제 '내 PC 저장'으로 제작 · AI 주제 추천 다양화(고정 예시 제거·회차별 시대/분야 힌트·최근 추천/실패 주제 .history_topics 제외) · 원격 명령 ?t= 캐시 우회(GitHub CDN 5분 캐시 제거)",
+  "zip": "https://github.com/lsj1266/history-maker/releases/download/v2.2.3/history-maker-2.2.3.zip",
   "zipFallback": "https://codeload.github.com/lsj1266/history-maker/zip/refs/heads/main",
-  "sha256": "e67de95d1bf99cd5e8b2d3b9c30d8fd477294644b20675b34a5c19018261714f",
-  "size": 243631
+  "sha256": "a0ec1f62aeaccd7952490f7e475d9b4cdde3a473851cdad073a79d6cad49ed37",
+  "size": 254468
 }

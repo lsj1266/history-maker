@@ -5,7 +5,9 @@
 """
 import json
 import os
+import shutil
 import sys
+import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -16,6 +18,7 @@ from engine import auto as auto_mod          # noqa: E402
 from engine import images as img_mod         # noqa: E402
 from engine import script as script_mod      # noqa: E402
 from engine import topics as topics_mod      # noqa: E402
+from engine import util                      # noqa: E402
 
 import importlib.util                        # noqa: E402
 spec = importlib.util.spec_from_file_location("srv_topics", os.path.join(ROOT, "서버.py"))
@@ -83,6 +86,91 @@ class CategoryTest(unittest.TestCase):
         pool = {t["title"] for t in topics_mod.CASE_TOPICS}
         for g in got:
             self.assertIn(g["title"], pool)
+
+
+class TopicDiversityTest(unittest.TestCase):
+    """v2.2.3 — AI 주제 추천이 박경리 토지 같은 한 소재에 머물지 않게 한다."""
+
+    def setUp(self):
+        self.td = tempfile.mkdtemp()
+        self.old_base = util.BASE
+        util.BASE = self.td
+        self.old_gemini = script_mod.Gemini
+        self.prompts = []
+        self.replies = []
+        outer = self
+
+        class Fake:
+            def __init__(self, keys, log=print):
+                pass
+
+            def generate(self, prompt, **kw):
+                outer.prompts.append(prompt)
+                return outer.replies.pop(0) if outer.replies else "{}"
+
+        script_mod.Gemini = Fake
+
+    def tearDown(self):
+        script_mod.Gemini = self.old_gemini
+        util.BASE = self.old_base
+        shutil.rmtree(self.td, ignore_errors=True)
+
+    @staticmethod
+    def _topics(*titles):
+        return json.dumps({"topics": [{"title": t, "hook": "한 줄", "keys": [t]}
+                                       for t in titles]}, ensure_ascii=False)
+
+    def test_prompt_has_no_worked_examples(self):
+        self.replies = [self._topics("새 주제 하나")]
+        script_mod.suggest_topics(["K"], 3, exclude=[], log=lambda *_: None)
+        prompt = self.prompts[0]
+        for fixed in ("박경리", "토지", "태백산맥", "삼대", "하동", "통영", "이순신",
+                      "경주", "부산", "전주"):
+            self.assertNotIn(fixed, prompt, "고정 예시 '%s'는 프롬프트에서 빠져야 한다" % fixed)
+
+    def test_prompt_has_rotation_hints(self):
+        self.replies = [self._topics("새 주제 하나")]
+        script_mod.suggest_topics(["K"], 2, exclude=[], log=lambda *_: None)
+        prompt = self.prompts[0]
+        self.assertIn("회차 난수", prompt)
+        self.assertTrue(any(e in prompt for e in topics_mod.ERA_HINTS))
+        self.assertTrue(any(f in prompt for f in topics_mod.FIELD_HINTS))
+        self.assertIn("서로 다른 시대·분야", prompt)
+
+    def test_prompt_changes_every_call(self):
+        self.replies = [self._topics("주제 가"), self._topics("주제 나")]
+        script_mod.suggest_topics(["K"], 1, exclude=[], log=lambda *_: None)
+        script_mod.suggest_topics(["K"], 1, exclude=[], log=lambda *_: None)
+        self.assertNotEqual(self.prompts[0], self.prompts[1])
+
+    def test_remembered_topics_are_excluded_next_time(self):
+        self.replies = [self._topics("기억할 주제")]
+        got = script_mod.suggest_topics(["K"], 1, exclude=[], log=lambda *_: None)
+        self.assertEqual(got[0]["title"], "기억할 주제")
+        self.assertIn("기억할 주제", topics_mod.topic_memory_titles())
+        self.assertTrue(os.path.isfile(os.path.join(self.td, topics_mod.TOPIC_MEMORY_FILE)))
+        self.replies = [self._topics("다른 주제")]
+        script_mod.suggest_topics(["K"], 1, exclude=[], log=lambda *_: None)
+        self.assertIn("기억할 주제", self.prompts[-1])
+        self.assertIn("이미 쓴 주제", self.prompts[-1])
+
+    def test_duplicate_titles_in_one_reply_removed(self):
+        self.replies = [self._topics("같은 주제", "같은 주제", "다른 주제")]
+        got = script_mod.suggest_topics(["K"], 5, exclude=[], log=lambda *_: None)
+        self.assertEqual([g["title"] for g in got], ["같은 주제", "다른 주제"])
+
+    def test_memory_keeps_one_entry_per_title(self):
+        topics_mod.remember_topics(["토지", "토지", " 태백산맥 "], "suggested")
+        titles = [r["title"] for r in topics_mod.load_topic_memory()]
+        self.assertEqual(titles, ["토지", "태백산맥"])
+
+    def test_pick_topics_skips_remembered(self):
+        target = topics_mod.pool("korea_history")[0]["title"]
+        topics_mod.remember_topics([target], "failed")
+        got = auto_mod.pick_topics(3, exclude=[], keys=[], category="korea_history",
+                                   log=lambda *_: None)
+        self.assertNotIn(target, [g["title"] for g in got])
+        self.assertEqual(len(got), 3)
 
 
 class GuardTest(unittest.TestCase):

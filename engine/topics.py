@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""주제 분야와 사건·미스터리 안전 가드 (v2.2.2).
+"""주제 분야와 사건·미스터리 안전 가드 (v2.2.3).
 
 · CATEGORIES       : 화면·주제 추천에 쓰는 분야 목록
 · CURATED_TOPICS   : 자료가 없어도 쓸 수 있는 내장 주제 (분야 표시 포함)
@@ -10,8 +10,16 @@
 · image_guard()    : 사건 주제 그림 프롬프트에 붙는 영문 금지 지침
 · detect_category(): 제목 → 분야
 · category_rotation()/next_category() : 이미 만든 주제를 보고 다음 분야를 돌린다
+· topic_memory_*() : 최근 추천·실패 주제 기억 (.history_topics) — 같은 주제 반복 금지
+· pick_hints()     : 회차마다 다른 시대·분야 힌트 (AI 주제 추천의 편중 방지)
 """
+import json
+import os
+import random
 import re
+import time
+
+from . import util
 
 CASE_KEY = "korea_case"
 CASE_LABEL = "한국 근대·현대 주요 사건·미스터리"
@@ -158,6 +166,95 @@ CASE_HINTS = ("삼풍", "성수대교", "와우아파트", "실미도", "아웅�
 
 def _norm(t):
     return re.sub(r"[\s\W_]+", "", str(t or "")).lower()
+
+
+# ------------------------------------------------------------------ 주제 기억
+# 최근에 추천했거나 만들다 실패한 주제 — 프로그램 폴더의 .history_topics (JSON)
+TOPIC_MEMORY_FILE = ".history_topics"
+TOPIC_MEMORY_MAX = 300
+
+
+def topic_memory_path(path=None):
+    return path or os.path.join(util.BASE, TOPIC_MEMORY_FILE)
+
+
+def load_topic_memory(path=None):
+    """[{"title":…, "at":…, "status":…}] — 파일이 없거나 깨졌으면 빈 목록."""
+    d = util.read_json(topic_memory_path(path), [])
+    if isinstance(d, dict):
+        d = d.get("topics") or []
+    if not isinstance(d, list):
+        return []
+    out = []
+    for it in d:
+        if isinstance(it, dict) and str(it.get("title") or "").strip():
+            out.append({"title": str(it["title"]).strip(),
+                        "at": str(it.get("at") or ""),
+                        "status": str(it.get("status") or "")})
+        elif isinstance(it, str) and it.strip():
+            out.append({"title": it.strip(), "at": "", "status": ""})
+    return out
+
+
+def remember_topics(titles, status="suggested", path=None):
+    """주제를 기억한다 — 같은 제목은 최신 기록 하나만 남기고 뒤로 옮긴다."""
+    rows = load_topic_memory(path)
+    now = time.strftime("%Y-%m-%d %H:%M:%S")
+    for t in ([titles] if isinstance(titles, str) else list(titles or [])):
+        title = str(t or "").strip()
+        key = _norm(title)
+        if not key:
+            continue
+        rows = [r for r in rows if _norm(r["title"]) != key]
+        rows.append({"title": title[:120], "at": now, "status": str(status or "")})
+    rows = rows[-TOPIC_MEMORY_MAX:]
+    try:
+        util.write_json(topic_memory_path(path), rows)
+    except Exception:
+        pass
+    return rows
+
+
+def topic_memory_titles(limit=60, path=None):
+    """최근에 다룬·실패한 주제 제목 (최신 limit개)."""
+    rows = load_topic_memory(path)
+    return [r["title"] for r in rows[-int(limit or 60):]]
+
+
+def forget_topic(title, path=None):
+    """기억에서 하나 지운다 (테스트·수동 정리용)."""
+    key = _norm(title)
+    rows = [r for r in load_topic_memory(path) if _norm(r["title"]) != key]
+    try:
+        util.write_json(topic_memory_path(path), rows)
+    except Exception:
+        pass
+    return rows
+
+
+# ------------------------------------------------------------------ 회차 힌트
+def pick_hints(seed=None):
+    """회차마다 다른 시대·분야 힌트 — AI 주제 추천이 한 소재에 머무는 것을 막는다."""
+    r = random.Random(seed)
+    return {"era": r.choice(ERA_HINTS), "field": r.choice(FIELD_HINTS),
+            "seed": r.randint(1000, 99999)}
+
+
+ERA_HINTS = (
+    "선사·고대", "삼국·통일신라", "고려", "조선 전기", "조선 후기", "개항기·대한제국",
+    "일제강점기", "해방·6·25", "1960~70년대", "1980~90년대", "2000년대 이후",
+    "고대 문명", "중세 유럽", "근대 세계",
+)
+
+FIELD_HINTS = (
+    "전쟁과 외교", "돈과 시장", "법과 재판", "재난과 안전", "인물의 선택", "유물과 발굴",
+    "도시와 사람", "문학과 작품", "종교와 사상", "과학과 기술", "이주와 국경",
+)
+
+
+def norm_title(t):
+    """중복 비교용 제목 정규화 (script·auto에서 같이 쓴다)."""
+    return _norm(t)
 
 
 _INDEX = {_norm(t["title"]): t["category"] for t in CURATED_TOPICS}

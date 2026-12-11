@@ -408,5 +408,100 @@ class RemoteQueueTest(unittest.TestCase):
         self.assertIn("유튜브", res["error"])
 
 
+class OneClickLocalTest(unittest.TestCase):
+    """v2.2.3 — 유튜브 미연결에서 노란 큰 버튼은 진짜 '내 PC 저장'으로 시작한다."""
+
+    def setUp(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("srv_click", os.path.join(ROOT, "서버.py"))
+        self.srv = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.srv)
+        self.td = tempfile.mkdtemp()
+        self.old_settings = util.SETTINGS_PATH
+        self.old_base = util.BASE
+        util.SETTINGS_PATH = os.path.join(self.td, "설정.json")
+        util.BASE = self.td
+        s = dict(util.DEFAULT_SETTINGS)
+        s["geminiKeys"] = ["FAKE"]
+        util.save_settings(s)
+        self.old_pick = self.srv.auto_mod.pick_topics
+        self.old_run = self.srv.run_batch
+        self.srv.auto_mod.pick_topics = lambda n, **k: [{"title": "테스트 주제", "hook": ""}]
+        self.srv.run_batch = lambda b: None
+        self.srv.BATCHES.clear()
+        self.srv.RUNNING["id"] = None
+        self.old_yt = self.srv.yt_mod.is_connected
+
+    def tearDown(self):
+        self.srv.yt_mod.is_connected = self.old_yt
+        self.srv.auto_mod.pick_topics = self.old_pick
+        self.srv.run_batch = self.old_run
+        util.SETTINGS_PATH = self.old_settings
+        util.BASE = self.old_base
+        self.srv.BATCHES.clear()
+        self.srv.RUNNING["id"] = None
+        shutil.rmtree(self.td, ignore_errors=True)
+
+    def _start(self, action="scheduled"):
+        return self.srv.start_auto_batch({"count": 1, "action": action, "minutes": 5,
+                                          "sceneSec": 12, "input": ""})
+
+    def test_scheduled_downgrades_to_local_without_youtube(self):
+        self.srv.yt_mod.is_connected = lambda: False
+        code, out = self._start("scheduled")
+        self.assertEqual(code, 200, msg=str(out))
+        self.assertEqual(out["action"], "local")
+        self.assertIn("유튜브", out["warning"])
+        batch = self.srv.BATCHES[out["id"]]
+        self.assertEqual(batch.plan["action"], "local")
+        self.assertEqual(batch.plan["slots"], [""])
+
+    def test_unlisted_downgrades_to_local_without_youtube(self):
+        self.srv.yt_mod.is_connected = lambda: False
+        code, out = self._start("unlisted")
+        self.assertEqual(code, 200, msg=str(out))
+        self.assertEqual(out["action"], "local")
+
+    def test_scheduled_kept_when_youtube_connected(self):
+        self.srv.yt_mod.is_connected = lambda: True
+        code, out = self._start("scheduled")
+        self.assertEqual(code, 200, msg=str(out))
+        self.assertEqual(out["action"], "scheduled")
+        self.assertEqual(out["warning"], "")
+        self.assertNotEqual(self.srv.BATCHES[out["id"]].plan["slots"], [""])
+
+    def test_remote_youtube_command_still_refused(self):
+        """원격 명령으로 명시적 youtube_schedule 을 보낼 때는 기존 거부 가드를 유지한다."""
+        self.srv.yt_mod.is_connected = lambda: False
+        res = self.srv._remote_execute({"kind": "auto_batch", "count": 1,
+                                        "publishMode": "youtube_schedule"})
+        self.assertFalse(res["ok"])
+        self.assertIn("유튜브", res["error"])
+        self.assertEqual(self.srv.BATCHES, {})
+
+    def test_chosen_topics_remembered(self):
+        self.srv.yt_mod.is_connected = lambda: False
+        self._start("local")
+        titles = [r["title"] for r in self.srv.topics_mod.load_topic_memory()]
+        self.assertIn("테스트 주제", titles)
+
+
+class OneClickHtmlTest(unittest.TestCase):
+    """화면(index.html)과 서버가 같은 약속을 쓰는지 — 미연결이면 local."""
+
+    def setUp(self):
+        with open(os.path.join(ROOT, "index.html"), encoding="utf-8") as f:
+            self.html = f.read()
+
+    def test_one_click_uses_local_when_youtube_missing(self):
+        self.assertIn("ytOk ? 'scheduled' : 'local'", self.html)
+        self.assertIn("function oneClickStart()", self.html)
+        # 예약 발행이라고 안내했다가 막히는 문구는 남기지 않는다
+        self.assertNotIn("S.auto.action = 'scheduled'; S.auto.interval = 1;", self.html)
+
+    def test_hero_note_matches_connection(self):
+        self.assertIn("유튜브 연결 전이라 내 PC(영상 폴더)에 저장", self.html)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

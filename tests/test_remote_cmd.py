@@ -25,6 +25,7 @@ class JsonServer:
 
     def __init__(self, root):
         self.root = root
+        self.hits = []
         outer = self
 
         class H(BaseHTTPRequestHandler):
@@ -32,6 +33,7 @@ class JsonServer:
                 pass
 
             def do_GET(self):
+                outer.hits.append({"path": self.path, "headers": dict(self.headers)})
                 name = self.path.split("?")[0].lstrip("/")
                 p = os.path.join(outer.root, name)
                 if not os.path.isfile(p):
@@ -347,6 +349,53 @@ class PollTest(unittest.TestCase):
 
     def server_seen(self):
         return [k for k, v in rc.load_seen(self.seen).items() if v.get("status") == "done"]
+
+
+class CacheBustTest(unittest.TestCase):
+    """v2.2.3 — GitHub raw CDN의 5분 캐시를 매번 건너뛴다."""
+
+    def test_cache_bust_adds_timestamp(self):
+        u = rc.cache_bust("https://raw.githubusercontent.com/a/b/cmd/remote_cmd.json", now=1700000000)
+        self.assertEqual(u, "https://raw.githubusercontent.com/a/b/cmd/remote_cmd.json?t=1700000000")
+        self.assertEqual(rc.cache_bust("http://x/y?z=1", now=12), "http://x/y?z=1&t=12")
+        self.assertEqual(rc.cache_bust("http://x/y?t=1&z=2", now=99), "http://x/y?t=99&z=2")
+        self.assertEqual(rc.cache_bust(""), "")
+
+    def test_cache_bust_differs_per_second(self):
+        u = "https://x/remote_cmd.json"
+        self.assertNotEqual(rc.cache_bust(u, now=100), rc.cache_bust(u, now=101))
+
+    def test_fetch_sends_no_cache(self):
+        td = tempfile.mkdtemp()
+        srv = JsonServer(td)
+        try:
+            srv.put("remote_cmd.json", CMD_OK)
+            text, err = rc.fetch(srv.base + "/remote_cmd.json")
+            self.assertEqual(err, "")
+            self.assertIn(CMD_OK["id"], text)
+            hit = srv.hits[-1]
+            self.assertIn("?t=", hit["path"])
+            self.assertIn("no-cache", hit["headers"].get("Cache-Control", ""))
+            self.assertIn("no-cache", hit["headers"].get("Pragma", ""))
+        finally:
+            srv.close()
+            shutil.rmtree(td, ignore_errors=True)
+
+    def test_every_poll_asks_fresh_url(self):
+        td = tempfile.mkdtemp()
+        srv = JsonServer(td)
+        seen = os.path.join(td, ".remote_seen.json")
+        try:
+            srv.put("remote_cmd.json", {"enabled": True, "commands": []})
+            url = srv.base + "/remote_cmd.json"
+            rc.poll_once(url=url, seen_path_=seen, log=lambda *_: None)
+            rc.poll_once(url=url, seen_path_=seen, log=lambda *_: None)
+            paths = [h["path"] for h in srv.hits]
+            self.assertEqual(len(paths), 2)
+            self.assertTrue(all("?t=" in p for p in paths), paths)
+        finally:
+            srv.close()
+            shutil.rmtree(td, ignore_errors=True)
 
 
 if __name__ == "__main__":
