@@ -75,7 +75,9 @@ class CategoryTest(unittest.TestCase):
         got = auto_mod.pick_topics(3, exclude=[], keys=[], category=topics_mod.CASE_KEY,
                                    log=lambda *_: None)
         self.assertEqual(len(got), 3)
-        pool = {t["title"] for t in topics_mod.CASE_TOPICS}
+        # v2.2.5 — 주요 사건(5·18·10·26 등)도 사건·미스터리 분야에 들어 있다
+        pool = {t["title"] for t in topics_mod.CASE_TOPICS} | {
+            t["title"] for t in topics_mod.major_pool() if t["category"] == topics_mod.CASE_KEY}
         for g in got:
             self.assertIn(g["title"], pool)
 
@@ -83,7 +85,8 @@ class CategoryTest(unittest.TestCase):
         got = script_mod.suggest_topics([], 3, exclude=[], category=topics_mod.CASE_KEY,
                                         log=lambda *_: None)
         self.assertEqual(len(got), 3)
-        pool = {t["title"] for t in topics_mod.CASE_TOPICS}
+        pool = {t["title"] for t in topics_mod.CASE_TOPICS} | {
+            t["title"] for t in topics_mod.major_pool() if t["category"] == topics_mod.CASE_KEY}
         for g in got:
             self.assertIn(g["title"], pool)
 

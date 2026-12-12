@@ -1,9 +1,9 @@
 {
-  "version": "2.2.4",
-  "released": "2026-12-11",
-  "notes": "v2.2.4 — 영상 합치기 단계 ffmpeg 호환성 수정: 필터를 파일로 넘기던 옵션(ffmpeg 8에서 제거됨)을 없애고 명령줄에 직접 전달 → 'Unrecognized option' 렌더 실패 해결, ffmpeg 9·7·4 등 모든 빌드에서 동작 · 장면이 많으면 묶음을 절반으로 쪼개 굽고 디졸브로 이어 붙여 Windows 명령줄 길이 한계에 걸리지 않음 · 오프닝 클립 합치기도 같은 방식 · ffmpeg 실패 로그에 엔진 버전(ffmpeg -version 첫 줄) 표시",
-  "zip": "https://github.com/lsj1266/history-maker/releases/download/v2.2.4/history-maker-2.2.4.zip",
+  "version": "2.2.5",
+  "released": "2026-12-12",
+  "notes": "v2.2.5 — 화면 글씨를 크고 굵게(본문 16px·보조 14px 이상, 맑은 고딕 계열, 본문 600·제목/버튼 700~800, 보조 색 #cbd5e1 이상) · 설정의 유료 키·오프닝 영상·그림 엔진·유튜브 안내까지 또렷하게 · 📁 영상 폴더 열기 버튼을 머리말·첫 화면·완성 카드에 추가(explorer.exe에 절대 경로 직접 전달 — cmd.exe 경유로 System32가 열리던 문제 해결, 영상 폴더 밖 요청은 400) · 🎙 대본은 '달빛 역사관' 오디오북 톤(첫 문장은 장면·역설·질문으로 시작, ~했습니다/~였죠 리듬, 표제 읽기 금지) · 🗂 주요 사건 중심 주제(왕건과 궁예·서희의 담판·귀주대첩·위화도 회군·5·18·IMF 등 전환점을 내장 주제 맨 앞에, AI 추천도 사건 중심) · 🎬 본편 1편 + 유입용 세로 쇼츠 1편 세트(본편의 가장 긴장감 있는 50~60초를 1분 이내 쇼츠로, 끝에 '본편에서 이어집니다' 카드, 유튜브 업로드 때 쇼츠 설명에 본편 제목·링크 자동, 추가 AI 비용 0원)",
+  "zip": "https://github.com/lsj1266/history-maker/releases/download/v2.2.5/history-maker-2.2.5.zip",
   "zipFallback": "https://codeload.github.com/lsj1266/history-maker/zip/refs/heads/main",
-  "sha256": "e7fa2d70bdf4116a32f80a6f198d64d2d257249f67decf81f3b9e3e4516329ab",
-  "size": 260997
+  "sha256": "64439b0e88978673a2102e5c9720727326f38d08500095a8c5bf04a7f4cb78e7",
+  "size": 283681
 }

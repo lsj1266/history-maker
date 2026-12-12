@@ -5,7 +5,7 @@
  · plan_batch / schedule_slots : 편수·예약 시각 계산
  · pick_topics                : 이미 만든 주제를 피해 새 주제 고르기
  · upload_payload             : 유튜브 제목·설명·태그·쇼츠 문구 만들기
- · upload_episode             : 본편 + 30초 예고편 업로드(모의 업로더 주입 가능)
+ · upload_episode             : 본편 + 유입용 세로 쇼츠 업로드(모의 업로더 주입 가능)
 """
 import json
 import os
@@ -256,8 +256,13 @@ def upload_payload(result):
     }
 
 
-def shorts_description(payload, main_url):
-    lines = ["본편 전체 영상 ▶ " + (main_url or "")]
+def shorts_description(payload, main_url, main_title=""):
+    """유입용 쇼츠 설명 — 본편으로 사람을 보내는 안내를 맨 앞에 둔다 (v2.2.5)."""
+    lines = ["본편에서 이어집니다"]
+    if main_title:
+        lines.append("▶ " + str(main_title).strip())
+    if main_url:
+        lines.append("▶ 본편 전체 보기 " + main_url)
     if payload.get("hashtags"):
         lines.append("")
         lines.append(" ".join(payload["hashtags"][:4]))
@@ -267,7 +272,7 @@ def shorts_description(payload, main_url):
 
 def upload_episode(result, action="unlisted", publish_at=None, log=print, uploader=None,
                    token=None):
-    """본편 + 30초 세로 예고편 업로드. uploader 주입으로 시험 가능."""
+    """본편 + 유입용 세로 쇼츠 업로드. uploader 주입으로 시험 가능."""
     if uploader is None:
         from . import youtube_upload
         uploader = youtube_upload.upload_video
@@ -290,7 +295,7 @@ def upload_episode(result, action="unlisted", publish_at=None, log=print, upload
     if p["shorts_path"] and os.path.isfile(p["shorts_path"]):
         try:
             sh = uploader(p["shorts_path"], p["shorts_title"],
-                          shorts_description(p, out["url"]), tags=p["tags"],
+                          shorts_description(p, out["url"], p["title"]), tags=p["tags"],
                           privacy=privacy, publish_at=at, thumbnail_path="",
                           log=log, token=token)
             out["shorts"] = {"videoId": sh.get("videoId", ""), "url": sh.get("url", ""),

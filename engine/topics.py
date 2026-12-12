@@ -83,6 +83,46 @@ CASE_TOPICS = [
     {"title": "이태원 참사", "hook": "2022년 10월, 좁은 골목에 모인 사람들"},
 ]
 
+# ------------------------------------------------------------------ 주요 사건 (v2.2.5)
+# 성재님: "주요사건중심으로 주제를잡고" — 추상적 개념·시대 요약·사소한 일화·유물 한 점 소개 대신
+# 역사의 흐름을 바꾼 굵직한 사건과 전환점(전쟁·정변·침략·조약·재난·개혁)만 모았다.
+# 시대 순서대로 놓아 내장 주제 선택에서도 앞쪽에 나온다.
+MAJOR_EVENTS = [
+    # 고대·삼국
+    {"title": "살수대첩, 강을 버린 장수", "hook": "적이 강을 다 건널 때까지 기다린 이유", "category": "korea_history"},
+    {"title": "안시성 88일", "hook": "성을 나오지 않은 사람들이 대군을 돌려보낸 날", "category": "korea_history"},
+    {"title": "황산벌, 백제의 마지막 날", "hook": "다섯 천이 만을 세 번 이긴 싸움", "category": "korea_history"},
+    # 고려
+    {"title": "왕건과 궁예", "hook": "한 장수의 선택이 새 나라를 열었다", "category": "korea_history"},
+    {"title": "서희의 담판", "hook": "싸우지 않고 땅을 되찾은 협상", "category": "korea_history"},
+    {"title": "귀주대첩", "hook": "천 리를 걸어온 군대가 강에서 무너진 날", "category": "korea_history"},
+    {"title": "무신정변", "hook": "궁궐 문을 지키던 사람들이 권력을 바꾼 밤", "category": "korea_history"},
+    {"title": "삼별초의 항쟁", "hook": "수도가 항복한 뒤에도 바다로 간 사람들", "category": "korea_history"},
+    {"title": "위화도 회군", "hook": "건너라는 명령, 강 위에서 방향을 바꾼 군대", "category": "korea_history"},
+    # 조선
+    {"title": "계유정난", "hook": "사흘 만에 뒤집힌 왕의 자리", "category": "korea_history"},
+    {"title": "한산도 대첩", "hook": "바다를 반원으로 접은 진법", "category": "korea_history"},
+    {"title": "병자호란 47일", "hook": "남한산성, 성 안의 겨울", "category": "korea_history"},
+    {"title": "홍경래의 난", "hook": "이길 수 없다고 알면서도 일어난 사람들", "category": "korea_history"},
+    # 근현대 — 사건·전환점
+    {"title": "5·18 광주민주화운동", "hook": "열흘 동안 도시가 스스로를 지킨 방법", "category": CASE_KEY},
+    {"title": "10·26 사건", "hook": "저녁 식사가 끝난 뒤, 한밤의 권력 공백", "category": CASE_KEY},
+    {"title": "12·12 사태", "hook": "하룻밤에 바뀐 군의 지휘권", "category": CASE_KEY},
+    {"title": "IMF 외환위기", "hook": "한 나라의 달러가 바닥난 1997년 겨울", "category": CASE_KEY},
+    {"title": "국채보상운동", "hook": "담배를 끊고 금반지를 내놓은 사람들", "category": CASE_KEY},
+    # 세계사의 전환점
+    {"title": "1453 콘스탄티노플 함락", "hook": "천 년 성벽이 무너진 53일", "category": "world"},
+    {"title": "바스티유 함락", "hook": "감옥에 갇힌 사람은 일곱 명이었다", "category": "world"},
+    {"title": "나폴레옹의 러시아 원정", "hook": "겨울이 이긴 전쟁", "category": "world"},
+    {"title": "1917 러시아 혁명", "hook": "전쟁을 끝내려고 시작한 혁명", "category": "world"},
+    {"title": "베를린 장벽이 열린 밤", "hook": "서른여 년의 벽이 하루아침에 사라졌다", "category": "world"},
+    {"title": "헤이스팅스 전투", "hook": "하루 만에 바뀐 잉글랜드의 주인", "category": "world"},
+    {"title": "진의 중국 통일", "hook": "여섯 나라가 한 나라가 된 해", "category": "world"},
+    {"title": "카이사르 암살", "hook": "원로원 문 앞에서 끝난 마지막 순간", "category": "world"},
+]
+MAJOR_TITLES = tuple(t["title"] for t in MAJOR_EVENTS)
+
+
 # 기존 내장 주제 — 분야 표시를 붙여 그대로 유지 (화면·추천 순서도 그대로)
 _BASE_TOPICS = [
     ("경주 신라 로마 유리잔", "1,500년 전 신라 무덤에서 왜 로마 유리잔이 나왔을까", "korea_history"),
@@ -119,7 +159,8 @@ _BASE_TOPICS = [
     ("전주·군산 근대 도시 이야기", "쌀과 철도가 바꾼 두 도시", "korea_city"),
 ]
 
-CURATED_TOPICS = ([{"title": t, "hook": h, "category": c} for t, h, c in _BASE_TOPICS]
+CURATED_TOPICS = ([dict(t) for t in MAJOR_EVENTS]
+                  + [{"title": t, "hook": h, "category": c} for t, h, c in _BASE_TOPICS]
                   + [dict(t, category=CASE_KEY) for t in CASE_TOPICS])
 
 
@@ -331,11 +372,30 @@ def next_category(exclude=None):
 
 
 def ordered_pool(exclude=None):
-    """내장 주제를 분야 순환 순서로 늘어놓는다 (한 분야에 쏠리지 않게)."""
-    out = []
+    """내장 주제 선택 순서 — 주요 사건을 먼저, 그다음 분야 순환 순서로 (v2.2.5)."""
+    out = [dict(t) for t in MAJOR_EVENTS]
+    major = {_norm(t["title"]) for t in MAJOR_EVENTS}
     for cat in category_rotation(exclude):
-        out.extend(t for t in CURATED_TOPICS if t["category"] == cat)
+        out.extend(t for t in CURATED_TOPICS
+                   if t["category"] == cat and _norm(t["title"]) not in major)
     return out
+
+
+def is_major(title):
+    """주요 사건(전환점) 주제인지 — 로그·테스트용."""
+    key = _norm(title)
+    if not key:
+        return False
+    for t in MAJOR_TITLES:
+        k = _norm(t)
+        if len(k) >= 4 and (k in key or key in k):
+            return True
+    return False
+
+
+def major_pool():
+    """내장 주요 사건 목록 (분야 표시 포함)."""
+    return [dict(t) for t in MAJOR_EVENTS]
 
 
 def case_tone():

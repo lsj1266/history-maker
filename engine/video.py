@@ -356,14 +356,56 @@ def _dur(f, ffprobe):
     return round(probe_duration(f, ffprobe), 3)
 
 
-def make_shorts(video, out_path, ffmpeg, start=0.0, dur=29.0):
-    """가로 본편 오프닝을 9:16 세로로 잘라 쇼츠 예고편을 만든다 (0원)."""
+def make_shorts(video, out_path, ffmpeg, start=0.0, dur=29.0, card=None, card_sec=0.0,
+                ffprobe=None, fps=FPS):
+    """가로 본편의 한 대목을 9:16 세로 쇼츠로 자른다 (0원).
+
+    card(세로 PNG)와 card_sec를 주면 끝에 '본편에서 이어집니다' 카드를 붙인다 (v2.2.5).
+    카드 합치기가 실패하면 카드 없이 한 번 더 시도한다 (ffmpeg 빌드 차이 대비).
+    """
     vf = ("crop=ih*9/16:ih:(iw-ih*9/16)/2:0,scale=1080:1920:flags=lanczos,"
           "setsar=1,format=yuv420p")
+    banner = ffmpeg_banner(ffmpeg)
+    if card and float(card_sec or 0) > 0.2 and os.path.isfile(card):
+        try:
+            return _shorts_with_card(video, out_path, ffmpeg, start, dur, card,
+                                     float(card_sec), fps=fps)
+        except Exception as ex:
+            # 카드 없이라도 쇼츠는 남긴다
+            if os.path.isfile(out_path):
+                try:
+                    os.remove(out_path)
+                except OSError:
+                    pass
+            print("[쇼츠] 카드 합치기 실패 → 카드 없이 만듭니다: %s" % str(ex)[:200])
     run([ffmpeg, "-v", "error", "-y", "-ss", "%.2f" % start, "-t", "%.2f" % dur,
          "-i", video, "-vf", vf, "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
          "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", out_path],
-        check=True, banner=ffmpeg_banner(ffmpeg))
+        check=True, banner=banner)
+    return out_path
+
+
+def _shorts_with_card(video, out_path, ffmpeg, start, dur, card, card_sec, fps=FPS):
+    """본편 대목 + 마지막 카드(무음)를 하나로 잇는다."""
+    vf0 = ("crop=ih*9/16:ih:(iw-ih*9/16)/2:0,scale=1080:1920:flags=lanczos,"
+           "setsar=1,fps=%d,format=yuv420p" % fps)
+    vf1 = "scale=1080:1920:flags=lanczos,setsar=1,fps=%d,format=yuv420p" % fps
+    fc = (
+        "[0:v]%s[v0];"
+        "[1:v]%s[v1];"
+        "[v0][v1]concat=n=2:v=1:a=0[v];"
+        "[0:a]aresample=44100,asetpts=N/SR/TB[a0];"
+        "[2:a]atrim=duration=%.3f,asetpts=N/SR/TB[a1];"
+        "[a0][a1]concat=n=2:v=0:a=1[a]" % (vf0, vf1, card_sec)
+    )
+    cmd = [ffmpeg, "-v", "error", "-y",
+           "-ss", "%.2f" % start, "-t", "%.2f" % dur, "-i", video,
+           "-loop", "1", "-t", "%.3f" % card_sec, "-i", card,
+           "-f", "lavfi", "-t", "%.3f" % card_sec, "-i", "anullsrc=r=44100:cl=stereo",
+           "-filter_complex", fc, "-map", "[v]", "-map", "[a]",
+           "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
+           "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", out_path]
+    run(cmd, check=True, banner=ffmpeg_banner(ffmpeg))
     return out_path
 
 

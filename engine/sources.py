@@ -48,7 +48,8 @@ def split_keywords(text, limit=6):
             continue
         if w not in out:
             out.append(w)
-    return out[:limit]
+    # '10·26 사건'처럼 숫자·보통명사만 남는 제목도 검색어가 비지 않게 한다 (v2.2.5)
+    return out[:limit] or ([t.strip()] if t.strip() else [])
 
 
 def meaningful_query(text):

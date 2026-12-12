@@ -244,6 +244,12 @@ class DocE2ETest(BaseE2E):
                               "-show_entries", "stream=width,height", "-of", "csv=p=0", p],
                              capture_output=True, text=True).stdout.strip()
         self.assertEqual(out.replace(" ", ""), "1080,1920")
+        # v2.2.5 — 유입용 쇼츠: 1분 이내 + 본편 발췌 구간이 결과에 남는다
+        dur = util.probe_duration(p, fp)
+        self.assertLessEqual(round(dur, 1), 59.0)
+        self.assertGreaterEqual(round(dur, 1), 20.0)
+        self.assertIn("shortsSec", self.job.result)
+        self.assertIn("shortsStart", self.job.result)
 
     def test_6_http(self):
         from http.server import ThreadingHTTPServer

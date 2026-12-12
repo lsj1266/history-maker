@@ -1,8 +1,23 @@
 # -*- coding: utf-8 -*-
-"""히스토리메이커 v2.2.4 — 시네마틱 AI 역사 다큐 스튜디오 (로컬 서버).
+"""히스토리메이커 v2.2.5 — 시네마틱 AI 역사 다큐 스튜디오 (로컬 서버).
 
 실행:  히스토리메이커_실행.bat  (또는  python 서버.py)
 화면:  http://127.0.0.1:4320
+
+v2.2.5
+ · 🔎 화면 글씨를 크고 굵게: 검정/남색 배경에서 작고 흐리던 회색 글씨를 본문 16px·보조 14px 이상으로 키우고
+   글꼴도 맑은 고딕 계열로 통일, 본문 600·제목/버튼 700~800 · 보조 텍스트 색을 #cbd5e1 이상으로 올려
+   설정(유료 키·오프닝·그림 엔진·유튜브 안내)까지 한눈에 또렷하게 읽히게 함
+ · 📁 영상 폴더 열기 버튼: 머리말·첫 화면·완성 카드에 추가 — 새 주소 `/api/open-output`이 explorer.exe에
+   절대 경로를 직접 넘겨 영상 폴더를 바로 연다 (cmd.exe 경유로 System32가 열리던 문제 해결)
+ · 🎙 대본은 '달빛 역사관' 오디오북 톤: 첫 문장은 연도·정의 나열 대신 그날의 장면·역설·질문으로 시작하고,
+   '~했습니다/~였죠' 구어체 리듬 · 표제(1장·첫 번째 장면) 읽기 금지 · 밤에 불 끄고 듣기 좋은 차분한 흐름
+ · 🗂 주요 사건 중심 주제: 왕건과 궁예·서희의 담판·귀주대첩·위화도 회군·5·18·IMF 같은 역사의 전환점을
+   내장 주제 맨 앞에 두고, AI 주제 추천도 추상 개념·사소한 일화 대신 사건 중심으로 고르게 함
+ · 🎬 쇼츠는 '유입용': 본편에서 가장 긴장감 있는 50~60초를 잘라 1분 이내 세로 쇼츠를 만들고,
+   끝에 '본편에서 이어집니다' 카드를 붙임 (추가 AI 비용 0원 · 본편 영상·오디오 재사용) · 유튜브에는 본편+쇼츠 한 세트로,
+   쇼츠 설명에 본편 제목·링크 자동
+ · 🛡 열기 경로 검사: 영상 폴더 밖(`..`·절대경로·가짜 형제 폴더) 요청은 400으로 거절 · 열기 실패는 예외 대신 결과로
 
 v2.2.4
  · 🎞 영상 합치기 ffmpeg 호환성: 필터를 명령줄로 직접 전달 — ffmpeg 8/9에서 사라진 필터 스크립트 옵션 때문에 나던
@@ -39,6 +54,7 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 import threading
 import time
@@ -65,6 +81,7 @@ from engine import music as music_mod          # noqa: E402
 from engine import omni as omni_mod            # noqa: E402
 from engine import remote_cmd as remote_mod    # noqa: E402
 from engine import script as script_mod        # noqa: E402
+from engine import shorts as shorts_mod        # noqa: E402
 from engine import shortcut as shortcut_mod    # noqa: E402
 from engine import sources as src_mod          # noqa: E402
 from engine import speech as speech_mod        # noqa: E402
@@ -401,7 +418,7 @@ def run_pipeline(job, plan_override=None, script_override=None):
             os.replace(final, video_path)
         _check_stop(job)
 
-        # 6) 유튜브 메타 (제목 3안·썸네일·설명·재생목록·고정댓글) + 30초 예고편
+        # 6) 유튜브 메타 (제목 3안·썸네일·설명·재생목록·고정댓글) + 유입용 세로 쇼츠
         job.set_step(5, 97, "유튜브 제목·썸네일 만드는 중…")
         dur = util.probe_duration(video_path, narration["ffprobe"])
         meta = _make_meta(s, plan, scenes, data, job.minutes)
@@ -416,15 +433,29 @@ def run_pipeline(job, plan_override=None, script_override=None):
         ad_breaks = _ad_breaks(scene_plan, dur)
         credits = _credits(scene_images)
         shorts = ""
+        shorts_info = {}
         if job.base.get("shorts", True):
-            job.set_step(5, 98, "홍보용 30초 예고편 만드는 중…")
+            job.set_step(5, 98, "유입용 쇼츠 만드는 중…")
             try:
                 sp = os.path.join(job.folder, "쇼츠_예고편.mp4")
-                video_mod.make_shorts(video_path, sp, narration["ffmpeg"], 0.0, 30.0)
+                start, sec = shorts_mod.pick_window(scene_plan, scenes, dur)
+                card = None
+                try:
+                    card = shorts_mod.make_card(
+                        os.path.join(job.folder, "쇼츠_카드.png"),
+                        plan.get("title") or "", line2="본편 전체 보기")
+                except Exception as ex:
+                    job.log("쇼츠 카드 만들기 실패 — 카드 없이 진행: %s" % str(ex)[:80])
+                video_mod.make_shorts(video_path, sp, narration["ffmpeg"], start, sec,
+                                      card=card,
+                                      card_sec=shorts_mod.CARD_SEC if card else 0.0)
                 shorts = os.path.basename(sp)
-                job.log("홍보용 예고편 완성 (9:16 · 30초)")
+                total_sec = sec + (shorts_mod.CARD_SEC if card else 0.0)
+                shorts_info = {"start": start, "sec": round(total_sec, 1), "card": bool(card)}
+                job.log("유입용 쇼츠 완성 (9:16 · %d초 · 본편 %d:%02d부터 잘라냄)"
+                        % (round(total_sec), int(start) // 60, int(start) % 60))
             except Exception as ex:
-                job.log("예고편 실패: %s" % str(ex)[:100])
+                job.log("쇼츠 실패: %s" % str(ex)[:100])
         _write_meta_files(job.folder, meta, chapters, plan, data, dur, scenes,
                           credits=credits, ad_breaks=ad_breaks)
         # 유튜브에 올릴 최종 설명란(챕터·출처·해시태그 포함)을 그대로 결과에 담는다
@@ -445,6 +476,8 @@ def run_pipeline(job, plan_override=None, script_override=None):
             "thumbnail": os.path.basename(thumb_path) if thumb_path else "",
             "video": os.path.basename(video_path),
             "shorts": shorts,
+            "shortsStart": shorts_info.get("start", 0.0),
+            "shortsSec": shorts_info.get("sec", 0.0),
             "folder": job.folder,
             "duration": int(dur),
             "scenes": len(scenes),
@@ -922,6 +955,14 @@ def estimates_now(s):
             for m in (5, 15, 30)}
 
 
+def _output_payload():
+    """화면에 보여 줄 영상 저장 위치 — 탐색기로 바로 열 수 있는 절대 경로."""
+    root = os.path.abspath(util.OUTPUT_ROOT)
+    return {"root": root, "exists": os.path.isdir(root),
+            "latest": _latest_output_folder(root),
+            "openUrl": "/api/open-output"}
+
+
 def state_payload():
     s = util.load_settings()
     return {
@@ -946,6 +987,7 @@ def state_payload():
         "estimates": estimates_now(s),
         "usdKrw": cost_mod.USD_KRW,
         "running": RUNNING.get("id"),
+        "output": _output_payload(),
         "youtube": yt_mod.status(),
         "remote": remote_mod.status(enabled=bool(s.get("remoteCmd", True))),
         "auto": {
@@ -1340,17 +1382,38 @@ class Handler(BaseHTTPRequestHandler):
                 ffmpeg, ffprobe = util.find_ffmpeg()
                 src = os.path.join(job.result["folder"], job.result["video"])
                 out = os.path.join(job.result["folder"], "쇼츠_예고편.mp4")
-                video_mod.make_shorts(src, out, ffmpeg, 0.0, 30.0)
+                # 다시 만들 때는 처음 고른 구간을 그대로 쓴다 (v2.2.5)
+                start = float(job.result.get("shortsStart") or 0.0)
+                total = float(job.result.get("shortsSec") or 0.0)
+                sec = max(15.0, total - shorts_mod.CARD_SEC) if total else 51.0
+                card = None
+                try:
+                    card = shorts_mod.make_card(
+                        os.path.join(job.result["folder"], "쇼츠_카드.png"),
+                        job.result.get("title") or "", line2="본편 전체 보기")
+                except Exception:
+                    card = None
+                video_mod.make_shorts(src, out, ffmpeg, start, sec, card=card,
+                                      card_sec=shorts_mod.CARD_SEC if card else 0.0)
                 job.result["shorts"] = os.path.basename(out)
-                return self._json({"ok": True, "shorts": os.path.basename(out)})
+                job.result["shortsSec"] = round(sec + (shorts_mod.CARD_SEC if card else 0.0), 1)
+                return self._json({"ok": True, "shorts": os.path.basename(out),
+                                   "seconds": job.result["shortsSec"], "start": start})
             if p == "/api/open":
                 job = JOBS.get(str(b.get("id") or ""))
                 folder = (job.folder if job else "") or str(b.get("path") or "")
-                folder = os.path.abspath(folder)
-                if not folder.startswith(os.path.abspath(util.OUTPUT_ROOT)) or not os.path.isdir(folder):
-                    return self._json({"error": "폴더를 찾지 못했습니다."}, 400)
-                _open_folder(folder)
+                try:
+                    _root, folder = _safe_output_dir(folder)
+                except ValueError as ex:
+                    return self._json({"error": str(ex)}, 400)
+                res = _open_folder(folder)
+                if not res.get("ok"):
+                    return self._json({"error": res.get("error") or "폴더를 열지 못했습니다."}, 500)
                 return self._json({"ok": True, "folder": folder})
+            if p == "/api/open-output":
+                # 🗂 영상 폴더 열기 — 완성본이 저장된 폴더를 탐색기로 바로 열어 준다 (v2.2.5)
+                code, out = open_output(b)
+                return self._json(out, code)
         except script_mod.GeminiError as ex:
             return self._json({"error": str(ex)}, 400)
         except Exception as ex:
@@ -1387,16 +1450,125 @@ def _validate_eleven(key):
         return {"ok": False, "error": str(ex)[:200]}
 
 
-def _open_folder(path):
+# ---------------------------------------------------------------- 영상 폴더 열기 (v2.2.5)
+# 성재님이 완성된 영상을 찾지 못해 헤맨 원인: cmd.exe(start)를 거치면 시작 폴더(cwd)가
+# System32로 잡히면서 엉뚱한 창이 열렸다. 이제는 explorer.exe에 **절대 경로**를 그대로 넘긴다.
+OPEN_RUNNER = None          # 테스트에서 갈아끼우는 실행기 (cmd, cwd) -> None
+
+
+def _explorer_command(path, platform=None):
+    """폴더를 여는 명령 — Windows는 explorer.exe 직접 호출(cmd.exe 경유 금지)."""
+    plat = platform or sys.platform
+    path = os.path.abspath(path)
+    if os.name == "nt" and not platform:
+        return ["explorer.exe", path]
+    if plat.startswith("win"):
+        return ["explorer.exe", path]
+    if plat == "darwin":
+        return ["open", path]
+    return ["xdg-open", path]
+
+
+def _run_detached(cmd, cwd=None):
+    """창만 띄우고 기다리지 않는다. explorer.exe는 성공해도 종료코드가 1이라 결과를 보지 않는다."""
+    kw = {}
+    if os.name == "nt":
+        kw["creationflags"] = 0x08000000   # CREATE_NO_WINDOW — 검은 콘솔 창이 깜빡이지 않게
+    subprocess.Popen(cmd, cwd=cwd or None, stdin=subprocess.DEVNULL,
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                     close_fds=True, shell=False, **kw)
+
+
+def _open_folder(path, runner=None):
+    """탐색기(또는 OS 기본 파일 관리자)로 폴더를 연다. 실패는 예외 대신 결과로 돌려준다."""
+    path = os.path.abspath(path or "")
+    if not path or not os.path.isdir(path):
+        return {"ok": False, "folder": path, "error": "폴더를 찾지 못했습니다."}
+    runner = runner or OPEN_RUNNER or _run_detached
+    cmd = _explorer_command(path)
     try:
-        if os.name == "nt":
-            os.startfile(path)  # noqa: S606
-        elif sys.platform == "darwin":
-            os.system('open "%s"' % path)
-        else:
-            os.system('xdg-open "%s"' % path)
+        runner(cmd, path)
+        return {"ok": True, "folder": path, "command": cmd[0]}
+    except Exception as ex:
+        try:
+            if os.name == "nt":
+                os.startfile(path)  # noqa: S606 — explorer.exe가 없을 때 마지막 수단
+                return {"ok": True, "folder": path, "command": "startfile"}
+        except Exception:
+            pass
+        return {"ok": False, "folder": path, "error": str(ex)[:200]}
+
+
+def _safe_output_dir(path="", root=None):
+    """영상 폴더(OUTPUT_ROOT) 안의 실제 폴더인지 확인한다 — 밖을 열려는 요청은 거절.
+
+    돌려주는 값: (root, folder). 모두 realpath 기준이라 `..`·심볼릭 링크로 빠져나갈 수 없다.
+    path가 없으면 영상 폴더 자체를 연다.
+    """
+    root = os.path.realpath(os.path.abspath(root or util.OUTPUT_ROOT))
+    if not path:
+        p = root
+    else:
+        raw = str(path)
+        p = raw if os.path.isabs(raw) else os.path.join(root, raw)
+        p = os.path.realpath(os.path.abspath(p))
+    if p != root and not p.startswith(root + os.sep):
+        raise ValueError("영상 폴더 밖의 경로는 열 수 없습니다.")
+    if not os.path.isdir(p):
+        if p != root:
+            raise ValueError("폴더를 찾지 못했습니다.")
+        try:
+            os.makedirs(root, exist_ok=True)
+        except Exception:
+            raise ValueError("영상 폴더를 만들지 못했습니다.")
+    return root, p
+
+
+def _latest_output_folder(root=None):
+    """영상 폴더에서 가장 최근에 만든 작품 폴더 이름 (없으면 "")."""
+    root = os.path.realpath(os.path.abspath(root or util.OUTPUT_ROOT))
+    try:
+        names = os.listdir(root)
     except Exception:
-        pass
+        return ""
+    best, best_t = "", -1.0
+    for name in names:
+        full = os.path.join(root, name)
+        if not os.path.isdir(full):
+            continue
+        try:
+            t = os.path.getmtime(full)
+        except OSError:
+            continue
+        if t > best_t:
+            best, best_t = name, t
+    return best
+
+
+def open_output(payload=None, runner=None):
+    """POST /api/open-output 본체 — 작업 id·경로·최근 작품 폴더 중 하나를 안전하게 연다."""
+    b = payload or {}
+    job = JOBS.get(str(b.get("id") or ""))
+    wanted = str(b.get("path") or b.get("folder") or "")
+    if not wanted and job is not None:
+        wanted = job.folder or ""
+    latest = ""
+    if not wanted and b.get("latest"):
+        latest = _latest_output_folder()
+        if latest:
+            wanted = os.path.join(util.OUTPUT_ROOT, latest)
+    try:
+        root, folder = _safe_output_dir(wanted)
+    except ValueError as ex:
+        return 400, {"ok": False, "error": str(ex)}
+    res = _open_folder(folder, runner=runner)
+    out = {"ok": bool(res.get("ok")), "folder": folder, "name": os.path.basename(folder),
+           "root": root, "latest": latest or _latest_output_folder(root)}
+    if not res.get("ok"):
+        out["error"] = res.get("error") or "폴더를 열지 못했습니다."
+        return 500, out
+    out["command"] = res.get("command", "")
+    return 200, out
 
 
 # ------------------------------------------------------------------ 자동 업데이트
