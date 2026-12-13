@@ -62,7 +62,9 @@ class Gemini:
         self.dead = set()
         self.i = 0
         self.models = []
-        self.no_thinking = False
+        self.no_thinking = False      # thinkingConfig 를 아예 보내지 않는다(전역)
+        self.think_off = set()        # 이 모델에는 thinkingConfig 를 보내면 400 (v2.2.7)
+        self.bad_models = set()       # 400 이 반복돼 제외한 모델 (v2.2.7)
 
     # -------------------------------------------------- 모델 목록
     def _list_models(self, key):
@@ -94,6 +96,9 @@ class Gemini:
                         if tag in n:
                             s += w
                             break
+                    # v2.2.7 — 미리보기·실험 모델은 안정 모델 뒤로 (400 invalid argument 잦음)
+                    if "preview" in n or "experimental" in n:
+                        s -= 60
                     if "lite" in n:
                         s -= 5
                     return -s
@@ -150,24 +155,75 @@ class Gemini:
         return self._generate(parts, max_tokens=max_tokens, temperature=temperature,
                               json_mode=json_mode, tries=tries)
 
-    def _generate(self, parts, max_tokens=3000, temperature=0.9, json_mode=False, tries=8):
-        models = self.discover_models()
-        last = None
-        for attempt in range(tries):
-            key = self._pick()
-            model = models[min(attempt // 3, len(models) - 1)]
-            payload = {
-                "contents": [{"role": "user", "parts": parts}],
-                "generationConfig": {"temperature": temperature, "maxOutputTokens": max_tokens,
-                                     "topP": 0.95},
+    # ---------------------------------------------- 모델별 안전 설정 (v2.2.7)
+    @staticmethod
+    def _uses_thinking(model):
+        """thinkingConfig: {thinkingBudget: 0} 을 확실히 받는 모델만.
+
+        gemini-3 계열은 thinking 을 0 으로 끌 수 없어(별도 thinkingLevel) 이 설정을
+        보내면 '400 Request contains an invalid argument.' 만 돌아온다. → 2.5-flash 계열만.
+        """
+        return bool(re.match(r"gemini-2\.5", model)) and "flash" in model
+
+    @staticmethod
+    def _max_output_cap(model):
+        """모델이 400 없이 받는 maxOutputTokens 상한.
+
+        gemini-2.0-flash · gemini-1.5-flash 는 8192 를 넘기면 invalid argument(400).
+        """
+        if re.match(r"gemini-(2\.5|3)", model):
+            return 65536
+        return 8192
+
+    def _max_output(self, model, max_tokens, hard_cap=None):
+        cap = self._max_output_cap(model)
+        if hard_cap:
+            cap = min(cap, int(hard_cap))
+        try:
+            want = int(max_tokens or 0)
+        except (TypeError, ValueError):
+            want = 0
+        return max(256, min(want or 2048, cap))
+
+    def _build_payload(self, parts, model, max_tokens, temperature, json_mode, hard_cap=None):
+        gen = {"temperature": temperature,
+               "maxOutputTokens": self._max_output(model, max_tokens, hard_cap),
+               "topP": 0.95}
+        if json_mode and not hard_cap:      # hard_cap = 400 대응 2단계 → JSON 모드도 끈다
+            gen["responseMimeType"] = "application/json"
+        if self._uses_thinking(model) and not self.no_thinking and model not in self.think_off:
+            gen["thinkingConfig"] = {"thinkingBudget": 0}
+        return {"contents": [{"role": "user", "parts": parts}],
+                "generationConfig": gen,
                 "safetySettings": [{"category": c, "threshold": "BLOCK_ONLY_HIGH"} for c in
                                    ("HARM_CATEGORY_HARASSMENT", "HARM_CATEGORY_HATE_SPEECH",
-                                    "HARM_CATEGORY_SEXUALLY_EXPLICIT", "HARM_CATEGORY_DANGEROUS_CONTENT")],
-            }
-            if json_mode:
-                payload["generationConfig"]["responseMimeType"] = "application/json"
-            if re.match(r"gemini-(2\.5|3)", model) and not self.no_thinking:
-                payload["generationConfig"]["thinkingConfig"] = {"thinkingBudget": 0}
+                                    "HARM_CATEGORY_SEXUALLY_EXPLICIT", "HARM_CATEGORY_DANGEROUS_CONTENT")]}
+
+    def _generate(self, parts, max_tokens=3000, temperature=0.9, json_mode=False, tries=8):
+        """호출 — 400(invalid argument)을 만나면 같은 모델에서 설정을 하나씩 풀고,
+        그래도 안 되면 그 모델을 버리고 다음 모델로 넘어간다 (v2.2.7).
+
+        단계  workspace                      요청
+        0     그대로                       thinkingConfig(2.5-flash만) · maxOutputTokens 상한 · JSON 모드
+        1     thinkingConfig 끔             같은 모델 재시도
+        2     maxOutputTokens ≤ 8192        JSON 모드(responseMimeType)도 끔
+        3     이 모델 제외                  다음 모델로 (자동 업데이트 뒤에도 기억)
+        """
+        models = [m for m in self.discover_models() if m not in self.bad_models]
+        if not models:
+            raise GeminiError("사용할 수 있는 Gemini 모델이 없습니다. 잠시 뒤 다시 시도해 주세요.")
+        last = None
+        mi = 0                              # 지금 모델 번호
+        stage = 0                           # 400 대응 단계
+        hard_cap = None                     # maxOutputTokens 강제 상한
+        # 400 은 재시도 예산을 3배까지 쓴다(모델마다 설정을 풀어 볼 몫)
+        budget = max(int(tries or 0), 3 * min(len(models), 4))
+        for attempt in range(budget):
+            if mi >= len(models):
+                break
+            key = self._pick()
+            model = models[mi]
+            payload = self._build_payload(parts, model, max_tokens, temperature, json_mode, hard_cap)
             url = API + urllib.parse.quote(model) + ":generateContent?key=" + urllib.parse.quote(key)
             d = _http(url, payload)
             if not d.get("_status") and "error" not in d:
@@ -192,15 +248,47 @@ class Gemini:
                 self.dead.add(key)
                 self.log("키가 유효하지 않아 제외합니다")
                 continue
-            if status in (400,) and "thinking" in msg.lower():
-                self.no_thinking = True
+            if status == 400:
+                # 메시지에 'thinking' 이 없어도 invalid argument 면 설정을 단계적으로 푼다.
+                # (gemini-3 계열은 thinkingBudget:0 을 거부한다 — 원인은 메시지에 안 나온다)
+                if "thinking" in msg.lower():
+                    self.no_thinking = True
+                    self.think_off.add(model)
+                if stage == 0:
+                    if "thinkingConfig" in payload["generationConfig"]:
+                        stage = 1
+                        self.think_off.add(model)
+                        self.log("400 — thinking 설정을 빼고 같은 모델로 다시 시도합니다")
+                    else:
+                        # thinking 을 보낸 적이 없으면 같은 요청을 반복하지 않고 바로 다음 단계로
+                        stage = 2
+                        hard_cap = 8192
+                        self.log("400 — 출력 길이 상한·JSON 모드를 풀고 다시 시도합니다")
+                elif stage == 1:
+                    stage = 2
+                    hard_cap = 8192
+                    self.log("400 — 출력 길이 상한·JSON 모드를 풀고 다시 시도합니다")
+                else:
+                    # 같은 모델에서 두 번 실패 → 모델 자체를 뺀다
+                    self.bad_models.add(model)
+                    if model in self.models:
+                        self.models = [m for m in self.models if m != model]
+                    self.log("400 반복 — %s 모델을 빼고 다음 모델로 넘어갑니다" % model)
+                    mi += 1
+                    stage = 0
+                    hard_cap = None
                 continue
             if status in (403,) and ("PERMISSION" in msg or "not found" in msg.lower()):
                 self.dead.add(key)
                 continue
             if status in (404,) or "not found for API version" in msg:
                 # 모델명 문제 → 다음 모델
-                self.models = models = models[1:] or models
+                self.bad_models.add(model)
+                if model in self.models:
+                    self.models = [m for m in self.models if m != model]
+                mi += 1
+                stage = 0
+                hard_cap = None
                 continue
             if status in (500, 502, 503, 504):
                 time.sleep(min(30, 4 * (attempt + 1)))
