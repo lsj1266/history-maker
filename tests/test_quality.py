@@ -102,11 +102,11 @@ class FreeImagePlanTest(unittest.TestCase):
 
     def setUp(self):
         self.td = tempfile.mkdtemp()
-        self.old = img_mod._free_images
-        img_mod._free_images = lambda *a, **k: {}
+        self.old = img_mod._free_ai_images
+        img_mod._free_ai_images = lambda *a, **k: {}
 
     def tearDown(self):
-        img_mod._free_images = self.old
+        img_mod._free_ai_images = self.old
         shutil.rmtree(self.td, ignore_errors=True)
 
     def test_placeholder_fills_every_scene(self):

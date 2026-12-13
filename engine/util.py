@@ -59,8 +59,9 @@ DEFAULT_SETTINGS = {
     "geminiKeys": [],
     # 유료 키: 그림(Nano Banana)·오프닝 영상(Omni Flash) 전용. 무료 키와 절대 섞지 않는다.
     "paidGeminiKey": "",
-    "imageEngine": "free",        # free | nano3 | flash
+    "imageEngine": "free",        # free(0원 AI 그림) | nano3 | flash
     "imageFallback": True,        # 유료 그림 실패 → 위키백과 사진
+    "freeImageFallback": "",      # ""=대체 카드(기본) | "wiki"=무료 AI 실패 시 위키백과 사진
     "veoOpening": False,          # 오프닝 움직이는 영상 (유료)
     "voiceEngine": "free",        # free | elevenlabs
     "elevenKey": "",

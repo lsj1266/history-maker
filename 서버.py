@@ -414,12 +414,12 @@ def run_pipeline(job, plan_override=None, script_override=None):
                                     for s in scenes]})
         _check_stop(job)
 
-        # 3) 그림 (무료 사진 / 시네마틱 AI)
+        # 3) 그림 (0원 AI 그림 / 유료 시네마틱 AI)
         job.set_step(3, 0, "장면 그림을 준비하는 중…")
         reuse = _reuse_images(job.folder, len(scenes))
         if reuse:
             scene_images = reuse
-            job.log("이전에 받아 둔 사진 %d장을 그대로 씁니다" % len(reuse))
+            job.log("이전에 만들어 둔 그림 %d장을 그대로 씁니다" % len(reuse))
         else:
             scene_images = img_mod.build_image_plan(
                 scenes, data, job.folder, log=job.log, progress=_progress(job, 3, 0, 100),

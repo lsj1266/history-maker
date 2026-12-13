@@ -1,0 +1,324 @@
+# -*- coding: utf-8 -*-
+"""v2.2.8 — 무료(0원) AI 시네마틱 그림 모드 시험.
+
+실제 네트워크 없이 다음을 검사한다.
+ · 프롬프트·URL 만들기 (장면 설명 → 영문 시네마틱 그림 프롬프트, 16:9·글자 없음)
+ · 45초/1장 한도(402)·일시 장애(503) 응답을 'Retry after Ns' 대로 기다렸다 다시 시도하는지
+ · 받은 파일이 진짜 그림인지 검사 (깨진 HTML·단색·너무 작은 파일 거르기)
+ · 워터마크(pollinations.ai)·액자 테두리 잘라 내고 1920x1080 JPEG로 저장하는지
+ · 무료 모드에서 위키백과 사진이 함부로 섞이지 않고, 실패한 칸은 대체 카드로 채우는지
+ · 화면·비용표 문구가 '무료 AI 그림'으로 바뀌었는지
+"""
+import io
+import os
+import shutil
+import sys
+import tempfile
+import unittest
+
+from PIL import Image, ImageDraw
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if ROOT not in sys.path:
+    sys.path.insert(0, ROOT)
+
+from engine import images as img_mod
+from engine import cost as cost_mod
+
+
+def _picture(w=1024, h=576, watermark=False, frame=0):
+    """그라데이션 + (선택) 검은 액자 테두리 + (선택) 오른쪽 아래 흰 워터마크."""
+    im = Image.new("RGB", (w, h))
+    d = ImageDraw.Draw(im)
+    for y in range(h):
+        t = y / float(h)
+        d.line([(0, y), (w, y)], fill=(int(40 + 150 * t), int(30 + 110 * t), int(20 + 60 * t)))
+    d.ellipse([w * 0.55, h * 0.15, w * 0.8, h * 0.45], fill=(235, 210, 160))
+    if frame:
+        d.rectangle([0, 0, w - 1, frame], fill=(0, 0, 0))
+        d.rectangle([0, h - 1 - frame, w - 1, h - 1], fill=(0, 0, 0))
+        d.rectangle([0, 0, frame, h - 1], fill=(0, 0, 0))
+        d.rectangle([w - 1 - frame, 0, w - 1, h - 1], fill=(0, 0, 0))
+    if watermark:
+        d.text((int(w * 0.86), int(h * 0.95)), "pollinations.ai", fill=(255, 255, 255))
+        for i in range(40):
+            d.point((int(w * 0.84) + i, int(h * 0.96)), fill=(255, 255, 255))
+    return im
+
+
+def _bytes(im, fmt="JPEG"):
+    b = io.BytesIO()
+    im.save(b, fmt, quality=92)
+    return b.getvalue()
+
+
+class PromptTest(unittest.TestCase):
+    def _scene(self, **kw):
+        s = {"heading": "살수대첩", "keyword_ko": "살수대첩",
+             "imagePromptEn": "Sui soldiers wading across the flooded Salsu river at dawn, "
+                              "Goguryeo fortress on the cliff",
+             "shot": "wide establishing shot", "category": "전쟁"}
+        s.update(kw)
+        return s
+
+    def test_prompt_is_one_line_with_style_and_shot(self):
+        p = img_mod.free_ai_prompt(self._scene(), 0)
+        self.assertNotIn("\n", p)
+        self.assertIn("Salsu", p)
+        self.assertIn("cinematic historical oil painting", p)
+        self.assertIn("wide establishing shot", p)
+        self.assertLessEqual(len(p), 1200)
+
+    def test_korean_scene_gets_korean_look(self):
+        p = img_mod.free_ai_prompt(self._scene(), 0)
+        self.assertIn("Korean historical drama", p)
+        self.assertIn("East Asian faces", p)
+        # 한국사가 아닌 장면에는 한국 문구를 넣지 않는다
+        other = img_mod.free_ai_prompt(
+            {"heading": "로마", "imagePromptEn": "Roman forum at noon, senators in togas"}, 0)
+        self.assertNotIn("Korean lamellar", other)
+
+    def test_no_letterbox_phrase(self):
+        sc = self._scene(imagePromptEn="A castle, 16:9 widescreen cinematic composition, dusk")
+        p = img_mod.free_ai_prompt(sc, 0)
+        self.assertNotIn("16:9 widescreen cinematic composition", p)
+        self.assertIn("full-frame", p)
+
+    def test_prompt_has_no_modern_weapon_words_only_as_guard(self):
+        p = img_mod.free_ai_prompt(self._scene(), 0)
+        self.assertIn("spears", p)
+        self.assertIn("no firearms", p)
+
+    def test_falls_back_to_keyword_when_no_prompt(self):
+        p = img_mod.free_ai_prompt({"heading": "장면", "keyword_en": "ancient well"}, 2)
+        self.assertIn("ancient well", p)
+
+    def test_url_encodes_and_carries_params(self):
+        u = img_mod.free_ai_url("고구려 기마병, cinematic", seed=42)
+        self.assertTrue(u.startswith(img_mod.FREE_AI_URL))
+        self.assertIn("width=%d" % img_mod.FREE_AI_W, u)
+        self.assertIn("height=%d" % img_mod.FREE_AI_H, u)
+        self.assertIn("model=flux", u)
+        self.assertIn("nologo=true", u)
+        self.assertIn("seed=42", u)
+        self.assertNotIn(" ", u)
+        self.assertIn("%EA%B3%A0", u)          # 한글은 URL 인코딩
+
+
+class RetrySecsTest(unittest.TestCase):
+    def test_parses_retry_after(self):
+        self.assertEqual(img_mod._retry_secs('{"error":"Free limit reached... Retry after 37s"}'), 37.0)
+        self.assertEqual(img_mod._retry_secs("Retry after 10s"), 10.0)
+        self.assertEqual(img_mod._retry_secs("no hint"), 0.0)
+        self.assertEqual(img_mod._retry_secs(None), 0.0)
+
+
+class FetchTest(unittest.TestCase):
+    def setUp(self):
+        self.old = img_mod.urllib.request.urlopen
+
+    def tearDown(self):
+        img_mod.urllib.request.urlopen = self.old
+
+    def _raise(self, code, body):
+        import urllib.error
+
+        def fake(req, timeout=None):
+            raise urllib.error.HTTPError(req.full_url, code, "x", {},
+                                         io.BytesIO(body.encode("utf-8")))
+        img_mod.urllib.request.urlopen = fake
+
+    def test_402_is_rate_limited_with_hint(self):
+        from engine.images import _RateLimited
+        self._raise(402, '{"error":{"code":"FREE_LIMIT","message":"Free limit reached: 1 image every '
+                         '45 seconds per IP. Retry after 37s"}}')
+        with self.assertRaises(_RateLimited) as ctx:
+            img_mod._fetch_ai("https://image.pollinations.ai/prompt/x")
+        self.assertEqual(ctx.exception.wait, 37.0)
+
+    def test_503_waits_a_little(self):
+        from engine.images import _RateLimited
+        self._raise(503, '{"error":{"code":"SERVICE_UNAVAILABLE","message":"Retry after 10s"}}')
+        with self.assertRaises(_RateLimited) as ctx:
+            img_mod._fetch_ai("https://image.pollinations.ai/prompt/x")
+        self.assertEqual(ctx.exception.wait, 10.0)
+
+    def test_html_answer_is_rejected(self):
+        class R(io.BytesIO):
+            headers = {"Content-Type": "text/html"}
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+        img_mod.urllib.request.urlopen = lambda req, timeout=None: R(b"<html>oops</html>")
+        with self.assertRaises(RuntimeError):
+            img_mod._fetch_ai("https://image.pollinations.ai/prompt/x")
+
+
+class SaveTest(unittest.TestCase):
+    def setUp(self):
+        self.td = tempfile.mkdtemp()
+
+    def tearDown(self):
+        shutil.rmtree(self.td, ignore_errors=True)
+
+    def test_saves_1920x1080_jpeg(self):
+        p = os.path.join(self.td, "a.jpg")
+        img_mod._save_ai_image(_bytes(_picture()), p)
+        im = Image.open(p)
+        self.assertEqual(im.format, "JPEG")
+        self.assertEqual(im.size, (1920, 1080))
+
+    def test_watermark_removed(self):
+        raw = _bytes(_picture(watermark=True))
+        self.assertTrue(img_mod._has_watermark(Image.open(io.BytesIO(raw))))
+        p = os.path.join(self.td, "b.jpg")
+        img_mod._save_ai_image(raw, p)
+        self.assertFalse(img_mod._has_watermark(Image.open(p)))
+
+    def test_black_frame_trimmed(self):
+        raw = _bytes(_picture(frame=40), "PNG")
+        out = img_mod._trim_frame(Image.open(io.BytesIO(raw)))
+        self.assertLess(out.size[1], 576)
+        self.assertGreater(out.size[0], 900)
+
+    def test_too_small_or_flat_is_rejected(self):
+        with self.assertRaises(ValueError):
+            img_mod._save_ai_image(_bytes(Image.new("RGB", (400, 200), (10, 10, 10))),
+                                   os.path.join(self.td, "c.jpg"))
+        with self.assertRaises(ValueError):
+            img_mod._save_ai_image(_bytes(Image.new("RGB", (1024, 576), (10, 10, 10))),
+                                   os.path.join(self.td, "d.jpg"))
+
+    def test_broken_bytes_raise(self):
+        with self.assertRaises(Exception):
+            img_mod._save_ai_image(b"<html>not an image</html>", os.path.join(self.td, "e.jpg"))
+
+
+class GenerateRetryTest(unittest.TestCase):
+    """한도(402)와 일시 장애를 스스로 풀어 가며 결국 한 장을 남기는지."""
+
+    def setUp(self):
+        self.td = tempfile.mkdtemp()
+        self.old_fetch = img_mod._fetch_ai
+        self.old_sleep = img_mod._ai_sleep
+        self.sleeps = []
+        img_mod._ai_sleep = lambda secs, stop=None: self.sleeps.append(round(secs, 1)) or True
+        img_mod._pace_last[0] = 0.0
+
+    def tearDown(self):
+        img_mod._fetch_ai = self.old_fetch
+        img_mod._ai_sleep = self.old_sleep
+        shutil.rmtree(self.td, ignore_errors=True)
+
+    def test_waits_retry_after_then_succeeds(self):
+        calls = {"n": 0}
+
+        def fake(url, timeout=None):
+            calls["n"] += 1
+            if calls["n"] == 1:
+                raise img_mod._RateLimited(30)
+            return _bytes(_picture())
+
+        img_mod._fetch_ai = fake
+        p = img_mod.generate_free_ai_image("수양대군, cinematic", os.path.join(self.td, "s.jpg"),
+                                           seed=7, gap=0)
+        self.assertTrue(p and os.path.isfile(p))
+        self.assertEqual(calls["n"], 2)
+        self.assertEqual(self.sleeps[0], 31.0)          # Retry after 30s + 1초 여유
+
+    def test_hard_errors_give_up_without_file(self):
+        def fake(url, timeout=None):
+            raise RuntimeError("HTTP 400 bad prompt")
+
+        img_mod._fetch_ai = fake
+        p = img_mod.generate_free_ai_image("x", os.path.join(self.td, "s.jpg"), seed=1, gap=0)
+        self.assertIsNone(p)
+        self.assertFalse(os.path.exists(os.path.join(self.td, "s.jpg")))
+
+    def test_stop_request_ends_wait(self):
+        img_mod._fetch_ai = lambda url, timeout=None: (_ for _ in ()).throw(img_mod._RateLimited(60))
+        p = img_mod.generate_free_ai_image("x", os.path.join(self.td, "s.jpg"), seed=1, gap=0,
+                                           should_stop=lambda: True)
+        self.assertIsNone(p)
+
+
+class PlanTest(unittest.TestCase):
+    """build_image_plan 무료 모드 — AI 그림이 기본, 위키백과 사진은 설정했을 때만."""
+
+    def setUp(self):
+        self.td = tempfile.mkdtemp()
+        self.old_ai = img_mod._free_ai_images
+        self.old_wiki = img_mod._wiki_images
+        self.wiki_called = {"n": 0}
+
+    def tearDown(self):
+        img_mod._free_ai_images = self.old_ai
+        img_mod._wiki_images = self.old_wiki
+        shutil.rmtree(self.td, ignore_errors=True)
+
+    def _fake_ai(self, scenes, data, img_dir, log=print, progress=None, should_stop=None,
+                 indices=None, span=(0, 100), gap=None):
+        out = {}
+        for i, sc in enumerate(scenes):
+            p = os.path.join(img_dir, "scene_%03d.jpg" % (i + 1))
+            _picture().save(p, "JPEG")
+            out[i] = {"path": p, "credit": "AI 생성 (Pollinations FLUX · 무료 0원)",
+                      "license": "AI generated", "title": "무료 AI 그림 %d" % (i + 1),
+                      "page": "", "source": "ai"}
+        return out
+
+    def test_free_mode_uses_ai_images_only(self):
+        img_mod._free_ai_images = self._fake_ai
+        img_mod._wiki_images = lambda *a, **k: self.wiki_called.__setitem__("n", 1) or {}
+        scenes = [{"heading": "장면 %d" % i, "imagePromptEn": "Goguryeo scene %d" % i}
+                  for i in range(3)]
+        out = img_mod.build_image_plan(scenes, {"title": "살수대첩"}, self.td,
+                                       log=lambda *_: None, settings={"imageEngine": "free"})
+        self.assertEqual(len(out), 3)
+        self.assertTrue(all(r["source"] == "ai" for r in out))
+        self.assertEqual(self.wiki_called["n"], 0)
+
+    def test_free_failure_fills_placeholder_not_wikipedia(self):
+        img_mod._free_ai_images = lambda *a, **k: {}
+        img_mod._wiki_images = lambda *a, **k: self.wiki_called.__setitem__("n", 1) or {}
+        scenes = [{"heading": "장면 %d" % i} for i in range(2)]
+        out = img_mod.build_image_plan(scenes, {"title": "t"}, self.td,
+                                       log=lambda *_: None, settings={"imageEngine": "free"})
+        self.assertTrue(all(r["source"] == "placeholder" for r in out))
+        self.assertEqual(self.wiki_called["n"], 0)
+
+    def test_wiki_fallback_only_when_asked(self):
+        img_mod._free_ai_images = lambda *a, **k: {}
+        fake = {"path": os.path.join(self.td, "w.jpg"), "credit": "", "license": "",
+                "title": "위키 사진", "page": "", "source": "wikimedia"}
+        _picture().save(fake["path"], "JPEG")
+        img_mod._wiki_images = lambda *a, **k: self.wiki_called.__setitem__("n", 1) or {0: fake}
+        scenes = [{"heading": "장면"}]
+        out = img_mod.build_image_plan(scenes, {"title": "t"}, self.td, log=lambda *_: None,
+                                       settings={"imageEngine": "free", "freeImageFallback": "wiki"})
+        self.assertEqual(self.wiki_called["n"], 1)
+        self.assertEqual(out[0]["source"], "wikimedia")
+
+
+class LabelTest(unittest.TestCase):
+    def test_cost_label_says_free_ai(self):
+        label = cost_mod.IMAGE_MODELS["free"]["label"]
+        self.assertIn("AI", label)
+        self.assertNotIn("위키백과", label)
+        self.assertEqual(cost_mod.IMAGE_MODELS["free"]["per_image_usd"], 0.0)
+        est = cost_mod.estimate(5, "free")
+        self.assertEqual(est["total"], 0)
+
+    def test_screen_label_says_free_ai(self):
+        with open(os.path.join(ROOT, "index.html"), encoding="utf-8") as f:
+            html = f.read()
+        self.assertIn("무료 — 0원 AI 시네마틱 그림", html)
+        self.assertNotIn("무료 — 위키백과·커먼즈 사진", html)
+        self.assertIn("(사진 아님)", html)
+
+
+if __name__ == "__main__":
+    unittest.main()

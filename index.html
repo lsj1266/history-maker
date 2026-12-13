@@ -276,7 +276,7 @@ code{background:#10151f;border:1px solid #414d66;border-radius:5px;padding:2px 6
     </div>
 
     <button class="big" id="autoGo" onclick="startAuto()">🚀 자동 제작 시작</button>
-    <div class="hint">길이는 아래 <b>직접 만들기</b>의 <b>영상 길이</b> 설정을 따릅니다. 1편(5분) 기준 5~9분 걸립니다 — 창을 닫으면 중단됩니다.</div>
+    <div class="hint">길이는 아래 <b>직접 만들기</b>의 <b>영상 길이</b> 설정을 따릅니다. 1편(5분) 기준 25~35분 걸립니다(무료 AI 그림 장당 약 45초) — 창을 닫으면 중단됩니다.</div>
     </details>
   </div>
 
@@ -364,7 +364,7 @@ code{background:#10151f;border:1px solid #414d66;border-radius:5px;padding:2px 6
     </div>
 
     <button class="big" id="go" onclick="start()">🎬 다큐 영상 만들기</button>
-    <div class="hint" id="bigHint">자료 수집 → 대본 → 시네마틱 그림 → 성우·BGM → 영상 조립까지 한 번에 진행됩니다. (5분 영상 약 5~9분)</div>
+    <div class="hint" id="bigHint">자료 수집 → 대본 → 시네마틱 그림 → 성우·BGM → 영상 조립까지 한 번에 진행됩니다. (5분 영상 · 무료 AI 그림 포함 약 25~35분)</div>
   </details>
 
   <div class="card" id="progressCard" style="display:none">
@@ -493,7 +493,7 @@ code{background:#10151f;border:1px solid #414d66;border-radius:5px;padding:2px 6
 
       <label class="row" style="gap:8px;font-size:15px;color:var(--dim);margin-top:6px;cursor:pointer">
         <input type="checkbox" id="fallbackOpt" style="width:18px;height:18px;accent-color:#f5b700">
-        <span>유료 그림이 실패하면 위키백과 사진으로 자동 대체</span>
+        <span>유료 그림이 실패하면 위키백과 사진으로 자동 대체 <span class="small">(무료 AI 그림 모드에는 쓰지 않음)</span></span>
       </label>
 
       <label class="row" style="gap:8px;font-size:15px;color:#f8fafc;margin-top:14px;cursor:pointer">
@@ -749,7 +749,7 @@ function fillSettings(s){
   const box = document.getElementById('imgOpts');
   box.innerHTML = '';
   const opts = [
-    ['free','무료 — 위키백과·커먼즈 사진','0원 · 실제 역사 사진. 인물·유물이 정확하지만 화풍은 제각각'],
+    ['free','무료 — 0원 AI 시네마틱 그림','0원 · AI가 그리는 유화풍 역사 그림(사진 아님) · 장당 약 45초 · 25장이면 약 20분'],
     ['nano3', s.models.images.nano3,'장당 약 71원(2K) · 시네마틱 유화풍 · 16:9 · 구 Imagen 후속'],
     ['flash', s.models.images.flash,'장당 약 141원(2K) · 빠르지만 조금 더 비쌈']
   ];
@@ -813,7 +813,7 @@ document.getElementById('seg').addEventListener('click', e=>{
   [...document.querySelectorAll('#seg button')].forEach(x=>x.classList.remove('on'));
   b.classList.add('on'); S.minutes = parseInt(b.dataset.v);
   document.getElementById('bigHint').textContent =
-    `자료 수집 → 대본 → 시네마틱 그림 → 성우·BGM → 영상 조립까지 한 번에. (약 ${S.minutes===5?'5~9':S.minutes===15?'12~18':'20~30'}분)`;
+    `자료 수집 → 대본 → 무료 AI 그림 → 성우·BGM → 영상 조립까지 한 번에. (약 ${S.minutes===5?'25~35':S.minutes===15?'55~70':'110~130'}분 · 무료 AI 그림은 장당 약 45초)`;
   refreshEstimate();
 });
 

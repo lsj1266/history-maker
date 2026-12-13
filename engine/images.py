@@ -1,9 +1,10 @@
 # -*- coding: utf-8 -*-
-"""3단계 — 장면 그림: 무료(위키백과·커먼즈) 또는 유료 시네마틱 생성(Nano Banana).
+"""3단계 — 장면 그림: 무료(0원 AI 그림) 또는 유료 시네마틱 생성(Nano Banana).
 
-· 무료 : 위키미디어 커먼즈 + 위키백과 문서 이미지
+· 무료 : Pollinations FLUX 로 장면마다 시네마틱 역사 그림을 새로 그린다 (0원·열쇠 없음)
+         옛 위키백과·커먼즈 '사진' 검색은 기본으로 쓰지 않는다(현대 사진이 섞이는 문제).
 · 유료 : gemini-nano-banana-3 / gemini-3.1-flash-image (engine/media.py)
-실패하면 설정에 따라 위키백과 사진으로 자동 대체한다.
+무료 AI 그림이 안 되는 칸은 양피지 대체 카드로 채워 영상이 멈추지 않게 한다.
 """
 import io
 import json
@@ -61,7 +62,334 @@ def scene_prompt(scene, i=0, category=""):
     return "%s. %s. %s. %s" % (p, STYLE, shot, neg)
 
 
-# ------------------------------------------------------------------ 무료: 위키미디어
+# ------------------------------------------------------------------ 무료: 0원 AI 그림 (Pollinations FLUX)
+# 2026-12 확인: https://image.pollinations.ai/prompt/... 는 열쇠(API key) 없이 0원으로 동작한다.
+#   · 비로그인 한도 = 같은 IP에서 45초에 1장 → 장당 약 45초 간격으로 천천히 그린다(30장 ≈ 25분).
+#   · width=1280 을 보내도 1024x576 으로 돌아온다(무료 상한). 그래서 1024x576 으로 요청한다.
+#   · 응답 오른쪽 아래에 pollinations.ai 워터마크가 찍혀 오므로 저장할 때 잘라 낸다.
+#   · 402 FREE_LIMIT / 503 SERVICE_UNAVAILABLE 모두 본문에 "Retry after Ns" 를 준다 → 그만큼 쉰다.
+FREE_AI_URL = "https://image.pollinations.ai/prompt/"
+FREE_AI_MODEL = "flux"
+FREE_AI_W, FREE_AI_H = 1024, 576
+FREE_AI_GAP = 47.0            # 같은 IP 45초/1장 + 여유 2초
+FREE_AI_TIMEOUT = 180
+FREE_AI_MAX_WAIT = 6 * FREE_AI_GAP   # 한 장에 매달리는 최대 시간(약 5분)
+
+
+def _retry_secs(text):
+    m = re.search(r"retry after\s*(\d+)\s*s", str(text or ""), re.I)
+    return float(m.group(1)) if m else 0.0
+
+
+class _RateLimited(Exception):
+    """무료 한도(1장/45초) — 본문이 알려 준 대기 시간만큼 쉬고 다시 시도한다."""
+
+    def __init__(self, wait):
+        Exception.__init__(self, "rate limited")
+        self.wait = float(wait or FREE_AI_GAP)
+
+
+_pace_lock = threading.Lock()
+_pace_last = [0.0]
+
+
+def _ai_gap_wait(gap=FREE_AI_GAP, should_stop=None):
+    """직전 요청 시작으로부터 gap초가 지날 때까지 기다린다. 정지 요청되면 False."""
+    while True:
+        with _pace_lock:
+            left = float(gap) - (time.time() - _pace_last[0])
+        if left <= 0:
+            return True
+        if should_stop and should_stop():
+            return False
+        time.sleep(min(left, 1.0))
+
+
+def _ai_mark():
+    with _pace_lock:
+        _pace_last[0] = time.time()
+
+
+def _ai_sleep(secs, should_stop=None):
+    end = time.time() + max(0.0, float(secs))
+    while time.time() < end:
+        if should_stop and should_stop():
+            return False
+        time.sleep(min(1.0, end - time.time()))
+    return True
+
+
+FREE_COLOR = ("rich warm color palette, deep shadows with warm golden highlights, "
+              "natural vivid color, crisp fine detail, epic scale, "
+              "full-frame edge-to-edge composition, no frame, no border, no letterbox")
+# FLUX 는 부정어(no ...)를 거의 듣지 않고 프롬프트를 앞에서부터 512토큰쯤에서 잘라 낸다.
+# 그래서 무료 모드 전용으로 "짧은 긍정 화풍"을 따로 둔다 — 장면 설명을 맨 앞에 두고 화풍을 뒤에 붙인다.
+FREE_STYLE = ("cinematic historical oil painting, museum-grade realism, dramatic chiaroscuro, "
+              "golden rim light, volumetric haze, 35mm film grain, wide cinematic framing")
+FREE_GUARD = ("period-accurate ancient East Asian weapons: bows, spears, swords, halberds; "
+              "no firearms, no rifles, no modern helmets, no modern uniforms, no modern objects, "
+              "no text, no lettering, no watermark")
+KOREA_HINTS = ("korea", "korean", "joseon", "goguryeo", "goryeo", "silla", "baekje",
+               "balhae", "gaya", "hanseong", "hanyang", "seoul", "gyeongju", "pyongyang")
+KOREA_LOOK = ("Korean historical drama film still, ancient Korean setting "
+              "(Goguryeo, Silla, Baekje, Joseon), East Asian faces, "
+              "period-accurate Korean lamellar armor and robes")
+
+
+def free_ai_prompt(scene, i=0, category=""):
+    """장면 → 무료 AI 그림 프롬프트(한 줄 영문). 사진 검색이 아니라 '그림'을 그린다.
+
+    FLUX 는 앞쪽 단어를 더 세게 듣기 때문에 ①시대·지역 ②장면 ③화풍 ④색·구도 순으로 쓴다.
+    'no ...' 부정어는 거의 무시되므로 길게 늘어놓지 않고 꼭 필요한 것만 뒤에 붙인다.
+    """
+    base = re.sub(r"\s+", " ", (scene.get("imagePromptEn") or "").strip())
+    if not base:
+        base = str(scene.get("keyword_en") or scene.get("heading") or "historical scene").strip()
+    # '16:9 widescreen cinematic composition' 은 그림 안에 액자를 그리게 만든다 → 전폭 구도로 바꾼다
+    base = base.replace("16:9 widescreen cinematic composition", "full-frame edge-to-edge composition")
+    low = (base + " " + str(scene.get("keyword_ko") or "")).lower()
+    look = KOREA_LOOK if any(k in low for k in KOREA_HINTS) else "East Asian historical painting"
+    shot = str(scene.get("shot") or SHOTS[i % len(SHOTS)]).strip()
+    p = "%s. %s. %s. %s, %s. %s" % (look, base, FREE_STYLE, shot, FREE_COLOR, FREE_GUARD)
+    p = re.sub(r"\s+", " ", p).strip()
+    if len(p) > 1200:                     # URL 길이 보호(넘으면 뒤쪽 화풍 문구부터 잘린다)
+        p = p[:1200].rsplit(",", 1)[0].rstrip(" .,")
+    return p
+
+
+def free_ai_url(prompt, seed=None, width=FREE_AI_W, height=FREE_AI_H, model=FREE_AI_MODEL):
+    params = {"width": int(width), "height": int(height), "model": model,
+              "nologo": "true", "enhance": "false", "referrer": "history-maker"}
+    if seed is not None:
+        params["seed"] = int(seed) % 2147483647
+    return FREE_AI_URL + urllib.parse.quote(prompt, safe="") + "?" + urllib.parse.urlencode(params)
+
+
+def _fetch_ai(url, timeout=FREE_AI_TIMEOUT):
+    """무료 AI 그림 1장 요청 → 원본 바이트. 한도·일시 장애는 _RateLimited 로 알린다."""
+    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "image/*"})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            ctype = (r.headers.get("Content-Type") or "").lower()
+            raw = r.read()
+    except urllib.error.HTTPError as ex:
+        text = ""
+        try:
+            text = ex.read()[:400].decode("utf-8", "replace")
+        except Exception:
+            pass
+        if ex.code in (402, 429):
+            raise _RateLimited(_retry_secs(text) or FREE_AI_GAP)
+        if ex.code in (500, 502, 503, 504):
+            raise _RateLimited(_retry_secs(text) or 12.0)
+        raise RuntimeError("HTTP %d %s" % (ex.code, re.sub(r"\s+", " ", text)[:80]))
+    if not ctype.startswith("image/"):
+        raise RuntimeError("그림이 아닌 응답(%s)" % (ctype or "?"))
+    return raw
+
+
+def _trim_frame(im, max_frac=0.10):
+    """AI 그림에 그려진 액자 테두리(검은 레터박스·밝은 띠)를 잘라 낸다.
+
+    FLUX 는 '16:9 cinematic' 문구를 넣으면 그림 안에 액자를 그려 넣을 때가 있다.
+    작은 썸네일에서 가장자리 띠(색이 균일하고 안쪽과 밝기가 다름)를 찾아 잘라 낸다.
+    """
+    from PIL import Image
+    g = im.convert("L").resize((96, 54), Image.BILINEAR)
+    tw, th = g.size
+    px = g.load()
+
+    def line_mean_std(vals):
+        m = sum(vals) / float(len(vals))
+        var = sum((v - m) ** 2 for v in vals) / float(len(vals))
+        return m, var ** 0.5
+
+    def row(y):
+        return line_mean_std([px[x, y] for x in range(tw)])
+
+    def col(x):
+        return line_mean_std([px[x, y] for y in range(th)])
+
+    mid = row(th // 2)[0]
+    night = mid < 45                       # 밤 장면은 '어두운 액자' 규칙을 끈다
+
+    def scan(get, dim, from_end=False):
+        limit = max(1, int(dim * max_frac))
+        n = 0
+        while n < limit:
+            idx = dim - 1 - n if from_end else n
+            m, s = get(idx)
+            ref_idx = min(dim - 1, max(0, (n + int(dim * 0.08)) if not from_end
+                                       else (dim - 1 - n - int(dim * 0.08))))
+            rm = get(ref_idx)[0]
+            if s < 18 and abs(m - rm) > 30:          # 밝거나 어두운 균일한 띠
+                n += 1
+            elif not night and m < 26 and s < 22:    # 아주 까만 레터박스
+                n += 1
+            else:
+                break
+        return n
+
+    top = scan(row, th, False)
+    bot = scan(row, th, True)
+    left = scan(col, tw, False)
+    right = scan(col, tw, True)
+    if top + bot + left + right == 0:
+        return im
+    w, h = im.size
+    sx = w / float(tw)
+    sy = h / float(th)
+    box = (int(left * sx), int(top * sy), int(w - right * sx), int(h - bot * sy))
+    if box[2] - box[0] < int(w * 0.7) or box[3] - box[1] < int(h * 0.7):
+        return im
+    return im.crop(box)
+
+
+def _has_watermark(im):
+    """오른쪽 아래 흰 글씨(pollinations.ai)가 찍혀 있는지."""
+    w, h = im.size
+    box = im.crop((int(w * 0.70), int(h * 0.88), w, h)).convert("L")
+    hist = box.histogram()
+    bright = sum(hist[201:256])          # 워터마크 글씨는 거의 흰색
+    return bright > 40
+
+
+def _crop_16x9(im):
+    w, h = im.size
+    if abs(w / float(h) - 16 / 9.0) < 0.02:
+        return im
+    if w / float(h) > 16 / 9.0:
+        nw = int(h * 16 / 9.0)
+        x = (w - nw) // 2
+        return im.crop((x, 0, x + nw, h))
+    nh = int(w * 9 / 16.0)
+    y = (h - nh) // 2
+    return im.crop((0, y, w, y + nh))
+
+
+def _save_ai_image(raw, path):
+    """받은 바이트가 진짜 그림인지 확인하고, 워터마크·액자를 잘라 1920x1080 JPEG로 저장."""
+    from PIL import Image, ImageFilter, ImageStat
+    im = Image.open(io.BytesIO(raw))
+    im.load()
+    if im.width < 800 or im.height < 400:
+        raise ValueError("해상도 부족 %dx%d" % (im.width, im.height))
+    if im.mode != "RGB":
+        im = im.convert("RGB")
+    if ImageStat.Stat(im.convert("L")).stddev[0] < 8:
+        raise ValueError("그림이 아니라 단색 화면")
+    im = _trim_frame(im)
+    w, h = im.size
+    m = int(min(w, h) * 0.015)                 # 남은 액자 자국·가장자리 흠
+    if m:
+        im = im.crop((m, m, w - m, h - m))
+    if _has_watermark(im):
+        w, h = im.size
+        im = im.crop((0, 0, w, int(h * 0.94)))
+    im = _crop_16x9(im)
+    im = im.resize((1920, 1080), Image.LANCZOS)
+    im = im.filter(ImageFilter.UnsharpMask(radius=1.6, percent=65, threshold=3))
+    # 영상 단계에서 채도를 0.86으로 낮추므로, 무료 AI 그림은 조금 진하게 굽는다
+    from PIL import ImageEnhance
+    im = ImageEnhance.Color(im).enhance(1.22)
+    im = ImageEnhance.Contrast(im).enhance(1.04)
+    im.save(path, "JPEG", quality=92)
+    return path
+
+
+def generate_free_ai_image(prompt, path, seed=None, log=None, should_stop=None,
+                           gap=FREE_AI_GAP):
+    """무료 AI 그림 1장. 한도·오류를 스스로 풀어 가며 끝까지 시도한다.
+
+    · 45초에 1장 한도라 요청 사이를 gap초씩 벌린다(여러 장을 이어 그릴 때 필수)
+    · 402/503 본문의 "Retry after Ns" 를 그대로 존중한다
+    · 한 장에 FREE_AI_MAX_WAIT(약 5분) 넘게 매달리지 않는다 → 그 칸은 대체 카드로
+    """
+    deadline = time.time() + FREE_AI_MAX_WAIT
+    hard = 0
+    soft = 0
+    base_seed = seed
+    while hard < 3 and soft < 10 and time.time() < deadline:
+        if should_stop and should_stop():
+            return None
+        if not _ai_gap_wait(gap, should_stop):
+            return None
+        use_seed = None if base_seed is None else (int(base_seed) + hard + soft * 7)
+        url = free_ai_url(prompt, use_seed)
+        _ai_mark()
+        try:
+            raw = _fetch_ai(url)
+            _save_ai_image(raw, path)
+            return path
+        except _RateLimited as ex:
+            soft += 1
+            wait = max(5.0, min(ex.wait + 1.0, 180.0))
+            if log:
+                log("무료 AI 한도 — %.0f초 쉬고 다시 (그림 %s)" % (wait, os.path.basename(path)))
+            if not _ai_sleep(wait, should_stop):
+                return None
+            # 서버가 알려 준 대기 시간을 이미 지켰으니, 다음 요청에 간격을 또 더하지 않는다
+            with _pace_lock:
+                _pace_last[0] = min(_pace_last[0], time.time() - gap)
+        except Exception as ex:
+            hard += 1
+            if log:
+                log("무료 AI 그림 다시 시도 (%s)" % str(ex)[:70])
+            if not _ai_sleep(2.0 * hard, should_stop):
+                return None
+    return None
+
+
+def _free_ai_images(scenes, data, img_dir, log=print, progress=None, should_stop=None,
+                    indices=None, span=(0, 100), gap=None):
+    """장면마다 0원 AI 시네마틱 그림을 그린다. {전체 인덱스: record} 반환."""
+    indices = list(indices if indices is not None else range(len(scenes)))
+    base, width = span
+    gap = FREE_AI_GAP if gap is None else float(gap)
+    total = len(indices)
+    if not total:
+        return {}
+    mins = int(round(total * gap / 60.0))
+    log("무료 AI 그림 %d장을 그립니다 (0원 · 열쇠 없음 · 장당 약 %.0f초, 약 %d분)"
+        % (total, gap, mins))
+    if progress:
+        progress(base, "무료 AI 그림 %d장 그리는 중… (약 %d분)" % (total, mins))
+
+    result = {}
+    t0 = time.time()
+    for pos, gi in enumerate(indices):
+        if should_stop and should_stop():
+            log("정지 요청 — 무료 AI 그림 %d/%d장에서 멈춥니다" % (pos, total))
+            break
+        scene = scenes[pos]
+        prompt = free_ai_prompt(scene, gi, data.get("category") or scene.get("category") or "")
+        fname = "scene_%03d.jpg" % (gi + 1)
+        path = os.path.join(img_dir, fname)
+        seed = 1000 + (gi + 1) * 37
+        if os.path.exists(path):                        # 이어 만들기(중단 후 재개)
+            result[gi] = {"path": path, "credit": "AI 생성 (Pollinations FLUX · 무료 0원)",
+                          "license": "AI generated", "title": "무료 AI 그림 %d" % (gi + 1),
+                          "page": "", "source": "ai"}
+        else:
+            p = generate_free_ai_image(prompt, path, seed=seed, log=log,
+                                       should_stop=should_stop, gap=gap)
+            if p:
+                result[gi] = {"path": p, "credit": "AI 생성 (Pollinations FLUX · 무료 0원)",
+                              "license": "AI generated", "title": "무료 AI 그림 %d" % (gi + 1),
+                              "page": "", "source": "ai"}
+            else:
+                log("무료 AI 그림 %d번 장면을 못 그렸습니다 — 대체 카드로 채웁니다" % (gi + 1))
+        done = pos + 1
+        if progress:
+            left = max(0.0, (time.time() - t0) / done * (total - done)) if done else 0.0
+            progress(base + width * 0.02 + width * 0.96 * done / total,
+                     "무료 AI 그림 %d/%d장 · 남은 시간 약 %d분" % (done, total, int(left / 60 + 0.5)))
+    if progress:
+        progress(base + width, "무료 AI 그림 완료")
+    return result
+
+
+# ------------------------------------------------------------------ 무료(보조): 위키미디어
 def _get(url, timeout=40):
     last = None
     for attempt in range(5):
@@ -221,9 +549,13 @@ GENERIC_QUERIES = [
 ]
 
 
-def _free_images(scenes, data, img_dir, log=print, progress=None, should_stop=None,
+def _wiki_images(scenes, data, img_dir, log=print, progress=None, should_stop=None,
                  indices=None, span=(0, 100)):
-    """위키백과·커먼즈로 장면 사진을 채운다. {전체 인덱스: record} 반환."""
+    """위키백과·커먼즈 '사진'으로 장면을 채운다 — 유료 그림 실패 시 대체용(기본 아님).
+
+    현대 사진이 섞이기 쉬워서 무료 모드에서는 부르지 않는다(설정 freeImageFallback="wiki" 때만).
+    {전체 인덱스: record} 반환.
+    """
     indices = list(indices if indices is not None else range(len(scenes)))
     base, width = span
     queries = []
@@ -428,6 +760,8 @@ def build_image_plan(scenes, data, workdir, log=print, progress=None, should_sto
 
     settings["imageEngine"]: free | nano3 | flash
     settings["imageFallback"]: 유료 실패 시 위키백과 사진으로 대체
+    settings["freeImageFallback"]: "wiki" 면 무료 AI 그림이 실패한 칸을 위키백과 사진으로
+        (기본은 양피지 대체 카드 — 무료 모드에 엉뚱한 현대 사진이 섞이지 않게)
     """
     settings = settings or {}
     stats = stats if stats is not None else {}
@@ -440,7 +774,15 @@ def build_image_plan(scenes, data, workdir, log=print, progress=None, should_sto
     result = {}
 
     if engine == "free":
-        result = _free_images(scenes, data, img_dir, log, progress, should_stop)
+        result = _free_ai_images(scenes, data, img_dir, log, progress, should_stop,
+                                 gap=settings.get("freeAiGap"))
+        missing = [i for i in range(n) if i not in result]
+        if missing and str(settings.get("freeImageFallback") or "").lower() == "wiki":
+            log("무료 AI 그림 %d장을 위키백과 사진으로 보충합니다" % len(missing))
+            result.update(_wiki_images([scenes[i] for i in missing], data, img_dir, log, progress,
+                                       should_stop, indices=missing, span=(88, 12)))
+        elif missing:
+            log("무료 AI 그림 %d장이 비었습니다 — 대체 카드로 채웁니다" % len(missing))
     else:
         key = settings.get("paidGeminiKey") or ""
         if not key:
@@ -457,7 +799,7 @@ def build_image_plan(scenes, data, workdir, log=print, progress=None, should_sto
                 log("그림 %d장을 못 만들어 위키백과 사진으로 대체합니다" % len(missing))
                 if progress:
                     progress(80, "대체 사진을 찾는 중…")
-                free = _free_images([scenes[i] for i in missing], data, img_dir, log, progress,
+                free = _wiki_images([scenes[i] for i in missing], data, img_dir, log, progress,
                                     should_stop, indices=missing, span=(80, 20))
                 for gi, rec in free.items():
                     rec["source"] = "wikimedia"
@@ -481,7 +823,10 @@ def build_image_plan(scenes, data, workdir, log=print, progress=None, should_sto
     out = [result[i] for i in range(n)]
     ai = sum(1 for r in out if r.get("source") == "ai")
     wo = sum(1 for r in out if r.get("source") == "wikimedia")
-    log("그림 준비 완료: AI 생성 %d장 · 무료 사진 %d장" % (ai, wo))
+    if engine == "free":
+        log("그림 준비 완료: 무료 AI 그림 %d장 · 위키백과 사진 %d장 (0원)" % (ai, wo))
+    else:
+        log("그림 준비 완료: AI 생성 %d장 · 위키백과 사진 %d장" % (ai, wo))
     stats["ai_images"] = ai
     stats["free_images"] = wo
     if progress:

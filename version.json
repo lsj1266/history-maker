@@ -1,9 +1,9 @@
 {
-  "version": "2.2.7",
+  "version": "2.2.8",
   "released": "2026-12-13",
-  "notes": "v2.2.7 — 🛠 'Gemini 호출에 실패했습니다 (400 Request contains an invalid argument.)' 자동 복구: 400이 오면 메시지에 'thinking'이 없어도 ① thinking 설정을 빼고 같은 모델로 다시 ② 출력 길이 상한(8192)·JSON 모드 해제 ③ 그래도 400이면 그 모델을 빼고 다음 모델로 — 순서로 풀고 대본을 이어서 씀 · gemini-3 계열에는 thinkingBudget:0 을 아예 보내지 않고(2.5-flash 계열만), gemini-2.0/1.5 는 maxOutputTokens 를 8192로 자동 제한(8192 초과를 400으로 거부) · 대본·장면 설계·주제 추천·e북 캡처(Vision)·자동 제작 모두 같은 경로라 함께 해결 · 대본에는 안정 모델 gemini-2.5-flash 를 먼저 쓰고 preview 모델은 뒤로, 한 번 걸러진 모델은 그 실행 동안 다시 쓰지 않음 · 신규 시험 17개(tests/test_gemini_retry.py) 포함 전 시험 통과",
-  "zip": "https://github.com/lsj1266/history-maker/releases/download/v2.2.7/history-maker-2.2.7.zip",
+  "notes": "v2.2.8 — 🎨 무료 모드가 위키백과·커먼즈 '사진' 검색을 그만두고 장면마다 0원 AI 시네마틱 역사 그림(FLUX)을 새로 그립니다. 살수대첩 편에 현대 중국 돌다리 사진이 섞이던 문제 해결. 열쇠·결제 없이 0원. 그림 프롬프트 맨 앞에 고구려·신라·백제·조선 시대 고증을 세우고 활·창·칼만 쓰며 총·소총·현대 헬멧·현대 물건을 넣지 않게 잡아, 서양 병사·소총수로 그려지던 문제도 줄였습니다. 무료 한도(같은 IP 45초에 1장)에 맞춰 요청 간격을 벌리고 402(한도)·503(대기) 응답의 'Retry after Ns'를 그대로 존중해 25~30장을 이어 그려도 멈추지 않으며, 화면에 남은 시간을 표시합니다(5분 편 그림에 약 20분). 오른쪽 아래 pollinations.ai 워터마크와 그림에 그려진 액자 테두리를 찾아 잘라 내고 1920×1080 JPEG로 저장(영상 색보정에서 채도가 낮아지므로 조금 진하게). 그림을 못 그린 칸은 양피지 대체 카드로 채워 엉뚱한 현대 사진이 섞이지 않습니다(위키백과 사진은 설정 freeImageFallback=\"wiki\" 때만). 설정·비용표·설명서 문구를 '무료 — 0원 AI 시네마틱 그림(사진 아님)'으로 정리하고 예상 시간을 함께 적었습니다. 신규 시험 23개(tests/test_free_ai.py) 포함 전 시험 통과.",
+  "zip": "https://github.com/lsj1266/history-maker/releases/download/v2.2.8/history-maker-2.2.8.zip",
   "zipFallback": "https://codeload.github.com/lsj1266/history-maker/zip/refs/heads/main",
-  "sha256": "aeca041d07ba2ed9a4abf9a1816176361d47bdde1c1d49f60d03b444d90594c0",
-  "size": 313518
+  "sha256": "93a84738508c167fb3fb1618d08b9ca762639c2153df14ecb732172d2afda6d4",
+  "size": 324344
 }
