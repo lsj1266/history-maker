@@ -56,14 +56,13 @@ def _motion(i, n_frames):
     return z, x, y
 
 
-def _image_filter(k, frames, dur, w, h, sw, sh, grade, subs=None):
+def _image_filter(k, frames, dur, w, h, sw, sh, grade):
     z, x, y = _motion(k, frames)
-    burn = ("%s," % subs) if subs else ""
     return ("[%d:v]scale=%d:%d:force_original_aspect_ratio=increase:flags=lanczos,"
             "crop=%d:%d,setsar=1,"
             "zoompan=z='%s':x='%s':y='%s':d=%d:s=%dx%d:fps=%d,"
-            "%s,%strim=duration=%.3f,setpts=PTS-STARTPTS,format=yuv420p[v%d]"
-            % (k, sw, sh, sw, sh, z, x, y, frames, w, h, FPS, grade, burn, dur, k))
+            "%s,trim=duration=%.3f,setpts=PTS-STARTPTS,format=yuv420p[v%d]"
+            % (k, sw, sh, sw, sh, z, x, y, frames, w, h, FPS, grade, dur, k))
 
 
 def _video_filter(k, dur, w, h, sw, sh, grade):

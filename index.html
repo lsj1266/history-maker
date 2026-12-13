@@ -708,6 +708,12 @@ function renderModeUI(){
   if(t) t.placeholder = isStory()
     ? '이슈·실화 한 줄 또는 기사 URL — 예: 이삭토스트 본사 직원이 본 가맹점 정산'
     : '주제 한 줄 또는 기사 URL — 비우면 AI가 새 주제를 고릅니다';
+  const go = document.getElementById('go');
+  if(go) go.textContent = isStory() ? '🎬 스토리 영상 만들기' : '🎬 다큐 영상 만들기';
+  const tp = document.getElementById('topic');
+  if(tp) tp.placeholder = isStory()
+    ? '이슈·실화 키워드 또는 기사 URL (예: 이삭토스트 가맹점 정산)'
+    : '주제 키워드 또는 나무위키·위키백과 주소  (예: 경주 신라 로마 유리잔)';
   const n = document.getElementById('oneClickNote');
   if(n) n.textContent = isStory()
     ? `지금 고른 모드로 · ${S.minutes}분 · 웹툰 그림 · 1인칭 대본 · 하단 자막 · 썸네일 2종 · 전용 채널 업로드 + 첫 댓글까지`

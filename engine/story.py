@@ -258,7 +258,6 @@ def thumbnail_hint(mode):
 # ------------------------------------------------------------------ 댓글
 def first_comment(mode, title="", url="", preset=""):
     """업로드 직후 채널 주인이 다는 따뜻한 첫 댓글(질문·응원). 어뷰징 아님."""
-    t = _clip(title, 60)
     if is_story(mode):
         if normalize_preset(preset, MODE_STORY) == "business":
             body = ("이 영상에 나온 장부 숫자, 여러분 가게나 회사와 비슷한가요? "
@@ -271,8 +270,6 @@ def first_comment(mode, title="", url="", preset=""):
     else:
         body = ("영상 끝까지 봐 주셔서 고맙습니다. "
                 "이 이야기에서 가장 궁금한 점은 무엇인가요? 댓글로 남겨 주시면 다음 편에서 이어가겠습니다.")
-    if t:
-        body = "%s — %s" % (t, body) if False else body
     return body.strip()
 
 

@@ -800,9 +800,18 @@ def start_auto_batch(b):
     if given:
         exclude.append(given)
     need = count - (1 if given else 0)
-    picked = auto_mod.pick_topics(
-        need, exclude=exclude, keys=s.get("geminiKeys"),
-        log=lambda m: print("[자동] " + str(m), flush=True), category=category) if need > 0 else []
+    picked = []
+    if need > 0 and story_mod.is_story(mode):
+        # 스토리 모드는 역사 주제 목록이 아니라 프리셋 예시(이슈·장부)에서 고른다
+        hints = list(story_mod.PRESETS[preset]["topicHints"]) or ["요즘 사람들이 겪는 실화"]
+        used = {t for t in exclude}
+        picked = [{"title": h, "hook": ""} for h in hints if h not in used][:need]
+        while len(picked) < need:
+            picked.append({"title": hints[len(picked) % len(hints)], "hook": ""})
+    elif need > 0:
+        picked = auto_mod.pick_topics(
+            need, exclude=exclude, keys=s.get("geminiKeys"),
+            log=lambda m: print("[자동] " + str(m), flush=True), category=category)
     topics = ([{"title": given, "hook": ""}] if given else []) + picked
     if not topics:
         return 400, {"error": "주제를 고르지 못했습니다. 잠시 뒤 다시 시도해 주세요."}
