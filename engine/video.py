@@ -16,6 +16,7 @@ import os
 import re
 import subprocess
 
+from . import subtitle as sub_mod
 from .util import (MAX_CMD, cmd_length, ffmpeg_banner, filter_complex_args,
                    find_ffmpeg, probe_duration, run)
 
@@ -55,13 +56,14 @@ def _motion(i, n_frames):
     return z, x, y
 
 
-def _image_filter(k, frames, dur, w, h, sw, sh, grade):
+def _image_filter(k, frames, dur, w, h, sw, sh, grade, subs=None):
     z, x, y = _motion(k, frames)
+    burn = ("%s," % subs) if subs else ""
     return ("[%d:v]scale=%d:%d:force_original_aspect_ratio=increase:flags=lanczos,"
             "crop=%d:%d,setsar=1,"
             "zoompan=z='%s':x='%s':y='%s':d=%d:s=%dx%d:fps=%d,"
-            "%s,trim=duration=%.3f,setpts=PTS-STARTPTS,format=yuv420p[v%d]"
-            % (k, sw, sh, sw, sh, z, x, y, frames, w, h, FPS, grade, dur, k))
+            "%s,%strim=duration=%.3f,setpts=PTS-STARTPTS,format=yuv420p[v%d]"
+            % (k, sw, sh, sw, sh, z, x, y, frames, w, h, FPS, grade, burn, dur, k))
 
 
 def _video_filter(k, dur, w, h, sw, sh, grade):
@@ -273,11 +275,48 @@ def _xfade_merge(ffmpeg, ffprobe, work, files, out, log, progress, should_stop,
     return out
 
 
+def burn_cues(ffmpeg, work, src, cues, out, log=print, crf="20", fps=FPS, ffprobe=None):
+    """이미 구운 영상 위에 하단 자막 PNG 를 시간대별로 얹는다(묶음 단위 후처리).
+
+    자막을 장면 필터그래프 안에서 섞으면 디졸브(xfade) 뒤가 검게 죽는 문제가 있어
+    (2026-12 실제 확인), 묶음을 다 구운 뒤 한 번만 얹는다. 시간은 묶음 시작 기준(초).
+    """
+    rows = [c for c in (cues or []) if c.get("png") and os.path.isfile(c["png"])]
+    if not rows:
+        return src
+    args = [ffmpeg, "-v", "error", "-y", "-i", src]
+    for c in rows:
+        args += ["-loop", "1", "-framerate", str(fps),
+                 "-i", os.path.relpath(c["png"], work).replace("\\", "/")]
+    parts = []
+    cur = "[0:v]"
+    for k, c in enumerate(rows, 1):
+        parts.append("[%d:v]scale=%d:%d,setsar=1,format=yuva420p[s%d];" % (k, W, H, k))
+        parts.append("%s[s%d]overlay=0:0:enable='between(t,%.2f,%.2f)'[o%d];"
+                     % (cur, k, float(c["start"]), float(c["end"]), k))
+        cur = "[o%d]" % k
+    graph = "".join(parts) + "%sformat=yuv420p[v]" % cur
+    src_abs = src if os.path.isabs(src) else os.path.join(work, src)
+    src_dur = _dur(src_abs, ffprobe) if ffprobe else 0.0
+    args += ["-filter_complex", graph, "-map", "[v]", "-r", str(fps),
+             "-t", "%.3f" % (src_dur or 0.0),
+             "-c:v", "libx264", "-preset", "veryfast", "-crf", crf,
+             "-pix_fmt", "yuv420p", "-an", out]
+    log("하단 자막 %d줄을 영상에 태웁니다" % len(rows))
+    run(args, cwd=work, check=True, banner=ffmpeg_banner(ffmpeg))
+    return out
+
+
 def render(scene_plan, workdir, audio_wav, log=print, progress=None, should_stop=None,
            bgm_volume=0.11):
     """
-    scene_plan: [{"image": path, "duration": sec}] 또는 [{"video": path, "duration": sec}]
+    scene_plan: [{"image": path, "duration": sec, "cues": [{png,start,end}]}] 또는
+                [{"video": path, "duration": sec}]
     audio_wav : 내레이션+BGM 믹싱이 끝난 wav
+
+    v2.3.0 — 웹툰·실화 스토리 모드: 장면마다 미리 그린 자막 PNG(하단 박스·노란 숫자)를
+    묶음을 다 구운 뒤 얹는다(burn_cues). 자막을 장면 필터 안에 섞으면 디졸브 뒤가
+    검게 죽어서, 묶음 단위 후처리로 분리했다.
     """
     ffmpeg, ffprobe = find_ffmpeg(log)
     banner = ffmpeg_banner(ffmpeg)
@@ -286,7 +325,7 @@ def render(scene_plan, workdir, audio_wav, log=print, progress=None, should_stop
     os.makedirs(work, exist_ok=True)
 
     inputs = []
-    for s in scene_plan:
+    for i, s in enumerate(scene_plan):
         if s.get("video"):
             inputs.append(("video", os.path.relpath(s["video"], work).replace("\\", "/")))
         else:
@@ -310,6 +349,18 @@ def render(scene_plan, workdir, audio_wav, log=print, progress=None, should_stop
         span = 80 * (btotal / max(1, total_all))
         out = _encode_group(ffmpeg, ffprobe, work, inputs, durs, idxs, "batch_%02d" % bi,
                             log, progress, should_stop, base, span)
+        # 이 묶음에 속한 자막을 묶음 시작 기준 시간으로 옮겨 얹는다
+        cue_rows, acc = [], 0.0
+        for gi in idxs:
+            for c in (scene_plan[gi].get("cues") or []):
+                if c.get("png"):
+                    cue_rows.append({"png": c["png"],
+                                     "start": acc + float(c.get("start") or 0.0),
+                                     "end": acc + float(c.get("end") or 0.0)})
+            acc += durs[gi] - XFADE
+        if cue_rows:
+            burned = "batch_%02d_subs.mp4" % bi
+            out = burn_cues(ffmpeg, work, out, cue_rows, burned, log=log, ffprobe=ffprobe)
         batch_files.append(out)
         done_dur += btotal
         if progress:

@@ -24,6 +24,7 @@ import urllib.request
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+from . import story as story_mod
 from . import util
 
 AUTH_ENDPOINT = "https://accounts.google.com/o/oauth2/v2/auth"
@@ -31,8 +32,11 @@ TOKEN_ENDPOINT = "https://oauth2.googleapis.com/token"
 REVOKE_ENDPOINT = "https://oauth2.googleapis.com/revoke"
 API = "https://www.googleapis.com/youtube/v3"
 UPLOAD = "https://www.googleapis.com/upload/youtube/v3"
+# v2.3.0 — 댓글(commentThreads.insert)에는 youtube.force-ssl 이 필요하다.
 SCOPES = ("https://www.googleapis.com/auth/youtube.upload "
-          "https://www.googleapis.com/auth/youtube.readonly")
+          "https://www.googleapis.com/auth/youtube.readonly "
+          "https://www.googleapis.com/auth/youtube.force-ssl")
+COMMENT_SCOPE = "https://www.googleapis.com/auth/youtube.force-ssl"
 
 CLIENT_FILE = "client_secrets.json"
 TOKEN_FILE = "youtube_token.json"
@@ -55,8 +59,24 @@ def client_path():
     return os.path.join(util.BASE, CLIENT_FILE)
 
 
-def token_path():
-    return os.path.join(util.BASE, TOKEN_FILE)
+def token_path(mode=None):
+    """모드별 전용 토큰 파일 — 역사 다큐 / 웹툰·실화 스토리 채널을 섞지 않는다.
+
+    v2.2까지 쓰던 youtube_token.json 이 있으면 역사 다큐 슬롯으로 옮긴다(한 번만).
+    """
+    mode = story_mod.normalize_mode(mode)
+    p = os.path.join(util.BASE, story_mod.MODE_TOKEN[mode])
+    legacy = os.path.join(util.BASE, story_mod.LEGACY_TOKEN)
+    if mode == story_mod.MODE_HISTORY and not os.path.isfile(p) and os.path.isfile(legacy):
+        try:
+            os.replace(legacy, p)
+        except Exception:
+            try:
+                import shutil
+                shutil.copy2(legacy, p)
+            except Exception:
+                pass
+    return p
 
 
 def _b64url(b):
@@ -191,25 +211,27 @@ def clear_client():
     clear_token()
 
 
-def load_token():
-    p = token_path()
+def load_token(mode=None):
+    p = token_path(mode)
     if not os.path.isfile(p):
         return {}
     return util.read_json(p, {}) or {}
 
 
-def save_token(tok):
-    util.write_json(token_path(), tok)
+def save_token(tok, mode=None):
+    p = token_path(mode)
+    util.write_json(p, tok)
     try:
-        os.chmod(token_path(), 0o600)
+        os.chmod(p, 0o600)
     except Exception:
         pass
 
 
-def clear_token():
-    if os.path.isfile(token_path()):
+def clear_token(mode=None):
+    p = token_path(mode)
+    if os.path.isfile(p):
         try:
-            os.remove(token_path())
+            os.remove(p)
         except Exception:
             pass
 
@@ -257,13 +279,23 @@ def refresh(client, refresh_token):
                            "client_secret": client["client_secret"], "grant_type": "refresh_token"})
 
 
-def access_token(force=False):
+def active_mode():
+    """지금 화면에서 고른 제작 모드 — 채널 슬롯의 기본값."""
+    try:
+        return story_mod.normalize_mode(util.load_settings().get("mode"))
+    except Exception:
+        return story_mod.MODE_HISTORY
+
+
+def access_token(force=False, mode=None):
+    mode = story_mod.normalize_mode(mode or active_mode())
     client = load_client()
     if not client:
         raise YouTubeError("유튜브 클라이언트 키(client_secrets.json)가 없습니다. 설정에서 먼저 등록해 주세요.")
-    tok = load_token()
+    tok = load_token(mode)
     if not tok.get("refresh_token") and not tok.get("access_token"):
-        raise YouTubeError("유튜브 계정이 연결되어 있지 않습니다. 설정에서 '유튜브 계정 연결'을 눌러 주세요.")
+        raise YouTubeError("%s 채널이 연결되어 있지 않습니다. 설정 ④에서 '유튜브 계정 연결'을 눌러 주세요."
+                           % story_mod.MODE_SHORT[mode])
     if not force and tok.get("access_token") and float(tok.get("expires_at") or 0) > time.time() + 30:
         return tok["access_token"]
     if not tok.get("refresh_token"):
@@ -273,7 +305,7 @@ def access_token(force=False):
     fresh = refresh(client, tok["refresh_token"])
     tok.update({"access_token": fresh["access_token"], "expires_at": fresh["expires_at"],
                 "scope": fresh.get("scope") or tok.get("scope", "")})
-    save_token(tok)
+    save_token(tok, mode)
     return tok["access_token"]
 
 
@@ -316,9 +348,10 @@ b{color:#ffd24a}</style></head><body><div class="box">
 class LoopbackFlow:
     """127.0.0.1 임의 포트로 구글 리다이렉트를 받는 1회용 OAuth 흐름."""
 
-    def __init__(self, client, log=print):
+    def __init__(self, client, log=print, mode=None):
         self.client = client
         self.log = log
+        self.mode = story_mod.normalize_mode(mode or active_mode())
         self.verifier, self.challenge = _pkce_pair()
         self.state = secrets.token_urlsafe(18)
         self.code = None
@@ -413,18 +446,20 @@ class LoopbackFlow:
         tok = exchange_code(self.client, code, self.redirect_uri, self.verifier)
         self.tokens = tok
         self.close()
-        return finish_tokens(tok)
+        return finish_tokens(tok, mode=self.mode)
 
 
-def finish_tokens(tok, log=None):
-    """토큰을 저장하고 채널 정보를 붙여 돌려준다."""
-    cur = load_token()
+def finish_tokens(tok, log=None, mode=None):
+    """토큰을 저장하고 채널 정보를 붙여 돌려준다(모드 슬롯별로 저장)."""
+    mode = story_mod.normalize_mode(mode or active_mode())
+    cur = load_token(mode)
     if not tok.get("refresh_token") and cur.get("refresh_token"):
         tok["refresh_token"] = cur["refresh_token"]
     data = {"access_token": tok.get("access_token", ""),
             "refresh_token": tok.get("refresh_token", ""),
             "expires_at": tok.get("expires_at", time.time() + 3000),
             "scope": tok.get("scope", SCOPES), "token_type": tok.get("token_type", "Bearer"),
+            "mode": mode,
             "connected_at": time.strftime("%Y-%m-%d %H:%M:%S")}
     try:
         info = channel_info(data["access_token"])
@@ -433,11 +468,11 @@ def finish_tokens(tok, log=None):
         data["channel"] = {}
         if log:
             log("채널 정보를 읽지 못했습니다: %s" % str(ex)[:120])
-    save_token(data)
+    save_token(data, mode)
     return data
 
 
-def connect(log=print, open_browser=True, login_hint=""):
+def connect(log=print, open_browser=True, login_hint="", mode=None):
     """연결 시작 — {authUrl, redirectUri, state}. 실제 완료는 watcher 스레드가 처리."""
     client = load_client()
     if not client:
@@ -451,7 +486,7 @@ def connect(log=print, open_browser=True, login_hint=""):
         except Exception:
             pass
     _FLOWS.clear()
-    flow = LoopbackFlow(client, log=log)
+    flow = LoopbackFlow(client, log=log, mode=mode)
     flow.serve()
     _FLOWS[flow.state] = flow
     url = flow.url(login_hint=login_hint)
@@ -499,8 +534,9 @@ def complete_manual(code_or_url, log=print, state=None):
         _FLOWS.pop(flow.state, None)
 
 
-def disconnect(log=print):
-    tok = load_token()
+def disconnect(log=print, mode=None):
+    mode = story_mod.normalize_mode(mode or active_mode())
+    tok = load_token(mode)
     if tok.get("refresh_token"):
         try:
             _http("POST", REVOKE_ENDPOINT,
@@ -512,28 +548,86 @@ def disconnect(log=print):
     log("유튜브 연결을 해제했습니다.")
 
 
-def status():
+def status(mode=None):
+    mode = story_mod.normalize_mode(mode or active_mode())
     client = None
     client_err = ""
     try:
         client = load_client()
     except YouTubeError as ex:
         client_err = str(ex)
-    tok = load_token()
+    tok = load_token(mode)
     ch = tok.get("channel") or {}
     return {"clientReady": bool(client), "clientType": (client or {}).get("type", ""),
             "clientIdMasked": util.mask_key((client or {}).get("client_id", "")) if client else "",
             "clientError": client_err,
+            "mode": mode,
+            "tokenFile": story_mod.MODE_TOKEN[mode],
             "connected": bool(tok.get("refresh_token") or tok.get("access_token")),
+            "canComment": can_comment(mode),
             "channel": {"title": ch.get("title", ""), "id": ch.get("id", ""),
                         "url": ch.get("url", ""), "subscribers": ch.get("subscribers", "")} if ch else {},
             "connectedAt": tok.get("connected_at", ""),
             "tokenExpiresAt": int(tok.get("expires_at") or 0)}
 
 
-def is_connected():
-    t = load_token()
+def is_connected(mode=None):
+    t = load_token(mode)
     return bool(t.get("refresh_token") or t.get("access_token"))
+
+
+def scopes_of(tok=None, mode=None):
+    t = tok if isinstance(tok, dict) else load_token(mode)
+    return [s for s in str(t.get("scope") or "").split() if s]
+
+
+def can_comment(mode=None):
+    """댓글 자동 작성 권한(youtube.force-ssl)이 있는지 — 기존 연결은 다시 연결해야 한다."""
+    return COMMENT_SCOPE in scopes_of(mode=mode)
+
+
+def _bearer(mode=None):
+    """저장된 액세스 토큰이 아직 살아 있으면 그대로, 아니면 새로 받는다."""
+    tok = load_token(mode)
+    at = str(tok.get("access_token") or "")
+    if at and float(tok.get("expires_at") or 0) > time.time() + 30:
+        return at
+    return access_token(mode=mode)
+
+
+def post_comment(video_id, text, token=None, log=print, mode=None):
+    """채널 본인 계정으로 영상에 첫 댓글을 단다(commentThreads.insert).
+
+    · 상단 '고정'은 유튜브 API에 없어 스튜디오에서 한 번 눌러야 한다(engine/story.PIN_HINT).
+    · youtube.force-ssl 권한이 없는 예전 연결이면 이유를 분명히 알린다.
+    """
+    mode = story_mod.normalize_mode(mode or active_mode())
+    vid = str(video_id or "").strip()
+    body_text = str(text or "").strip()
+    if not vid:
+        raise YouTubeError("댓글을 달 영상 ID가 없습니다.")
+    if not body_text:
+        raise YouTubeError("댓글 내용이 비어 있습니다.")
+    if token is None and not can_comment(mode):
+        raise YouTubeError("댓글 자동 작성 권한(youtube.force-ssl)이 없습니다. "
+                           "설정 ④에서 유튜브를 다시 연결하면 켜집니다.")
+    payload = {"snippet": {"videoId": vid,
+                           "topLevelComment": {"snippet": {"textOriginal": body_text[:9000]}}}}
+    status, _h, body = _http(
+        "POST", API + "/commentThreads?part=snippet",
+        data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+        headers={"Authorization": "Bearer " + (token or _bearer(mode)),
+                 "Content-Type": "application/json; charset=UTF-8",
+                 "User-Agent": UA}, timeout=120)
+    if status not in (200, 201):
+        raise YouTubeError(_api_error(status, body))
+    d = _json_body(body)
+    cid = str(d.get("id") or ((d.get("snippet") or {}).get("topLevelComment") or {}).get("id") or "")
+    if log:
+        log("첫 댓글을 올렸습니다 (고정은 유튜브 스튜디오에서 한 번 눌러 주세요)")
+    return {"commentId": cid, "posted": True, "pinned": False,
+            "url": ("https://www.youtube.com/watch?v=%s&lc=%s" % (vid, cid)) if cid else "",
+            "pinHint": story_mod.PIN_HINT}
 
 
 # ------------------------------------------------------------------ 업로드
@@ -556,14 +650,14 @@ def build_video_body(title, description, tags=None, privacy="private", publish_a
 
 def upload_video(file_path, title, description, tags=None, privacy="unlisted",
                  publish_at=None, thumbnail_path=None, category_id=CATEGORY_EDUCATION,
-                 made_for_kids=False, log=print, token=None):
+                 made_for_kids=False, log=print, token=None, mode=None):
     """리줌어블 업로드 → (선택) 썸네일 등록. {videoId, url, privacy, publishAt, thumbnail}"""
     if not os.path.isfile(file_path):
         raise YouTubeError("업로드할 영상 파일이 없습니다: %s" % file_path)
     size = os.path.getsize(file_path)
     if size <= 0:
         raise YouTubeError("영상 파일이 비어 있습니다: %s" % file_path)
-    tok = token or access_token()
+    tok = token or _bearer(mode)
     body = build_video_body(title, description, tags, privacy, publish_at,
                             category_id=category_id, made_for_kids=made_for_kids)
     init_url = (UPLOAD + "/videos?uploadType=resumable&part=snippet,status"

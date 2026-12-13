@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""히스토리메이커 v2.2.7 — 시네마틱 AI 역사 다큐 스튜디오 (로컬 서버).
+"""히스토리메이커 v2.3.0 — 역사 다큐 + 웹툰·실화 스토리 스튜디오 (로컬 서버).
 
 실행:  히스토리메이커_실행.bat  (또는  python 서버.py)
 화면:  http://127.0.0.1:4320
@@ -103,6 +103,8 @@ from engine import shorts as shorts_mod        # noqa: E402
 from engine import shortcut as shortcut_mod    # noqa: E402
 from engine import sources as src_mod          # noqa: E402
 from engine import speech as speech_mod        # noqa: E402
+from engine import story as story_mod          # noqa: E402
+from engine import subtitle as sub_mod        # noqa: E402
 from engine import thumbnail as thumb_mod      # noqa: E402
 from engine import topics as topics_mod       # noqa: E402
 from engine import updater as updater_mod      # noqa: E402
@@ -263,6 +265,22 @@ def job_cost(job):
     return {"parts": parts, "total": sum(p["won"] for p in parts)}
 
 
+def _yt_connected(mode):
+    """모드 전용 채널 연결 여부 (시험용 대역이 인자 없는 함수여도 동작)."""
+    try:
+        return yt_mod.is_connected(mode)
+    except TypeError:
+        return yt_mod.is_connected()
+
+
+def _yt_token(mode):
+    """모드 전용 채널의 액세스 토큰 — 없거나 만료되면 None(업로드 쪽에서 다시 판단)."""
+    try:
+        return yt_mod._bearer(mode)
+    except Exception:
+        return None
+
+
 def _check_stop(job):
     if job.stop.is_set():
         raise Interrupted("중지되었습니다")
@@ -325,6 +343,13 @@ def run_pipeline(job, plan_override=None, script_override=None):
         s = util.load_settings()
         if not s.get("geminiKeys"):
             raise RuntimeError("무료 Gemini API 키가 없습니다. 화면 오른쪽 위 ⚙ 설정에서 키를 넣어 주세요.")
+        # v2.3.0 — 제작 모드 · 프리셋 · 자막 (모드별 화풍·대본·채널 분리)
+        mode = story_mod.normalize_mode((job.base or {}).get("mode") or s.get("mode"))
+        preset = story_mod.normalize_preset((job.base or {}).get("storyPreset") or s.get("storyPreset"), mode)
+        subs_on = story_mod.is_story(mode) and bool((job.base or {}).get(
+            "subs", s.get("storySubs", True)))
+        job.log("제작 모드: %s%s" % (story_mod.MODE_LABEL[mode],
+                                  (" · " + story_mod.preset_label(preset, mode)) if story_mod.is_story(mode) else ""))
         if plan_override and script_override:
             data = plan_override.get("_data") or {}
             plan = plan_override
@@ -356,6 +381,17 @@ def run_pipeline(job, plan_override=None, script_override=None):
 
             # 1) 자료 수집 (긴 AI 제목은 핵심어로 재검색, 그래도 0건이면 AI 지식 개요)
             job.set_step(1, 0, "자료를 모으는 중…")
+            # v2.3.0 — 기사·블로그 주소를 주면 본문을 직접 읽어 참고 자료로 쓴다("이슈 URL")
+            if src_mod.is_article_url(job.input):
+                job.log("기사 주소에서 본문을 읽습니다…")
+                art = src_mod.fetch_article(job.input)
+                if art:
+                    job.log("기사 본문 %d자를 자료로 씁니다: %s" % (art["len"], art["title"][:50]))
+                    ref_block = ((ref_block + "\n\n") if ref_block else "") + \
+                        "[참고 기사 — %s · %s]\n%s" % (art["site"], art["url"], art["text"])
+                    job.input = art["title"] or job.input
+                else:
+                    job.log("기사 본문을 읽지 못했습니다 — AI 지식으로 계속합니다")
             job.log("주제: " + job.input)
             kws = (job.base or {}).get("keywords") or []
             data = collect_for_job(job.input, kws, log=job.log,
@@ -364,7 +400,8 @@ def run_pipeline(job, plan_override=None, script_override=None):
             if data.get("ko") or data.get("en"):
                 job.log("자료 출처: " + ", ".join("%s(%s)" % (p["title"], p["site"]) for p in data["pages"][:3]))
             job.folder = job.folder or os.path.join(
-                util.OUTPUT_ROOT, time.strftime("%Y-%m-%d_%H%M") + "_" + util.safe_name(data["title"]))
+                util.OUTPUT_ROOT, story_mod.MODE_DIR[mode],
+                time.strftime("%Y-%m-%d_%H%M") + "_" + util.safe_name(data["title"]))
             util.ensure_dir(job.folder)
 
             n_scenes, per = _budget(job.minutes, (job.base or {}).get("sceneSec") or s.get("sceneSec", 12))
@@ -385,7 +422,8 @@ def run_pipeline(job, plan_override=None, script_override=None):
             # 2) 대본
             job.set_step(2, 2, "설계도(장면 구성) 만드는 중…")
             plan = script_mod.plan_scenes(g, facts, data["title"], job.minutes, n_scenes,
-                                          log=job.log, category=cat, extra_rules=extra_rules)
+                                          log=job.log, category=cat, extra_rules=extra_rules,
+                                          mode=mode, preset=preset)
             plan["_data"] = data
             plan["_folder"] = job.folder
             job.log("제목: %s · 장면 %d개" % (plan["title"], len(plan["scenes"])))
@@ -393,7 +431,8 @@ def run_pipeline(job, plan_override=None, script_override=None):
             scenes = script_mod.write_scenes(
                 g, plan, facts, job.minutes, per, log=job.log,
                 progress=_progress(job, 2, 10, 90),
-                should_stop=job.stop.is_set, extra_rules=extra_rules)
+                should_stop=job.stop.is_set, extra_rules=extra_rules,
+                mode=mode, preset=preset)
             _check_stop(job)
             chars = sum(len(x["text"]) for x in scenes)
             job.log("대본 완성: %d장면 · %d자" % (len(scenes), chars))
@@ -402,7 +441,8 @@ def run_pipeline(job, plan_override=None, script_override=None):
             with open(os.path.join(job.folder, "대본.md"), "w", encoding="utf-8") as f:
                 f.write(script_text)
             job.result = {"script": script_text, "title": plan["title"],
-                          "folder": job.folder, "plan": {"title": plan["title"], "hook": plan.get("hook", ""),
+                          "folder": job.folder, "mode": mode, "preset": preset,
+                          "plan": {"title": plan["title"], "hook": plan.get("hook", ""),
                                                          "scenes": plan_slim(plan, scenes)}}
 
         util.write_json(os.path.join(job.folder, "작업상태.json"),
@@ -423,7 +463,8 @@ def run_pipeline(job, plan_override=None, script_override=None):
         else:
             scene_images = img_mod.build_image_plan(
                 scenes, data, job.folder, log=job.log, progress=_progress(job, 3, 0, 100),
-                should_stop=job.stop.is_set, settings=s, stats=job.stats)
+                should_stop=job.stop.is_set, stats=job.stats,
+                settings=dict(s, mode=mode, storyPreset=preset))
         _check_stop(job)
         if not scene_images:
             raise RuntimeError("그림을 준비하지 못했습니다.")
@@ -466,10 +507,29 @@ def run_pipeline(job, plan_override=None, script_override=None):
         except Exception:
             gap = 0.8
         tail = video_mod.scene_tail(gap)
+        # v2.3.0 — 웹툰·실화 스토리 모드: 하단 핵심 단어 강조 자막 (역사 다큐는 무자막 그대로)
+        scene_subs = {}
+        if subs_on:
+            job.set_step(5, 0, "하단 자막 만드는 중…")
+            try:
+                cues = sub_mod.build_cues(narration["scenes"], gap=gap, tail=tail)
+                subs_dir = os.path.join(job.folder, "자막")
+                scene_subs = sub_mod.render_scene_pngs(cues["scenes"], subs_dir)
+                sub_mod.write_srt(cues["all"], os.path.join(subs_dir, "자막.srt"))
+                try:
+                    sub_mod.write_ass(cues["all"], os.path.join(subs_dir, "자막.ass"))
+                except Exception:
+                    pass
+                job.log("하단 자막 %d줄 · 숫자 강조 %d곳 (자막/자막.srt 저장)"
+                        % (len(cues["all"]), sub_mod.count_emphasis(cues["all"])))
+            except Exception as ex:
+                job.log("하단 자막을 만들지 못해 자막 없이 계속합니다: %s" % str(ex)[:120])
+                scene_subs = {}
         scene_plan = []
         for i, sc in enumerate(narration["scenes"]):
             scene_plan.append({"image": scene_images[i]["path"],
-                               "duration": round(sc["duration"] + tail, 3)})
+                               "duration": round(sc["duration"] + tail, 3),
+                               "cues": (scene_subs[i] if i < len(scene_subs) else [])})
         if opening:
             scene_plan[0] = {"video": opening["path"], "duration": scene_plan[0]["duration"]}
         final = video_mod.render(scene_plan, job.folder, mixed, log=job.log,
@@ -485,14 +545,17 @@ def run_pipeline(job, plan_override=None, script_override=None):
         # 6) 유튜브 메타 (제목 3안·썸네일·설명·재생목록·고정댓글) + 유입용 세로 쇼츠
         job.set_step(5, 97, "유튜브 제목·썸네일 만드는 중…")
         dur = util.probe_duration(video_path, narration["ffprobe"])
-        meta = _make_meta(s, plan, scenes, data, job.minutes)
+        meta = _make_meta(s, plan, scenes, data, job.minutes, mode=mode, preset=preset)
         thumb_img = _pick_thumb_source(scene_images, scenes)
-        thumb_path = os.path.join(job.folder, "썸네일.png")
-        try:
-            thumb_mod.make_thumbnail(thumb_img, thumb_path, meta.get("thumbnail_lines") or [])
-        except Exception as ex:
-            job.log("썸네일 생성 실패: %s" % str(ex)[:100])
-            thumb_path = None
+        thumbs = thumb_mod.make_variants(thumb_img, job.folder,
+                                         meta.get("thumbnail_lines") or [],
+                                         meta.get("thumbnail_alt_lines") or [])
+        thumb_path = thumbs.get("a") or ""
+        thumb_b = thumbs.get("b") or ""
+        if not thumb_path:
+            job.log("썸네일 생성 실패")
+        if thumb_b:
+            job.log("썸네일 2종 완성 (A/B 테스트용)")
         chapters = _chapters(scene_plan, plan, scenes)
         ad_breaks = _ad_breaks(scene_plan, dur)
         credits = _credits(scene_images)
@@ -521,14 +584,17 @@ def run_pipeline(job, plan_override=None, script_override=None):
             except Exception as ex:
                 job.log("쇼츠 실패: %s" % str(ex)[:100])
         _write_meta_files(job.folder, meta, chapters, plan, data, dur, scenes,
-                          credits=credits, ad_breaks=ad_breaks)
+                          credits=credits, ad_breaks=ad_breaks, mode=mode, preset=preset,
+                          thumbnail_b=os.path.basename(thumb_b) if thumb_b else "")
         # 유튜브에 올릴 최종 설명란(챕터·출처·해시태그 포함)을 그대로 결과에 담는다
-        full_desc = _description_text(meta, chapters, data, credits)
+        full_desc = _description_text(meta, chapters, data, credits, mode=mode)
         _cleanup(job.folder)
 
         job.result = {
             "script": script_mod.script_to_text(plan, scenes),
             "title": plan["title"], "titles": meta.get("titles") or [plan["title"]],
+            "altTitles": (meta.get("titles") or [])[1:4],
+            "mode": mode, "preset": preset,
             "description": full_desc,
             "hashtags": meta.get("hashtags", []),
             "tags": meta.get("tags", []),
@@ -538,6 +604,9 @@ def run_pipeline(job, plan_override=None, script_override=None):
             "pinned_comment": meta.get("pinned_comment", ""),
             "playlist": meta.get("playlist", ""),
             "thumbnail": os.path.basename(thumb_path) if thumb_path else "",
+            "thumbnailB": os.path.basename(thumb_b) if thumb_b else "",
+            "thumbnail_lines": meta.get("thumbnail_lines") or [],
+            "subtitle": ("자막/자막.srt" if scene_subs else ""),
             "video": os.path.basename(video_path),
             "shorts": shorts,
             "shortsStart": shorts_info.get("start", 0.0),
@@ -551,6 +620,7 @@ def run_pipeline(job, plan_override=None, script_override=None):
             "opening": bool(opening),
             "aiNotice": AI_NOTICE,
             "refRewrite": bool(ref_block),
+            "subsOn": bool(scene_subs),
         }
         job.status = "done"
         job.set_step(len(STEPS) + 1, 100, "완성!")
@@ -576,14 +646,17 @@ def run_batch(batch):
     """1편씩 파이프라인을 돌리고, 끝난 편마다 유튜브 업로드를 붙인다."""
     action = (batch.plan or {}).get("action") or "local"
     slots = (batch.plan or {}).get("slots") or []
+    mode = story_mod.normalize_mode((batch.base or {}).get("mode"))
     yt_ready = False
     try:
         if action != "local":
-            yt_ready = yt_mod.is_connected()
+            yt_ready = _yt_connected(mode)
             if yt_ready:
-                batch.log("유튜브 연결 확인 ✓ — 편마다 자동 업로드합니다")
+                batch.log("유튜브 연결 확인 ✓ (%s 전용 채널) — 편마다 자동 업로드합니다"
+                          % story_mod.MODE_SHORT[mode])
             else:
-                batch.log("유튜브 계정이 연결되어 있지 않아 업로드를 건너뛰고 내 PC에만 저장합니다")
+                batch.log("%s 전용 유튜브 채널이 연결되어 있지 않아 업로드를 건너뛰고 내 PC에만 저장합니다"
+                          % story_mod.MODE_SHORT[mode])
         for i, ep in enumerate(batch.episodes):
             if batch.stop_ev.is_set():
                 batch.status = "cancelled"
@@ -632,8 +705,11 @@ def run_batch(batch):
                 batch.message = "%d/%d편 유튜브 업로드 중…" % (i + 1, n)
                 batch.log("유튜브 업로드 중: %s" % ep["title"])
                 try:
-                    up = auto_mod.upload_episode(job.result, action, slots[i] if i < len(slots) else None,
-                                                 log=batch.log)
+                    up = auto_mod.upload_episode(
+                        job.result, action, slots[i] if i < len(slots) else None,
+                        log=batch.log, mode=mode,
+                        token=_yt_token(mode) if yt_ready else None,
+                        comment=bool((batch.base or {}).get("autoComment", True)))
                 except Exception as ex:
                     up = {"status": "error", "error": str(ex)[:300]}
                     batch.log("업로드 실패: %s" % str(ex)[:200])
@@ -690,16 +766,19 @@ def start_auto_batch(b):
         minutes = 5
     count = auto_mod.clamp_count(b.get("count"))
     action = auto_mod.clamp_action(b.get("action"))
-    # v2.2.3 — 유튜브 미연결이면 예약·일부공개를 받아 주지 않고 실제 '내 PC 저장'으로 내린다.
+    s = util.load_settings()
+    # v2.3.0 — 모드별 전용 채널·화풍: 모드를 따라 전부 분기한다
+    mode = story_mod.normalize_mode(b.get("mode") or s.get("mode"))
+    preset = story_mod.normalize_preset(b.get("preset") or s.get("storyPreset"), mode)
+    # 2026-12-13 — 유튜브 미연결이면 예약·일부공개를 받아 주지 않고 실제 '내 PC 저장'으로 내린다.
     # 화면 안내문("지금 누르면 업로드만 건너뛰고 내 PC에 저장합니다")과 실제 동작을 맞춘다.
-    # (원격 명령의 명시적 youtube_schedule 거부 가드는 _remote_execute에 그대로 남아 있다)
     yt_warn = ""
-    if action != "local" and not yt_mod.is_connected():
-        yt_warn = "유튜브가 연결되어 있지 않아 업로드를 건너뛰고 내 PC에만 저장합니다."
+    if action != "local" and not _yt_connected(mode):
+        yt_warn = ("%s 전용 유튜브 채널이 연결되어 있지 않아 업로드를 건너뛰고 내 PC에만 저장합니다."
+                   % story_mod.MODE_SHORT[mode])
         action = "local"
     interval = auto_mod.clamp_interval(b.get("intervalDays"))
     hour = auto_mod.clamp_hour(b.get("hour"))
-    s = util.load_settings()
     if not s.get("geminiKeys"):
         return 400, {"error": "무료 Gemini API 키를 먼저 넣어 주세요. (⚙ 설정 ①)"}
     if s.get("imageEngine", "free") != "free" and not s.get("paidGeminiKey"):
@@ -730,11 +809,15 @@ def start_auto_batch(b):
     plan = auto_mod.plan_batch(count, action, b.get("startDate"), interval, hour, 0)
     batch = BatchJob(topics, minutes,
                      {"shorts": bool(b.get("shorts", True)), "sceneSec": sc,
-                      "category": category}, plan)
+                      "category": category, "mode": mode, "preset": preset,
+                      "subs": bool(b.get("subs", s.get("storySubs", True))),
+                      "autoComment": bool(b.get("autoComment", s.get("autoComment", True)))}, plan)
     batch.log("자동 설계: %d편 · %s%s" % (
         count, plan["label"],
         (" · %s %s부터" % (plan["intervalLabel"], plan["slots"][0][:10]))
-        if action == "scheduled" and plan["slots"] else ""))
+        if action in ("scheduled", "golden") and plan["slots"] else ""))
+    batch.log("제작 모드: %s%s" % (story_mod.MODE_LABEL[mode],
+                                  (" · " + story_mod.preset_label(preset, mode)) if story_mod.is_story(mode) else ""))
     if category:
         batch.log("분야: %s" % topics_mod.CATEGORY_LABEL.get(category, category))
     for i, t in enumerate(topics, 1):
@@ -745,6 +828,7 @@ def start_auto_batch(b):
     s["autoCount"], s["autoAction"] = count, action
     s["autoInterval"], s["autoHour"], s["sceneSec"] = interval, hour, sc
     s["autoCategory"] = category
+    s["mode"], s["storyPreset"] = mode, preset
     util.save_settings(s)
     # 이번에 고른 주제는 기억해 둔다 — 다음 회차에 또 나오지 않게
     try:
@@ -774,10 +858,13 @@ def _remote_execute(cmd):
             "warning": out.get("warning", "")}
 
 
-def _manual_upload(job, action, publish_at):
+def _manual_upload(job, action, publish_at, mode=None):
     """완성된 편 하나를 화면의 업로드 버튼으로 올릴 때."""
     try:
-        up = auto_mod.upload_episode(job.result, action, publish_at, log=job.log)
+        mode = story_mod.normalize_mode(mode or job.result.get("mode"))
+        up = auto_mod.upload_episode(job.result, action, publish_at, log=job.log, mode=mode,
+                                     token=_yt_token(mode),
+                                     comment=bool(util.load_settings().get("autoComment", True)))
         job.result["upload"] = up
         if up.get("status") == "done":
             auto_mod.add_history({
@@ -829,35 +916,48 @@ def _reuse_images(folder, n):
     return out
 
 
-def _make_meta(s, plan, scenes, data, minutes):
+def _make_meta(s, plan, scenes, data, minutes, mode="", preset=""):
+    mode = story_mod.normalize_mode(mode or plan.get("mode"))
+    preset = story_mod.normalize_preset(preset or plan.get("preset"), mode)
     try:
         g = script_mod.Gemini(s.get("geminiKeys"), log=lambda *_: None)
         body = "\n".join(x["text"] for x in scenes)[:9000]
         cat = plan.get("category") or topics_mod.detect_category(plan.get("title", ""))
         tone = ("\n" + topics_mod.case_tone() + "\n") if topics_mod.is_case(cat) else ""
-        prompt = f"""역사 다큐 유튜브 영상의 조회수를 높이는 업로드 세트를 만든다.
+        kind = "실화 스토리" if story_mod.is_story(mode) else "역사 다큐"
+        prompt = f"""{kind} 유튜브 영상의 조회수를 높이는 업로드 세트를 만든다.
 [제목(가제)] {plan["title"]}
 [길이] 약 {minutes}분
 [대본 앞부분]
 {body}
 {tone}
 [출력] JSON만.
-{{"titles": ["상식 뒤집기·반전·궁금증 유발 제목 3개. 각 32자 이내. 낚시 금지, 사실에 근거"],
- "thumbnail_lines": ["썸네일용 굵은 문구 1~2줄. 각 8자 이내, 강렬하게"],
+{{"titles": ["메인 제목 + 대체 제목 3개, 총 4개. 각 32자 이내. 낚시 금지, 사실에 근거"],
+ "thumbnail_lines": ["썸네일용 굵은 카피 1~2줄. 각 10자 이내, 강렬하게"],
+ "thumbnail_alt_lines": ["결이 다른 대체 썸네일 카피 1~2줄. 각 10자 이내"],
  "description": "설명란 3~5문장. 첫 문장은 핵심 사실로 시작. 마지막에 구독·댓글 유도 한 문장.",
  "hashtags": ["#역사", "#다큐", "#미스터리"],
  "tags": ["유튜브 검색 태그 10개. 실제로 검색할 법한 명사형 키워드, 15자 이내, # 없이"],
  "playlist": "이 영상을 넣으면 좋은 재생목록 이름 (12자 이내)",
  "pinned_comment": "고정 댓글 초안 2~3문장. 시청자에게 질문을 던져 댓글을 유도"}}
+{story_mod.alt_title_hint(mode)}
+{story_mod.thumbnail_hint(mode)}
+- hashtags는 3~5개. 이 영상에서 실제로 검색될 핵심어로.
 """
-        d = script_mod._extract_json(g.generate(prompt, max_tokens=1600, temperature=0.9, json_mode=True))
+        d = script_mod._extract_json(g.generate(prompt, max_tokens=1800, temperature=0.9, json_mode=True))
         titles = [topics_mod.guard_title(t, 60, fallback=plan["title"])
-                  for t in d.get("titles", []) if str(t).strip()][:3]
+                  for t in d.get("titles", []) if str(t).strip()][:4]
+        if plan["title"] not in titles:
+            titles = [plan["title"]] + titles[:3]
+        hashtags = [h.strip() for h in d.get("hashtags", []) if str(h).strip()]
+        if not hashtags:
+            hashtags = (["#웹툰", "#실화", "#이슈"] if story_mod.is_story(mode) else ["#역사", "#다큐"])
         return {
             "titles": titles or [plan["title"]],
             "thumbnail_lines": topics_mod.guard_lines(d.get("thumbnail_lines", [])),
+            "thumbnail_alt_lines": topics_mod.guard_lines(d.get("thumbnail_alt_lines", [])),
             "description": str(d.get("description") or "").strip(),
-            "hashtags": [h.strip() for h in d.get("hashtags", []) if str(h).strip()][:8],
+            "hashtags": hashtags[:5],
             "tags": [t.strip().lstrip("#") for t in d.get("tags", []) if str(t).strip()][:10],
             "playlist": str(d.get("playlist") or "").strip(),
             "pinned_comment": str(d.get("pinned_comment") or "").strip(),
@@ -865,9 +965,13 @@ def _make_meta(s, plan, scenes, data, minutes):
     except Exception:
         first = scenes[0]["text"][:150] if scenes else ""
         return {"titles": [plan["title"]], "thumbnail_lines": [plan["title"][:8]],
-                "description": first, "hashtags": ["#역사", "#다큐"],
+                "thumbnail_alt_lines": [],
+                "description": first,
+                "hashtags": (["#웹툰", "#실화", "#이슈"] if story_mod.is_story(mode)
+                             else ["#역사", "#다큐"]),
                 "tags": [", ".join(plan["title"].split())],
-                "playlist": "역사 미스터리", "pinned_comment": "여러분의 생각은 어떠신가요?"}
+                "playlist": "실화 스토리" if story_mod.is_story(mode) else "역사 미스터리",
+                "pinned_comment": "여러분의 생각은 어떠신가요?"}
 
 
 def _pick_thumb_source(scene_images, scenes):
@@ -886,18 +990,34 @@ def _pick_thumb_source(scene_images, scenes):
     return best or scene_images[0]["path"]
 
 
-def _chapters(scene_plan, plan, scenes):
-    out = [{"t": 0, "label": "오프닝"}]
-    acc = 0.0
-    last = 0.0
-    for i, sc in enumerate(scene_plan):
-        head = ""
+def _chapters(scene_plan, plan, scenes, every=120):
+    """설명란 타임스탬프 목차 — 0:00부터 실제 장면 길이로 계산한다."""
+    heads = []
+    for i in range(len(scene_plan)):
+        h = ""
         if i < len(plan.get("scenes", [])):
-            head = plan["scenes"][i].get("heading") or ""
-        if acc - last >= 100 and head:
+            h = (plan["scenes"][i] or {}).get("heading") or ""
+        heads.append(h)
+    total = sum(max(0.0, sc["duration"] - 0.8) for sc in scene_plan)
+    first = heads[0] if heads and heads[0] else "오프닝"
+    out = [{"t": 0, "label": first}]
+    acc, last = 0.0, 0.0
+    bounds = []
+    for i, sc in enumerate(scene_plan):
+        acc += max(0.0, sc["duration"] - 0.8)
+        head = heads[i] if i < len(heads) else ""
+        bounds.append((acc, head))
+        if acc - last >= every and head:
             out.append({"t": int(acc), "label": head})
             last = acc
-        acc += sc["duration"] - 0.8
+    # 유튜브 목차는 3개 이상이어야 한다 — 모자라면 균등 간격으로 채운다
+    if total >= 240 and len(out) < 3:
+        for frac in (0.35, 0.7):
+            t = total * frac
+            best = min(bounds, key=lambda b: abs(b[0] - t))
+            if best[1] and all(abs(int(best[0]) - c["t"]) >= 30 for c in out):
+                out.append({"t": int(best[0]), "label": best[1]})
+    out = sorted({c["t"]: c for c in out}.values(), key=lambda c: c["t"])
     return out
 
 
@@ -941,12 +1061,14 @@ AI_NOTICE = ("[안내] 본 영상 속 장면은 AI로 재현한 이미지·영�
              "기록·줄거리를 바탕으로 재구성한 해설 영상입니다.")
 
 
-def _description_text(meta, chapters, data, credits=None):
+def _description_text(meta, chapters, data, credits=None, mode=""):
     """유튜브 설명란(후킹 + AI 안내 + 챕터 타임스탬프 + 자료 + 해시태그 + 이미지 출처)."""
-    desc = [meta.get("description", "").strip(), "", AI_NOTICE, ""]
+    desc = [meta.get("description", "").strip(), ""]
+    for notice in story_mod.notices(mode):
+        desc += [notice, ""]
+    desc += [AI_NOTICE, ""]
     if chapters:
-        desc.append("00:00 오프닝")
-        for c in chapters[1:]:
+        for c in chapters:
             desc.append("%s %s" % (_ts(c["t"]), c["label"]))
         desc.append("")
     srcs = [p for p in (data.get("pages") or []) if p.get("url")]
@@ -954,7 +1076,7 @@ def _description_text(meta, chapters, data, credits=None):
         desc.append("자료: " + " · ".join(p["site"] + " " + p["url"] for p in srcs))
     if meta.get("hashtags"):
         desc.append("")
-        desc.append(" ".join(meta["hashtags"]))
+        desc.append(" ".join(meta["hashtags"][:5]))
     if credits:
         desc.append("")
         desc.append("── 이미지 출처 ──")
@@ -969,12 +1091,17 @@ def _description_text(meta, chapters, data, credits=None):
     return "\n".join(desc).strip()
 
 
-def _write_meta_files(folder, meta, chapters, plan, data, dur, scenes, credits=None, ad_breaks=None):
-    desc_text = _description_text(meta, chapters, data, credits)
-    text = ["■ 추천 제목 3안"]
+def _write_meta_files(folder, meta, chapters, plan, data, dur, scenes, credits=None, ad_breaks=None,
+                      mode="", preset="", thumbnail_b=""):
+    desc_text = _description_text(meta, chapters, data, credits, mode=mode)
+    text = ["■ 추천 제목 — 메인 + 대체 3개 (CTR 테스트용)"]
     for i, t in enumerate(meta.get("titles", []), 1):
         text.append("%d. %s" % (i, t))
-    text += ["", "■ 설명란", desc_text, "",
+    text += ["", "■ 썸네일 카피 A", " ".join(meta.get("thumbnail_lines") or []),
+             "■ 썸네일 카피 B", " ".join(meta.get("thumbnail_alt_lines") or []),
+             ("· 두 장 모두 저장됨 (썸네일.png · 썸네일_B.png) — 유튜브 스튜디오 '테스트 및 비교'에 쓰세요"
+              if thumbnail_b else ""),
+             "", "■ 설명란", desc_text, "",
              "■ 검색 태그(유튜브 태그칸에 붙여넣기)", ", ".join(meta.get("tags", [])), "",
              "■ 재생목록 추천", meta.get("playlist", ""), "",
              "■ 고정 댓글 초안", meta.get("pinned_comment", ""), "",
@@ -985,10 +1112,14 @@ def _write_meta_files(folder, meta, chapters, plan, data, dur, scenes, credits=N
     with open(os.path.join(folder, "유튜브_제목설명.txt"), "w", encoding="utf-8") as f:
         f.write("\n".join(text) + "\n")
     util.write_json(os.path.join(folder, "메타.json"), {
-        "title": plan["title"], "titles": meta.get("titles"), "description": desc_text,
+        "title": plan["title"], "titles": meta.get("titles"),
+        "altTitles": (meta.get("titles") or [])[1:4], "mode": mode, "preset": preset,
+        "description": desc_text,
         "hashtags": meta.get("hashtags"), "tags": meta.get("tags"),
         "playlist": meta.get("playlist"),
         "pinned_comment": meta.get("pinned_comment"), "thumbnail_lines": meta.get("thumbnail_lines"),
+        "thumbnail_alt_lines": meta.get("thumbnail_alt_lines"),
+        "thumbnailB": thumbnail_b,
         "chapters": [{"time": _ts(c["t"]), "label": c["label"]} for c in chapters],
         "adBreaks": [_ts(x) for x in (ad_breaks or [])],
         "credits": credits or [],
@@ -1016,7 +1147,7 @@ def estimates_now(s):
     sc = s.get("sceneSec", 12)
     return {str(m): cost_mod.estimate(m, s.get("imageEngine", "free"),
                                       bool(s.get("veoOpening")), s.get("voiceEngine", "free"),
-                                      sec_per_scene=sc)
+                                      sec_per_scene=sc, mode=s.get("mode"))
             for m in (5, 15, 30)}
 
 
@@ -1030,8 +1161,21 @@ def _output_payload():
 
 def state_payload():
     s = util.load_settings()
+    mode = story_mod.normalize_mode(s.get("mode"))
     return {
         "version": version_mod.VERSION,
+        "mode": mode,
+        "storyPreset": story_mod.normalize_preset(s.get("storyPreset"), mode),
+        "storySubs": bool(s.get("storySubs", True)),
+        "autoComment": bool(s.get("autoComment", True)),
+        "modes": [{"key": k, "label": story_mod.MODE_LABEL[k], "short": story_mod.MODE_SHORT[k],
+                   "emoji": story_mod.MODE_EMOJI[k], "tokenFile": story_mod.MODE_TOKEN[k]}
+                  for k in story_mod.MODES],
+        "storyPresets": [{"key": k, "label": v["label"], "desc": v["desc"],
+                          "hints": v["topicHints"]} for k, v in story_mod.PRESETS.items()],
+        "goldenHours": {"weekday": ["07:30", "18:30"], "weekend": ["09:30"],
+                        "next": auto_mod.golden_slots(3)},
+        "commentHint": story_mod.PIN_HINT,
         "update": updater_mod.status(enabled=bool(s.get("autoUpdate", True))),
         "hasKey": bool(s.get("geminiKeys")),
         "keyCount": len(s.get("geminiKeys") or []),
@@ -1053,7 +1197,8 @@ def state_payload():
         "usdKrw": cost_mod.USD_KRW,
         "running": RUNNING.get("id"),
         "output": _output_payload(),
-        "youtube": yt_mod.status(),
+        "youtube": yt_mod.status(mode),
+        "youtubeByMode": {m: yt_mod.status(m) for m in story_mod.MODES},
         "remote": remote_mod.status(enabled=bool(s.get("remoteCmd", True))),
         "auto": {
             "counts": list(auto_mod.COUNTS), "actions": list(auto_mod.ACTIONS),
@@ -1176,7 +1321,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json({"error": "없는 자동 작업입니다"}, 404)
             return self._json(b.state())
         if p == "/api/youtube/status":
-            return self._json({"ok": True, "youtube": yt_mod.status()})
+            s = util.load_settings()
+            mode = story_mod.normalize_mode(urllib.parse.parse_qs(u.query).get("mode", [s.get("mode")])[0])
+            return self._json({"ok": True, "youtube": yt_mod.status(mode),
+                               "youtubeByMode": {m: yt_mod.status(m) for m in story_mod.MODES}})
         if p == "/api/remote":
             s = util.load_settings()
             return self._json({"ok": True, "remote": remote_mod.status(enabled=bool(s.get("remoteCmd", True)))})
@@ -1195,6 +1343,13 @@ class Handler(BaseHTTPRequestHandler):
             if job and job.result.get("thumbnail"):
                 return self._file(os.path.join(job.result["folder"], job.result["thumbnail"]), "image/png")
             return self._send(404, "썸네일 없음", "text/plain; charset=utf-8")
+        m = re.match(r"^/thumbb/([\w-]+)\.png$", p)
+        if m:
+            job = JOBS.get(m.group(1))
+            name = job.result.get("thumbnailB") if job else ""
+            if name:
+                return self._file(os.path.join(job.result["folder"], name), "image/png")
+            return self._send(404, "대체 썸네일 없음", "text/plain; charset=utf-8")
         return self._send(404, "없음", "text/plain; charset=utf-8")
 
     # -------------------------------------------------- POST
@@ -1223,6 +1378,14 @@ class Handler(BaseHTTPRequestHandler):
                                    "keys": [util.mask_key(k) for k in s["geminiKeys"]]})
             if p == "/api/settings":
                 s = util.load_settings()
+                if "mode" in b:
+                    s["mode"] = story_mod.normalize_mode(b.get("mode"))
+                if "storyPreset" in b:
+                    s["storyPreset"] = story_mod.normalize_preset(b.get("storyPreset"), s.get("mode"))
+                if "storySubs" in b:
+                    s["storySubs"] = bool(b.get("storySubs"))
+                if "autoComment" in b:
+                    s["autoComment"] = bool(b.get("autoComment"))
                 if "paidGeminiKey" in b:
                     s["paidGeminiKey"] = str(b.get("paidGeminiKey") or "").strip()
                 if "imageEngine" in b and b["imageEngine"] in cost_mod.IMAGE_MODELS:
@@ -1282,7 +1445,9 @@ class Handler(BaseHTTPRequestHandler):
                     sc = s.get("sceneSec", 12)
                 if sc not in util.PACES:
                     sc = 12
-                return self._json({"ok": True, "estimate": cost_mod.estimate(minutes, eng, bool(veo), vc, sec_per_scene=sc)})
+                mode = story_mod.normalize_mode(b.get("mode") or s.get("mode"))
+                return self._json({"ok": True, "estimate": cost_mod.estimate(
+                    minutes, eng, bool(veo), vc, sec_per_scene=sc, mode=mode)})
             if p == "/api/topics":
                 s = util.load_settings()
                 ex = b.get("exclude") or []
@@ -1313,25 +1478,26 @@ class Handler(BaseHTTPRequestHandler):
             if p == "/api/youtube/client":
                 if b.get("clear"):
                     yt_mod.clear_client()
-                    return self._json({"ok": True, "youtube": yt_mod.status()})
+                    return self._json({"ok": True, "youtube": yt_mod.status(b.get("mode"))})
                 try:
                     c = yt_mod.save_client(b.get("json") or b.get("text") or "")
                 except yt_mod.YouTubeError as ex:
                     return self._json({"error": str(ex)}, 400)
-                return self._json({"ok": True, "youtube": yt_mod.status(),
+                return self._json({"ok": True, "youtube": yt_mod.status(b.get("mode")),
                                    "projectId": c.get("project_id", ""),
                                    "clientType": c.get("type")})
             if p == "/api/youtube/connect":
+                mode = story_mod.normalize_mode(b.get("mode") or util.load_settings().get("mode"))
                 try:
                     flow = yt_mod.connect(
                         log=lambda m: print("[유튜브] " + str(m), flush=True),
-                        open_browser=bool(b.get("open", True)))
+                        open_browser=bool(b.get("open", True)), mode=mode)
                 except yt_mod.YouTubeError as ex:
                     return self._json({"error": str(ex)}, 400)
                 threading.Thread(target=_yt_wait, args=(flow["state"],), daemon=True).start()
                 return self._json({"ok": True, "authUrl": flow["authUrl"],
                                    "redirectUri": flow["redirectUri"], "state": flow["state"],
-                                   "youtube": yt_mod.status()})
+                                   "youtube": yt_mod.status(mode)})
             if p == "/api/youtube/code":
                 try:
                     yt_mod.complete_manual(
@@ -1340,10 +1506,11 @@ class Handler(BaseHTTPRequestHandler):
                         state=b.get("state") or "")
                 except yt_mod.YouTubeError as ex:
                     return self._json({"error": str(ex)}, 400)
-                return self._json({"ok": True, "youtube": yt_mod.status()})
+                return self._json({"ok": True, "youtube": yt_mod.status(b.get("mode"))})
             if p == "/api/youtube/disconnect":
-                yt_mod.disconnect(log=lambda m: print("[유튜브] " + str(m), flush=True))
-                return self._json({"ok": True, "youtube": yt_mod.status()})
+                mode = story_mod.normalize_mode(b.get("mode") or util.load_settings().get("mode"))
+                yt_mod.disconnect(log=lambda m: print("[유튜브] " + str(m), flush=True), mode=mode)
+                return self._json({"ok": True, "youtube": yt_mod.status(mode)})
             # ---------------------------------------------- v2.1 완전 자동 모드
             if p == "/api/auto/start":
                 code, out = start_auto_batch(b)
@@ -1358,19 +1525,24 @@ class Handler(BaseHTTPRequestHandler):
                 job = JOBS.get(str(b.get("id") or ""))
                 if not job or job.status != "done" or not job.result.get("video"):
                     return self._json({"error": "먼저 영상을 완성해 주세요."}, 400)
-                if not yt_mod.is_connected():
-                    return self._json({"error": "유튜브 계정을 먼저 연결해 주세요. (⚙ 설정 → ④ 유튜브)"}, 400)
+                mode = story_mod.normalize_mode(job.result.get("mode") or b.get("mode"))
+                if not _yt_connected(mode):
+                    return self._json({"error": "%s 전용 유튜브 채널을 먼저 연결해 주세요. (⚙ 설정 → ④)"
+                                                % story_mod.MODE_SHORT[mode]}, 400)
                 action = auto_mod.clamp_action(b.get("action") or "unlisted")
                 if action == "local":
                     action = "unlisted"
                 publish_at = str(b.get("publishAt") or "").strip() or None
                 if action == "scheduled" and not publish_at:
                     return self._json({"error": "예약 발행 시각을 정해 주세요."}, 400)
+                if action == "golden" and not publish_at:
+                    publish_at = auto_mod.golden_slots(1)[0]
                 cur = job.result.get("upload") or {}
                 if cur.get("status") in ("running", "done"):
                     return self._json({"error": "이미 업로드했거나 업로드 중입니다."}, 409)
                 job.result["upload"] = {"status": "running"}
-                threading.Thread(target=_manual_upload, args=(job, action, publish_at), daemon=True).start()
+                threading.Thread(target=_manual_upload, args=(job, action, publish_at, mode),
+                                 daemon=True).start()
                 return self._json({"ok": True, "started": True})
             if p == "/api/start":
                 with LOCK:
@@ -1405,7 +1577,15 @@ class Handler(BaseHTTPRequestHandler):
                 s["sceneSec"] = sc
                 util.save_settings(s)
                 job.base = {"shorts": bool(b.get("shorts", True)), "sceneSec": sc,
-                            "keywords": b.get("keywords") or [], "ref": ref}
+                            "keywords": b.get("keywords") or [], "ref": ref,
+                            "mode": story_mod.normalize_mode(b.get("mode") or s.get("mode")),
+                            "storyPreset": story_mod.normalize_preset(
+                                b.get("preset") or s.get("storyPreset"),
+                                b.get("mode") or s.get("mode")),
+                            "subs": bool(b.get("subs", s.get("storySubs", True))),
+                            "autoComment": bool(b.get("autoComment", s.get("autoComment", True)))}
+                s["mode"], s["storyPreset"] = job.base["mode"], job.base["storyPreset"]
+                util.save_settings(s)
                 JOBS[job.id] = job
                 with LOCK:
                     RUNNING["id"] = job.id

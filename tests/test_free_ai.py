@@ -333,7 +333,7 @@ class PlanTest(unittest.TestCase):
         shutil.rmtree(self.td, ignore_errors=True)
 
     def _fake_ai(self, scenes, data, img_dir, log=print, progress=None, should_stop=None,
-                 indices=None, span=(0, 100), gap=None):
+                 indices=None, span=(0, 100), gap=None, mode="", preset=""):
         out = {}
         for i, sc in enumerate(scenes):
             p = os.path.join(img_dir, "scene_%03d.jpg" % (i + 1))

@@ -60,13 +60,23 @@ def _fit_font(draw, lines, font_path, max_w, max_size=150, min_size=48):
 
 
 def make_thumbnail(image_path, out_path, lines, w=1280, h=720,
-                   accent=(255, 214, 0), default_text="역사의 반전"):
-    """강렬한 사진 1장 + 8자 이내 굵은 글씨 1~2줄."""
+                   accent=(255, 214, 0), default_text="역사의 반전", variant="a"):
+    """강렬한 사진 1장 + 2~4어절 굵은 글씨 1~2줄.
+
+    variant="b"는 A/B 테스트용 두 번째 시안이다 — 같은 사진을 조금 더 당겨 자르고,
+    글자를 위쪽에 놓고 노란색/흰색을 뒤집는다(유튜브 스튜디오 '테스트 및 비교'용).
+    """
     lines = [str(x).strip() for x in (lines or []) if str(x).strip()][:2]
     if not lines:
         lines = [default_text]
     img = Image.open(image_path)
-    img = _cover(img, w, h)
+    if str(variant).lower() == "b":
+        # 조금 더 당겨 자르고(인물을 크게) 아래쪽을 살짝 밝게
+        img = _cover(img, w, h)
+        img = img.crop((int(w * 0.06), int(h * 0.04), int(w * 0.06) + int(w * 0.9),
+                        int(h * 0.04) + int(h * 0.9))).resize((w, h), Image.LANCZOS)
+    else:
+        img = _cover(img, w, h)
 
     # 가독성: 전체 살짝 어둡게 + 아래쪽 그라데이션
     dark = Image.new("RGB", (w, h), (0, 0, 0))
@@ -93,8 +103,12 @@ def make_thumbnail(image_path, out_path, lines, w=1280, h=720,
         heights.append(b[3] - b[1])
     gap = int(font.size * 0.14)
     total_h = sum(heights) + gap * (len(lines) - 1)
-    y = h - int(h * 0.075) - total_h
-    colors = [accent, (255, 255, 255)]
+    if str(variant).lower() == "b":
+        y = int(h * 0.075)
+        colors = [(255, 255, 255), accent]
+    else:
+        y = h - int(h * 0.075) - total_h
+        colors = [accent, (255, 255, 255)]
 
     for i, ln in enumerate(lines):
         b = draw.textbbox((0, 0), ln, font=font, stroke_width=8)
@@ -106,7 +120,27 @@ def make_thumbnail(image_path, out_path, lines, w=1280, h=720,
                   stroke_fill=(10, 10, 10))
         y += heights[i] + gap
 
-    # 좌상단 얇은 포인트 바
-    draw.rectangle([0, 0, w, max(6, int(w * 0.007))], fill=accent)
+    # 좌상단 얇은 포인트 바 (b안은 아래쪽)
+    if str(variant).lower() == "b":
+        draw.rectangle([0, h - max(6, int(w * 0.007)), w, h], fill=accent)
+    else:
+        draw.rectangle([0, 0, w, max(6, int(w * 0.007))], fill=accent)
     img.save(out_path, "PNG")
     return out_path
+
+
+def make_variants(image_path, folder, lines, alt_lines=None, name_a="썸네일",
+                  name_b="썸네일_B"):
+    """썸네일 A/B 두 장 — {"a": 경로, "b": 경로}. 실패한 쪽은 빈 문자열."""
+    out = {"a": "", "b": ""}
+    pa = os.path.join(folder, name_a + ".png")
+    try:
+        out["a"] = make_thumbnail(image_path, pa, lines)
+    except Exception:
+        out["a"] = ""
+    pb = os.path.join(folder, name_b + ".png")
+    try:
+        out["b"] = make_thumbnail(image_path, pb, alt_lines or lines, variant="b")
+    except Exception:
+        out["b"] = ""
+    return out

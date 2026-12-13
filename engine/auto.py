@@ -15,18 +15,24 @@ from datetime import date, datetime, timedelta, timezone
 
 from . import script as script_mod
 from . import sources as sources_mod
+from . import story as story_mod
 from . import topics as topics_mod
 from . import util
 
-ACTIONS = ("local", "unlisted", "scheduled")
+ACTIONS = ("local", "unlisted", "scheduled", "golden")
 INTERVALS = (1, 2, 3)
 COUNTS = (1, 3, 5)
 HISTORY_FILE = "제작이력.json"
 KST = timezone(timedelta(hours=9))
 
 ACTION_LABEL = {"local": "내 PC에만 저장", "unlisted": "유튜브 일부공개 업로드",
-                "scheduled": "유튜브 예약 발행"}
+                "scheduled": "유튜브 예약 발행",
+                "golden": "황금 시간대 자동 예약 (평일 7:30·18:30 / 주말 9:30)"}
 INTERVAL_LABEL = {1: "매일", 2: "2일마다", 3: "3일마다"}
+
+# 황금 시간대 (KST) — 시청자가 가장 많이 보는 시간
+GOLDEN_WEEKDAY = ((7, 30), (18, 30))
+GOLDEN_WEEKEND = ((9, 30),)
 
 AI_NOTICE = ("[안내] 본 영상 속 장면은 AI로 재현한 이미지·영상이며, "
              "기록·줄거리를 바탕으로 재구성한 해설 영상입니다.")
@@ -114,12 +120,52 @@ def plan_batch(count=1, action="local", start_date=None, interval_days=1, hour=1
     count = clamp_count(count)
     action = clamp_action(action)
     days = clamp_interval(interval_days)
-    slots = schedule_slots(count, start_date, days, hour, minute, tz=tz, now=now) \
-        if action == "scheduled" else [""] * count
+    now = now or datetime.now(tz)
+    if action == "scheduled":
+        slots = schedule_slots(count, start_date, days, hour, minute, tz=tz, now=now)
+    elif action == "golden":
+        slots = golden_slots(count, now=now)
+    else:
+        slots = [""] * count
     return {"count": count, "action": action, "intervalDays": days,
             "slots": slots, "hour": clamp_hour(hour), "minute": minute,
             "label": ACTION_LABEL[action],
-            "intervalLabel": INTERVAL_LABEL[days] if action == "scheduled" else ""}
+            "intervalLabel": INTERVAL_LABEL[days] if action in ("scheduled", "golden") else ""}
+
+
+def golden_hours(day):
+    """그날의 황금 시간대 [(시, 분)] — 평일 07:30·18:30, 주말 09:30."""
+    return GOLDEN_WEEKEND if day.weekday() >= 5 else GOLDEN_WEEKDAY
+
+
+def next_golden(now=None, tz=KST, lead_minutes=15):
+    """가장 가까운 다음 황금 시간대(예약은 최소 15분 뒤여야 유튜브가 받는다)."""
+    now = now or datetime.now(tz)
+    if now.tzinfo is None:
+        now = now.replace(tzinfo=tz)
+    base = now + timedelta(minutes=lead_minutes)
+    for i in range(0, 30):
+        d = (base + timedelta(days=i)).date()
+        for hh, mm in golden_hours(d):
+            cand = datetime(d.year, d.month, d.day, hh, mm, 0, tzinfo=tz)
+            if cand > base:
+                return cand
+    return base + timedelta(days=1)
+
+
+def golden_slots(count=1, now=None, tz=KST):
+    """앞으로 이어지는 황금 시간대 count개 (ISO-8601)."""
+    count = max(1, int(count or 1))
+    out, cur = [], next_golden(now, tz)
+    for _ in range(count):
+        out.append(_iso(cur))
+        nxt = next_golden(cur + timedelta(minutes=1), tz, lead_minutes=0)
+        cur = nxt
+    return out
+
+
+def is_golden(dt):
+    return (int(dt.hour), int(dt.minute)) in golden_hours(dt.date())
 
 
 # ------------------------------------------------------------------ 제작 이력
@@ -227,15 +273,19 @@ def _clip_tags(tags, limit=460):
     return out[:30]
 
 
-def upload_payload(result):
+def upload_payload(result, mode=None):
     """job.result → 유튜브 업로드에 쓸 제목·설명·태그·파일 경로."""
     result = result or {}
+    mode = story_mod.normalize_mode(mode or result.get("mode"))
     folder = result.get("folder") or ""
     titles = [str(t).strip() for t in (result.get("titles") or []) if str(t or "").strip()]
     title = (titles[0] if titles else str(result.get("title") or "역사 다큐")).strip()
     title = topics_mod.guard_title(title, 100, fallback="역사 다큐")
-    hashtags = [str(h).strip() for h in (result.get("hashtags") or []) if str(h or "").strip()]
+    hashtags = [str(h).strip() for h in (result.get("hashtags") or []) if str(h or "").strip()][:5]
     desc = str(result.get("description") or "").strip()
+    for notice in story_mod.notices(mode):
+        if notice not in desc:
+            desc = (desc + "\n\n" + notice).strip()
     if AI_NOTICE not in desc:
         desc = (desc + "\n\n" + AI_NOTICE).strip()
     if hashtags and not any(h in desc for h in hashtags):
@@ -253,6 +303,8 @@ def upload_payload(result):
         "thumbnail_path": os.path.join(folder, thumb) if thumb else "",
         "shorts_title": (title + " #Shorts")[:100],
         "hashtags": hashtags,
+        "mode": mode,
+        "preset": result.get("preset", ""),
     }
 
 
@@ -271,19 +323,25 @@ def shorts_description(payload, main_url, main_title=""):
 
 
 def upload_episode(result, action="unlisted", publish_at=None, log=print, uploader=None,
-                   token=None):
-    """본편 + 유입용 세로 쇼츠 업로드. uploader 주입으로 시험 가능."""
+                   token=None, commenter=None, comment=True, mode=None):
+    """본편 + 유입용 세로 쇼츠 업로드 (+ 긍정 첫 댓글 자동 게시, v2.3.0).
+
+    uploader/commenter 주입으로 시험 가능. 댓글 권한이 없어도 업로드는 성공으로 남긴다.
+    """
     if uploader is None:
         from . import youtube_upload
         uploader = youtube_upload.upload_video
+    mode = story_mod.normalize_mode(mode or result.get("mode"))
     action = clamp_action(action)
     if action == "local":
         return {"status": "skipped", "reason": "로컬 저장만 선택됨"}
-    p = upload_payload(result)
+    p = upload_payload(result, mode=mode)
     if not p["video_path"] or not os.path.isfile(p["video_path"]):
         raise RuntimeError("업로드할 본편 파일을 찾지 못했습니다: %s" % p["video_path"])
-    privacy = "private" if action == "scheduled" else "unlisted"
-    at = publish_at if action == "scheduled" else None
+    privacy = "private" if action in ("scheduled", "golden") else "unlisted"
+    at = publish_at if action in ("scheduled", "golden") else None
+    if action == "golden" and not at:
+        at = golden_slots(1)[0]
     main = uploader(p["video_path"], p["title"], p["description"], tags=p["tags"],
                     privacy=privacy, publish_at=at, thumbnail_path=p["thumbnail_path"],
                     log=log, token=token)
@@ -291,7 +349,7 @@ def upload_episode(result, action="unlisted", publish_at=None, log=print, upload
            "url": main.get("url", ""), "privacy": main.get("privacy", privacy),
            "publishAt": main.get("publishAt") or (at or ""),
            "thumbnail": bool(main.get("thumbnail")), "title": main.get("title") or p["title"],
-           "shorts": {}}
+           "comment": {}, "shorts": {}, "mode": mode}
     if p["shorts_path"] and os.path.isfile(p["shorts_path"]):
         try:
             sh = uploader(p["shorts_path"], p["shorts_title"],
@@ -304,4 +362,23 @@ def upload_episode(result, action="unlisted", publish_at=None, log=print, upload
             out["shorts"] = {"error": str(ex)[:200]}
             if log:
                 log("예고편 업로드는 건너뜁니다: %s" % str(ex)[:140])
+    if comment and out["videoId"]:
+        if commenter is None:
+            from . import youtube_upload
+            commenter = youtube_upload.post_comment
+        try:
+            text = story_mod.first_comment(mode, out["title"], out["url"], p.get("preset"))
+            got = commenter(out["videoId"], text, token=token, log=log)
+            out["comment"] = dict(got or {}, text=text)
+        except Exception as ex:
+            out["comment"] = {"error": str(ex)[:240], "hint": story_mod.PIN_HINT}
+            if log:
+                log("첫 댓글은 자동으로 달지 못했습니다: %s" % str(ex)[:140])
+    if comment and (out.get("shorts") or {}).get("videoId"):
+        try:
+            text = story_mod.shorts_comment(out["url"], out["title"])
+            got = commenter(out["shorts"]["videoId"], text, token=token, log=log)
+            out["shorts"]["comment"] = dict(got or {}, text=text)
+        except Exception as ex:
+            out["shorts"]["comment"] = {"error": str(ex)[:200]}
     return out

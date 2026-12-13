@@ -72,6 +72,11 @@ DEFAULT_SETTINGS = {
     "pitch": "-2Hz",
     "bgmVolume": 0.11,
     "sceneSec": 12,
+    # v2.3.0 — 제작 모드: history(역사 다큐·실사 사극) | story(웹툰·실화 스토리 1인칭)
+    "mode": "history",
+    "storyPreset": "issue",     # issue(1인칭 이슈·실화) | business(사업·장부 팩트 분석)
+    "storySubs": True,          # 스토리 모드 하단 핵심 단어 강조 자막
+    "autoComment": True,        # 업로드 뒤 긍정 첫 댓글 자동 게시(고정은 스튜디오에서 1클릭)
     # v2.1 완전 자동 모드 — 마지막으로 고른 값 기억
     "autoCount": 1,
     "autoAction": "local",
@@ -111,6 +116,14 @@ def load_settings():
         sc = 12
     s["sceneSec"] = sc if sc in PACES else 12
     s["veoOpening"] = bool(s.get("veoOpening"))
+    s["autoComment"] = bool(s.get("autoComment", True))
+    try:
+        from . import story as story_mod
+        s["mode"] = story_mod.normalize_mode(s.get("mode"))
+        s["storyPreset"] = story_mod.normalize_preset(s.get("storyPreset"), s["mode"])
+    except Exception:
+        s["mode"] = "history" if str(s.get("mode")) != "story" else "story"
+    s["storySubs"] = bool(s.get("storySubs", True))
     s["autoUpdate"] = bool(s.get("autoUpdate", True))
     s["remoteCmd"] = bool(s.get("remoteCmd", True))
     s["shortcutCreated"] = bool(s.get("shortcutCreated", False))

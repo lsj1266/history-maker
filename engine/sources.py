@@ -550,6 +550,47 @@ def knowledge_stub(text):
             "en_title": "", "knowledge": True}
 
 
+def is_article_url(text):
+    """나무위키·위키백과가 아닌 일반 기사·블로그 주소인가 (v2.3.0)."""
+    t = str(text or "").strip()
+    if not re.match(r"https?://", t):
+        return False
+    info = split_input(t)
+    return info.get("kind") == "keyword"
+
+
+def fetch_article(url, limit=12000):
+    """기사·블로그 주소 → 제목·본문 텍스트. 실패하면 None(대본은 AI 지식으로 계속)."""
+    u = str(url or "").strip()
+    if not re.match(r"https?://", u):
+        return None
+    try:
+        html = _get(u, browser=True)
+    except Exception:
+        return None
+    title = ""
+    m = re.search(r"<meta[^>]+property=[\"']og:title[\"'][^>]+content=[\"']([^\"']+)", html, re.I)
+    if not m:
+        m = re.search(r"<title[^>]*>(.*?)</title>", html, re.S | re.I)
+    if m:
+        title = _unescape(_strip_tags(m.group(1)))[:120]
+    body = ""
+    for tag in ("article", "main"):
+        mm = re.search(r"<%s[^>]*>(.*?)</%s>" % (tag, tag), html, re.S | re.I)
+        if mm and len(_strip_tags(mm.group(1))) > 400:
+            body = _strip_tags(mm.group(1))
+            break
+    if not body:
+        paras = re.findall(r"<p[^>]*>(.*?)</p>", html, re.S | re.I)
+        body = " ".join(_strip_tags(p) for p in paras if len(_strip_tags(p)) > 40)
+    body = re.sub(r"\s+", " ", body).strip()
+    if len(body) < 120:
+        return None
+    site = urllib.parse.urlparse(u).netloc.replace("www.", "")
+    return {"title": title or site, "url": u, "site": site, "text": body[:limit],
+            "len": min(len(body), limit)}
+
+
 def collect(user_input, log=print, progress=None, keywords=None):
     """자료 수집 결과 dict.
 

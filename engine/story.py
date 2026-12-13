@@ -1,0 +1,289 @@
+# -*- coding: utf-8 -*-
+"""v2.3.0 — 「웹툰·실화 스토리」 모드.
+
+역사 다큐(실사 사극)와 나란히 쓰는 두 번째 제작 모드다.
+ · 한국 웹툰(2D 일러스트) 화풍 — 무료 AI(Pollinations FLUX)·유료 AI(Nano Banana) 공용 문구
+ · 1인칭 이슈·실화 스토리텔링 대본 규칙 (+ '사업·장부 팩트 분석' 프리셋)
+ · 허위사실 방지 설명란(창작 고지) 문구
+ · 모드별 전용 유튜브 채널 슬롯 이름
+
+이 모듈은 순수 문자열·계산만 둔다(서버·UI 없이 시험 가능).
+"""
+import re
+
+MODE_HISTORY = "history"
+MODE_STORY = "story"
+MODES = (MODE_HISTORY, MODE_STORY)
+MODE_LABEL = {MODE_HISTORY: "역사 다큐 (실사 사극)",
+              MODE_STORY: "웹툰·실화 스토리 (1인칭)"}
+MODE_SHORT = {MODE_HISTORY: "역사 다큐", MODE_STORY: "웹툰·실화 스토리"}
+MODE_EMOJI = {MODE_HISTORY: "🏛️", MODE_STORY: "🏢"}
+# 모드별 출력 폴더(영상 폴더 아래) — 결과물이 섞이지 않게
+MODE_DIR = {MODE_HISTORY: "", MODE_STORY: "웹툰스토리"}
+# 모드별 유튜브 채널 슬롯(토큰 파일) — 채널이 섞이지 않게 1:1로 묶는다
+MODE_TOKEN = {MODE_HISTORY: "youtube_token_history.json",
+              MODE_STORY: "youtube_token_story.json"}
+LEGACY_TOKEN = "youtube_token.json"
+
+
+def normalize_mode(mode, default=MODE_HISTORY):
+    m = str(mode or "").strip().lower()
+    return m if m in MODES else (default if default in MODES else MODE_HISTORY)
+
+
+def is_story(mode):
+    return normalize_mode(mode) == MODE_STORY
+
+
+def label(mode):
+    return MODE_LABEL[normalize_mode(mode)]
+
+
+# ------------------------------------------------------------------ 프리셋
+PRESETS = {
+    "issue": {
+        "label": "1인칭 이슈·실화 스토리",
+        "desc": "뉴스·논란·사건을 그 자리에 있던 사람의 1인칭으로. 부재중 전화 41통처럼 숫자로 시작",
+        "topicHints": ["이삭토스트 본사 직원이 말하는 가맹점 정산의 진실",
+                       "편의점 점주가 겪은 본사 발주 시스템의 하루",
+                       "물류센터 실무자가 본 새벽 3시의 송장"],
+    },
+    "business": {
+        "label": "사업·장부 팩트 분석",
+        "desc": "매출·원가·인건비·시급·손익분기를 장부 숫자로 파고드는 1인칭 분석",
+        "topicHints": ["월 매출 3천만 원 가게가 남긴 210만 원",
+                       "시급 1만 원 알바생이 만드는 시간당 마진",
+                       "구매대행 마진 18%의 실제 장부"],
+    },
+}
+PRESET_KEYS = tuple(PRESETS)
+PRESET_LABEL = {k: v["label"] for k, v in PRESETS.items()}
+
+
+def normalize_preset(preset, mode=None):
+    """역사 모드는 프리셋 없음(''), 스토리 모드는 issue가 기본."""
+    if mode is not None and not is_story(mode):
+        return ""
+    p = str(preset or "").strip().lower()
+    return p if p in PRESETS else "issue"
+
+
+def preset_label(preset, mode=None):
+    p = normalize_preset(preset, mode)
+    return PRESET_LABEL.get(p, PRESET_LABEL["issue"])
+
+
+# ------------------------------------------------------------------ 화풍 (웹툰)
+# FLUX 는 부정어를 거의 듣지 않는다 → 화풍은 '무엇을 그리는지'로 앞에 박고,
+# 말풍선·글자는 맨 뒤에 짧게 붙인다(2026-12 실제 생성으로 확인).
+# 실제 확인: 'Korean webtoon illustration, digital manhwa art' + 'flat bright cel shading' 조합이
+# 한국 웹툰 느낌(검은 외곽선·밝은 셀 셰이딩·큰 눈)을 가장 잘 낸다. 'simple clean background'를 넣어야
+# 벽에 끼워 넣은 간판·포스터 글자가 줄어든다.
+WEBTOON_LOOK = ("Korean manhwa webtoon panel, thick ink outlines, flat pastel colors, "
+                "simple shapes, expressive cartoon characters, modern Korean everyday setting")
+WEBTOON_LOOK_SHORT = ("Korean manhwa webtoon panel, thick ink outlines, flat pastel colors, "
+                      "simple shapes, expressive cartoon faces")
+WEBTOON_STYLE_PAID = ("Korean webtoon style digital illustration, digital manhwa art, clean bold black "
+                      "outlines, flat bright cel shading, warm cheerful colors, expressive modern "
+                      "Korean characters, detailed contemporary Korean office, shop and street "
+                      "backgrounds, single full-frame scene, 16:9 widescreen composition")
+WEBTOON_NEGATIVE = ("no text, no lettering, no speech bubble, no caption, no watermark, no logo, "
+                    "no poster, no signboard, no menu board, no 3d render, no plastic 3d look, "
+                    "no photorealistic photo, no japanese manga screentone, no chinese manhua style, "
+                    "no blood, no gore, no weapon pointed at the viewer")
+
+# 웹툰 인물 장면: 얼굴이 또렷한 반신·클로즈업 위주(FLUX 앞머리 효과)
+WEBTOON_PERSON_LEAD = "close-up bust shot of %s"
+WEBTOON_PERSON_LEAD_WIDE = "waist-up shot of %s"
+WEBTOON_PERSON_FRAMING = "expressive cartoon face, clear big eyes"
+WEBTOON_SCENE_HINT = ("plain empty wall background, simple shapes, bright flat lighting, "
+                      "clean flat colors, no gradients, no poster, no notice board, no sign")
+
+PERSON_HINTS = ("boss", "manager", "staff", "employee", "worker", "owner", "clerk", "ceo",
+                "worker", "customer", "person", "people", "man", "woman", "team", "crew",
+                "점주", "직원", "실무자", "사장", "알바", "본부장", "담당", "사람", "점원")
+PERSON_HINTS_KO = ("점주", "직원", "실무자", "사장", "알바", "본부장", "담당자", "사람", "점원",
+                   "대표", "매니저", "기사", "청년", "여성", "남성", "아내", "남편")
+
+
+def has_person(text):
+    t = str(text or "").lower()
+    return any(w in t for w in PERSON_HINTS) or any(w in t for w in PERSON_HINTS_KO)
+
+
+def _clip(text, n):
+    """n자에서 자르되 단어 중간은 자르지 않는다('tired' → 'tire' 방지)."""
+    text = re.sub(r"\s+", " ", str(text or "")).strip(" ,.;")
+    if len(text) <= n:
+        return text
+    cut = text[:n].rsplit(" ", 1)[0].rstrip(" ,.;")
+    return cut or text[:n]
+
+
+def webtoon_prompt(scene, i=0, preset="issue"):
+    """장면 → 무료 AI(FLUX)용 한 줄 영문 웹툰 프롬프트. 700자 이내."""
+    base = re.sub(r"\s+", " ", str(scene.get("imagePromptEn") or "").strip())
+    if not base:
+        base = str(scene.get("keyword_en") or scene.get("heading") or "a modern Korean office scene")
+    ko = " ".join([str(scene.get("keyword_ko") or ""), str(scene.get("heading") or "")])
+    person = has_person(base) or has_person(ko)
+    if person:
+        lead = (WEBTOON_PERSON_LEAD if i % 2 == 0 else WEBTOON_PERSON_LEAD_WIDE) % _clip(base, 95)
+        p = ". ".join([WEBTOON_LOOK_SHORT, lead, WEBTOON_PERSON_FRAMING,
+                       WEBTOON_SCENE_HINT, WEBTOON_NEGATIVE])
+    else:
+        p = ". ".join([WEBTOON_LOOK, _clip(base, 180), WEBTOON_SCENE_HINT, WEBTOON_NEGATIVE])
+    if preset == "business":
+        p = p.replace(WEBTOON_SCENE_HINT, WEBTOON_SCENE_HINT + ", ledgers, receipts, calculator", 1)
+    return p[:700].rstrip(" .,")
+
+
+def webtoon_scene_style(preset="issue"):
+    """유료 AI 그림 프롬프트에 붙는 웹툰 화풍 문구."""
+    s = WEBTOON_STYLE_PAID
+    if preset == "business":
+        s += ", small business office with ledgers and a calculator on the desk"
+    return s
+
+
+# ------------------------------------------------------------------ 대본 규칙
+STORY_SCRIPT = """당신은 한국 유튜브 '실화 스토리' 채널의 메인 작가입니다. 시청자가 3초 안에 멈추고, 30분을 끝까지 보게 쓰는 것이 유일한 목표입니다. 실제 사건·보도·공식 자료의 숫자를 그대로 엮되, 그 자리에 있던 사람의 입으로 말합니다.
+
+[1인칭 — 화자는 한 사람]
+- 내레이션은 사건을 겪은 인물 한 명의 1인칭이다. (예: "나는 그날 영업본부장이었습니다", "우리 가게 장부에는 그 숫자가 아직 남아 있습니다")
+- 화자는 영상 끝까지 같은 사람이다. 장면마다 화자가 바뀌지 않는다.
+- 화자의 직업·위치·이해관계가 첫 3문장 안에 드러난다. 시청자가 "이 사람이 왜 이 이야기를 하는가"를 바로 안다.
+- 인물 이름은 자료에 있으면 쓰고, 없으면 역할로 부른다("영업본부장", "그 점주"). 없는 실명을 만들지 않는다.
+
+[첫 문장 — 숫자·갈등·의문]
+- 첫 문장은 인사·정의·연도 나열이 아니라 그날의 장면이다. 숫자·갈등·의문 중 최소 둘을 첫 두 문장에 넣는다.
+  (예: "부재중 전화가 마흔한 통이었다. 새벽 세 시, 그중 서른두 통이 같은 번호였습니다.")
+- 예시는 형태만 참고하고 주제에 맞게 새로 쓴다. 예시 문장을 그대로 쓰지 않는다.
+- 첫 15초(첫 2~3문장)에 "무엇이 잘못됐는가"를 보여 주고, 답은 영상 중반까지 미룬다.
+
+[사실과 창작의 경계 — 허위사실 금지]
+- 매출·원가·시급·연도·점포 수·비율 같은 수치는 [자료]에 있는 값만 쓴다. 자료에 없으면 "정확한 액수는 공개되지 않았습니다"라고 쓴다. 절대 지어내지 않는다.
+- 자료에 없는 사건·인물·발언을 사실처럼 쓰지 않는다. 필요하면 "그때 이런 말이 돌았습니다"처럼 전해진 이야기로 표현한다.
+- 대화·표정·심리·그날의 공기는 창작해도 된다. 단, 그 장면이 사실을 뒤집지 않게 쓴다. 창작 사실은 설명란 고지로 알린다.
+- 회사·브랜드·기관을 다룰 때는 확인된 보도·공식 발표 범위 안에서만 평가하고, 명예훼손이 될 단정("횡령했다" 등)은 쓰지 않는다.
+
+[말투 — 성우가 읽는 1인칭 구어]
+- "~했습니다"와 "~였죠"를 섞고, 세 문장에 한 번은 10자 안팎의 짧은 문장으로 숨을 끊는다.
+- 한 문장은 25자 안팎, 길어도 45자를 넘기지 않는다. 쉼표는 한 문장에 두 개까지.
+- 보고서체·번역투 금지: "~에 따르면", "~로 알려져 있다", "따라서", "즉", "또한", "이와 같이"를 쓰지 않는다.
+- AI 상투어 금지: "충격적입니다", "경악을 금치 못합니다", "놀랍게도", "지금부터 알아보겠습니다", "살펴보겠습니다", "여러분", "역사의 소용돌이", "운명의 장난".
+- 추상 요약 금지. "상황은 급박했습니다" 대신 그날의 시간·날씨·표정·숫자로 보여 준다.
+- 장면마다 소리·냄새·온도·빛 중 최소 하나를 넣는다. (예: "정산표 위 형광등이 떨렸습니다")
+
+[알고리즘 — 이탈 방지]
+- 30%(약 8~10문장)마다 새 질문을 하나 심는다. 답을 다 주지 않고 넘어가 다음 장면에서 회수한다.
+- 40~60% 지점에는 반전·재환기를 둔다. 앞에서 믿게 한 것을 뒤집거나, 예상 밖 숫자를 꺼낸다. ("그런데 장부의 마지막 줄은 달랐습니다")
+- 같은 표현·같은 문장 구조를 반복하지 않는다. "그런데"도 세 번 넘게 쓰지 않는다.
+- 마지막 문장은 여운·반전 질문·다음 편 연결 훅이다. "시청해 주셔서 감사합니다", "구독과 좋아요 부탁드립니다", "다음 영상에서 만나요" 같은 마무리 인사를 절대 쓰지 않는다.
+
+[출력]
+- 내레이션만 쓴다. 지문·괄호·영어·이모지·마크다운(**, ##) 금지.
+- 숫자는 말하듯 읽는다. (예: 3,200만 원 → 삼천이백만 원)
+"""
+
+BUSINESS_SCRIPT = """[사업·장부 팩트 분석 프리셋]
+- 화자는 그 사업의 실무자·점주·대표다. 감정보다 장부가 먼저다.
+- 장면마다 숫자를 하나씩 박는다: 매출, 원가, 인건비, 시급, 임대료, 수수료, 손익분기점, 남는 돈.
+- 숫자는 반드시 [자료]에 있는 값만 쓴다. 자료에 없으면 "공개된 자료로는 확인되지 않습니다"로 쓰고, 대신 계산 구조(예: "매출의 30%가 재료비로 나갑니다")를 설명한다.
+- 계산은 맞아야 한다. "매출 3,000만 원, 원가 40%면 1,200만 원"처럼 뺄셈·비율을 실제로 맞춰 말한다.
+- "왜 남는 게 없는데 바쁜가" 같은 시청자의 질문을 화자 입으로 던지고, 장부로 답한다.
+- 사업을 비하하거나 특정 업체를 저격하지 않는다. 구조와 숫자로 말한다.
+"""
+
+
+def script_rules(mode, preset=""):
+    """대본 프롬프트에 덧붙일 모드별 규칙."""
+    if not is_story(mode):
+        return ""
+    p = normalize_preset(preset, MODE_STORY)
+    out = STORY_SCRIPT
+    if p == "business":
+        out += "\n" + BUSINESS_SCRIPT
+    return out
+
+
+def image_prompt_rules(mode, preset=""):
+    """장면 설계도(imagePromptEn)에 덧붙일 그림 지시."""
+    if not is_story(mode):
+        return ""
+    base = ("- [웹툰 화풍] imagePromptEn은 한국 웹툰(2D 디지털 일러스트)으로 그릴 장면을 영어로 쓴다. "
+            "현대 한국인 인물의 표정과 손짓, 사무실·매장·거리·집 안 같은 구체적 배경을 넣는다. "
+            "'Korean webtoon illustration' 느낌이 나도록 인물·행동·배경을 구체적으로. "
+            "사진·3D·일본 만화·중국 만화 느낌은 쓰지 않는다. 말풍선·글자·간판 글씨는 넣지 않는다. "
+            "(no speech bubble, no text, no lettering)")
+    if normalize_preset(preset, MODE_STORY) == "business":
+        base += (" 잉여 장부·영수증·계산기·매장 카운터 같은 소품을 넣어 '장부' 이야기임이 보이게 한다.")
+    return base
+
+
+# ------------------------------------------------------------------ 설명란 고지
+FICTION_NOTICE = ("※ 등장인물과 대화 일부는 창작이며, 주요 수치와 사건은 보도·공식 자료를 "
+                  "바탕으로 구성했습니다.")
+STORY_AI_NOTICE = ("[안내] 본 영상의 그림과 목소리는 AI로 만들었습니다. 실제 인물·업체의 "
+                   "공식 입장이 아니며, 확인된 보도·공식 자료를 바탕으로 재구성한 스토리입니다.")
+
+
+def notices(mode):
+    """설명란에 넣을 고지문 목록."""
+    if not is_story(mode):
+        return []
+    return [FICTION_NOTICE, STORY_AI_NOTICE]
+
+
+# ------------------------------------------------------------------ 제목·썸네일 문구
+TITLE_TYPES = ("호기심형", "숫자형", "반전형")
+
+
+def alt_title_hint(mode):
+    if is_story(mode):
+        return ("titles는 4개: 첫 번째가 메인 제목, 나머지 3개는 대체 제목(호기심형·숫자형·반전형). "
+                "숫자형은 실제 수치를 제목 앞에, 반전형은 '그런데'로 뒤집는 구조. 각 32자 이내, 낚시 금지.")
+    return ("titles는 4개: 첫 번째가 메인 제목, 나머지 3개는 대체 제목(호기심형·숫자형·반전형). "
+            "숫자형은 연도·수치를 제목 앞에, 반전형은 통념을 뒤집는 구조. 각 32자 이내, 낚시 금지.")
+
+
+def thumbnail_hint(mode):
+    if is_story(mode):
+        return ("thumbnail_lines는 2~4어절의 굵은 카피 1~2줄(각 10자 이내). 모바일에서도 한눈에 읽히게. "
+                "숫자나 대비가 들어가면 더 좋다. thumbnail_alt_lines에는 결이 다른 대체 카피 1~2줄.")
+    return ("thumbnail_lines는 2~4어절의 굵은 카피 1~2줄(각 10자 이내). 모바일에서도 한눈에 읽히게. "
+            "숫자나 대비가 들어가면 더 좋다. thumbnail_alt_lines에는 결이 다른 대체 카피 1~2줄.")
+
+
+# ------------------------------------------------------------------ 댓글
+def first_comment(mode, title="", url="", preset=""):
+    """업로드 직후 채널 주인이 다는 따뜻한 첫 댓글(질문·응원). 어뷰징 아님."""
+    t = _clip(title, 60)
+    if is_story(mode):
+        if normalize_preset(preset, MODE_STORY) == "business":
+            body = ("이 영상에 나온 장부 숫자, 여러분 가게나 회사와 비슷한가요? "
+                    "어느 항목이 가장 크게 나가는지 댓글로 알려 주시면 다음 편에서 함께 계산해 보겠습니다. "
+                    "끝까지 봐 주셔서 고맙습니다.")
+        else:
+            body = ("영상 속 이야기, 끝까지 봐 주셔서 고맙습니다. "
+                    "혹시 비슷한 일을 겪으셨다면 어땠는지 댓글로 들려주세요. "
+                    "다음 편에서 이어지는 이야기를 준비하고 있습니다.")
+    else:
+        body = ("영상 끝까지 봐 주셔서 고맙습니다. "
+                "이 이야기에서 가장 궁금한 점은 무엇인가요? 댓글로 남겨 주시면 다음 편에서 이어가겠습니다.")
+    if t:
+        body = "%s — %s" % (t, body) if False else body
+    return body.strip()
+
+
+def shorts_comment(main_url="", main_title=""):
+    lines = ["본편에서 이어집니다."]
+    if main_title:
+        lines.append("▶ " + _clip(main_title, 80))
+    if main_url:
+        lines.append("▶ 본편 전체 보기 " + main_url)
+    return "\n".join(lines).strip()
+
+
+PIN_HINT = ("유튜브 API는 댓글 '상단 고정'을 지원하지 않습니다. 댓글은 자동으로 올라가고, "
+            "고정은 유튜브 스튜디오에서 그 댓글의 ⋮ → '고정'을 한 번 눌러 주세요.")

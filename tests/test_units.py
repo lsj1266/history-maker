@@ -764,8 +764,10 @@ class BatchQueueTest(unittest.TestCase):
         srv.run_pipeline = self._fake_pipeline
         real = self._up
 
-        def wrapper(result, action="unlisted", publish_at=None, log=print, uploader=None, token=None):
-            return real(result, action, publish_at, log=log, uploader=self._fake_uploader)
+        def wrapper(result, action="unlisted", publish_at=None, log=print, uploader=None, token=None,
+                    commenter=None, comment=True, mode=None):
+            return real(result, action, publish_at, log=log, uploader=self._fake_uploader,
+                        token=token, commenter=commenter, comment=comment, mode=mode)
         auto.upload_episode = wrapper
 
     def tearDown(self):

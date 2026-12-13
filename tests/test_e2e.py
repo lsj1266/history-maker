@@ -263,7 +263,7 @@ class DocE2ETest(BaseE2E):
             self.assertIn("히스토리메이커", home)
             self.assertIn("자동 제작 시작", home)
             self.assertIn("유튜브 자동 업로드", home)
-            self.assertIn("AI 완전 자동 제작 + 유튜브 예약 업로드", home)
+            self.assertIn("한 번에 끝내기", home)
             self.assertIn("원격 명령 대기 중", home)
             self.assertIn("v" + version_mod.VERSION, home)
             self.assertIn("자동 업데이트 켜짐", home)

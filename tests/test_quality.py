@@ -323,7 +323,7 @@ class UiOneClickTest(unittest.TestCase):
         self.assertGreater(hero, 0)
         self.assertLess(hero, auto, "원클릭 카드가 세부 옵션보다 위에 있어야 한다")
         self.assertIn('onclick="oneClickStart()"', self.html)
-        self.assertIn("🚀 AI 완전 자동 제작 + 유튜브 예약 업로드", self.html)
+        self.assertIn("⚡ 한 번에 끝내기", self.html)
         self.assertIn("function oneClickStart()", self.html)
 
     def test_details_are_folded(self):
@@ -494,13 +494,13 @@ class OneClickHtmlTest(unittest.TestCase):
             self.html = f.read()
 
     def test_one_click_uses_local_when_youtube_missing(self):
-        self.assertIn("ytOk ? 'scheduled' : 'local'", self.html)
+        self.assertIn("ytOk ? 'golden' : 'local'", self.html)
         self.assertIn("function oneClickStart()", self.html)
         # 예약 발행이라고 안내했다가 막히는 문구는 남기지 않는다
         self.assertNotIn("S.auto.action = 'scheduled'; S.auto.interval = 1;", self.html)
 
     def test_hero_note_matches_connection(self):
-        self.assertIn("유튜브 연결 전이라 내 PC(영상 폴더)에 저장", self.html)
+        self.assertIn("전용 채널이 연결되지 않았습니다", self.html)
 
 
 if __name__ == "__main__":

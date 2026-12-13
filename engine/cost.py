@@ -49,7 +49,7 @@ def chars_for(minutes):
 
 
 def estimate(minutes=5, image_engine="free", veo_opening=False, voice_engine="free",
-             image_count=None, chars=None, sec_per_scene=SECONDS_PER_SCENE):
+             image_count=None, chars=None, sec_per_scene=SECONDS_PER_SCENE, mode=""):
     """1편 예상 비용. 항목별 내역과 합계(원)를 돌려준다."""
     n = int(image_count if image_count is not None else scenes_for(minutes, sec_per_scene))
     ch = int(chars if chars is not None else chars_for(minutes))
@@ -57,8 +57,12 @@ def estimate(minutes=5, image_engine="free", veo_opening=False, voice_engine="fr
 
     img = IMAGE_MODELS.get(image_engine) or IMAGE_MODELS["free"]
     img_usd = img["per_image_usd"] * n
-    parts.append({"key": "image", "label": "시네마틱 그림 %d장 (%s)"
-                  % (n, img["label"].split(" (")[0]),
+    label = img["label"].split(" (")[0]
+    kind = "시네마틱 그림"
+    if str(mode) == "story":
+        kind = "웹툰 그림"
+        label = label.replace("실사 사극", "웹툰")
+    parts.append({"key": "image", "label": "%s %d장 (%s)" % (kind, n, label),
                   "won": won(img_usd), "usd": round(img_usd, 4)})
 
     if veo_opening:

@@ -9,6 +9,7 @@ import urllib.request
 
 from . import jsonfix
 from . import sources as sources_mod
+from . import story as story_mod
 from . import topics as topics_mod
 
 API = "https://generativelanguage.googleapis.com/v1beta/models/"
@@ -349,6 +350,21 @@ STYLE = """당신은 한국 유튜브 역사 다큐 채널의 메인 작가입�
 """
 
 
+# ------------------------------------------------------------------ 알고리즘 규칙 (v2.3.0 · 전 모드 공통)
+ALGO_RULES = """
+[유튜브 알고리즘 — 전 모드 공통]
+- 첫 15초: 영상의 첫 두 문장 안에 ①숫자 ②갈등 ③의문 중 최소 둘을 넣는다. 인사·채널 소개·"안녕하세요" 금지.
+- 첫 30초가 끝나기 전에 '무엇이 잘못됐는가'를 보여 주고, 답은 바로 주지 않는다.
+- 전체의 40~60% 지점(중반부): 반전·재환기 문장을 최소 하나 넣는다. 앞에서 믿게 한 것을 뒤집거나, 예상 밖 숫자·사실을 꺼내 시청자를 다시 붙잡는다. (예: "그런데 장부의 마지막 줄은 달랐습니다")
+- 8~12문장마다 새 질문을 하나 심고, 그 답은 몇 장면 뒤에 회수한다. 같은 질문을 반복하지 않는다.
+- 엔딩 금지: "시청해 주셔서 감사합니다", "끝까지 봐 주셔서 감사합니다", "구독과 좋아요 부탁드립니다", "좋아요와 구독", "다음 영상에서 만나요", "이상으로 마칩니다" 같은 종료 인사를 절대 쓰지 않는다.
+- 마지막 문장은 여운·반전 질문·다음 편을 궁금하게 하는 연결 훅 중 하나로 끝낸다. (예: "그 숫자는 지금도 그 가게 장부에 남아 있습니다.")
+"""
+
+ENDING_BAN = ("시청해 주셔서 감사합니다", "끝까지 봐 주셔서 감사합니다", "구독과 좋아요",
+              "좋아요와 구독", "다음 영상에서 만나요", "이상으로 마칩니다", "감사합니다")
+
+
 def _extract_json(text):
     """깨진 JSON도 살려서 해석한다 (engine/jsonfix.py — v2.2.3)."""
     return jsonfix.loads_loose(text)
@@ -365,39 +381,15 @@ JSON_STRICT = """
 
 
 def plan_scenes(g: Gemini, facts, keyword, minutes, n_scenes, log=print, category="",
-                extra_rules=""):
-    """장면 설계도. extra_rules에는 v2.2.6 참고 자료 재창작 규칙이 들어온다."""
-    cat = topics_mod.detect_category(keyword, category)
-    tone = ("\n" + topics_mod.case_tone() + "\n") if topics_mod.is_case(cat) else ""
-    prompt = STYLE + f"""
-[임무] 아래 자료로 유튜브 역사 다큐 영상의 설계도를 만든다.
-[영상 길이] 약 {minutes}분, 총 {n_scenes}개 장면
-[자료]
-{facts}
+                extra_rules="", mode="", preset=""):
+    """장면 설계도. extra_rules에는 v2.2.6 참고 자료 재창작 규칙이 들어온다.
 
-[출력] JSON 하나만. 다른 말 금지.
-{{
- "title": "클릭하고 싶은 한국어 제목 (28자 이내, 스포일러 없이 궁금증 유발)",
- "hook": "역설·미스터리·그날의 장면으로 시작하는 한 문장 (질문이면 더 좋다. 연도·정의 나열 금지)",
- "scenes": [
-   {{"heading": "장면 제목 (한국어 14자 이내)",
-     "keyword_ko": "이미지 검색용 한국어 명사 2~3개",
-     "keyword_en": "English image search terms 2-4 words",
-     "shot": "wide establishing / medium / over-the-shoulder / close-up / low angle 중 하나",
-     "imagePromptEn": "English visual prompt for a cinematic painting of this scene. No text in image. Describe place, people, light, mood, period-accurate objects."}}
- ]
-}}
-- scenes는 정확히 {n_scenes}개. 사건의 시간 순서나 인과 순서를 따라 자연스럽게 이어지게 구성한다.
-- imagePromptEn은 반드시 영어. 16:9 와이드 시네마틱 구도(wide cinematic composition)로 쓴다. 그림에 글자·간판·자막·워터마크가 들어가지 않도록 'no text, no lettering, no watermark, no signage'를 전제로 시각 요소만 쓴다.
-- imagePromptEn에는 빛과 공기를 반드시 넣는다: 황금빛 역광(golden rim/back light), 안개·김·먼지(volumetric haze, drifting dust), 영화적 명암(dramatic chiaroscuro). 시대 배경에 맞는 조명만 고른다(밤 장면이면 횃불·달빛).
-- 질감과 렌즈를 지정한다: 35mm film still, shallow depth of field, fine grain, rich natural textures, subtle filmic color grade. 싸구려 만화·애니·플라스틱 3D·게임 그래픽 느낌 금지.
-- 같은 인물·장소가 다시 나오면 **똑같은 짧은 외형 묘사를 그대로 반복**한다(나이·얼굴·머리·복장·색). 장면마다 옷이나 얼굴이 바뀌면 안 된다.
-- [한국 주제] 한국사·한국 소설·한국 도시 이야기라면 반드시 'authentic Korean historical setting, Korean faces and traditional/period attire'를 넣고, 한옥·조선/개화기/근현대 한국 복장·한국 시골/도시 풍경을 구체적으로 묘사한다. (예: hanbok robes, tiled hanok roofs, dirt market streets, 1930s Gyeongseong) 고증에 맞는 소품만 쓰고 현대 물건은 넣지 않는다.
-- [세계사 주제] 같은 영화 스틸컷/명화 톤으로 통일한다. (realistic cinematic film still, photorealistic live-action historical drama photograph, dramatic chiaroscuro lighting, rich natural textures)
-- [구도] wide establishing shot / medium shot / over-the-shoulder shot / close-up / low angle을 장면마다 교차한다. 인물 얼굴만 계속 나오지 않게 넓은 풍경컷을 섞는다.
-- 자료에 없는 사실을 지어내지 않는다. 자료가 얕으면 배경지식으로 보강하되 연도·인물·수치는 자료와 일치시킨다.
-""" + tone + (("\n\n" + str(extra_rules).strip()) if extra_rules else "") + """
-- imagePromptEn에는 피(blood)·시체(corpse)·유혈(gore)·상해(graphic injury)·총구를 사람에게 겨누는 장면(gun pointing at a person)을 넣지 않는다. 긴장감은 시대 배경·실루엣·얼굴의 표정·신문 호외·어두운 거리·사건 전후의 공기로 만든다."""
+    mode="story"면 1인칭 스토리·웹툰 화풍 설계도(v2.3.0), 그 밖에는 역사 다큐 설계도.
+    """
+    cat = topics_mod.detect_category(keyword, category)
+    mode = story_mod.normalize_mode(mode)
+    preset = story_mod.normalize_preset(preset, mode)
+    prompt = _plan_prompt(facts, keyword, minutes, n_scenes, cat, extra_rules, mode, preset)
     # 1) JSON 그대로 → 2) 형식 지시를 붙여 재요청 → 3) 그래도 안 되면 줄글 설계도
     d = None
     best = None
@@ -449,7 +441,66 @@ def plan_scenes(g: Gemini, facts, keyword, minutes, n_scenes, log=print, categor
                     "shot": "", "category": cat})
     title = topics_mod.guard_title(d.get("title") or keyword, 60, fallback=keyword)
     return {"title": title, "hook": (d.get("hook") or "").strip(),
-            "category": cat, "scenes": out}
+            "category": cat, "scenes": out, "mode": mode, "preset": preset}
+
+
+def _plan_prompt(facts, keyword, minutes, n_scenes, cat, extra_rules, mode, preset):
+    """설계도 프롬프트 — 역사 다큐 / 웹툰·실화 스토리(v2.3.0)."""
+    tone = ("\n" + topics_mod.case_tone() + "\n") if topics_mod.is_case(cat) else ""
+    tail = tone + (("\n\n" + str(extra_rules).strip()) if extra_rules else "")
+    if story_mod.is_story(mode):
+        return story_mod.script_rules(mode, preset) + ALGO_RULES + f"""
+[임무] 아래 자료로 유튜브 '웹툰·실화 스토리' 영상의 설계도를 만든다. 화자 한 명의 1인칭 시점으로 사건을 따라간다.
+[영상 길이] 약 {minutes}분, 총 {n_scenes}개 장면
+[자료]
+{facts}
+
+[출력] JSON 하나만. 다른 말 금지.
+{{
+ "title": "클릭하고 싶은 한국어 제목 (28자 이내, 스포일러 없이 궁금증 유발)",
+ "hook": "화자의 1인칭 첫 문장 (숫자·갈등·의문 중 둘 이상. 예: '부재중 전화가 마흔한 통이었다.')",
+ "scenes": [
+   {{"heading": "장면 제목 (한국어 14자 이내)",
+     "keyword_ko": "이미지 검색용 한국어 명사 2~3개",
+     "keyword_en": "English image search terms 2-4 words",
+     "shot": "wide / medium / close-up / overhead 중 하나",
+     "imagePromptEn": "English visual prompt for a Korean webtoon illustration of this scene: a modern Korean person, office/shop/street/home background, action and emotion, single scene."}}
+ ]
+}}
+- scenes는 정확히 {n_scenes}개. 사건의 시간 순서를 따라 자연스럽게 이어지게 구성한다.
+- imagePromptEn은 반드시 영어. 한 장면에 한 인물·한 배경. 16:9 가로 화면에 꽉 차게(full-frame).
+{story_mod.image_prompt_rules(mode, preset)}
+- 같은 인물이 다시 나오면 같은 외형 묘사(나이·머리·복장·체형)를 그대로 반복한다. 장면마다 얼굴·옷이 바뀌면 안 된다.
+- 자료에 없는 사실·수치를 지어내지 않는다. 자료가 얕으면 "공개되지 않았다"로 쓰고 배경지식으로 보강한다.
+- imagePromptEn에는 피·시체·유혈·상해·총구를 사람에게 겨누는 장면을 넣지 않는다.""" + tail
+    return STYLE + ALGO_RULES + f"""
+[임무] 아래 자료로 유튜브 역사 다큐 영상의 설계도를 만든다.
+[영상 길이] 약 {minutes}분, 총 {n_scenes}개 장면
+[자료]
+{facts}
+
+[출력] JSON 하나만. 다른 말 금지.
+{{
+ "title": "클릭하고 싶은 한국어 제목 (28자 이내, 스포일러 없이 궁금증 유발)",
+ "hook": "역설·미스터리·그날의 장면으로 시작하는 한 문장 (질문이면 더 좋다. 연도·정의 나열 금지)",
+ "scenes": [
+   {{"heading": "장면 제목 (한국어 14자 이내)",
+     "keyword_ko": "이미지 검색용 한국어 명사 2~3개",
+     "keyword_en": "English image search terms 2-4 words",
+     "shot": "wide establishing / medium / over-the-shoulder / close-up / low angle 중 하나",
+     "imagePromptEn": "English visual prompt for a cinematic painting of this scene. No text in image. Describe place, people, light, mood, period-accurate objects."}}
+ ]
+}}
+- scenes는 정확히 {n_scenes}개. 사건의 시간 순서나 인과 순서를 따라 자연스럽게 이어지게 구성한다.
+- imagePromptEn은 반드시 영어. 16:9 와이드 시네마틱 구도(wide cinematic composition)로 쓴다. 그림에 글자·간판·자막·워터마크가 들어가지 않도록 'no text, no lettering, no watermark, no signage'를 전제로 시각 요소만 쓴다.
+- imagePromptEn에는 빛과 공기를 반드시 넣는다: 황금빛 역광(golden rim/back light), 안개·김·먼지(volumetric haze, drifting dust), 영화적 명암(dramatic chiaroscuro). 시대 배경에 맞는 조명만 고른다(밤 장면이면 횃불·달빛).
+- 질감과 렌즈를 지정한다: 35mm film still, shallow depth of field, fine grain, rich natural textures, subtle filmic color grade. 싸구려 만화·애니·플라스틱 3D·게임 그래픽 느낌 금지.
+- 같은 인물·장소가 다시 나오면 **똑같은 짧은 외형 묘사를 그대로 반복**한다(나이·얼굴·머리·복장·색). 장면마다 옷이나 얼굴이 바뀌면 안 된다.
+- [한국 주제] 한국사·한국 소설·한국 도시 이야기라면 반드시 'authentic Korean historical setting, Korean faces and traditional/period attire'를 넣고, 한옥·조선/개화기/근현대 한국 복장·한국 시골/도시 풍경을 구체적으로 묘사한다. (예: hanbok robes, tiled hanok roofs, dirt market streets, 1930s Gyeongseong) 고증에 맞는 소품만 쓰고 현대 물건은 넣지 않는다.
+- [세계사 주제] 같은 영화 스틸컷/명화 톤으로 통일한다. (realistic cinematic film still, photorealistic live-action historical drama photograph, dramatic chiaroscuro lighting, rich natural textures)
+- [구도] wide establishing shot / medium shot / over-the-shoulder shot / close-up / low angle을 장면마다 교차한다. 인물 얼굴만 계속 나오지 않게 넓은 풍경컷을 섞는다.
+- 자료에 없는 사실을 지어내지 않는다. 자료가 얕으면 배경지식으로 보강하되 연도·인물·수치는 자료와 일치시킨다.""" + tail + """
+- imagePromptEn에는 피(blood)·시체(corpse)·유혈(gore)·상해(graphic injury)·총구를 사람에게 겨누는 장면(gun pointing at a person)을 넣지 않는다. 긴장감은 시대 배경·실루엣·얼굴의 표정·신문 호외·어두운 거리·사건 전후의 공기로 만든다."""
 
 
 def _plan_from_lines(g, facts, keyword, minutes, n_scenes, log=print, cat=""):
@@ -500,10 +551,13 @@ def _clean_narration(t):
 
 
 def write_scenes(g: Gemini, plan, facts, minutes, chars_per_scene, log=print, progress=None,
-                 should_stop=None, extra_rules=""):
+                 should_stop=None, extra_rules="", mode="", preset=""):
     """장면 6개씩 나눠 집필하고 이어 붙인다."""
     scenes = plan["scenes"]
     cat = plan.get("category") or topics_mod.detect_category(plan.get("title", ""))
+    mode = story_mod.normalize_mode(mode or plan.get("mode"))
+    preset = story_mod.normalize_preset(preset or plan.get("preset"), mode)
+    head = story_mod.script_rules(mode, preset) if story_mod.is_story(mode) else STYLE
     tone = ("\n" + topics_mod.case_tone() + "\n") if topics_mod.is_case(cat) else ""
     chunks = [scenes[i:i + 6] for i in range(0, len(scenes), 6)]
     full = []
@@ -520,9 +574,25 @@ def write_scenes(g: Gemini, plan, facts, minutes, chars_per_scene, log=print, pr
         opening = ("\n[이번 장면은 영상의 첫 장면 — 프롤로그]\n"
                    "- 첫 문장은 연도·정의·'~은 ~이다' 같은 소개가 아니라, 그날의 장면·역설·미스터리로 시작한다. "
                    "(예: '밖의 적은 다 막았는데, 그는 안쪽 침실에서 죽었습니다.')\n"
-                   "- 첫 세 문장 안에 시청자가 멈출 수 없는 질문 하나를 심고, 그 답은 바로 주지 않는다."
+                   "- 첫 두 문장 안에 숫자·갈등·의문 중 최소 둘을 넣고, 시청자가 멈출 수 없는 질문 하나를 심는다. 답은 바로 주지 않는다."
                    ) if ci == 0 else ""
-        prompt = STYLE + f"""
+        n_ch = max(1, len(chunks))
+        mid_lo, mid_hi = ci / float(n_ch), (ci + 1) / float(n_ch)
+        middle = ("\n[중반부 — 재환기]\n"
+                  "- 이번 묶음은 영상의 40~60% 지점이다. 앞에서 믿게 한 것을 뒤집거나 예상 밖 숫자·사실을 꺼내 "
+                  "시청자를 한 번 크게 다시 붙잡는다. (예: '그런데 장부의 마지막 줄은 달랐습니다')\n"
+                  "- 반전은 한 번만, 과장 없이 보여 주고 다음 장면에서 회수한다."
+                  ) if (mid_hi >= 0.4 and mid_lo <= 0.65) else ""
+        ending = ("\n[마지막 묶음 — 엔딩]\n"
+                  "- 마지막 문장에 '시청해 주셔서 감사합니다', '구독과 좋아요', '다음 영상에서 만나요' 같은 "
+                  "종료 인사를 절대 쓰지 않는다.\n"
+                  "- 여운·반전 질문·다음 편을 궁금하게 하는 연결 훅 중 하나로 끝낸다."
+                  ) if ci == n_ch - 1 else ""
+        voice = ("\n- 화자는 처음 정한 1인칭 화자 한 명이다. '나'와 '우리'로 말하고, 시점을 바꾸지 않는다.\n"
+                 "- 숫자·금액은 [자료]에 있는 값만. 없으면 '공개되지 않았습니다'로 쓰고 지어내지 않는다.\n"
+                 "- 대화는 짧게 한두 마디씩, 표정·손짓과 함께 보여 준다."
+                 ) if story_mod.is_story(mode) else ""
+        prompt = head + ALGO_RULES + f"""
 [영상 제목] {plan["title"]}
 [첫 30초 후킹] {plan["hook"]}
 [전체 장면 목록] {heads}
@@ -534,7 +604,7 @@ def write_scenes(g: Gemini, plan, facts, minutes, chars_per_scene, log=print, pr
 [자료]
 {facts}
 
-[임무] 이번 장면들의 내레이션을 쓴다. 장면당 약 {chars_per_scene}자(±15%), 문장 {lo}~{hi}개.{opening}
+[임무] 이번 장면들의 내레이션을 쓴다. 장면당 약 {chars_per_scene}자(±15%), 문장 {lo}~{hi}개.{opening}{middle}{ending}{voice}
 - 장면 사이가 매끄럽게 이어지게 쓴다. 각 장면 첫 문장은 앞 장면의 마지막 상황을 말하듯 받아 시작한다. ("그런데 그 탑에는…")
 - 장면 제목·번호("1장", "첫 번째 장면", "다음 장면에서는")를 읽지 않는다. 이야기가 저절로 이어지듯 넘긴다.
 - "~했습니다"와 "~였죠"를 섞어, 밤에 불 끄고 듣는 이야기꾼 리듬을 만든다.

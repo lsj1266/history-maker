@@ -22,6 +22,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 from . import media
+from . import story as story_mod
 from . import topics as topics_mod
 from .cost import IMAGE_MODELS
 from .util import UA, ensure_dir
@@ -50,13 +51,20 @@ NEGATIVE = ("no lettering, no captions, no watermark, no logo, no signage, no su
             "no weapon pointed at the viewer, no sensational gore")
 
 
-def scene_prompt(scene, i=0, category=""):
-    """장면 → 영문 시네마틱 프롬프트. 사건·재난 편은 절제된 다큐 재현 지침을 붙인다."""
+def scene_prompt(scene, i=0, category="", mode="", preset=""):
+    """장면 → 영문 시네마틱 프롬프트. 사건·재난 편은 절제된 다큐 재현 지침을 붙인다.
+
+    웹툰·실화 스토리 모드(v2.3.0)는 같은 자리에 한국 웹툰 화풍을 넣는다.
+    """
     p = (scene.get("imagePromptEn") or "").strip()
     if not p:
         p = (scene.get("imagePromptEn") or scene.get("keyword_en") or scene.get("heading") or "").strip()
     shot = (scene.get("shot") or SHOTS[i % len(SHOTS)]).strip()
     cat = category or scene.get("category") or ""
+    if story_mod.is_story(mode):
+        style = story_mod.webtoon_scene_style(preset)
+        neg = story_mod.WEBTOON_NEGATIVE
+        return "%s. %s. %s. %s" % (p, style, shot, neg)
     neg = NEGATIVE
     extra = topics_mod.image_guard(cat)
     if extra:
@@ -336,13 +344,15 @@ def _fit_prompt(head, base, style, color, guard, limit=1400):
     return p[:limit].rstrip(" .,")
 
 
-def free_ai_prompt(scene, i=0, category=""):
+def free_ai_prompt(scene, i=0, category="", mode="", preset=""):
     """장면 → 무료 AI 그림 프롬프트(한 줄 영문). 사진 검색이 아니라 '그림'을 그린다.
 
     FLUX 는 앞쪽 단어를 더 세게 듣기 때문에 ①화풍·구도 ②시대·지역 ③장면 ④색 순으로 쓴다.
     인물 장면은 맨 앞에 얼굴 클로즈업을 박아 뒷모습·뭉개진 얼굴을 막는다.
     'no ...' 부정어는 거의 무시되므로 길게 늘어놓지 않고 꼭 필요한 것만 뒤에 붙인다.
     """
+    if story_mod.is_story(mode):
+        return story_mod.webtoon_prompt(scene, i, preset)
     base = re.sub(r"\s+", " ", (scene.get("imagePromptEn") or "").strip())
     if not base:
         base = re.sub(r"\s+", " ", str(scene.get("keyword_en") or scene.get("heading") or "historical scene")).strip()
@@ -577,7 +587,7 @@ def generate_free_ai_image(prompt, path, seed=None, log=None, should_stop=None,
 
 
 def _free_ai_images(scenes, data, img_dir, log=print, progress=None, should_stop=None,
-                    indices=None, span=(0, 100), gap=None):
+                    indices=None, span=(0, 100), gap=None, mode="", preset=""):
     """장면마다 0원 AI 시네마틱 그림을 그린다. {전체 인덱스: record} 반환."""
     indices = list(indices if indices is not None else range(len(scenes)))
     base, width = span
@@ -598,7 +608,8 @@ def _free_ai_images(scenes, data, img_dir, log=print, progress=None, should_stop
             log("정지 요청 — 무료 AI 그림 %d/%d장에서 멈춥니다" % (pos, total))
             break
         scene = scenes[pos]
-        prompt = free_ai_prompt(scene, gi, data.get("category") or scene.get("category") or "")
+        prompt = free_ai_prompt(scene, gi, data.get("category") or scene.get("category") or "",
+                                mode=mode, preset=preset)
         fname = "scene_%03d.jpg" % (gi + 1)
         path = os.path.join(img_dir, fname)
         seed = 1000 + (gi + 1) * 37
@@ -935,7 +946,7 @@ def _wiki_images(scenes, data, img_dir, log=print, progress=None, should_stop=No
 
 # ------------------------------------------------------------------ 유료: 시네마틱 생성
 def _generate_paid(scenes, img_dir, model, key, indices, log, progress, stats, should_stop,
-                   span=(0, 100), aspect="16:9"):
+                   span=(0, 100), aspect="16:9", mode="", preset=""):
     base, width = span
     lock = threading.Lock()
     done = [0]
@@ -946,7 +957,7 @@ def _generate_paid(scenes, img_dir, model, key, indices, log, progress, stats, s
         if should_stop and should_stop():
             return
         path = os.path.join(img_dir, "scene_%03d.jpg" % (gi + 1))
-        prompt = scene_prompt(scenes[pos], gi)
+        prompt = scene_prompt(scenes[pos], gi, mode=mode, preset=preset)
         try:
             media.generate_image(prompt, path, key, model=model, aspect=aspect, log=log)
             with lock:
@@ -1004,14 +1015,17 @@ def build_image_plan(scenes, data, workdir, log=print, progress=None, should_sto
     engine = settings.get("imageEngine") or "free"
     if engine not in IMAGE_MODELS:
         engine = "free"
+    mode = story_mod.normalize_mode(settings.get("mode"))
+    preset = story_mod.normalize_preset(settings.get("storyPreset"), mode)
     stats.setdefault("image_engine", engine)
+    stats.setdefault("mode", mode)
     img_dir = ensure_dir(os.path.join(workdir, "images"))
     n = len(scenes)
     result = {}
 
     if engine == "free":
         result = _free_ai_images(scenes, data, img_dir, log, progress, should_stop,
-                                 gap=settings.get("freeAiGap"))
+                                 gap=settings.get("freeAiGap"), mode=mode, preset=preset)
         missing = [i for i in range(n) if i not in result]
         if missing and str(settings.get("freeImageFallback") or "").lower() == "wiki":
             log("무료 AI 그림 %d장을 위키백과 사진으로 보충합니다" % len(missing))
@@ -1028,7 +1042,8 @@ def build_image_plan(scenes, data, workdir, log=print, progress=None, should_sto
         log("시네마틱 그림 엔진: %s · %d장" % (IMAGE_MODELS[engine]["label"], n))
         aspect = settings.get("imageAspect", "16:9")
         result = _generate_paid(scenes, img_dir, model, key, list(range(n)), log, progress, stats,
-                                should_stop, span=(0, 100), aspect=aspect)
+                                should_stop, span=(0, 100), aspect=aspect,
+                                mode=mode, preset=preset)
         missing = [i for i in range(n) if i not in result]
         if missing:
             if settings.get("imageFallback", True):
