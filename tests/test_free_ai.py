@@ -182,7 +182,11 @@ class SaveTest(unittest.TestCase):
         raw = _bytes(_picture(frame=40), "PNG")
         out = img_mod._trim_frame(Image.open(io.BytesIO(raw)))
         self.assertLess(out.size[1], 576)
-        self.assertGreater(out.size[0], 900)
+        self.assertEqual(out.size[0], 1024)        # 좌우 구도는 건드리지 않는다
+
+    def test_frame_free_picture_is_untouched(self):
+        im = _picture(watermark=False)
+        self.assertEqual(img_mod._trim_frame(im).size, im.size)
 
     def test_too_small_or_flat_is_rejected(self):
         with self.assertRaises(ValueError):

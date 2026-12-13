@@ -131,9 +131,11 @@ FREE_GUARD = ("period-accurate ancient East Asian weapons: bows, spears, swords,
               "no text, no lettering, no watermark")
 KOREA_HINTS = ("korea", "korean", "joseon", "goguryeo", "goryeo", "silla", "baekje",
                "balhae", "gaya", "hanseong", "hanyang", "seoul", "gyeongju", "pyongyang")
-KOREA_LOOK = ("Korean historical drama film still, ancient Korean setting "
+KOREA_LOOK = ("Korean historical drama film still, ancient pre-modern Korean setting "
               "(Goguryeo, Silla, Baekje, Joseon), East Asian faces, "
-              "period-accurate Korean lamellar armor and robes")
+              "period-accurate Korean lamellar armor and robes, "
+              "only traditional Korean architecture: tiled roofs, stone walls, dirt roads, "
+              "open countryside without any modern city, highway, vehicle or power line")
 
 
 def free_ai_prompt(scene, i=0, category=""):
@@ -213,27 +215,34 @@ def _trim_frame(im, max_frac=0.10):
     mid = row(th // 2)[0]
     night = mid < 45                       # 밤 장면은 '어두운 액자' 규칙을 끈다
 
-    def scan(get, dim, from_end=False):
+    def at(get, dim, n, from_end=False):
+        return get(dim - 1 - n if from_end else n)
+
+    def dark_band(get, dim, from_end=False):
+        """위·아래 가장자리의 새까만 레터박스 띠."""
         limit = max(1, int(dim * max_frac))
         n = 0
-        while n < limit:
-            idx = dim - 1 - n if from_end else n
-            m, s = get(idx)
-            ref_idx = min(dim - 1, max(0, (n + int(dim * 0.08)) if not from_end
-                                       else (dim - 1 - n - int(dim * 0.08))))
-            rm = get(ref_idx)[0]
-            if s < 18 and abs(m - rm) > 30:          # 밝거나 어두운 균일한 띠
-                n += 1
-            elif not night and m < 26 and s < 22:    # 아주 까만 레터박스
+        while not night and n < limit:
+            if at(get, dim, n, from_end)[0] < 26:
                 n += 1
             else:
                 break
         return n
 
-    top = scan(row, th, False)
-    bot = scan(row, th, True)
-    left = scan(col, tw, False)
-    right = scan(col, tw, True)
+    def sharp_band(get, dim, from_end=False):
+        """액자 경계: 바깥쪽 몇 줄이 거의 같은 밝기(평평)인데 그 다음 줄에서 확 바뀐다."""
+        limit = max(1, int(dim * max_frac))
+        means = [at(get, dim, n, from_end)[0] for n in range(min(limit + 2, dim))]
+        for i in range(min(len(means) - 1, limit)):
+            band = means[:i + 1]
+            if (max(band) - min(band)) <= 9 and abs(means[i + 1] - means[i]) >= 25:
+                return i + 1
+        return 0
+
+    # 액자는 위·아래에만 그려지는 경우가 거의 전부다 — 좌우는 건드리지 않는다(구도 손실 방지)
+    top = max(dark_band(row, th, False), sharp_band(row, th, False))
+    bot = max(dark_band(row, th, True), sharp_band(row, th, True))
+    left = right = 0
     if top + bot + left + right == 0:
         return im
     w, h = im.size
