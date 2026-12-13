@@ -276,7 +276,7 @@ code{background:#10151f;border:1px solid #414d66;border-radius:5px;padding:2px 6
     </div>
 
     <button class="big" id="autoGo" onclick="startAuto()">🚀 자동 제작 시작</button>
-    <div class="hint">길이는 아래 <b>직접 만들기</b>의 <b>영상 길이</b> 설정을 따릅니다. 1편(5분) 기준 25~35분 걸립니다(무료 AI 그림 장당 약 45초) — 창을 닫으면 중단됩니다.</div>
+    <div class="hint">길이는 아래 <b>직접 만들기</b>의 <b>영상 길이</b> 설정을 따릅니다. 1편(5분) 기준 <b>무료 AI 그림이면 25~35분</b>(장당 약 45초) · 유료 그림 엔진이면 5~9분 — 창을 닫으면 중단됩니다.</div>
     </details>
   </div>
 
@@ -757,7 +757,7 @@ function fillSettings(s){
     const d = document.createElement('label');
     d.className = 'opt' + (s.imageEngine===k?' on':'');
     d.innerHTML = `<input type="radio" name="img" value="${k}"><div><b>${label}</b><small>${desc}</small></div>`;
-    d.querySelector('input').onchange = ()=>{ mark('img', k); previewCost(); };
+    d.querySelector('input').onchange = ()=>{ mark('img', k); previewCost(); updateTimeHint(); };
     box.appendChild(d);
   });
   mark('img', s.imageEngine);
@@ -793,6 +793,16 @@ async function refreshEstimate(){
     });
     S.estimate = r.estimate; costLine(r.estimate); refreshAutoCost();
   }catch(e){}
+  updateTimeHint();
+}
+function updateTimeHint(){
+  // 그림 엔진에 따라 소요 시간이 크게 다르다 — 무료 AI 그림은 장당 약 45초
+  const free = chosen('img','free') === 'free';
+  const paid = S.minutes===5?'5~9':S.minutes===15?'12~18':'20~30';
+  const ai   = S.minutes===5?'25~35':S.minutes===15?'55~70':'110~130';
+  document.getElementById('bigHint').textContent =
+    `자료 수집 → 대본 → ${free?'무료 AI 그림':'시네마틱 그림'} → 성우·BGM → 영상 조립까지 한 번에. `
+    + `(약 ${free?ai:paid}분${free?' · 무료 AI 그림은 장당 약 45초':''})`;
 }
 async function previewCost(){
   try{
@@ -812,8 +822,7 @@ document.getElementById('seg').addEventListener('click', e=>{
   const b = e.target.closest('button'); if(!b) return;
   [...document.querySelectorAll('#seg button')].forEach(x=>x.classList.remove('on'));
   b.classList.add('on'); S.minutes = parseInt(b.dataset.v);
-  document.getElementById('bigHint').textContent =
-    `자료 수집 → 대본 → 무료 AI 그림 → 성우·BGM → 영상 조립까지 한 번에. (약 ${S.minutes===5?'25~35':S.minutes===15?'55~70':'110~130'}분 · 무료 AI 그림은 장당 약 45초)`;
+  updateTimeHint();
   refreshEstimate();
 });
 
