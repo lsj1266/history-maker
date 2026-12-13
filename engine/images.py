@@ -1,10 +1,14 @@
 # -*- coding: utf-8 -*-
 """3단계 — 장면 그림: 무료(0원 AI 그림) 또는 유료 시네마틱 생성(Nano Banana).
 
-· 무료 : Pollinations FLUX 로 장면마다 시네마틱 역사 그림을 새로 그린다 (0원·열쇠 없음)
-         옛 위키백과·커먼즈 '사진' 검색은 기본으로 쓰지 않는다(현대 사진이 섞이는 문제).
+· 무료 : Pollinations FLUX 로 장면마다 '실사 대하사극 영화/드라마 스틸컷'을 새로 그린다
+         (0원·열쇠 없음). 옛 위키백과·커먼즈 '사진' 검색은 기본으로 쓰지 않는다.
 · 유료 : gemini-nano-banana-3 / gemini-3.1-flash-image (engine/media.py)
 무료 AI 그림이 안 되는 칸은 양피지 대체 카드로 채워 영상이 멈추지 않게 한다.
+
+v2.2.9 — 유화풍을 버리고 실사 사극 화풍으로 바꿨다.
+  · 인물이 나오는 장면은 원거리 전신 대신 '얼굴이 또렷한 클로즈업/3-4 각도 반신'을 먼저 박는다.
+    (뒷모습·뭉개진 얼굴·서부 모자·현대 건물이 섞이던 문제)
 """
 import io
 import json
@@ -30,7 +34,7 @@ BAD_WORDS = ("logo", "icon", "symbol", "coat of arms", "flag of", "disambig", "e
 OK_MIME = ("image/jpeg", "image/png", "image/webp")
 
 # 시네마틱 역사 다큐 화풍 고정 문구
-STYLE = ("realistic cinematic film still, museum-grade historical oil painting, "
+STYLE = ("realistic cinematic film still, photorealistic live-action historical drama look, "
          "golden rim light with soft volumetric haze, dramatic chiaroscuro, "
          "fine 35mm film grain, shallow depth of field, rich natural textures, "
          "muted filmic color grade, 16:9 widescreen cinematic composition, "
@@ -119,49 +123,270 @@ def _ai_sleep(secs, should_stop=None):
     return True
 
 
-FREE_COLOR = ("rich warm color palette, deep shadows with warm golden highlights, "
-              "natural vivid color, crisp fine detail, epic scale, "
+FREE_COLOR = ("rich warm color palette, warm golden highlights, deep shadows, "
+              "natural realistic skin tones, crisp fine detail, epic scale, "
               "full-frame edge-to-edge composition, no frame, no border, no letterbox")
-# FLUX 는 부정어(no ...)를 거의 듣지 않고 프롬프트를 앞에서부터 512토큰쯤에서 잘라 낸다.
-# 그래서 무료 모드 전용으로 "짧은 긍정 화풍"을 따로 둔다 — 장면 설명을 맨 앞에 두고 화풍을 뒤에 붙인다.
-FREE_STYLE = ("cinematic historical oil painting, museum-grade realism, dramatic chiaroscuro, "
-              "golden rim light, volumetric haze, 35mm film grain, wide cinematic framing")
-FREE_GUARD = ("period-accurate ancient East Asian weapons: bows, spears, swords, halberds; "
-              "no firearms, no rifles, no modern helmets, no modern uniforms, no modern objects, "
-              "no text, no lettering, no watermark")
+# FLUX 는 부정어(no ...)를 거의 듣지 않고, 프롬프트가 길수록 주인공·시대 고증을 흘린다.
+# 그래서 무료 모드 전용으로 "짧고 초점 맞는" 화풍 문구를 따로 둔다(2026-12 실제 확인).
+# v2.2.9 — 유화(oil painting)를 빼고 '실사 대하사극 사진'으로 바꾼다.
+#   ※ 'film still'(영화 스틸)은 FLUX 가 영화 필름 두 칸으로 그려 버려 쓰지 않는다 — 'photograph' 로 쓴다.
+FREE_STYLE = ("cinematic photograph from a Korean historical drama, real actors, "
+              "photorealistic skin texture, cinematic lighting, shallow depth of field, "
+              "fine 35mm film grain, muted filmic color grade")
+FREE_STYLE_WORLD = ("cinematic photograph from a historical drama, real actors, "
+                    "photorealistic skin texture, cinematic lighting, shallow depth of field, "
+                    "fine 35mm film grain, period-accurate costumes")
+FREE_GUARD = ("authentic ancient Korean armor, traditional hanbok, "
+              "period-accurate weapons: bows, spears, swords, halberds; "
+              "no western hats, no eyeglasses, no modern buildings, no cars, no firearms, "
+              "no modern objects, no text, no lettering, no watermark, no CGI, no cartoon")
+FREE_GUARD_WORLD = ("authentic ancient armor and period costumes, "
+                    "period-accurate weapons: bows, spears, swords, halberds; "
+                    "no western hats of later eras, no eyeglasses, no modern buildings, "
+                    "no cars, no firearms, no modern objects, no text, no watermark, "
+                    "no CGI, no cartoon")
 KOREA_HINTS = ("korea", "korean", "joseon", "goguryeo", "goryeo", "silla", "baekje",
                "balhae", "gaya", "hanseong", "hanyang", "seoul", "gyeongju", "pyongyang")
-KOREA_LOOK = ("Korean historical drama film still, ancient pre-modern Korean setting "
-              "(Goguryeo, Silla, Baekje, Joseon), East Asian faces, "
-              "period-accurate Korean lamellar armor and robes, "
+KOREA_LOOK = ("authentic pre-modern Korean setting "
+              "(Goguryeo, Silla, Baekje, Goryeo, Joseon), East Asian Korean faces, "
+              "Korean lamellar armor and hanbok robes, "
               "only traditional Korean architecture: tiled roofs, stone walls, dirt roads, "
               "open countryside without any modern city, highway, vehicle or power line")
+WORLD_LOOK = ("authentic ancient historical setting, period-accurate costumes, "
+              "armor and architecture, East Asian historical drama photograph")
+# 근현대 편(개항기·일제강점기·6·25·1960~2000년대)에는 갑옷·한옥 가드를 걸으면 안 된다.
+MODERN_LOOK = ("authentic 20th century Korean setting, period-accurate clothing "
+               "and streets of that decade, East Asian Korean faces, real locations")
+FREE_GUARD_MODERN = ("period-accurate 20th century detail, no fantasy armor, no anachronistic props, "
+                     "no text, no lettering, no watermark, no CGI, no cartoon")
+MODERN_HINTS = ("japanese occupation", "korean war", "colonial", "steam locomotive", "tram",
+                "19th century", "20th century", "modern seoul", "modern city",
+                "1900", "1910", "1920", "1930", "1940", "1950", "1960", "1970",
+                "1980", "1990", "2000", "일제", "개항", "근대", "분단", "6·25", "전쟁기")
+MODERN_CATEGORIES = ("korea_case", "korea_novel", "korea_city")
+
+# 인물 장면은 원거리 전신 대신 얼굴이 또렷한 클로즈업·반신을 쓴다(뒷모습·뭉개진 얼굴 방지).
+# 주인공 → 얼굴 → 시대·지역 → 화풍 → 금지 순서로 짧게 쓴다(길면 주인공을 잊고 '예쁜 얼굴'만 그린다).
+PERSON_FRAMING = ("fierce determined eyes, face fully visible, sharp expressive face, "
+                  "detailed realistic East Asian facial features, facing camera, "
+                  "sharp focus on the eyes and face")
+PERSON_FRAMING_WIDE = ("fierce determined eyes, face fully visible, sharp expressive face, "
+                       "detailed realistic East Asian facial features, facing camera, "
+                       "waist-up three-quarter angle, sharp focus on the eyes and face")
+PERSON_LEAD = "cinematic close-up portrait photograph of %s"
+PERSON_LEAD_WIDE = "cinematic waist-up portrait photograph of %s"
+KOREA_LOOK_SHORT = "authentic ancient Korean armor and hanbok, traditional Korean setting"
+WORLD_LOOK_SHORT = "authentic ancient armor and period costumes"
+FREE_STYLE_SHORT = ("photorealistic skin texture, dramatic cinematic lighting, "
+                    "shallow depth of field, 35mm film photograph")
+FREE_STYLE_SHORT_WORLD = FREE_STYLE_SHORT
+FREE_GUARD_SHORT = ("no western hats, no eyeglasses, no modern objects, no text, "
+                    "no watermark, no cartoon")
+# 인물 성별 — 주인공 이름만으로는 FLUX 가 여성 얼굴을 자주 그린다(장수·왕이 여성으로 나옴)
+FEMALE_WORDS = ("queen", "princess", "empress", "woman", "women", "girl", "lady", "mother",
+                "wife", "daughter", "sister")
+FEMALE_WORDS_KO = ("여왕", "왕후", "부인", "여인", "소녀", "공주", "모친", "아낙")
+MALE_WORDS = ("general", "king", "soldier", "warrior", "emperor", "commander", "admiral",
+              "prince", "monk", "scholar", "peasant", "archer", "cavalry", "noble", "official",
+              "captain", "warlord", "merchant", "blacksmith", "farmer", "father", "boy",
+              "man", "men", "troops", "army")
+MALE_WORDS_KO = ("장수", "장군", "병사", "군사", "왕", "임금", "대왕", "황제", "제독", "선비",
+                 "승려", "신하", "소년", "사내", "아버지")
+PERSON_WORDS = ("general", "king", "queen", "soldier", "warrior", "emperor", "commander",
+                "admiral", "prince", "princess", "monk", "scholar", "peasant", "archer",
+                "cavalry", "troops", "army", "noble", "official", "captain", "warlord",
+                "merchant", "blacksmith", "farmer", "mother", "father", "child",
+                "girl", "boy", "lady", "woman", "women", "man", "men", "people", "crowd",
+                "portrait", "face")
+PERSON_WORDS_KO = ("장수", "장군", "병사", "군사", "왕", "임금", "대왕", "황제", "제독",
+                   "인물", "귀족", "선비", "승려", "백성", "농민", "여인", "소년", "소녀",
+                   "노인", "신하", "초상", "얼굴", "사람")
+# 유물·건축만 나오는 장면(검·갑옷·탑·지도)은 얼굴 클로즈업을 걸지 않는다
+OBJECT_WORDS = ("artifact", "artefact", "relic", "sword", "armor", "helmet", "crown",
+                "pottery", "vase", "statue", "temple", "pagoda", "map", "tomb", "coin",
+                "seal", "scroll", "manuscript", "fortress wall", "well", "bridge", "gate")
+OBJECT_WORDS_KO = ("유물", "검", "갑옷", "투구", "금관", "도자기", "항아리", "불상", "탑",
+                   "비석", "지도", "고분", "무덤", "유적", "건축")
+_PERSON_RE = re.compile(r"\b(" + "|".join(sorted(PERSON_WORDS, key=len, reverse=True)) +
+                        r")(?:s|es)?\b", re.I)
+_OBJECT_RE = re.compile(r"\b(" + "|".join(sorted(OBJECT_WORDS, key=len, reverse=True)) +
+                        r")(?:s|es)?\b", re.I)
+# 인물 장면에서 지우는 '멀리서 찍은' 구도 문구 — 클로즈업 지시와 싸우지 않게
+_WIDE_SHOTS = ("wide establishing shot", "wide establishing", "wide shot", "long shot",
+               "full-body shot", "full body shot", "full-body", "full body",
+               "aerial view", "bird's-eye view", "seen from behind", "from behind",
+               "back view", "rear view", "distant view")
+
+
+def has_person(text):
+    """장면 설명에 사람(장수·병사·왕·인물 등)이 나오는지. 나오면 얼굴 클로즈업을 먼저 박는다."""
+    t = re.sub(r"\bno (?:people|persons?|humans?)\b", "", str(text or ""), flags=re.I)
+    if _PERSON_RE.search(t):
+        return True
+    return any(k in t for k in PERSON_WORDS_KO)
+
+
+def _era(base, ko_text, category=""):
+    """고대·중세 한국사(ancient) / 근현대 한국(modern) / 그 밖 세계사(world)."""
+    cat = str(category or "").strip().lower()
+    low = (str(base or "") + " " + str(ko_text or "")).lower()
+    if cat in MODERN_CATEGORIES or any(k in low for k in MODERN_HINTS):
+        return "modern"
+    if cat == "korea_history" or any(k in low for k in KOREA_HINTS):
+        return "ancient"
+    return "world"
+
+
+def _is_object_scene(base, ko_text):
+    """유물·건축 그림(검·갑옷·탑·지도)인지 — 한국어 제목만으로 인물 클로즈업을 걸지 않게."""
+    return bool(_OBJECT_RE.search(base)) or any(k in ko_text for k in OBJECT_WORDS_KO)
+
+
+def _person_base(base):
+    """인물 장면 설명에서 원거리 구도 문구를 지운다(클로즈업 지시가 이기게)."""
+    b = base
+    for w in _WIDE_SHOTS:
+        b = re.sub(r"\b" + re.escape(w) + r"\b", "", b, flags=re.I)
+    b = re.sub(r"\s*,\s*,", ",", b)
+    b = re.sub(r"\s+", " ", b).strip(" ,.;")
+    return b
+
+
+PLURAL_WORDS = ("soldiers", "warriors", "troops", "men", "women", "people", "crowd",
+                "generals", "refugees", "villagers", "children", "boys", "girls", "armies")
+# FLUX 는 인물 이름(을지문덕·세종)을 모른다 — 'ancient Korean general' 같은 역할을 앞에 세워야
+# 남자 장수로 그린다(이름만 주면 한국 사극의 예쁜 여성 얼굴을 그렸다, 2026-12 확인).
+ROLE_MAP = (("general", "general"), ("king", "king"), ("soldier", "soldier"),
+            ("warrior", "warrior"), ("emperor", "emperor"), ("commander", "commander"),
+            ("admiral", "admiral"), ("prince", "prince"), ("queen", "queen"),
+            ("princess", "princess"), ("monk", "Buddhist monk"), ("scholar", "scholar"),
+            ("peasant", "peasant"), ("archer", "archer"), ("noble", "nobleman"),
+            ("official", "official"), ("merchant", "merchant"),
+            ("blacksmith", "blacksmith"), ("farmer", "farmer"),
+            ("장군", "general"), ("장수", "general"), ("병사", "soldier"), ("왕", "king"),
+            ("임금", "king"), ("대왕", "king"), ("황제", "emperor"), ("제독", "admiral"),
+            ("선비", "scholar"), ("승려", "Buddhist monk"), ("농민", "farmer"))
+
+
+def _role(text, era="ancient"):
+    """장면 설명→ 'ancient Korean general' 같은 역할 문구(FLUX 가 알아듣는 말)."""
+    t = str(text or "")
+    low = t.lower()
+    for key, role in ROLE_MAP:
+        if key.isascii():
+            if re.search(r"\b%s(?:s|es)?\b" % re.escape(key), low):
+                return (("ancient " if era == "ancient" else "") + "Korean " + role)
+        elif key in t:
+            return (("ancient " if era == "ancient" else "") + "Korean " + role)
+    return ""
+
+
+def _gender_desc(text):
+    """주인공이 남성·여성인지 — FLUX 가 장수·왕을 여성으로 그리는 일을 줄인다.
+
+    여러 명이 주인공인 장면('Tang soldiers charging…')에는 성별을 붙이지 않는다.
+    """
+    t = str(text or "")
+    low = t.lower()
+    if any(re.search(r"\b%s\b" % re.escape(w), low) for w in PLURAL_WORDS):
+        return ""
+    if any(w in low for w in FEMALE_WORDS) or any(w in t for w in FEMALE_WORDS_KO):
+        return "adult Korean woman"
+    if (any(re.search(r"\b%s(?:s)?\b" % re.escape(w), low) for w in MALE_WORDS)
+            or any(w in t for w in MALE_WORDS_KO)):
+        return "adult Korean man"
+    return ""
+
+
+def _split_subject(base):
+    """장면 설명 → (첫 절=인물·주제, 나머지). FLUX 는 맨 앞 단어를 가장 세게 듣는다.
+
+    'General Eulji Mundeok on the fortress wall, Sui soldiers crossing below' →
+    ('General Eulji Mundeok on the fortress wall', 'Sui soldiers crossing below')
+    """
+    parts = [p.strip() for p in str(base or "").split(",") if p.strip()]
+    if not parts:
+        return "a historical Korean figure", ""
+    subject = parts[0]
+    if len(subject) > 150:                     # 너무 길면 주어만 남긴다
+        subject = subject[:150].rsplit(" ", 1)[0]
+    return subject, ", ".join(parts[1:])
+
+
+def _fit_prompt(head, base, style, color, guard, limit=1400):
+    """한 줄 프롬프트 조립 — 길면 장면 설명→색→화풍 순으로 줄이고 시대 가드(마지막)는 남긴다."""
+    def build(b, c, s):
+        return ". ".join(x for x in (head, b, s, c, guard) if x)
+
+    p = build(base, color, style)
+    if len(p) <= limit:
+        return p
+    parts = [x.strip() for x in base.split(",") if x.strip()]
+    while parts and len(p) > limit:
+        parts.pop()
+        p = build(", ".join(parts), color, style)
+    cparts = [x.strip() for x in color.split(",") if x.strip()]
+    while cparts and len(p) > limit:
+        cparts.pop()
+        p = build(", ".join(parts), ", ".join(cparts), style)
+    sparts = [x.strip() for x in style.split(",") if x.strip()]
+    while sparts and len(p) > limit:
+        sparts.pop()
+        p = build(", ".join(parts), ", ".join(cparts), ", ".join(sparts))
+    return p[:limit].rstrip(" .,")
 
 
 def free_ai_prompt(scene, i=0, category=""):
     """장면 → 무료 AI 그림 프롬프트(한 줄 영문). 사진 검색이 아니라 '그림'을 그린다.
 
-    FLUX 는 앞쪽 단어를 더 세게 듣기 때문에 ①시대·지역 ②장면 ③화풍 ④색·구도 순으로 쓴다.
+    FLUX 는 앞쪽 단어를 더 세게 듣기 때문에 ①화풍·구도 ②시대·지역 ③장면 ④색 순으로 쓴다.
+    인물 장면은 맨 앞에 얼굴 클로즈업을 박아 뒷모습·뭉개진 얼굴을 막는다.
     'no ...' 부정어는 거의 무시되므로 길게 늘어놓지 않고 꼭 필요한 것만 뒤에 붙인다.
     """
     base = re.sub(r"\s+", " ", (scene.get("imagePromptEn") or "").strip())
     if not base:
-        base = str(scene.get("keyword_en") or scene.get("heading") or "historical scene").strip()
+        base = re.sub(r"\s+", " ", str(scene.get("keyword_en") or scene.get("heading") or "historical scene")).strip()
     # '16:9 widescreen cinematic composition' 은 그림 안에 액자를 그리게 만든다 → 전폭 구도로 바꾼다
     base = base.replace("16:9 widescreen cinematic composition", "full-frame edge-to-edge composition")
-    low = (base + " " + str(scene.get("keyword_ko") or "")).lower()
-    look = KOREA_LOOK if any(k in low for k in KOREA_HINTS) else "East Asian historical painting"
+    ko_text = " ".join([str(scene.get("keyword_ko") or ""), str(scene.get("heading") or "")]).lower()
+    era = _era(base, ko_text, category or scene.get("category") or "")
+    if era == "ancient":
+        look, style, guard = KOREA_LOOK, FREE_STYLE, FREE_GUARD
+        look_short, style_short, guard_short = KOREA_LOOK_SHORT, FREE_STYLE_SHORT, FREE_GUARD_SHORT
+    elif era == "modern":
+        look, style, guard = MODERN_LOOK, FREE_STYLE, FREE_GUARD_MODERN
+        look_short, style_short, guard_short = MODERN_LOOK, FREE_STYLE_SHORT, FREE_GUARD_MODERN
+    else:
+        look, style, guard = WORLD_LOOK, FREE_STYLE_WORLD, FREE_GUARD_WORLD
+        look_short, style_short, guard_short = WORLD_LOOK_SHORT, FREE_STYLE_SHORT_WORLD, FREE_GUARD_WORLD
+    # 인물 판정: 영문 장면 설명을 우선하고, 한국어 제목만 걸린 경우엔 유물·건축 장면을 뺀다
+    person = has_person(base) or (has_person(ko_text) and not _is_object_scene(base, ko_text))
+
+    if person:
+        subject, rest = _split_subject(_person_base(base))
+        desc = _gender_desc(subject + " " + ko_text)
+        role = _role(subject + " " + ko_text, era)
+        who = subject
+        if desc:
+            who = "%s, %s" % (who, desc)
+        if role and role.lower() not in who.lower():
+            who = "%s %s, %s" % ("an" if role[:1].lower() in "aeiou" else "a", role, who)
+        close = i % 2 == 0
+        head = (PERSON_LEAD if close else PERSON_LEAD_WIDE) % who
+        face = (PERSON_FRAMING if close else PERSON_FRAMING_WIDE) + ". " + look_short
+        rest = rest[:90].rstrip(" ,.;")        # 배경 설명은 한 토막만(구도가 넓어지지 않게)
+        body = "%s. %s" % (face, rest) if rest else face
+        return _fit_prompt(head, body, style_short, "", guard_short, limit=700)
+
     shot = str(scene.get("shot") or SHOTS[i % len(SHOTS)]).strip()
-    p = "%s. %s. %s. %s, %s. %s" % (look, base, FREE_STYLE, shot, FREE_COLOR, FREE_GUARD)
-    p = re.sub(r"\s+", " ", p).strip()
-    if len(p) > 1200:                     # URL 길이 보호(넘으면 뒤쪽 화풍 문구부터 잘린다)
-        p = p[:1200].rsplit(",", 1)[0].rstrip(" .,")
-    return p
+    return _fit_prompt(look, base, "%s, %s" % (style, shot), FREE_COLOR, guard)
 
 
 def free_ai_url(prompt, seed=None, width=FREE_AI_W, height=FREE_AI_H, model=FREE_AI_MODEL):
+    # ※ referrer 파라미터는 넣지 않는다 — 넣으면 응답 CDN 캐시가 프롬프트를 무시하고
+    #   엉뚱한 사진(다른 화면)을 'HIT'로 돌려줬다(2026-12 실제 확인). 빼면 매번 새로 그린다.
     params = {"width": int(width), "height": int(height), "model": model,
-              "nologo": "true", "enhance": "false", "referrer": "history-maker"}
+              "nologo": "true", "enhance": "false"}
     if seed is not None:
         params["seed"] = int(seed) % 2147483647
     return FREE_AI_URL + urllib.parse.quote(prompt, safe="") + "?" + urllib.parse.urlencode(params)
@@ -324,7 +549,9 @@ def generate_free_ai_image(prompt, path, seed=None, log=None, should_stop=None,
         if not _ai_gap_wait(gap, should_stop):
             return None
         use_seed = None if base_seed is None else (int(base_seed) + hard + soft * 7)
-        url = free_ai_url(prompt, use_seed)
+        # 서버 캐시는 seed 를 무시할 때가 있어, 다시 시도할 때는 프롬프트에 표시를 붙여 새로 그린다
+        use_prompt = prompt if (hard + soft) == 0 else (prompt + ", variation %d" % (hard + soft + 1))
+        url = free_ai_url(use_prompt, use_seed)
         _ai_mark()
         try:
             raw = _fetch_ai(url)

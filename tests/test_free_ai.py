@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""v2.2.8 — 무료(0원) AI 시네마틱 그림 모드 시험.
+"""v2.2.9 — 무료(0원) AI 실사 사극 그림 모드 시험.
 
 실제 네트워크 없이 다음을 검사한다.
  · 프롬프트·URL 만들기 (장면 설명 → 영문 시네마틱 그림 프롬프트, 16:9·글자 없음)
@@ -53,41 +53,106 @@ def _bytes(im, fmt="JPEG"):
 
 
 class PromptTest(unittest.TestCase):
-    def _scene(self, **kw):
+    def _general(self, **kw):
         s = {"heading": "살수대첩", "keyword_ko": "살수대첩",
-             "imagePromptEn": "Sui soldiers wading across the flooded Salsu river at dawn, "
-                              "Goguryeo fortress on the cliff",
-             "shot": "wide establishing shot", "category": "전쟁"}
+             "imagePromptEn": "General Eulji Mundeok on the fortress wall at dawn, "
+                              "Sui soldiers crossing the flooded Salsu river below",
+             "shot": "wide establishing shot", "category": "korea_history"}
+        s.update(kw)
+        return s
+
+    def _landscape(self, **kw):
+        s = {"heading": "성벽", "keyword_ko": "성벽",
+             "imagePromptEn": "Goguryeo stone fortress wall on a mountain ridge at dawn, "
+                              "tiled roofs below",
+             "shot": "wide establishing shot", "category": "korea_history"}
         s.update(kw)
         return s
 
     def test_prompt_is_one_line_with_style_and_shot(self):
-        p = img_mod.free_ai_prompt(self._scene(), 0)
+        p = img_mod.free_ai_prompt(self._landscape(), 0)
         self.assertNotIn("\n", p)
-        self.assertIn("Salsu", p)
-        self.assertIn("cinematic historical oil painting", p)
+        self.assertIn("Goguryeo stone fortress wall", p)
+        self.assertIn("cinematic photograph from a Korean historical drama", p)
         self.assertIn("wide establishing shot", p)
-        self.assertLessEqual(len(p), 1200)
+        self.assertLessEqual(len(p), 1400)
+
+    def test_style_is_live_action_not_oil_painting(self):
+        p = img_mod.free_ai_prompt(self._landscape(), 3)
+        self.assertIn("photorealistic skin texture", p)
+        self.assertNotIn("oil painting", p)
+        self.assertNotIn("film still", p)        # 'film still' 은 두 칸 필름 그림을 만든다
 
     def test_korean_scene_gets_korean_look(self):
-        p = img_mod.free_ai_prompt(self._scene(), 0)
-        self.assertIn("Korean historical drama", p)
-        self.assertIn("East Asian faces", p)
+        p = img_mod.free_ai_prompt(self._landscape(), 3)
+        self.assertIn("Korean lamellar armor", p)
+        self.assertIn("East Asian Korean faces", p)
         # 한국사가 아닌 장면에는 한국 문구를 넣지 않는다
         other = img_mod.free_ai_prompt(
             {"heading": "로마", "imagePromptEn": "Roman forum at noon, senators in togas"}, 0)
         self.assertNotIn("Korean lamellar", other)
+        self.assertNotIn("Korean armor", other)
 
     def test_no_letterbox_phrase(self):
-        sc = self._scene(imagePromptEn="A castle, 16:9 widescreen cinematic composition, dusk")
+        sc = self._landscape(imagePromptEn="A castle, 16:9 widescreen cinematic composition, dusk")
         p = img_mod.free_ai_prompt(sc, 0)
         self.assertNotIn("16:9 widescreen cinematic composition", p)
         self.assertIn("full-frame", p)
 
-    def test_prompt_has_no_modern_weapon_words_only_as_guard(self):
-        p = img_mod.free_ai_prompt(self._scene(), 0)
-        self.assertIn("spears", p)
-        self.assertIn("no firearms", p)
+    def test_person_scene_gets_face_closeup(self):
+        p = img_mod.free_ai_prompt(self._general(), 0)
+        self.assertIn("cinematic close-up portrait photograph of", p)
+        self.assertIn("fierce determined eyes", p)
+        self.assertIn("face fully visible", p)
+        self.assertIn("detailed realistic East Asian facial features", p)
+        self.assertIn("an ancient Korean general", p)      # 이름만으로는 FLUX 가 역할을 모른다
+        self.assertIn("adult Korean man", p)
+        self.assertNotIn("wide establishing shot", p)      # 원거리 구도는 지운다
+        self.assertLessEqual(len(p), 700)
+
+    def test_person_scene_alternates_waist_up(self):
+        p1 = img_mod.free_ai_prompt(self._general(), 1)
+        self.assertIn("cinematic waist-up portrait photograph of", p1)
+        self.assertIn("waist-up three-quarter angle", p1)
+
+    def test_queen_is_woman(self):
+        p = img_mod.free_ai_prompt({"heading": "선덕여왕", "keyword_ko": "선덕여왕",
+                                    "imagePromptEn": "Queen Seondeok seated in the palace hall"},
+                                   0, "korea_history")
+        self.assertIn("adult Korean woman", p)
+        self.assertIn("an ancient Korean queen", p)
+
+    def test_group_scene_has_no_gender(self):
+        p = img_mod.free_ai_prompt({"heading": "안시성", "keyword_ko": "안시성",
+                                    "imagePromptEn": "Tang soldiers charging the wall at night"}, 0)
+        self.assertNotIn("adult Korean man", p)
+        self.assertNotIn("adult Korean woman", p)
+
+    def test_object_scene_is_not_a_portrait(self):
+        p = img_mod.free_ai_prompt({"heading": "왕의 검", "keyword_ko": "왕의 검",
+                                    "imagePromptEn": "ancient iron sword in a stone tomb"}, 0)
+        self.assertNotIn("portrait photograph", p)
+
+    def test_prompt_has_period_guard(self):
+        p = img_mod.free_ai_prompt(self._general(), 0)
+        for w in ("no western hats", "no eyeglasses", "no modern objects", "no cartoon"):
+            self.assertIn(w, p)
+        self.assertTrue(p.rstrip().endswith("no cartoon"))
+
+    def test_modern_case_has_no_armor_guard(self):
+        p = img_mod.free_ai_prompt({"heading": "6·25 피란민", "keyword_ko": "6·25 피란민",
+                                    "imagePromptEn": "Refugees walking south in 1950"}, 3, "korea_case")
+        self.assertIn("20th century", p)
+        self.assertNotIn("no modern buildings", p)
+        self.assertNotIn("ancient Korean armor", p)
+
+    def test_has_person(self):
+        self.assertTrue(img_mod.has_person("Sui soldiers wading across the river"))
+        self.assertTrue(img_mod.has_person("a king on the throne"))
+        self.assertTrue(img_mod.has_person("조선의 왕"))
+        self.assertFalse(img_mod.has_person("kingdom of silla"))
+        self.assertFalse(img_mod.has_person("no people, empty fortress wall"))
+        self.assertFalse(img_mod.has_person("ancient stone pagoda at dawn"))
 
     def test_falls_back_to_keyword_when_no_prompt(self):
         p = img_mod.free_ai_prompt({"heading": "장면", "keyword_en": "ancient well"}, 2)
@@ -103,6 +168,10 @@ class PromptTest(unittest.TestCase):
         self.assertIn("seed=42", u)
         self.assertNotIn(" ", u)
         self.assertIn("%EA%B3%A0", u)          # 한글은 URL 인코딩
+
+    def test_url_has_no_referrer(self):
+        # referrer 를 넣으면 CDN 이 프롬프트를 무시한 옛 그림을 돌려줬다(2026-12 확인)
+        self.assertNotIn("referrer", img_mod.free_ai_url("x", 1))
 
 
 class RetrySecsTest(unittest.TestCase):
@@ -322,6 +391,11 @@ class LabelTest(unittest.TestCase):
         self.assertIn("무료 — 0원 AI 시네마틱 그림", html)
         self.assertNotIn("무료 — 위키백과·커먼즈 사진", html)
         self.assertIn("(사진 아님)", html)
+        self.assertIn("실사 사극 화풍", html)
+        self.assertNotIn("유화", html)
+
+    def test_cost_label_says_live_action(self):
+        self.assertIn("실사 사극", cost_mod.IMAGE_MODELS["free"]["label"])
 
 
 if __name__ == "__main__":

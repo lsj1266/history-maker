@@ -393,7 +393,7 @@ def plan_scenes(g: Gemini, facts, keyword, minutes, n_scenes, log=print, categor
 - 질감과 렌즈를 지정한다: 35mm film still, shallow depth of field, fine grain, rich natural textures, subtle filmic color grade. 싸구려 만화·애니·플라스틱 3D·게임 그래픽 느낌 금지.
 - 같은 인물·장소가 다시 나오면 **똑같은 짧은 외형 묘사를 그대로 반복**한다(나이·얼굴·머리·복장·색). 장면마다 옷이나 얼굴이 바뀌면 안 된다.
 - [한국 주제] 한국사·한국 소설·한국 도시 이야기라면 반드시 'authentic Korean historical setting, Korean faces and traditional/period attire'를 넣고, 한옥·조선/개화기/근현대 한국 복장·한국 시골/도시 풍경을 구체적으로 묘사한다. (예: hanbok robes, tiled hanok roofs, dirt market streets, 1930s Gyeongseong) 고증에 맞는 소품만 쓰고 현대 물건은 넣지 않는다.
-- [세계사 주제] 같은 영화 스틸컷/명화 톤으로 통일한다. (realistic cinematic film still, museum-grade historical oil painting, dramatic chiaroscuro lighting, rich natural textures)
+- [세계사 주제] 같은 영화 스틸컷/명화 톤으로 통일한다. (realistic cinematic film still, photorealistic live-action historical drama photograph, dramatic chiaroscuro lighting, rich natural textures)
 - [구도] wide establishing shot / medium shot / over-the-shoulder shot / close-up / low angle을 장면마다 교차한다. 인물 얼굴만 계속 나오지 않게 넓은 풍경컷을 섞는다.
 - 자료에 없는 사실을 지어내지 않는다. 자료가 얕으면 배경지식으로 보강하되 연도·인물·수치는 자료와 일치시킨다.
 """ + tone + (("\n\n" + str(extra_rules).strip()) if extra_rules else "") + """

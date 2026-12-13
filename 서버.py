@@ -61,7 +61,7 @@ v2.1
  · 유튜브 Data API v3 연동 (경량 OAuth2 로컬 콜백 · 썸네일 등록 · 쇼츠 동시 업로드)
 
 v2.0
- · 그림: Nano Banana 3 (Imagen 후속) 시네마틱 유화 · 장면별 영문 프롬프트
+ · 그림: Nano Banana 3 (Imagen 후속) 시네마틱 사극 화풍 · 장면별 영문 프롬프트
  · 오프닝(선택): Gemini Omni Flash 3컷 image-to-video (Veo 후속)
  · 성우(선택): ElevenLabs eleven_multilingual_v2 / 무료 edge-tts
  · 영상: 아주 느린 켄번즈 + 영화 톤 색보정 + 0.8초 디졸브

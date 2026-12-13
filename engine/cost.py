@@ -9,7 +9,7 @@ USD_KRW = 1400
 
 # 그림 엔진: 16:9 · 2K 1장 기준 단가
 IMAGE_MODELS = {
-    "free": {"label": "무료 (0원 AI 시네마틱 그림·FLUX)", "model": "", "per_image_usd": 0.0},
+    "free": {"label": "무료 (0원 AI 실사 사극 그림·FLUX)", "model": "", "per_image_usd": 0.0},
     "nano3": {"label": "Nano Banana 3 (Imagen 후속)", "model": "gemini-nano-banana-3",
               "per_image_usd": 0.0504},
     "flash": {"label": "Nano Banana 2 (Flash Image)", "model": "gemini-3.1-flash-image",
