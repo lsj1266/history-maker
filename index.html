@@ -309,6 +309,32 @@ code{background:#10151f;border:1px solid #414d66;border-radius:5px;padding:2px 6
     <div class="chips" id="chips"></div>
     <div class="chips" id="newChips" style="max-height:96px"></div>
 
+    <!-- v2.2.6 — e북 텍스트·캡처 참고 자료로 대본 재창작 -->
+    <details id="refDetails" style="margin-top:18px;border:2px solid rgba(255,210,74,.5);border-radius:14px;background:rgba(255,210,74,.07);padding:12px 16px">
+      <summary style="cursor:pointer;font-size:16px;font-weight:800;color:#ffd24a">📖 참고 자료(e북 텍스트·캡처)로 대본 재창작</summary>
+      <div style="margin-top:12px;font-size:15px;font-weight:700;color:#e2e8f0;line-height:1.7">
+        e북에서 마음에 든 부분을 <b>붙여넣거나 책 페이지를 캡처해서</b> 올리면,<br>
+        <b>원문을 베끼지 않고</b> 사건·팩트만 뽑아 『달빛 역사관』식 <b>이야기꾼 스타일로 완전히 새로</b> 씁니다.
+      </div>
+
+      <label class="blk">① 텍스트 붙여넣기 (사건 메모·발췌)</label>
+      <textarea id="refText" rows="4" placeholder="e북에서 마음에 든 부분을 그대로 붙여넣으세요. (사건 메모, 인물 설명, 연도 등)"></textarea>
+
+      <label class="blk" style="margin-top:14px">② 책 페이지 캡처 (1~10장)</label>
+      <div id="refDrop" style="border:2px dashed rgba(255,210,74,.6);border-radius:12px;padding:18px;text-align:center;font-size:15px;font-weight:800;color:#e2e8f0;cursor:pointer;background:rgba(15,23,42,.5)">
+        📷 캡처 이미지를 여기로 끌어다 놓거나, 눌러서 고르세요<br>
+        <span style="font-size:13.5px;font-weight:700;color:#94a3b8">Ctrl+V로 붙여넣어도 됩니다 (PNG·JPG · 최대 10장)</span>
+      </div>
+      <input type="file" id="refFiles" accept="image/png,image/jpeg,image/webp,image/*" multiple style="display:none">
+      <div id="refThumbs" class="row" style="flex-wrap:wrap;gap:10px;margin-top:12px"></div>
+
+      <div class="row" style="margin-top:10px;justify-content:space-between;align-items:center">
+        <span class="small" id="refStatus" style="font-weight:700">참고 자료 없음 — 주제만으로 만듭니다</span>
+        <button class="btn small ghost" id="refClear" onclick="clearRef()">참고 자료 지우기</button>
+      </div>
+      <div class="hint">주제를 비워 두어도 됩니다 — 자료에서 주제를 잡아 제작합니다. 주제를 적으면 그 초점으로 다시 씁니다.</div>
+    </details>
+
     <label class="blk">영상 길이</label>
     <div class="seg" id="seg">
       <button data-v="5" class="on"><b>5분</b><small>쇼츠보다 긴 몰입형</small></button>
@@ -1040,12 +1066,18 @@ async function openEp(i){
 /* ---------------- 제작 ---------------- */
 async function start(){
   const input = document.getElementById('topic').value.trim();
-  if(!input){ toast('주제를 입력해 주세요'); document.getElementById('topic').focus(); return; }
+  const ref = refPayload();
+  const hasRef = !!(ref.refText || (ref.refImages && ref.refImages.length));
+  if(!input && !hasRef){
+    toast('주제를 입력하거나 참고 자료(e북 텍스트·캡처)를 올려 주세요');
+    document.getElementById('topic').focus(); return;
+  }
   const go = document.getElementById('go');
   go.disabled = true; go.textContent = '준비 중…';
   try{
     const r = await api('/api/start', {input, minutes:S.minutes, sceneSec:S.sceneSec,
-      shorts:document.getElementById('shortsOpt').checked});
+      shorts:document.getElementById('shortsOpt').checked,
+      refText: ref.refText, refImages: ref.refImages});
     S.jobId = r.id;
     document.getElementById('resultCard').style.display='none';
     document.getElementById('progressCard').style.display='block';
@@ -1504,6 +1536,121 @@ async function loadVoices(){
 }
 
 document.getElementById('topic').addEventListener('keydown', e=>{ if(e.key==='Enter') start(); });
+
+/* ---------------- 📖 e북 참고 자료 (v2.2.6) ---------------- */
+const REF_MAX = 10;
+S.refImages = [];
+function refEl(id){ return document.getElementById(id); }
+
+function initRef(){
+  const drop = refEl('refDrop'), input = refEl('refFiles'), ta = refEl('refText');
+  if(!drop || !input || !ta) return;
+  drop.onclick = ()=> input.click();
+  input.onchange = e => { addRefFiles(e.target.files); input.value=''; };
+  ['dragenter','dragover'].forEach(t=> drop.addEventListener(t, e=>{ e.preventDefault(); drop.style.background='rgba(255,210,74,.2)'; }));
+  ['dragleave','drop'].forEach(t=> drop.addEventListener(t, e=>{ e.preventDefault(); drop.style.background='rgba(15,23,42,.5)'; }));
+  drop.addEventListener('drop', e=>{ if(e.dataTransfer && e.dataTransfer.files) addRefFiles(e.dataTransfer.files); });
+  ta.addEventListener('input', renderRef);
+  // 화면 캡처를 Ctrl+V로 바로 붙여넣기
+  ta.addEventListener('paste', e=>{
+    const items = (e.clipboardData && e.clipboardData.items) || [];
+    const files = [];
+    for(const it of items){ if(it.type && it.type.indexOf('image/')===0){ const f = it.getAsFile(); if(f) files.push(f); } }
+    if(files.length){ e.preventDefault(); addRefFiles(files); }
+  });
+  renderRef();
+}
+
+function readAsDataUrl(file){
+  return new Promise((res, rej)=>{
+    const r = new FileReader();
+    r.onload = ()=> res(String(r.result||''));
+    r.onerror = ()=> rej(new Error('이미지를 읽지 못했습니다. 다시 올려 주세요.'));
+    r.readAsDataURL(file);
+  });
+}
+
+/* 캡처를 1600px·JPEG로 줄인다 — AI가 글자를 읽기에 충분하고, 전송량은 1/5로 줄어든다 */
+function compressImage(file){
+  return new Promise((res, rej)=>{
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = ()=>{
+      try{
+        const MAXD = 1600;
+        const s = Math.min(1, MAXD / Math.max(img.width||1, img.height||1));
+        const w = Math.max(1, Math.round((img.width||1) * s));
+        const h = Math.max(1, Math.round((img.height||1) * s));
+        const c = document.createElement('canvas'); c.width = w; c.height = h;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h);
+        ctx.drawImage(img, 0, 0, w, h);
+        URL.revokeObjectURL(url);
+        res(c.toDataURL('image/jpeg', 0.86));
+      }catch(err){ URL.revokeObjectURL(url); rej(err); }
+    };
+    img.onerror = ()=>{ URL.revokeObjectURL(url); rej(new Error('이미지를 읽지 못했습니다.')); };
+    img.src = url;
+  });
+}
+
+async function addRefFiles(list){
+  const files = Array.from(list||[]).filter(f=> (f.type||'').indexOf('image/')===0);
+  if(!files.length){ toast('이미지 파일(PNG·JPG)만 올릴 수 있습니다.'); return; }
+  if(S.refImages.length + files.length > REF_MAX){
+    toast(`캡처는 한 번에 ${REF_MAX}장까지 올릴 수 있습니다.`);
+  }
+  for(const f of files){
+    if(S.refImages.length >= REF_MAX) break;
+    if(f.size > 8*1024*1024){ toast(`${f.name||'캡처'} 이 너무 큽니다 (8MB 초과)`); continue; }
+    try{
+      let data;
+      try{ data = await compressImage(f); }
+      catch(e){ data = await readAsDataUrl(f); }   // 브라우저가 못 여는 형식(HEIC 등)은 그대로
+      S.refImages.push({name: f.name || `캡처${S.refImages.length+1}`, data});
+    }catch(err){ toast(err.message); }
+  }
+  renderRef();
+}
+
+function renderRef(){
+  const box = refEl('refThumbs'); if(!box) return;
+  box.innerHTML = '';
+  S.refImages.forEach((im, i)=>{
+    const d = document.createElement('div');
+    d.style.cssText = 'position:relative;width:96px;height:96px;border-radius:10px;overflow:hidden;border:2px solid rgba(255,210,74,.45);background:#0f172a';
+    const img = document.createElement('img');
+    img.src = im.data; img.alt = im.name; img.style.cssText = 'width:100%;height:100%;object-fit:cover';
+    const x = document.createElement('button');
+    x.textContent = '✕'; x.title = '이 캡처 지우기';
+    x.style.cssText = 'position:absolute;top:4px;right:4px;width:24px;height:24px;border-radius:50%;border:0;background:rgba(0,0,0,.72);color:#fff;font-weight:800;cursor:pointer';
+    x.onclick = ()=>{ S.refImages.splice(i,1); renderRef(); };
+    d.appendChild(img); d.appendChild(x); box.appendChild(d);
+  });
+  const txt = (refEl('refText').value || '').trim();
+  const parts = [];
+  if(txt) parts.push(`텍스트 ${txt.length.toLocaleString('ko-KR')}자`);
+  if(S.refImages.length) parts.push(`캡처 ${S.refImages.length}장`);
+  const st = refEl('refStatus');
+  if(st) st.textContent = parts.length
+    ? `참고 자료: ${parts.join(' · ')} — 원문을 베끼지 않고 새로 씁니다`
+    : '참고 자료 없음 — 주제만으로 만듭니다';
+}
+
+function clearRef(){
+  S.refImages = [];
+  const ta = refEl('refText'); if(ta) ta.value = '';
+  renderRef();
+}
+
+function refPayload(){
+  const ta = refEl('refText');
+  let text = (ta ? ta.value : '').trim();
+  if(text.length > 20000){ text = text.slice(0, 20000); toast('참고 텍스트가 길어 앞 20,000자만 씁니다.'); }
+  return {refText: text, refImages: S.refImages.map(im=>({name: im.name, data: im.data}))};
+}
+
+initRef();
 boot();
 </script>
 </body>

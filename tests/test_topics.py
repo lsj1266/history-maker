@@ -266,8 +266,11 @@ class PromptGuardTest(unittest.TestCase):
         p = img_mod.scene_prompt({"imagePromptEn": "a city street", "category": topics_mod.CASE_KEY})
         self.assertIn("no blood", p)
         self.assertIn("restrained documentary reconstruction", p)
+        # v2.2.6 — 노란 딱지 회피는 모든 그림에 적용(유혈·시신 금지), 절제 재현 문구는 사건·재난 편만
         normal = img_mod.scene_prompt({"imagePromptEn": "a city street"})
-        self.assertNotIn("no blood", normal)
+        self.assertIn("no blood", normal)
+        self.assertIn("no gore", normal)
+        self.assertNotIn("restrained documentary reconstruction", normal)
 
 
 class MetaGuardTest(unittest.TestCase):

@@ -131,13 +131,33 @@ class Gemini:
         return k
 
     def generate(self, prompt, max_tokens=3000, temperature=0.9, json_mode=False, tries=8):
+        return self._generate([{"text": prompt}], max_tokens=max_tokens, temperature=temperature,
+                              json_mode=json_mode, tries=tries)
+
+    def generate_with_images(self, prompt, images, max_tokens=3000, temperature=0.2,
+                             json_mode=False, tries=6):
+        """v2.2.6 — 책 페이지 캡처(base64)를 함께 보내 Gemini Vision으로 읽힌다.
+
+        images: [{"mime": "image/png", "b64": "..."}] (engine/ebook.py가 검사한 것)
+        """
+        parts = [{"text": prompt}]
+        for im in (images or []):
+            b64 = str((im or {}).get("b64") or "")
+            if not b64:
+                continue
+            parts.append({"inline_data": {"mime_type": (im or {}).get("mime") or "image/jpeg",
+                                           "data": b64}})
+        return self._generate(parts, max_tokens=max_tokens, temperature=temperature,
+                              json_mode=json_mode, tries=tries)
+
+    def _generate(self, parts, max_tokens=3000, temperature=0.9, json_mode=False, tries=8):
         models = self.discover_models()
         last = None
         for attempt in range(tries):
             key = self._pick()
             model = models[min(attempt // 3, len(models) - 1)]
             payload = {
-                "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+                "contents": [{"role": "user", "parts": parts}],
                 "generationConfig": {"temperature": temperature, "maxOutputTokens": max_tokens,
                                      "topP": 0.95},
                 "safetySettings": [{"category": c, "threshold": "BLOCK_ONLY_HIGH"} for c in
@@ -220,6 +240,24 @@ STYLE = """당신은 한국 유튜브 역사 다큐 채널의 메인 작가입�
 - 시청자를 직접 부르지 않는다('여러분' 남용 금지). 영상은 담담하게, 그러나 긴장감 있게.
 - 2~3분에 한 번(대략 8~12문장마다) 시청자의 긴장을 다시 끌어올리는 전환 문장(Pattern Interrupt)을 넣는다. 예: '그런데 진짜 반전은 여기서 시작됩니다', '문제는 그다음이었습니다', '이때 아무도 예상하지 못한 일이 벌어집니다'. 같은 표현을 반복하지 않는다.
 - 마지막 3문장은 다음 영상으로 이어지는 여운과 질문으로 끝낸다.
+
+[성우가 읽는다 — 귀로 듣는 글]
+- 이 대본은 실제 성우가 마이크 앞에서 읽는다. 눈으로 읽는 글이 아니라 귀로 듣는 글이다.
+- 논문체·번역투·보고서식 나열 금지: "첫째, 둘째, 셋째", "~에 대하여", "~라고 볼 수 있다", "~한 바와 같이", "이와 같이", "~을 통해"를 문장 첫머리에 쓰지 않는다.
+- "~하였습니다/~것입니다"만 반복하지 않는다. 짧은 문장, 질문, 명사형 종결("그날 밤. 아무도 잠들지 못했습니다."), "~였죠/~거든요"를 섞어 사람 말투의 결을 만든다.
+- 긴 문장과 짧은 문장을 번갈아 놓는다. 세 문장에 한 번은 10자 안팎의 짧은 문장으로 숨을 끊는다.
+- 쉼표는 성우가 한 호흡 쉴 자리에만. 한 문장에 쉼표를 두 개 넘기지 않는다.
+- 한자어를 남발하지 않는다("개시하다→시작하다", "상당하다→꽤", "여하를 막론하고→어찌 됐든"). 꼭 필요한 역사 용어만 쓰고, 처음 나올 때 짧게 뜻을 붙인다.
+- 발음이 꼬이는 어려운 고유명사·한자어를 한 문장에 두 개 이상 몰아넣지 않는다.
+- AI 상투어 금지(한 번도 쓰지 않는다): "역사의 소용돌이", "운명의 장난", "운명의 수레바퀴", "피로 물든", "처절한 사투", "결코 잊어서는 안 될", "오늘날 우리에게 큰 울림을 줍니다", "역사의 한 페이지를 장식한", "시대의 아픈 상처", "가슴 저린", "반면교사".
+- 추상 요약 금지: "매우 고통스러운 시간이었습니다", "상황은 급박했습니다", "엄청난 충격을 주었습니다" 대신 그날의 날씨·시간·인물의 표정·손짓·한마디로 보여 준다.
+- 교훈적 마무리 금지: "이 사건이 우리에게 주는 교훈은…", "우리는 무엇을 배워야 할까" 같은 정리로 닫지 않는다. 사건의 여운이나 답 없는 질문 하나로 담백하게 끝낸다.
+
+[광고 적합성 — 노란 딱지 회피, 긴장은 살리고 잔혹함만 뺀다]
+- 고어·유혈·신체 훼손·시신의 적나라한 묘사는 쓰지 않는다. "피가 고였다", "목이 잘렸다", "시신이 뒹굴었다", "살점이" 같은 문장 금지.
+- 폭력의 '결과'가 아니라 '직전의 공기'를 쓴다. 방아쇠가 당겨지기 직전의 정적, 문 밖의 발소리, 숨 막히는 추적, 배후의 음모, 서로를 의심하는 눈빛 — 이런 긴장과 서스펜스는 아끼지 말고 생생하게 살린다. 밋밋한 교과서체로 죽이면 안 된다.
+- "살해·피바다·잔혹·시신·총격" 같은 직설어를 도입·제목에 남발하지 않는다. 다큐식 순화("그날의 총성", "사라진 배후", "비극적 최후", "돌아오지 못한 사람들", "끝내 밝혀지지 않은")로 바꾼다. 사실 전달에 꼭 필요하면 한 번만 중립적으로.
+- 범행 수법·도구·시간 순서를 상세히 재현하지 않는다. 누가 무엇을 얻었는지, 사람들이 어떻게 움직였는지로 긴장을 만든다.
 """
 
 
@@ -238,7 +276,9 @@ JSON_STRICT = """
 """
 
 
-def plan_scenes(g: Gemini, facts, keyword, minutes, n_scenes, log=print, category=""):
+def plan_scenes(g: Gemini, facts, keyword, minutes, n_scenes, log=print, category="",
+                extra_rules=""):
+    """장면 설계도. extra_rules에는 v2.2.6 참고 자료 재창작 규칙이 들어온다."""
     cat = topics_mod.detect_category(keyword, category)
     tone = ("\n" + topics_mod.case_tone() + "\n") if topics_mod.is_case(cat) else ""
     prompt = STYLE + f"""
@@ -268,7 +308,8 @@ def plan_scenes(g: Gemini, facts, keyword, minutes, n_scenes, log=print, categor
 - [세계사 주제] 같은 영화 스틸컷/명화 톤으로 통일한다. (realistic cinematic film still, museum-grade historical oil painting, dramatic chiaroscuro lighting, rich natural textures)
 - [구도] wide establishing shot / medium shot / over-the-shoulder shot / close-up / low angle을 장면마다 교차한다. 인물 얼굴만 계속 나오지 않게 넓은 풍경컷을 섞는다.
 - 자료에 없는 사실을 지어내지 않는다. 자료가 얕으면 배경지식으로 보강하되 연도·인물·수치는 자료와 일치시킨다.
-""" + tone
+""" + tone + (("\n\n" + str(extra_rules).strip()) if extra_rules else "") + """
+- imagePromptEn에는 피(blood)·시체(corpse)·유혈(gore)·상해(graphic injury)·총구를 사람에게 겨누는 장면(gun pointing at a person)을 넣지 않는다. 긴장감은 시대 배경·실루엣·얼굴의 표정·신문 호외·어두운 거리·사건 전후의 공기로 만든다."""
     # 1) JSON 그대로 → 2) 형식 지시를 붙여 재요청 → 3) 그래도 안 되면 줄글 설계도
     d = None
     best = None
@@ -371,7 +412,7 @@ def _clean_narration(t):
 
 
 def write_scenes(g: Gemini, plan, facts, minutes, chars_per_scene, log=print, progress=None,
-                 should_stop=None):
+                 should_stop=None, extra_rules=""):
     """장면 6개씩 나눠 집필하고 이어 붙인다."""
     scenes = plan["scenes"]
     cat = plan.get("category") or topics_mod.detect_category(plan.get("title", ""))
@@ -421,7 +462,7 @@ def write_scenes(g: Gemini, plan, facts, minutes, chars_per_scene, log=print, pr
 
 [장면: ...]
 (내레이션 문장들)
-""" + tone
+""" + tone + (("\n\n" + str(extra_rules).strip()) if extra_rules else "")
         txt = g.generate(prompt, max_tokens=int(chars_per_scene * len(ch) * 2.4) + 700,
                          temperature=0.92)
         got = parse_script(txt)

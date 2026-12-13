@@ -39,7 +39,10 @@ SHOTS = ["wide establishing shot", "medium shot", "over-the-shoulder shot",
 NEGATIVE = ("no lettering, no captions, no watermark, no logo, no signage, no subtitles, "
             "no modern clothing or objects, no modern buildings, no photorealistic modern scene, "
             "no cartoon, no anime, no plastic 3D look, no game render, no illustration outline, "
-            "historically accurate period detail")
+            "historically accurate period detail, "
+            # v2.2.6 — 노란 딱지 회피: 유혈·시신만 빼고 긴장감·서스펜스는 살린다
+            "no blood, no gore, no corpses, no mutilated bodies, no visible graphic injury, "
+            "no weapon pointed at the viewer, no sensational gore")
 
 
 def scene_prompt(scene, i=0, category=""):

@@ -58,6 +58,9 @@ class CollectFallbackTest(unittest.TestCase):
         self._namu = sources_mod.fetch_namu
         self._search = sources_mod.wiki_search
         self._extract = sources_mod.wiki_extract
+        # v2.2.6 — 우리역사넷은 네트워크를 타므로 이 시험에서는 끈다 (위키 폴백만 본다)
+        self._hn = sources_mod.fetch_historynet
+        sources_mod.fetch_historynet = lambda q, log=None: []
         self.seen = []
 
         def namu(q, log=None):
@@ -85,6 +88,7 @@ class CollectFallbackTest(unittest.TestCase):
         sources_mod.fetch_namu = self._namu
         sources_mod.wiki_search = self._search
         sources_mod.wiki_extract = self._extract
+        sources_mod.fetch_historynet = self._hn
 
     def test_retry_with_core_words(self):
         data = sources_mod.collect(LONG, log=lambda *_: None)
@@ -156,7 +160,9 @@ class TopicKeysTest(unittest.TestCase):
     def test_case_category_keys(self):
         got = auto_mod.pick_topics(2, exclude=[], keys=[], category=topics_mod.CASE_KEY,
                                    log=lambda *_: None)
-        pool = {t["title"] for t in topics_mod.CASE_TOPICS}
+        # v2.2.5에서 주요 사건(MAJOR_EVENTS)에도 사건 분야가 붙어 풀에 함께 들어온다
+        pool = {t["title"] for t in topics_mod.pool(topics_mod.CASE_KEY)}
+        self.assertTrue(pool)
         for g in got:
             self.assertIn(g["title"], pool)
             self.assertTrue(g.get("keys"))

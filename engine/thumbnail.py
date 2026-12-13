@@ -9,17 +9,28 @@ FONT_CANDIDATES = [
     r"C:\Windows\Fonts\malgun.ttf",
     r"C:\Windows\Fonts\NanumGothicBold.ttf",
     r"C:\Windows\Fonts\gulim.ttc",
+    r"C:\Windows\Fonts\batang.ttc",
     "/usr/share/fonts/pickle-hwp/NotoSansCJKkr-Regular.otf",
+    "/usr/share/fonts/pickle-hwp/NotoSansCJKkr-Regular.ttf",
     "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc",
+    "/usr/share/fonts/opentype/noto/NotoSansCJKkr-Bold.otf",
     "/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc",
+    "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
     "/System/Library/Fonts/AppleSDGothicNeo.ttc",
 ]
-
 
 def find_font():
     for p in FONT_CANDIDATES:
         if os.path.isfile(p):
             return p
+    # 배포 환경마다 한글 폰트 위치가 달라 마지막으로 폴더를 훑는다 (v2.2.6)
+    import glob
+    for pat in ("/usr/share/fonts/*/NotoSansCJK*", "/usr/share/fonts/**/NotoSansCJK*",
+                "/usr/share/fonts/**/NanumGothic*", "/usr/share/fonts/**/*CJK*"):
+        hits = sorted(glob.glob(pat, recursive=True))
+        for h in hits:
+            if os.path.isfile(h) and h.lower().endswith((".ttf", ".otf", ".ttc")):
+                return h
     return None
 
 

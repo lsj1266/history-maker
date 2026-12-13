@@ -1,8 +1,19 @@
 # -*- coding: utf-8 -*-
-"""히스토리메이커 v2.2.5 — 시네마틱 AI 역사 다큐 스튜디오 (로컬 서버).
+"""히스토리메이커 v2.2.6 — 시네마틱 AI 역사 다큐 스튜디오 (로컬 서버).
 
 실행:  히스토리메이커_실행.bat  (또는  python 서버.py)
 화면:  http://127.0.0.1:4320
+
+v2.2.6
+ · 📖 e북 참고 자료 재창작: 화면의 「참고 자료(e북 텍스트·캡처)」에 붙여넣은 글(최대 2만자)과 책 페이지 캡처(1~10장)를
+   `POST /api/start`의 `refText`·`refImages`로 받아, Gemini Vision으로 사건·연도·인물·인과만 구조화하고(원문 복사 금지 지시)
+   공공 사료와 합쳐 『달빛 역사관』식 대본으로 완전히 새로 쓴다 · 주제가 비어도 자료에서 주제를 잡고, 캡처는 8MB/장·전체 30MB·10장까지
+ · 🏛 우리역사넷 자료 수집: 국사편찬위원회 contents.history.go.kr을 검색해 사료·신편 한국사·한국 문화사·한국사 연대기 본문을
+   먼저 채운다 (실패하면 조용히 건너뛰고 위키백과·나무위키로 계속)
+ · 🗣 성우가 읽는 말투: 논문체·번역투·보고서식 나열 금지, '~했습니다' 3문장 연속 금지, 한자어 순화, 어미·문장 길이 완급
+ · 🤖 AI 티 제거: '역사의 소용돌이'·'운명의 수레바퀴'·'오늘날 우리에게 큰 울림' 같은 상투어 금지, 추상 요약 대신 구체 장면, 교훈적 마무리 금지
+ · 🟨 노란딱지 균형: 고어·유혈·시신·신체 훼손 묘사만 빼고 방아쇠 직전의 정적·추적·배후 음모 같은 긴장은 살린다 · 그림 프롬프트 기본 금지어에 no blood/no gore/no corpses 추가
+ · 🖼 한글 폰트 자동 탐색(Noto CJK .ttf 등) · `POST` 본문 80MB 상한
 
 v2.2.5
  · 🔎 화면 글씨를 크고 굵게: 검정/남색 배경에서 작고 흐리던 회색 글씨를 본문 16px·보조 14px 이상으로 키우고
@@ -73,6 +84,7 @@ for _s in (sys.stdout, sys.stderr):
 
 from engine import auto as auto_mod            # noqa: E402
 from engine import cost as cost_mod            # noqa: E402
+from engine import ebook as ebook_mod          # noqa: E402
 from engine import eleven as eleven_mod        # noqa: E402
 from engine import images as img_mod           # noqa: E402
 from engine import icon as icon_mod            # noqa: E402
@@ -94,6 +106,7 @@ from engine import video as video_mod          # noqa: E402
 from engine import youtube_upload as yt_mod    # noqa: E402
 
 PORT = 4320
+MAX_BODY = 80 * 1024 * 1024        # 요청 본문 상한 (책 캡처 10장 × 수 MB)
 JOBS = {}
 BATCHES = {}
 LOCK = threading.Lock()
@@ -269,6 +282,19 @@ def _progress(job, idx, base, span):
     return fn
 
 
+def _ref_material(body):
+    """v2.2.6 — 화면에서 온 참고 자료(e북 텍스트·캡처)를 검사해 {'text','images'}로 만든다.
+
+    형식이 틀리면 ValueError(화면에 그대로 보여 줄 한국어 메시지).
+    """
+    body = body or {}
+    text = str(body.get("refText") or "").strip()[:ebook_mod.MAX_TEXT_CHARS]
+    images = ebook_mod.normalize_images(body.get("refImages") or [])
+    if not text and not images:
+        return {}
+    return {"text": text, "images": images}
+
+
 # ------------------------------------------------------------------ 파이프라인
 def collect_for_job(user_input, keywords=None, log=print, progress=None):
     """자료 수집 — 0건이어도 바로 죽지 않고 AI 역사 지식 개요로 보완한다.
@@ -288,6 +314,7 @@ def collect_for_job(user_input, keywords=None, log=print, progress=None):
 
 
 def run_pipeline(job, plan_override=None, script_override=None):
+    ref_block = ""
     try:
         s = util.load_settings()
         if not s.get("geminiKeys"):
@@ -298,6 +325,29 @@ def run_pipeline(job, plan_override=None, script_override=None):
             scenes = script_override
             job.folder = job.folder or plan_override.get("_folder")
         else:
+            # 0) 참고 자료(e북 텍스트·캡처)가 있으면 사실만 먼저 뽑는다 (v2.2.6)
+            ref = (job.base or {}).get("ref") or {}
+            ref_block = ""
+            g = None
+            if ebook_mod.has_material(ref):
+                job.set_step(1, 0, "참고 자료에서 역사적 사실만 뽑는 중…")
+                job.log("참고 자료로 대본을 새로 씁니다 — 원문 문장·표현은 쓰지 않고 사실만 뽑습니다")
+                if ref.get("images"):
+                    job.log("책 페이지 캡처 %d장을 AI가 읽습니다" % len(ref["images"]))
+                g = script_mod.Gemini(s.get("geminiKeys"), log=job.log)
+                struct = ebook_mod.extract_facts(g, ref.get("text") or "",
+                                                 ref.get("images") or [],
+                                                 keyword=job.input, log=job.log)
+                ref_block = ebook_mod.facts_text(struct)
+                _check_stop(job)
+                if not job.input:
+                    topic = ebook_mod.topic_of(struct)
+                    if topic:
+                        job.input = topic
+                        job.log("자료에서 주제를 잡았습니다: " + topic)
+                if not ((job.base or {}).get("keywords") or []):
+                    job.base["keywords"] = list(struct.get("search_keys") or [])
+
             # 1) 자료 수집 (긴 AI 제목은 핵심어로 재검색, 그래도 0건이면 AI 지식 개요)
             job.set_step(1, 0, "자료를 모으는 중…")
             job.log("주제: " + job.input)
@@ -312,16 +362,24 @@ def run_pipeline(job, plan_override=None, script_override=None):
             util.ensure_dir(job.folder)
 
             n_scenes, per = _budget(job.minutes, (job.base or {}).get("sceneSec") or s.get("sceneSec", 12))
-            g = script_mod.Gemini(s.get("geminiKeys"), log=job.log)
+            if g is None:
+                g = script_mod.Gemini(s.get("geminiKeys"), log=job.log)
             cat = topics_mod.detect_category(job.input, (job.base or {}).get("category"))
             if topics_mod.is_case(cat):
                 job.log("사건·미스터리 편 — 공식 기록 기반 다큐 톤 · 노란딱지/명예훼손 가드 적용")
 
+            # 참고 자료 팩트 + 공공 사료(우리역사넷·백과)를 합친다
+            facts = src_mod.facts_text(data)
+            extra_rules = ""
+            if ref_block:
+                facts = ref_block + "\n\n[공공 사료 — 우리역사넷·백과·공식 기록]\n" + facts
+                extra_rules = ebook_mod.REWRITE
+                job.log("참고 자료 + 공공 사료를 합쳐 새 대본을 씁니다 (원문 표현 0%)")
+
             # 2) 대본
             job.set_step(2, 2, "설계도(장면 구성) 만드는 중…")
-            facts = src_mod.facts_text(data)
             plan = script_mod.plan_scenes(g, facts, data["title"], job.minutes, n_scenes,
-                                          log=job.log, category=cat)
+                                          log=job.log, category=cat, extra_rules=extra_rules)
             plan["_data"] = data
             plan["_folder"] = job.folder
             job.log("제목: %s · 장면 %d개" % (plan["title"], len(plan["scenes"])))
@@ -329,7 +387,7 @@ def run_pipeline(job, plan_override=None, script_override=None):
             scenes = script_mod.write_scenes(
                 g, plan, facts, job.minutes, per, log=job.log,
                 progress=_progress(job, 2, 10, 90),
-                should_stop=job.stop.is_set)
+                should_stop=job.stop.is_set, extra_rules=extra_rules)
             _check_stop(job)
             chars = sum(len(x["text"]) for x in scenes)
             job.log("대본 완성: %d장면 · %d자" % (len(scenes), chars))
@@ -486,6 +544,7 @@ def run_pipeline(job, plan_override=None, script_override=None):
             "sources": [p.get("url") for p in (data.get("pages") or [])][:5],
             "opening": bool(opening),
             "aiNotice": AI_NOTICE,
+            "refRewrite": bool(ref_block),
         }
         job.status = "done"
         job.set_step(len(STEPS) + 1, 100, "완성!")
@@ -1136,6 +1195,13 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         u = urllib.parse.urlparse(self.path)
         p = urllib.parse.unquote(u.path)
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+        except Exception:
+            n = 0
+        if n > MAX_BODY:
+            return self._json({"error": "보낸 내용이 너무 큽니다. 캡처를 %d장 이하로 줄여 주세요."
+                                        % ebook_mod.MAX_IMAGES}, 413)
         b = self._body()
         try:
             if p == "/api/keys":
@@ -1308,8 +1374,13 @@ class Handler(BaseHTTPRequestHandler):
                 minutes = int(b.get("minutes") or 5)
                 if minutes not in (5, 15, 30):
                     minutes = 5
-                if not text:
-                    return self._json({"error": "주제나 위키 주소를 입력해 주세요."}, 400)
+                # v2.2.6 — e북 텍스트·캡처 참고 자료 (주제가 비어도 된다)
+                try:
+                    ref = _ref_material(b)
+                except ValueError as ex:
+                    return self._json({"error": str(ex)}, 400)
+                if not text and not ref:
+                    return self._json({"error": "주제를 입력하거나 참고 자료(e북 텍스트·캡처)를 올려 주세요."}, 400)
                 s = util.load_settings()
                 if not s.get("geminiKeys"):
                     return self._json({"error": "무료 Gemini API 키를 먼저 넣어 주세요."}, 400)
@@ -1328,7 +1399,7 @@ class Handler(BaseHTTPRequestHandler):
                 s["sceneSec"] = sc
                 util.save_settings(s)
                 job.base = {"shorts": bool(b.get("shorts", True)), "sceneSec": sc,
-                            "keywords": b.get("keywords") or []}
+                            "keywords": b.get("keywords") or [], "ref": ref}
                 JOBS[job.id] = job
                 with LOCK:
                     RUNNING["id"] = job.id

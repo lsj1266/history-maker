@@ -1,5 +1,11 @@
 # -*- coding: utf-8 -*-
-"""1단계 — 자료 수집: 나무위키(시도) + 위키백과 한국어/영어 API."""
+"""1단계 — 자료 수집: 나무위키 + 우리역사넷(국사편찬위원회) + 위키백과 한국어/영어.
+
+v2.2.6 — 우리역사넷(contents.history.go.kr)을 함께 찾는다.
+  검색 결과의 '사료로 본 한국사·신편 한국사·한국 문화사·한국사 연대기' 같은
+  공공 사료 본문을 우선 가져와 팩트를 깊게 한다. 사이트가 막히거나 형식이 바뀌면
+  조용히 건너뛰고 기존 위키백과·나무위키 흐름으로 이어 간다 (예외를 올리지 않는다).
+"""
 import gzip
 import json
 import re
@@ -7,6 +13,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from html import unescape as _unescape
 from html.parser import HTMLParser
 
 from .util import BROWSER_UA, UA
@@ -215,6 +222,232 @@ def wiki_langlink(lang, title, target="en"):
     return None
 
 
+# ------------------------------------------------------------------ 우리역사넷 (국사편찬위원회)
+HN_HOST = "https://contents.history.go.kr"
+HN_SEARCH = HN_HOST + "/front/search/result.do?q="
+HN_TIMEOUT = 20
+
+# 검색 결과 구역 이름 → 우선순위 (사료·신편 한국사·문화사를 먼저)
+HN_LABEL_SCORE = (("사료", 30), ("신편 한국사", 28), ("문화사", 26), ("연대기", 22),
+                  ("주제로", 18), ("교과서", 12))
+# 처음부터 쓸모없는 구역 (영상·이미지 목록)
+HN_SKIP_LABELS = ("영상", "이미지", "오늘의 역사")
+HN_DROP_LINES = ("사이트 소개", "이용안내", "로그인", "회원가입", "본문 바로가기", "이전", "다음",
+                 "목록", "저작권", "개인정보처리방침", "데이터 개방", "오류신고", "글자크기",
+                 "인쇄", "공유하기", "URL 복사", "북마크", "메뉴", "전체메뉴", "검색어 입력")
+
+
+def _strip_tags(s):
+    s = re.sub(r"<(script|style)[^>]*>.*?</\1>", " ", str(s or ""), flags=re.S | re.I)
+    s = re.sub(r"<[^>]+>", " ", s)
+    s = _unescape(s)
+    return re.sub(r"\s+", " ", s).strip()
+
+
+def _hn_score(label):
+    for k, v in HN_LABEL_SCORE:
+        if k in str(label or ""):
+            return v
+    return 5
+
+
+def parse_historynet_search(page):
+    """검색 결과 HTML → [{label, path, title, snippet, score}] (점수 높은 순, 경로 중복 제거).
+
+    화면과 똑같이 <section class="searchWrap"> 구역마다 <dl><dt>제목</dt><dd>발췌</dd></dl>이다.
+    """
+    out = []
+    for sec in re.split(r'<section class="searchWrap">', str(page or ""))[1:]:
+        m = re.search(r'<div class="ptit2">\s*([^<]+?)\s*</div>', sec)
+        label = re.sub(r"\(\s*\d+\s*건\s*\)", "", m.group(1)).strip() if m else ""
+        for it in re.finditer(r'<a[^>]+href="(/id/[^"?]+)[^"]*"[^>]*>\s*<dl>\s*<dt>(.*?)</dt>'
+                              r'\s*<dd>(.*?)</dd>', sec, re.S):
+            title = _strip_tags(it.group(2))
+            if not title:
+                continue
+            out.append({"label": label, "path": it.group(1), "title": title[:120],
+                        "snippet": _strip_tags(it.group(3))[:280],
+                        "score": _hn_score(label)})
+    seen, res = set(), []
+    for it in sorted(out, key=lambda x: -x["score"]):
+        if it["path"] in seen:
+            continue
+        seen.add(it["path"])
+        res.append(it)
+    return res
+
+
+class _HnBody(HTMLParser):
+    """우리역사넷 본문 상자(article·cont_view·content) 안의 글만 모은다."""
+    BLOCK = {"p", "div", "li", "br", "h1", "h2", "h3", "h4", "h5", "td", "th",
+             "dd", "dt", "blockquote", "section", "article"}
+    SKIP = {"script", "style", "noscript", "nav", "header", "footer", "aside", "button",
+            "form", "select", "option"}
+    VOID = {"br", "img", "input", "meta", "link", "hr", "area", "base", "col", "embed",
+            "param", "source", "track", "wbr"}
+    KEYS = ("article", "cont_view", "view_detail", "content")
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.stack = []
+        self.skip = 0
+        self.caps = []          # [[깊이, [글조각]], ...] 지금 열려 있는 상자
+        self.done = []          # 닫혀서 완성된 상자들의 글조각
+
+    def handle_starttag(self, tag, attrs):
+        if tag in self.VOID:
+            if tag in self.BLOCK:
+                for c in self.caps:
+                    c[1].append("\n")
+            return
+        a = dict(attrs)
+        cls = ((a.get("class") or "") + " " + (a.get("id") or "")).lower()
+        self.stack.append(tag)
+        if tag in self.SKIP:
+            self.skip += 1
+        if tag in ("div", "section", "article") and any(k in cls for k in self.KEYS):
+            self.caps.append([len(self.stack), []])
+        if tag in self.BLOCK:
+            for c in self.caps:
+                c[1].append("\n")
+
+    def handle_endtag(self, tag):
+        if tag in self.VOID:
+            return
+        if tag in self.SKIP and self.skip:
+            self.skip -= 1
+        if tag in self.BLOCK:
+            for c in self.caps:
+                c[1].append("\n")
+        if not self.stack:
+            return
+        # 짝이 맞지 않는 종료 태그는 무시하고, 맞는 것만 하나 벗긴다
+        if tag in self.stack:
+            while self.stack:
+                top = self.stack.pop()
+                depth = len(self.stack) + 1
+                for c in list(self.caps):
+                    if c[0] > depth:            # 감싸던 상자가 먼저 닫혔다 — 버린다
+                        self.caps.remove(c)
+                    elif c[0] == depth:         # 자기 상자가 닫혔다 — 완성해 따로 모은다
+                        self.done.append(c[1])
+                        self.caps.remove(c)
+                if top == tag:
+                    break
+
+    def handle_data(self, data):
+        if self.skip or not self.caps:
+            return
+        t = str(data or "").strip()
+        if t:
+            for c in self.caps:
+                c[1].append(t + " ")
+
+    def text(self):
+        cands = list(self.done) + [c[1] for c in self.caps]
+        cands = [c for c in cands if c]
+        if not cands:
+            return ""
+        best = max(cands, key=lambda c: sum(len(x) for x in c))
+        s = "".join(best).replace("\u3000", " ")
+        s = re.sub(r"[ \t]+", " ", s)
+        s = re.sub(r"\n\s*\n+", "\n", s)
+        return s.strip()
+
+
+def historynet_body(page):
+    """본문 HTML → 읽을 만한 글. 본문 상자가 없으면 빈 문자열."""
+    p = _HnBody()
+    try:
+        p.feed(str(page or ""))
+        p.close()
+    except Exception:
+        return ""
+    return _hn_clean(p.text())
+
+
+def _hn_clean(t):
+    out = []
+    for line in str(t or "").split("\n"):
+        s = line.strip()
+        if len(s) < 2:
+            continue
+        # '세조' 관련자료 같은 화면 툴팁 글자를 뗀다
+        s = re.sub(r"'\s*[^']{1,24}\s*'\s*관?련?자료", "", s).strip()
+        if len(s) < 2:
+            continue
+        if any(s.startswith(d) for d in HN_DROP_LINES):
+            continue
+        if re.fullmatch(r"[\[\]\d\s.,·:;()~\-]{1,20}", s):
+            continue
+        # 한문 원문만 있는 줄은 대본 자료로 쓸모가 없다 (한글 줄만 남긴다)
+        if len(s) > 20 and not re.search(r"[가-힣]", s):
+            continue
+        out.append(s)
+    return "\n".join(out)
+
+
+def fetch_historynet(query, log=None, limit=3, budget=12000):
+    """우리역사넷 검색 → 본문 수집. 실패하면 빈 목록(예외 없음).
+
+    본문을 스크립트로 그리는 페이지는 검색 발췌(snippet)만 남긴다.
+    """
+    q = str(query or "").strip()
+    if not q:
+        return []
+    try:
+        page = _get(HN_SEARCH + urllib.parse.quote(q), timeout=HN_TIMEOUT, browser=True)
+    except Exception as ex:
+        if log:
+            log("우리역사넷 검색 실패(%s) — 위키백과·나무위키로 계속합니다" % str(ex)[:60])
+        return []
+    items = [it for it in parse_historynet_search(page)
+             if not any(s in it["label"] for s in HN_SKIP_LABELS)]
+    if not items:
+        # 긴 제목은 그대로는 안 걸린다 — 핵심어로 한 번만 다시 찾는다
+        alt = [k for k in split_keywords(q, 2) if len(k) >= 2 and k != q]
+        if alt:
+            try:
+                page = _get(HN_SEARCH + urllib.parse.quote(alt[0]), timeout=HN_TIMEOUT, browser=True)
+                items = [it for it in parse_historynet_search(page)
+                         if not any(s in it["label"] for s in HN_SKIP_LABELS)]
+            except Exception:
+                items = []
+    if not items:
+        if log:
+            log("우리역사넷에서 '%s' 자료를 찾지 못했습니다" % q[:24])
+        return []
+    if log:
+        labels = []
+        for it in items:
+            if it["label"] and it["label"] not in labels:
+                labels.append(it["label"])
+        log("우리역사넷 검색 %d건: %s" % (len(items), " · ".join(labels[:5])))
+    docs = []
+    for it in items:
+        if len(docs) >= limit:
+            break
+        url = HN_HOST + it["path"]
+        try:
+            body = historynet_body(_get(url, timeout=HN_TIMEOUT, browser=True))
+        except Exception:
+            body = ""
+        if len(body) < 250:
+            # 본문을 스크립트로 그리는 페이지(사료·연대기 일부) — 검색 발췌만 쓴다
+            body = it.get("snippet") or ""
+        if len(body) < 80:
+            continue
+        if not any(d["url"] == url for d in docs):
+            docs.append({"site": "우리역사넷(국사편찬위원회)", "title": it["title"], "url": url,
+                         "label": it["label"], "text": body[:budget]})
+    if docs and log:
+        log("우리역사넷 본문 %d건 확보 (%s)"
+            % (len(docs), ", ".join((d["label"] or "우리역사넷") for d in docs)))
+    elif log:
+        log("우리역사넷 자료는 찾았지만 본문을 읽지 못했습니다 — 다른 사료로 계속합니다")
+    return docs
+
+
 def split_input(text):
     """입력이 URL인지 키워드인지 판별."""
     t = (text or "").strip()
@@ -334,6 +567,7 @@ def collect(user_input, log=print, progress=None, keywords=None):
 
     result = {"input": user_input, "keyword": kw, "pages": [], "namu": None,
               "ko": "", "en": "", "title": kw, "image_queries": [],
+              "historynet": [],
               "keywords": list(keywords or []) or split_keywords(kw)}
 
     # 1) 나무위키
@@ -346,6 +580,22 @@ def collect(user_input, log=print, progress=None, keywords=None):
             result["pages"].append({"site": "나무위키", "title": namu["title"], "url": namu["url"]})
     if info["kind"] == "namu" and not namu:
         log("나무위키가 막혀 있어 위키백과 자료로 대본을 만듭니다.")
+
+    # 1-b) 우리역사넷(국사편찬위원회) — 사료·신편 한국사 본문을 함께 가져온다 (v2.2.6)
+    if info["kind"] in ("namu", "wiki", "keyword"):
+        prog(25, "우리역사넷(국사편찬위원회) 찾는 중…")
+        try:
+            hn = fetch_historynet(kw, log)
+        except Exception as ex:            # 사이트 구조·시간초과 — 조용히 건너뛴다
+            hn = []
+            if log:
+                log("우리역사넷을 건너뜁니다 (%s)" % str(ex)[:60])
+        if hn:
+            result["historynet"] = hn
+            for d in hn:
+                result["pages"].append({"site": d["site"], "title": d["title"], "url": d["url"]})
+            if (not result.get("title") or result["title"] == kw) and hn[0].get("title"):
+                result["title"] = hn[0]["title"]
 
     # 2) 위키백과 한국어
     prog(35, "위키백과 한국어 자료 찾는 중…")
@@ -389,10 +639,10 @@ def collect(user_input, log=print, progress=None, keywords=None):
                                     "url": "https://en.wikipedia.org/wiki/" + urllib.parse.quote(ex["title"].replace(" ", "_"))})
             log("Wikipedia '%s' %d자" % (ex["title"], len(ex["text"])))
 
-    if not result["ko"] and not result["en"] and not namu:
+    if not result["ko"] and not result["en"] and not namu and not result.get("historynet"):
         prog(60, "전체 문장으로 찾지 못했습니다 — 핵심어로 다시 찾는 중…")
         _fallback_collect(kw, keywords, result, log, prog)
-    if not result["ko"] and not result["en"] and not namu:
+    if not result["ko"] and not result["en"] and not namu and not result.get("historynet"):
         raise RuntimeError("자료를 찾지 못했습니다. 주제를 더 구체적으로 적거나 위키백과 주소를 넣어 주세요.")
 
     # 4) 이미지 검색어 후보
@@ -417,6 +667,16 @@ def facts_text(data, budget=22000):
                 "연도·인물·수치가 불확실하면 단정하지 말고 '~로 전해진다'로 쓴다. "
                 "주제: " + str(data.get("title") or data.get("keyword") or ""))
     parts = []
+    if data.get("historynet"):
+        parts.append("[우리역사넷 · 국사편찬위원회 — 공공 사료]")
+        hn_left = 14000                      # 우리역사넷 몫 (나무위키·백과도 들어가게)
+        for d in data["historynet"]:
+            if hn_left <= 400:
+                break
+            body = (d.get("text") or "")[:hn_left]
+            hn_left -= len(body)
+            parts.append("[%s] %s\n%s\n%s" % (d.get("label") or "우리역사넷", d.get("title") or "",
+                                              d.get("url") or "", body))
     if data.get("namu"):
         parts.append("[나무위키] " + data["namu"]["title"])
     if data.get("ko"):
