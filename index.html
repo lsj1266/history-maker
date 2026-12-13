@@ -208,6 +208,7 @@ code{background:#10151f;border:1px solid #414d66;border-radius:5px;padding:2px 6
       <a onclick="document.getElementById('autoCard').scrollIntoView({behavior:'smooth'})">⚙ 세부 옵션 (편수·발행 방식·주제)</a>
       <a onclick="openSettings()">🔑 API 키·유튜브 연결</a>
       <a onclick="document.getElementById('manualCard').open=true;document.getElementById('manualCard').scrollIntoView({behavior:'smooth'})">🎬 직접 만들기</a>
+      <a onclick="openRefCard()">📖 e북 참고 자료로 재창작</a>
     </div>
     <div class="hero-status" id="heroStatus"></div>
     <div class="hero-out">
@@ -1641,6 +1642,14 @@ function clearRef(){
   S.refImages = [];
   const ta = refEl('refText'); if(ta) ta.value = '';
   renderRef();
+}
+
+function openRefCard(){
+  const m = document.getElementById('manualCard'), r = document.getElementById('refDetails');
+  if(m) m.open = true;
+  if(r) r.open = true;
+  if(r) r.scrollIntoView({behavior:'smooth', block:'center'});
+  const ta = refEl('refText'); if(ta) setTimeout(()=>ta.focus(), 350);
 }
 
 function refPayload(){
