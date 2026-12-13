@@ -45,7 +45,7 @@ header{display:flex;align-items:center;gap:14px;margin-bottom:22px;flex-wrap:wra
   font-size:14px;align-items:center;justify-content:center;font-weight:800;flex:none}
 .hero{border-color:rgba(255,210,74,.5);background:linear-gradient(180deg,#1b2230,#12161f);text-align:center;padding:26px 22px 20px}
 .hero-line{font-size:14.5px;letter-spacing:.22em;color:var(--gold);font-weight:800;margin-bottom:13px}
-.modeseg{display:grid;grid-template-columns:1fr 1fr;gap:10px;max-width:660px;margin:0 auto 14px}
+.modeseg{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;max-width:760px;margin:0 auto 14px}
 .modeseg button{background:#151b27;border:1.5px solid #414d66;border-radius:14px;padding:15px 10px;color:var(--dim);
   font-family:inherit;font-size:16.5px;font-weight:800;cursor:pointer;transition:.15s}
 .modeseg button small{display:block;font-size:13.5px;font-weight:600;color:var(--dim2);margin-top:5px}
@@ -214,16 +214,15 @@ code{background:#10151f;border:1px solid #414d66;border-radius:5px;padding:2px 6
     <div class="modeseg" id="modeSeg">
       <button data-v="history" class="on" onclick="setMode('history')">🏛️ 역사 다큐<small>실사 사극 · 무자막 · 전용 채널</small></button>
       <button data-v="story" onclick="setMode('story')">🏢 웹툰·실화 스토리<small>1인칭 · 웹툰 · 하단 자막 · 전용 채널</small></button>
+      <button data-v="stickman" onclick="setMode('stickman')">🏃 스틱맨 비교·설명<small>A vs B 2분할 · AI 그림 0% · 0원 · 전용 채널</small></button>
     </div>
     <div class="hero-topic">
       <input type="text" id="oneClickTopic" placeholder="주제 한 줄 또는 기사 URL — 비우면 AI가 새 주제를 고릅니다">
     </div>
     <div class="modeonly" id="storyOpts" style="display:none">
-      <label class="blk" style="margin-top:0">스토리 프리셋</label>
-      <select id="storyPresetSel" onchange="saveStoryPreset()">
-        <option value="issue">1인칭 이슈·실화 스토리 — 숫자로 시작하는 그 사람의 이야기</option>
-        <option value="business">사업·장부 팩트 분석 — 매출·원가·시급·손익분기를 숫자로</option>
-      </select>
+      <label class="blk" style="margin-top:0" id="presetLabel">스토리 프리셋</label>
+      <select id="storyPresetSel" onchange="saveStoryPreset(true)"></select>
+      <div class="small" id="presetDesc" style="margin-top:6px;line-height:1.7"></div>
       <label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-size:15px;font-weight:700;color:#e2e8f0;cursor:pointer">
         <input type="checkbox" id="subsOpt" checked style="width:18px;height:18px" onchange="saveSubsOpt()">
         하단 핵심 단어 강조 자막 (어두운 박스 · 흰 글씨 · 숫자 노란색)
@@ -540,6 +539,22 @@ code{background:#10151f;border:1px solid #414d66;border-radius:5px;padding:2px 6
         <span><b>오프닝 움직이는 영상</b> <span class="small">(첫 장면 3컷 약 20초 · 추가 약 3,100원)</span></span>
       </label>
       <div class="hint">Gemini Omni Flash(Veo 후속)로 첫 3장면을 움직이는 영상으로 만듭니다. 1컷 1~2분 걸립니다.</div>
+
+      <label class="blk" style="margin-top:16px">🤗 Hugging Face 무료 고화질 토큰 <span class="small">(선택 · 웹툰 그림을 더 선명하게)</span></label>
+      <input type="password" id="hfToken" placeholder="hf_... (비우면 기존 무료 AI 그림 그대로)">
+      <div class="row" style="margin-top:8px">
+        <button class="btn small" onclick="saveHfToken()">토큰 저장</button>
+        <button class="btn small ghost" onclick="clearHfToken()">삭제</button>
+        <a class="small" style="margin-left:auto" href="https://huggingface.co/settings/tokens" target="_blank">무료 토큰 발급 →</a>
+      </div>
+      <div class="small" id="hfStatus" style="margin-top:8px"></div>
+      <label class="row" style="gap:8px;font-size:15px;color:#f8fafc;margin-top:12px;cursor:pointer">
+        <input type="checkbox" id="hfMotionOpt" style="width:18px;height:18px;accent-color:#f5b700" onchange="saveHfMotion()">
+        <span><b>✨ 무료 AI 움직임</b> <span class="small">(앞 3장 훅만 Wan 2.2 로 살짝 · 0원 · 토큰 필요 · 기본 켜짐)</span></span>
+      </label>
+      <div class="hint">토큰이 있으면 웹툰·실화 스토리 모드의 무료 그림을 <b>FLUX.1-schnell</b>로 그리고,
+        처음 3장은 <b>Wan 2.2</b>로 살짝 움직입니다(0원). 실패·한도 초과·시간 초과면 조용히 정지 이미지 + 느린 줌으로 돌아가며,
+        제작은 멈추지 않습니다. 토큰이 없으면 예전 무료(Pollinations) 그대로입니다. 역사 다큐·스틱맨은 영향이 없습니다.</div>
     </section>
 
     <section>
@@ -566,6 +581,7 @@ code{background:#10151f;border:1px solid #414d66;border-radius:5px;padding:2px 6
         <span class="small" style="font-weight:800;color:#e6ecf7">모드별 전용 채널(1:1) — 연결할 채널을 먼저 고르세요:</span>
         <button class="btn small" onclick="setMode('history')">🏛️ 역사 다큐 채널</button>
         <button class="btn small" onclick="setMode('story')">🏢 웹툰·실화 스토리 채널</button>
+        <button class="btn small" onclick="setMode('stickman')">🏃 스틱맨 비교 채널</button>
       </div>
       <div class="small" id="ytCommentStatus" style="line-height:1.8;margin-bottom:8px"></div>
       <label style="display:flex;gap:8px;align-items:center;font-size:15px;font-weight:700;color:#e2e8f0;margin-bottom:10px;cursor:pointer">
@@ -602,7 +618,7 @@ code{background:#10151f;border:1px solid #414d66;border-radius:5px;padding:2px 6
         </details>
       </div>
       <div class="hint">영상은 <b>지금 고른 모드의 전용 채널</b>에만 올라갑니다. 역사 다큐와 웹툰·실화 스토리는 토큰 파일이 따로 저장됩니다
-        (<code>youtube_token_history.json</code> · <code>youtube_token_story.json</code>). 폴더를 남에게 줄 때는 이 파일과
+        (<code>youtube_token_history.json</code> · <code>youtube_token_story.json</code> · <code>youtube_token_stickman.json</code>). 폴더를 남에게 줄 때는 이 파일과
         <code>client_secrets.json</code>을 꼭 지우세요. 댓글 자동 작성에는 <code>youtube.force-ssl</code> 권한이 필요해, 예전에 연결한 채널은
         한 번 <b>다시 연결</b>하면 켜집니다. (댓글 상단 고정은 유튜브 API에 없어 스튜디오에서 1클릭)</div>
     </section>
@@ -679,10 +695,33 @@ async function boot(){
   }catch(e){ toast(e.message); }
 }
 
-/* ---------------- v2.3.0 제작 모드 (역사 다큐 / 웹툰·실화 스토리) ---------------- */
+/* ---------------- v2.3.1 제작 모드 (역사 다큐 / 웹툰·실화 / 스틱맨 비교) ---------------- */
 function currentMode(){ return S.mode || (S.st && S.st.mode) || 'history'; }
 function isStory(){ return currentMode()==='story'; }
-function modeLabel(m){ return (m||currentMode())==='story' ? '🏢 웹툰·실화 스토리' : '🏛️ 역사 다큐'; }
+function isStickman(){ return currentMode()==='stickman'; }
+function modeLabel(m){
+  const k = m || currentMode();
+  if(k==='stickman') return '🏃 스틱맨 비교·설명';
+  if(k==='story') return '🏢 웹툰·실화 스토리';
+  return '🏛️ 역사 다큐';
+}
+function currentPreset(){
+  const m = currentMode();
+  if(m==='stickman') return ((document.getElementById('storyPresetSel')||{}).value)||'habit';
+  if(m==='story') return ((document.getElementById('storyPresetSel')||{}).value)||'issue';
+  return '';
+}
+function subsOn(){
+  const el = document.getElementById('subsOpt');
+  return el ? el.checked : true;
+}
+function modePresets(m){
+  const by = ((S.st||{}).modePresets)||{};
+  const list = by[m||currentMode()];
+  if(list && list.length) return list;
+  if((m||currentMode())==='stickman') return (S.st&&S.st.stickman&&S.st.stickman.presets)||[];
+  return (S.st&&S.st.storyPresets)||[];
+}
 async function setMode(m){
   if(m!==currentMode()){
     S.mode = m;
@@ -696,28 +735,55 @@ async function setMode(m){
   renderHeroStatus();
   refreshEstimate();
 }
+function fillPresetSelect(sel, list, value, keepFirst){
+  if(!sel) return;
+  sel.innerHTML = '';
+  list.forEach(p=>{
+    const o = document.createElement('option');
+    o.value = p.key; o.textContent = p.label;
+    sel.appendChild(o);
+  });
+  if(value) sel.value = value;
+}
 function renderModeUI(){
   const m = currentMode();
   document.querySelectorAll('#modeSeg button').forEach(b=>b.classList.toggle('on', b.dataset.v===m));
-  const so = document.getElementById('storyOpts'); if(so) so.style.display = isStory() ? 'block' : 'none';
+  const so = document.getElementById('storyOpts');
+  if(so) so.style.display = (isStory() || isStickman()) ? 'block' : 'none';
+  const pl = document.getElementById('presetLabel');
+  if(pl) pl.textContent = isStickman() ? '비교 프리셋' : '스토리 프리셋';
+  const ps = document.getElementById('storyPresetSel');
+  const list = modePresets(m);
+  if(ps && list.length){
+    const want = (S.st && S.st.mode === m && S.st.storyPreset) ? S.st.storyPreset : list[0].key;
+    fillPresetSelect(ps, list, want);
+  }
+  const cur = (list.find(p=>p.key===(ps||{}).value) || {});
+  const d = document.getElementById('presetDesc');
+  if(d) d.textContent = cur.desc || '';
   const sub = document.getElementById('subsOpt');
   if(sub) sub.checked = !(S.st && S.st.storySubs === false);
-  const ps = document.getElementById('storyPresetSel');
-  if(ps){ const v=((S.st&&S.st.storyPreset)||'issue'); ps.value = v; }
   const t = document.getElementById('oneClickTopic');
-  if(t) t.placeholder = isStory()
-    ? '이슈·실화 한 줄 또는 기사 URL — 예: 이삭토스트 본사 직원이 본 가맹점 정산'
-    : '주제 한 줄 또는 기사 URL — 비우면 AI가 새 주제를 고릅니다';
+  if(t) t.placeholder = isStickman()
+    ? '비교 주제 한 줄 — 예: 매일 화내는 사람 vs 웃어넘기는 사람, 10년 뒤 (비우면 AI가 프리셋에서 고릅니다)'
+    : (isStory()
+      ? '이슈·실화 한 줄 또는 기사 URL — 예: 이삭토스트 본사 직원이 본 가맹점 정산'
+      : '주제 한 줄 또는 기사 URL — 비우면 AI가 새 주제를 고릅니다');
   const go = document.getElementById('go');
-  if(go) go.textContent = isStory() ? '🎬 스토리 영상 만들기' : '🎬 다큐 영상 만들기';
+  if(go) go.textContent = isStickman() ? '🎬 스틱맨 비교 영상 만들기' : (isStory() ? '🎬 스토리 영상 만들기' : '🎬 다큐 영상 만들기');
   const tp = document.getElementById('topic');
-  if(tp) tp.placeholder = isStory()
-    ? '이슈·실화 키워드 또는 기사 URL (예: 이삭토스트 가맹점 정산)'
-    : '주제 키워드 또는 나무위키·위키백과 주소  (예: 경주 신라 로마 유리잔)';
+  if(tp) tp.placeholder = isStickman()
+    ? '비교 주제 키워드 (예: 월세 vs 자가 10년 뒤)'
+    : (isStory() ? '이슈·실화 키워드 또는 기사 URL (예: 이삭토스트 가맹점 정산)'
+                 : '주제 키워드 또는 나무위키·위키백과 주소  (예: 경주 신라 로마 유리잔)');
   const n = document.getElementById('oneClickNote');
-  if(n) n.textContent = isStory()
-    ? `지금 고른 모드로 · ${S.minutes}분 · 웹툰 그림 · 1인칭 대본 · 하단 자막 · 썸네일 2종 · 전용 채널 업로드 + 첫 댓글까지`
-    : `지금 고른 모드로 · ${S.minutes}분 다큐 1편 · 실사 사극 그림 · 썸네일 2종 · 전용 채널 업로드 + 첫 댓글까지`;
+  if(n) n.textContent = isStickman()
+    ? `지금 고른 모드로 · ${S.minutes}분 · 스틱맨 2분할(좌우 롱폼·상하 쇼츠) · AI 그림 0% · 하단 자막 · 썸네일 2종 · 전용 채널 업로드 + 첫 댓글까지`
+    : (isStory()
+      ? `지금 고른 모드로 · ${S.minutes}분 · 웹툰 그림 · 1인칭 대본 · 하단 자막 · 썸네일 2종 · 전용 채널 업로드 + 첫 댓글까지`
+      : `지금 고른 모드로 · ${S.minutes}분 다큐 1편 · 실사 사극 그림 · 썸네일 2종 · 전용 채널 업로드 + 첫 댓글까지`);
+  const bh = document.getElementById('bigHint');
+  if(bh && isStickman()) bh.textContent = '자료 수집 → 대본 → 스틱맨 직접 렌더링(0원·장당 1초 미만) → 성우·BGM → 영상 조립까지 한 번에. (5분 영상 약 8~12분)';
   renderChannel();
 }
 function channelOf(m){
@@ -737,16 +803,23 @@ function renderChannel(){
   }
 }
 async function saveStoryPreset(force){
-  const v = document.getElementById('storyPresetSel').value;
+  const m = currentMode();
+  const el = document.getElementById('storyPresetSel');
+  const v = (el && el.value) || (m === 'stickman' ? 'habit' : 'issue');
   try{
-    const r = await api('/api/settings', {mode:'story', storyPreset:v});
+    const r = await api('/api/settings', {mode:m, storyPreset:v});
     if(r.state) S.st = Object.assign(S.st||{}, r.state);
-    if(force) toast('프리셋: ' + (r.state && r.state.storyPreset==='business' ? '사업·장부 팩트 분석' : '1인칭 이슈·실화'));
+    if(force){
+      const cur = modePresets(m).find(p=>p.key===v) || {};
+      toast('프리셋: ' + (cur.label || v));
+    }
   }catch(e){ toast(e.message); }
+  renderModeUI();
   refreshEstimate();
 }
 async function saveSubsOpt(){
-  const v = document.getElementById('subsOpt').checked;
+  const el = document.getElementById('subsOpt');
+  const v = el ? el.checked : true;
   try{ const r = await api('/api/settings', {storySubs:v}); if(r.state) S.st = Object.assign(S.st||{}, r.state); }
   catch(e){ toast(e.message); }
 }
@@ -863,6 +936,17 @@ function fillSettings(s){
   document.getElementById('paidKey').value = '';
   document.getElementById('paidKey').placeholder = s.paidKeyMasked ? `저장됨: ${s.paidKeyMasked} (바꿀 때만 새로 입력)` : '결제 켜진 API 키 (AIza...)';
   document.getElementById('paidStatus').innerHTML = s.paidKeyMasked ? `✅ 유료 키 저장됨 (${s.paidKeyMasked})` : '⚠ 유료 키 없음 — 그림은 무료 모드만 가능';
+  const hfEl = document.getElementById('hfToken');
+  if(hfEl){
+    hfEl.value = '';
+    hfEl.placeholder = s.hfTokenMasked ? `저장됨: ${s.hfTokenMasked} (바꿀 때만 새로 입력)` : 'hf_... (비우면 기존 무료 AI 그림 그대로)';
+  }
+  const hm = document.getElementById('hfMotionOpt');
+  if(hm) hm.checked = !(s.hfMotion === false);
+  const hfSt = document.getElementById('hfStatus');
+  if(hfSt) hfSt.innerHTML = s.hfTokenMasked
+    ? `✅ Hugging Face 토큰 저장됨 (${escapeHtml(s.hfTokenMasked)}) — 웹툰 그림을 FLUX.1-schnell 로 그립니다`
+    : '⚪ 토큰 없음 — 무료 AI 그림은 기존 Pollinations 로 그립니다';
   document.getElementById('fallbackOpt').checked = !!s.imageFallback;
   document.getElementById('veoOpt').checked = !!s.veoOpening;
   document.querySelectorAll('input[name=voice]').forEach(r=>{ r.checked = (r.value === s.voiceEngine); });
@@ -882,6 +966,7 @@ function fillSettings(s){
   box.innerHTML = '';
   const opts = [
     ['free','무료 — 0원 AI 시네마틱 그림','0원 · AI가 그리는 실사 사극 화풍 역사 그림(사진 아님) · 장당 약 45초 · 25장이면 약 20분'],
+    ['hf','🤗 무료 고화질 — Hugging Face FLUX.1-schnell','0원 · 무료 토큰 필요 · 웹툰 선화가 가장 또렷 · 장당 3~8초'],
     ['nano3', s.models.images.nano3,'장당 약 71원(2K) · 시네마틱 사극 화풍 · 16:9 · 구 Imagen 후속'],
     ['flash', s.models.images.flash,'장당 약 141원(2K) · 빠르지만 조금 더 비쌈']
   ];
@@ -930,12 +1015,16 @@ async function refreshEstimate(){
 }
 function updateTimeHint(){
   // 그림 엔진에 따라 소요 시간이 크게 다르다 — 무료 AI 그림은 장당 약 45초
-  const free = chosen('img','free') === 'free';
+  const eng = chosen('img','free');
   const paid = S.minutes===5?'5~9':S.minutes===15?'12~18':'20~30';
   const ai   = S.minutes===5?'25~35':S.minutes===15?'55~70':'110~130';
-  document.getElementById('bigHint').textContent =
-    `자료 수집 → 대본 → ${free?'무료 AI 그림':'시네마틱 그림'} → 성우·BGM → 영상 조립까지 한 번에. `
-    + `(약 ${free?ai:paid}분${free?' · 무료 AI 그림은 장당 약 45초':''})`;
+  const stick = isStickman();
+  const fast = eng === 'hf' || stick;
+  document.getElementById('bigHint').textContent = stick
+    ? '자료 수집 → 대본 → 스틱맨 직접 렌더링(0원·장당 1초 미만) → 성우·BGM → 영상 조립까지 한 번에. (5분 영상 약 8~12분)'
+    : `자료 수집 → 대본 → ${eng==='hf'?'Hugging Face 웹툰 그림':(eng==='free'?'무료 AI 그림':'시네마틱 그림')} → 성우·BGM → 영상 조립까지 한 번에. `
+      + `(약 ${fast ? (S.minutes===5?'8~12':(S.minutes===15?'15~22':'25~35')) : (eng==='free'?ai:paid)}분`
+      + `${eng==='free'?' · 무료 AI 그림은 장당 약 45초':(eng==='hf'?' · HF는 장당 3~8초':'')})`;
 }
 async function previewCost(){
   try{
@@ -1093,8 +1182,8 @@ async function startAuto(){
       startDate: document.getElementById('startDate').value,
       intervalDays: S.auto.interval, hour: S.auto.hour,
       mode: currentMode(),
-      preset: isStory() ? ((document.getElementById('storyPresetSel')||{}).value||'issue') : '',
-      subs: document.getElementById('subsOpt') ? document.getElementById('subsOpt').checked : true
+      preset: currentPreset(),
+      subs: subsOn()
     });
     S.batchId = r.id; S.batchLive = true;
     document.getElementById('batchCard').style.display = 'block';
@@ -1224,8 +1313,8 @@ async function start(){
     const r = await api('/api/start', {input, minutes:S.minutes, sceneSec:S.sceneSec,
       shorts:document.getElementById('shortsOpt').checked,
       mode: currentMode(),
-      preset: isStory() ? ((document.getElementById('storyPresetSel')||{}).value||'issue') : '',
-      subs: document.getElementById('subsOpt') ? document.getElementById('subsOpt').checked : true,
+      preset: currentPreset(),
+      subs: subsOn(),
       refText: ref.refText, refImages: ref.refImages});
     S.jobId = r.id;
     document.getElementById('resultCard').style.display='none';
@@ -1435,14 +1524,16 @@ function renderYt(yt){
     const ch = (yt.channel && yt.channel.title) || '';
     const dot = document.getElementById('ytDot'), txt = document.getElementById('ytTxt');
     if(dot && txt){
-      if(yt.connected){ dot.className = 'dot on'; txt.textContent = (isStory()?'웹툰 · ':'역사 · ') + (ch || '유튜브 연결됨'); }
-      else { dot.className = 'dot'; txt.textContent = isStory() ? '웹툰 채널 연결 필요' : '역사 채널 연결 필요'; }
+      const short = isStickman() ? '스틱맨' : (isStory() ? '웹툰' : '역사');
+      if(yt.connected){ dot.className = 'dot on'; txt.textContent = short + ' · ' + (ch || '유튜브 연결됨'); }
+      else { dot.className = 'dot'; txt.textContent = short + ' 채널 연결 필요'; }
     }
   }
   const badge = document.getElementById('ytBadge');
   if(badge){
     badge.style.display = yt.connected ? 'inline-block' : 'none';
-    badge.textContent = ((yt.mode||currentMode())==='story'?'웹툰 채널 · ':'역사 채널 · ')
+    badge.textContent = ((yt.mode||currentMode())==='stickman' ? '스틱맨 채널 · '
+      : ((yt.mode||currentMode())==='story' ? '웹툰 채널 · ' : '역사 채널 · '))
       + ((yt.channel && yt.channel.title) || '연결됨');
   }
   const cs = document.getElementById('ytClientStatus');
@@ -1680,6 +1771,9 @@ async function saveSettings(){
   if(pk) body.paidGeminiKey = pk;
   const ek = document.getElementById('elevenKey').value.trim();
   if(ek) body.elevenKey = ek;
+  const hfEl = document.getElementById('hfToken');
+  const hf = hfEl ? hfEl.value.trim() : '';
+  if(hf) body.hfToken = hf;
   try{
     const r = await api('/api/settings', body);
     S.st = r.state; fillSettings(r.state); refreshEstimate();
@@ -1697,8 +1791,42 @@ async function saveSettings(){
       document.getElementById('voiceList').textContent = '목소리 불러오기로 Voice ID를 고를 수 있습니다.';
     document.getElementById('elevenKey').value = '';
     document.getElementById('paidKey').value = '';
+    if(hfEl) hfEl.value = '';
     toast('설정을 저장했습니다.');
   }catch(e){ st.textContent = e.message; }
+}
+
+async function saveHfToken(){
+  const el = document.getElementById('hfToken');
+  const v = el ? el.value.trim() : '';
+  const st = document.getElementById('hfStatus');
+  if(!v){ if(st) st.textContent = '토큰을 입력해 주세요 (hf_...)'; return; }
+  if(st) st.textContent = '토큰 확인 중…';
+  try{
+    const r = await api('/api/settings', {hfToken:v, validate:true});
+    if(r.state) S.st = Object.assign(S.st||{}, r.state);
+    el.value = '';
+    fillSettings(r.state);
+    const c = (r.check||{}).hf || {};
+    toast(c.ok ? '🤗 Hugging Face 토큰을 저장했습니다.' : ('저장했지만 확인 실패: ' + (c.error||'')));
+    refreshEstimate();
+  }catch(e){ if(st) st.textContent = e.message; }
+}
+async function saveHfMotion(){
+  const v = document.getElementById('hfMotionOpt').checked;
+  try{
+    const r = await api('/api/settings', {hfMotion:v, validate:false});
+    if(r.state) S.st = Object.assign(S.st||{}, r.state);
+    toast(v ? '앞 3장을 무료 AI 로 살짝 움직입니다.' : '무료 AI 움직임을 껐습니다 (정지 이미지 + 느린 줌).');
+  }catch(e){ toast(e.message); }
+}
+async function clearHfToken(){
+  if(!confirm('Hugging Face 토큰을 지울까요? (무료 그림은 기존 Pollinations 로 돌아갑니다)')) return;
+  try{
+    const r = await api('/api/settings', {clearHfToken:true, validate:false});
+    if(r.state){ S.st = Object.assign(S.st||{}, r.state); fillSettings(r.state); }
+    toast('Hugging Face 토큰을 삭제했습니다.');
+  }catch(e){ toast(e.message); }
 }
 
 async function loadVoices(){

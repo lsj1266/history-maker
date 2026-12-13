@@ -56,7 +56,12 @@ def _motion(i, n_frames):
     return z, x, y
 
 
-def _image_filter(k, frames, dur, w, h, sw, sh, grade):
+def _image_filter(k, frames, dur, w, h, sw, sh, grade, motion=True):
+    if not motion:
+        # 스틱맨처럼 글씨·선이 중요한 그림은 확대·이동 없이 1:1로 굽는다(재표본 blur 0)
+        return ("[%d:v]scale=%d:%d:force_original_aspect_ratio=increase:flags=lanczos,"
+                "crop=%d:%d,setsar=1,fps=%d,%s,trim=duration=%.3f,setpts=PTS-STARTPTS,"
+                "format=yuv420p[v%d]" % (k, w, h, w, h, FPS, grade, dur, k))
     z, x, y = _motion(k, frames)
     return ("[%d:v]scale=%d:%d:force_original_aspect_ratio=increase:flags=lanczos,"
             "crop=%d:%d,setsar=1,"
@@ -119,7 +124,7 @@ def _xfade_chain(n, durations, start_label=0, xfade=XFADE):
 
 
 # ---------------------------------------------------------------- 필터 그래프 (인라인)
-def _scene_graph(inputs, durs, idxs, w=W, h=H, sw=SW, sh=SH, grade=GRADE):
+def _scene_graph(inputs, durs, idxs, w=W, h=H, sw=SW, sh=SH, grade=GRADE, motion=True):
     """묶음 하나의 필터 그래프 문자열(한 줄) + 마지막 라벨 + 길이."""
     parts = []
     for k, gi in enumerate(idxs):
@@ -127,7 +132,7 @@ def _scene_graph(inputs, durs, idxs, w=W, h=H, sw=SW, sh=SH, grade=GRADE):
             parts.append(_video_filter(k, durs[gi], w, h, sw, sh, grade) + ";")
         else:
             frames = max(2, int(round(durs[gi] * FPS)))
-            parts.append(_image_filter(k, frames, durs[gi], w, h, sw, sh, grade) + ";")
+            parts.append(_image_filter(k, frames, durs[gi], w, h, sw, sh, grade, motion) + ";")
     chain, last, total = _xfade_chain(len(idxs), [durs[i] for i in idxs])
     text = "".join(parts + chain).rstrip(";")
     return text, last, total
@@ -224,7 +229,8 @@ def _split2(idxs):
 
 def _encode_group(ffmpeg, ffprobe, work, inputs, durs, idxs, tag, log, progress,
                   should_stop, base_pct, span_pct,
-                  crf="20", maxrate="6M", bufsize="12M", depth=0):
+                  crf="20", maxrate="6M", bufsize="12M", depth=0,
+                  w=W, h=H, sw=SW, sh=SH, grade=GRADE, motion=True):
     """장면 묶음 하나를 mp4로 굽는다.
 
     · 필터는 인라인 -filter_complex (모든 ffmpeg 빌드에 있음)
@@ -233,14 +239,16 @@ def _encode_group(ffmpeg, ffprobe, work, inputs, durs, idxs, tag, log, progress,
     · 그래도 ffmpeg가 실패하면 더 작게 나눠 한 번 더 시도한다(구빌드·특수 빌드 대비).
     """
     out = tag + ".mp4"
-    text, last, total = _scene_graph(inputs, durs, idxs)
+    text, last, total = _scene_graph(inputs, durs, idxs, w=w, h=h, sw=sw, sh=sh,
+                                     grade=grade, motion=motion)
     cmd = _encode_cmd(ffmpeg, inputs, idxs, text, last, total, out,
                       crf=crf, maxrate=maxrate, bufsize=bufsize)
     if len(idxs) > 1 and cmd_length(cmd) > MAX_CMD:
         log("명령줄이 길어 묶음을 나눠 굽습니다 (%d컷, %d자 → 2묶음)"
             % (len(idxs), cmd_length(cmd)))
         return _encode_split(ffmpeg, ffprobe, work, inputs, durs, idxs, tag, log, progress,
-                             should_stop, base_pct, span_pct, crf, maxrate, bufsize, depth)
+                             should_stop, base_pct, span_pct, crf, maxrate, bufsize, depth,
+                             w=w, h=h, sw=sw, sh=sh, grade=grade, motion=motion)
     try:
         _run_ffmpeg(cmd, work, total, log, progress, should_stop, base_pct, span_pct, ffmpeg)
         return out
@@ -249,16 +257,20 @@ def _encode_group(ffmpeg, ffprobe, work, inputs, durs, idxs, tag, log, progress,
             raise
         log("묶음 렌더 실패 — 더 작게 나눠 다시 시도합니다: %s" % str(ex)[:200])
         return _encode_split(ffmpeg, ffprobe, work, inputs, durs, idxs, tag, log, progress,
-                             should_stop, base_pct, span_pct, crf, maxrate, bufsize, depth)
+                             should_stop, base_pct, span_pct, crf, maxrate, bufsize, depth,
+                             w=w, h=h, sw=sw, sh=sh, grade=grade, motion=motion)
 
 
 def _encode_split(ffmpeg, ffprobe, work, inputs, durs, idxs, tag, log, progress,
-                  should_stop, base_pct, span_pct, crf, maxrate, bufsize, depth=0):
+                  should_stop, base_pct, span_pct, crf, maxrate, bufsize, depth=0,
+                  w=W, h=H, sw=SW, sh=SH, grade=GRADE, motion=True):
     a, b = _split2(idxs)
     fa = _encode_group(ffmpeg, ffprobe, work, inputs, durs, a, tag + "a", log, progress,
-                       should_stop, base_pct, span_pct, crf, maxrate, bufsize, depth + 1)
+                       should_stop, base_pct, span_pct, crf, maxrate, bufsize, depth + 1,
+                       w=w, h=h, sw=sw, sh=sh, grade=grade, motion=motion)
     fb = _encode_group(ffmpeg, ffprobe, work, inputs, durs, b, tag + "b", log, progress,
-                       should_stop, base_pct, span_pct, crf, maxrate, bufsize, depth + 1)
+                       should_stop, base_pct, span_pct, crf, maxrate, bufsize, depth + 1,
+                       w=w, h=h, sw=sw, sh=sh, grade=grade, motion=motion)
     return _xfade_merge(ffmpeg, ffprobe, work, [fa, fb], tag + ".mp4", log, progress,
                         should_stop, base_pct, span_pct * 0.2)
 
@@ -274,40 +286,90 @@ def _xfade_merge(ffmpeg, ffprobe, work, files, out, log, progress, should_stop,
     return out
 
 
-def burn_cues(ffmpeg, work, src, cues, out, log=print, crf="20", fps=FPS, ffprobe=None):
-    """이미 구운 영상 위에 하단 자막 PNG 를 시간대별로 얹는다(묶음 단위 후처리).
+BURN_CHUNK = 8            # 한 구간에 얹는 자막 수(입력이 많으면 메모리가 넘친다 — 실측)
 
-    자막을 장면 필터그래프 안에서 섞으면 디졸브(xfade) 뒤가 검게 죽는 문제가 있어
-    (2026-12 실제 확인), 묶음을 다 구운 뒤 한 번만 얹는다. 시간은 묶음 시작 기준(초).
+
+def burn_cues(ffmpeg, work, src, cues, out, log=print, crf="20", fps=FPS, ffprobe=None,
+              w=W, h=H):
+    """이미 구운 영상 위에 하단 자막 PNG 를 시간대별로 얹는다.
+
+    자막을 장면 필터그래프 안에서 섞으면 디졸브(xfade) 뒤가 검게 죽어서(2026-12 실제 확인)
+    묶음을 다 구운 뒤 한 번만 얹는다.
+
+    v2.3.1 — 자막 PNG 를 20장 가까이 한 번에 입력하면 ffmpeg 가
+    'Cannot allocate memory' 로 죽었다(4GB PC·이 환경에서 실측). 그래서 영상을 자막 묶음
+    경계에서 잘라 **구간마다 따로 얹고 이어 붙인다**(프레임은 한 번만 인코딩되어 느려지지 않는다).
     """
     rows = [c for c in (cues or []) if c.get("png") and os.path.isfile(c["png"])]
     if not rows:
         return src
-    args = [ffmpeg, "-v", "error", "-y", "-i", src]
+    rows = sorted(rows, key=lambda c: float(c.get("start") or 0.0))
+    total = _dur(src if os.path.isabs(src) else os.path.join(work, src), ffprobe) if ffprobe else 0.0
+    chunks = [rows[i:i + BURN_CHUNK] for i in range(0, len(rows), BURN_CHUNK)]
+    if len(chunks) == 1 or total <= 0:
+        _burn_rows(ffmpeg, work, src, rows, out, crf=crf, fps=fps, w=w, h=h, offset=0.0,
+                   dur=(total or None), ffprobe=ffprobe)
+        log("하단 자막 %d줄을 영상에 태웁니다" % len(rows))
+        return out
+    parts, starts = [], []
+    for k, chunk in enumerate(chunks):
+        st = 0.0 if k == 0 else max(0.0, float(chunk[0]["start"]) - 0.02)
+        en = total if k == len(chunks) - 1 else max(0.0, float(chunks[k + 1][0]["start"]) - 0.02)
+        if en - st < 0.05:
+            continue
+        name = "burn_%02d.mp4" % (k + 1)
+        _burn_rows(ffmpeg, work, src, chunk, name, crf=crf, fps=fps, w=w, h=h,
+                   offset=st, ss=st, dur=en - st, ffprobe=ffprobe)
+        parts.append(name)
+        starts.append(st)
+        log("하단 자막 %d/%d줄 태움 (%.0f~%.0f초)" % (min(len(rows), (k + 1) * BURN_CHUNK),
+                                                 len(rows), st, en))
+    lst = os.path.join(work, "burn_list.txt")
+    with open(lst, "w", encoding="utf-8") as f:
+        for name in parts:
+            f.write("file '%s'\n" % name)
+    run([ffmpeg, "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", "burn_list.txt",
+         "-c", "copy", "-movflags", "+faststart", out],
+        cwd=work, check=True, banner=ffmpeg_banner(ffmpeg))
+    log("하단 자막 %d줄을 영상에 태웠습니다 (구간 %d개)" % (len(rows), len(parts)))
+    return out
+
+
+def _burn_rows(ffmpeg, work, src, rows, out, crf="20", fps=FPS, w=W, h=H,
+               offset=0.0, ss=None, dur=None, ffprobe=None):
+    """자막 PNG 묶음 하나를 얹어 새 mp4 로 굽는다. offset 만큼 시간축을 옮겨 얹는다."""
+    if not dur and ffprobe:
+        src_abs = src if os.path.isabs(src) else os.path.join(work, src)
+        dur = _dur(src_abs, ffprobe) if ss is None else None
+    args = [ffmpeg, "-v", "error", "-y"]
+    if ss is not None:
+        args += ["-ss", "%.3f" % max(0.0, float(ss))]
+    args += ["-i", src]
+    if dur is not None:
+        args += ["-t", "%.3f" % max(0.05, float(dur))]
     for c in rows:
-        args += ["-loop", "1", "-framerate", str(fps),
+        # 입력마다 스레드를 1로 묶는다 — 기본값이면 입력 8장에서도 메모리 할당 실패(실측)
+        args += ["-loop", "1", "-framerate", str(fps), "-threads", "1",
                  "-i", os.path.relpath(c["png"], work).replace("\\", "/")]
-    parts = []
-    cur = "[0:v]"
+    parts, cur = [], "[0:v]"
     for k, c in enumerate(rows, 1):
-        parts.append("[%d:v]scale=%d:%d,setsar=1,format=yuva420p[s%d];" % (k, W, H, k))
+        parts.append("[%d:v]scale=%d:%d,setsar=1,format=yuva420p[s%d];" % (k, w, h, k))
         parts.append("%s[s%d]overlay=0:0:enable='between(t,%.2f,%.2f)'[o%d];"
-                     % (cur, k, float(c["start"]), float(c["end"]), k))
+                     % (cur, k, max(0.0, float(c["start"]) - offset),
+                        max(0.0, float(c["end"]) - offset), k))
         cur = "[o%d]" % k
     graph = "".join(parts) + "%sformat=yuv420p[v]" % cur
-    src_abs = src if os.path.isabs(src) else os.path.join(work, src)
-    src_dur = _dur(src_abs, ffprobe) if ffprobe else 0.0
-    args += ["-filter_complex", graph, "-map", "[v]", "-r", str(fps),
-             "-t", "%.3f" % (src_dur or 0.0),
-             "-c:v", "libx264", "-preset", "veryfast", "-crf", crf,
-             "-pix_fmt", "yuv420p", "-an", out]
-    log("하단 자막 %d줄을 영상에 태웁니다" % len(rows))
+    args += ["-filter_complex", graph, "-map", "[v]", "-r", str(fps)]
+    if dur:
+        args += ["-t", "%.3f" % float(dur)]
+    args += ["-c:v", "libx264", "-preset", "veryfast", "-crf", crf,
+             "-pix_fmt", "yuv420p", "-threads", "2", "-an", out]
     run(args, cwd=work, check=True, banner=ffmpeg_banner(ffmpeg))
     return out
 
 
 def render(scene_plan, workdir, audio_wav, log=print, progress=None, should_stop=None,
-           bgm_volume=0.11):
+           bgm_volume=0.11, size=None, grade=None, motion=True):
     """
     scene_plan: [{"image": path, "duration": sec, "cues": [{png,start,end}]}] 또는
                 [{"video": path, "duration": sec}]
@@ -317,6 +379,10 @@ def render(scene_plan, workdir, audio_wav, log=print, progress=None, should_stop
     묶음을 다 구운 뒤 얹는다(burn_cues). 자막을 장면 필터 안에 섞으면 디졸브 뒤가
     검게 죽어서, 묶음 단위 후처리로 분리했다.
     """
+    # v2.3.1 — 스틱맨 쇼츠는 9:16(1080x1920)으로 같은 조립기를 쓴다
+    w, h = (int(size[0]), int(size[1])) if size else (W, H)
+    sw, sh = (int(w * SW / float(W)), int(h * SH / float(H)))
+    grade = GRADE if grade is None else grade
     ffmpeg, ffprobe = find_ffmpeg(log)
     banner = ffmpeg_banner(ffmpeg)
     log("영상 엔진: " + (banner or "(버전 확인 실패)"))
@@ -347,7 +413,8 @@ def render(scene_plan, workdir, audio_wav, log=print, progress=None, should_stop
         base = 5 + 80 * (done_dur / max(1, total_all))
         span = 80 * (btotal / max(1, total_all))
         out = _encode_group(ffmpeg, ffprobe, work, inputs, durs, idxs, "batch_%02d" % bi,
-                            log, progress, should_stop, base, span)
+                            log, progress, should_stop, base, span,
+                            w=w, h=h, sw=sw, sh=sh, grade=grade, motion=motion)
         # 이 묶음에 속한 자막을 묶음 시작 기준 시간으로 옮겨 얹는다
         cue_rows, acc = [], 0.0
         for gi in idxs:
@@ -359,7 +426,8 @@ def render(scene_plan, workdir, audio_wav, log=print, progress=None, should_stop
             acc += durs[gi] - XFADE
         if cue_rows:
             burned = "batch_%02d_subs.mp4" % bi
-            out = burn_cues(ffmpeg, work, out, cue_rows, burned, log=log, ffprobe=ffprobe)
+            out = burn_cues(ffmpeg, work, out, cue_rows, burned, log=log, ffprobe=ffprobe,
+                            w=w, h=h)
         batch_files.append(out)
         done_dur += btotal
         if progress:

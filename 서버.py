@@ -92,6 +92,7 @@ from engine import auto as auto_mod            # noqa: E402
 from engine import cost as cost_mod            # noqa: E402
 from engine import ebook as ebook_mod          # noqa: E402
 from engine import eleven as eleven_mod        # noqa: E402
+from engine import hfvideo as hfvideo_mod      # noqa: E402
 from engine import images as img_mod           # noqa: E402
 from engine import icon as icon_mod            # noqa: E402
 from engine import media as media_mod          # noqa: E402
@@ -103,6 +104,7 @@ from engine import shorts as shorts_mod        # noqa: E402
 from engine import shortcut as shortcut_mod    # noqa: E402
 from engine import sources as src_mod          # noqa: E402
 from engine import speech as speech_mod        # noqa: E402
+from engine import stickman as stick_mod        # noqa: E402
 from engine import story as story_mod          # noqa: E402
 from engine import subtitle as sub_mod        # noqa: E402
 from engine import thumbnail as thumb_mod      # noqa: E402
@@ -346,7 +348,7 @@ def run_pipeline(job, plan_override=None, script_override=None):
         # v2.3.0 — 제작 모드 · 프리셋 · 자막 (모드별 화풍·대본·채널 분리)
         mode = story_mod.normalize_mode((job.base or {}).get("mode") or s.get("mode"))
         preset = story_mod.normalize_preset((job.base or {}).get("storyPreset") or s.get("storyPreset"), mode)
-        subs_on = story_mod.is_story(mode) and bool((job.base or {}).get(
+        subs_on = story_mod.is_text_mode(mode) and bool((job.base or {}).get(
             "subs", s.get("storySubs", True)))
         job.log("제작 모드: %s%s" % (story_mod.MODE_LABEL[mode],
                                   (" · " + story_mod.preset_label(preset, mode)) if story_mod.is_story(mode) else ""))
@@ -454,23 +456,45 @@ def run_pipeline(job, plan_override=None, script_override=None):
                                     for s in scenes]})
         _check_stop(job)
 
-        # 3) 그림 (0원 AI 그림 / 유료 시네마틱 AI)
+        # 3) 그림 — 스틱맨 모드는 AI 없이 Pillow 로 직접 그린다 (v2.3.1, 0원·1초 미만)
         job.set_step(3, 0, "장면 그림을 준비하는 중…")
-        reuse = _reuse_images(job.folder, len(scenes))
-        if reuse:
-            scene_images = reuse
-            job.log("이전에 만들어 둔 그림 %d장을 그대로 씁니다" % len(reuse))
+        stick = story_mod.is_stickman(mode)
+        if stick:
+            scene_images = stick_mod.build_image_plan(
+                scenes, job.folder, log=job.log, progress=_progress(job, 3, 0, 100),
+                should_stop=job.stop.is_set, plan=dict(plan, preset=preset, mode=mode),
+                preset=preset)
         else:
-            scene_images = img_mod.build_image_plan(
-                scenes, data, job.folder, log=job.log, progress=_progress(job, 3, 0, 100),
-                should_stop=job.stop.is_set, stats=job.stats,
-                settings=dict(s, mode=mode, storyPreset=preset))
+            reuse = _reuse_images(job.folder, len(scenes))
+            if reuse:
+                scene_images = reuse
+                job.log("이전에 만들어 둔 그림 %d장을 그대로 씁니다" % len(reuse))
+            else:
+                scene_images = img_mod.build_image_plan(
+                    scenes, data, job.folder, log=job.log, progress=_progress(job, 3, 0, 100),
+                    should_stop=job.stop.is_set, stats=job.stats,
+                    settings=dict(s, mode=mode, storyPreset=preset))
         _check_stop(job)
         if not scene_images:
             raise RuntimeError("그림을 준비하지 못했습니다.")
 
+        # v2.3.1 — 🤗 무료 AI 움직임(Wan 2.2): HF 토큰이 있으면 앞 3장만 자동으로 움직인다.
+        # 실패·한도 초과는 조용히 정지 이미지(Ken Burns)로 되돌린다 — 제작은 절대 멈추지 않는다.
+        motion_clips = {}
+        if (not stick) and str(s.get("hfToken") or "").strip() and s.get("hfMotion", True):
+            job.set_step(3, 82, "무료 AI 움직임(앞 3장) 만드는 중…")
+            try:
+                motion_clips = hfvideo_mod.make_clips(
+                    scene_images, job.folder, s.get("hfToken"), max_scenes=3,
+                    log=job.log, should_stop=job.stop.is_set)
+            except Exception as ex:
+                job.log("무료 AI 움직임을 건너뜁니다: %s" % str(ex)[:120])
+                motion_clips = {}
+            if motion_clips:
+                job.log("무료 AI 움직임 %d장 적용 (나머지는 느린 줌)" % len(motion_clips))
+
         opening = None
-        if s.get("veoOpening"):
+        if s.get("veoOpening") and not stick:
             job.set_step(3, 78, "오프닝 움직이는 영상 만드는 중…")
             opening = omni_mod.make_opening(
                 scenes, scene_images, job.folder, s, log=job.log,
@@ -527,14 +551,20 @@ def run_pipeline(job, plan_override=None, script_override=None):
                 scene_subs = {}
         scene_plan = []
         for i, sc in enumerate(narration["scenes"]):
-            scene_plan.append({"image": scene_images[i]["path"],
-                               "duration": round(sc["duration"] + tail, 3),
-                               "cues": (scene_subs[i] if i < len(scene_subs) else [])})
+            dur = round(sc["duration"] + tail, 3)
+            cues = (scene_subs[i] if i < len(scene_subs) else [])
+            clip = motion_clips.get(i) or ""
+            if clip:
+                scene_plan.append({"video": clip, "duration": dur, "cues": cues})
+            else:
+                scene_plan.append({"image": scene_images[i]["path"], "duration": dur,
+                                   "cues": cues})
         if opening:
             scene_plan[0] = {"video": opening["path"], "duration": scene_plan[0]["duration"]}
         final = video_mod.render(scene_plan, job.folder, mixed, log=job.log,
                                  progress=_progress(job, 5, 0, 100),
-                                 should_stop=job.stop.is_set, bgm_volume=s.get("bgmVolume", 0.11))
+                                 should_stop=job.stop.is_set, bgm_volume=s.get("bgmVolume", 0.11),
+                                 grade=("null" if stick else None), motion=(not stick))
         video_path = os.path.join(job.folder, "본편.mp4")
         if os.path.abspath(final) != os.path.abspath(video_path):
             if os.path.isfile(video_path):
@@ -565,22 +595,32 @@ def run_pipeline(job, plan_override=None, script_override=None):
             job.set_step(5, 98, "유입용 쇼츠 만드는 중…")
             try:
                 sp = os.path.join(job.folder, "쇼츠_예고편.mp4")
-                start, sec = shorts_mod.pick_window(scene_plan, scenes, dur)
-                card = None
-                try:
-                    card = shorts_mod.make_card(
-                        os.path.join(job.folder, "쇼츠_카드.png"),
-                        plan.get("title") or "", line2="본편 전체 보기")
-                except Exception as ex:
-                    job.log("쇼츠 카드 만들기 실패 — 카드 없이 진행: %s" % str(ex)[:80])
-                video_mod.make_shorts(video_path, sp, narration["ffmpeg"], start, sec,
-                                      card=card,
-                                      card_sec=shorts_mod.CARD_SEC if card else 0.0)
-                shorts = os.path.basename(sp)
-                total_sec = sec + (shorts_mod.CARD_SEC if card else 0.0)
-                shorts_info = {"start": start, "sec": round(total_sec, 1), "card": bool(card)}
-                job.log("유입용 쇼츠 완성 (9:16 · %d초 · 본편 %d:%02d부터 잘라냄)"
-                        % (round(total_sec), int(start) // 60, int(start) % 60))
+                if stick:
+                    info = _stick_shorts(job, scene_images, narration, tail, mixed, sp,
+                                         gap=gap, log=job.log)
+                    if not info:
+                        raise RuntimeError("세로 쇼츠 장면을 만들지 못했습니다")
+                    shorts = os.path.basename(sp)
+                    shorts_info = info
+                    job.log("스틱맨 세로 쇼츠 완성 (9:16 · %d장면 · %d초 · 본편 링크용)"
+                            % (info.get("scenes", 0), round(info.get("sec", 0))))
+                else:
+                    start, sec = shorts_mod.pick_window(scene_plan, scenes, dur)
+                    card = None
+                    try:
+                        card = shorts_mod.make_card(
+                            os.path.join(job.folder, "쇼츠_카드.png"),
+                            plan.get("title") or "", line2="본편 전체 보기")
+                    except Exception as ex:
+                        job.log("쇼츠 카드 만들기 실패 — 카드 없이 진행: %s" % str(ex)[:80])
+                    video_mod.make_shorts(video_path, sp, narration["ffmpeg"], start, sec,
+                                          card=card,
+                                          card_sec=shorts_mod.CARD_SEC if card else 0.0)
+                    shorts = os.path.basename(sp)
+                    total_sec = sec + (shorts_mod.CARD_SEC if card else 0.0)
+                    shorts_info = {"start": start, "sec": round(total_sec, 1), "card": bool(card)}
+                    job.log("유입용 쇼츠 완성 (9:16 · %d초 · 본편 %d:%02d부터 잘라냄)"
+                            % (round(total_sec), int(start) // 60, int(start) % 60))
             except Exception as ex:
                 job.log("쇼츠 실패: %s" % str(ex)[:100])
         _write_meta_files(job.folder, meta, chapters, plan, data, dur, scenes,
@@ -748,6 +788,31 @@ def run_batch(batch):
                 RUNNING["id"] = None
 
 
+def _engine_ok(settings, mode=""):
+    """그림 엔진을 지금 바로 쓸 수 있는가 — 스틱맨은 그림을 그리지 않으므로 항상 참."""
+    if story_mod.is_stickman(mode or settings.get("mode")):
+        return True
+    eng = settings.get("imageEngine", "free")
+    if eng == "free":
+        return True
+    if eng == "hf":
+        return bool(settings.get("hfToken"))
+    return bool(settings.get("paidGeminiKey"))
+
+
+def _engine_error(settings, mode=""):
+    if story_mod.is_stickman(mode or settings.get("mode")):
+        return ""
+    eng = settings.get("imageEngine", "free")
+    if eng == "hf":
+        return ("무료 고화질(Hugging Face) 그림을 쓰려면 설정 ④에 Hugging Face 토큰(hf_...)이 필요합니다. "
+                "(또는 그림 엔진을 '무료'로 바꿔 주세요)")
+    if eng != "free":
+        return ("유료 그림 엔진을 쓰려면 설정 ②에 유료 Gemini 키가 필요합니다. "
+                "(또는 그림 엔진을 '무료'로 바꿔 주세요)")
+    return ""
+
+
 def start_auto_batch(b):
     """자동 제작 큐에 넣기 — 화면 버튼과 원격 명령이 **같은 큐**를 쓴다.
 
@@ -781,10 +846,9 @@ def start_auto_batch(b):
     hour = auto_mod.clamp_hour(b.get("hour"))
     if not s.get("geminiKeys"):
         return 400, {"error": "무료 Gemini API 키를 먼저 넣어 주세요. (⚙ 설정 ①)"}
-    if s.get("imageEngine", "free") != "free" and not s.get("paidGeminiKey"):
-        return 400, {"error": "유료 그림 엔진을 쓰려면 설정 ②에 유료 Gemini 키가 필요합니다. "
-                                "(또는 그림 엔진을 '무료'로 바꿔 주세요)"}
-    if s.get("veoOpening") and not s.get("paidGeminiKey"):
+    if not _engine_ok(s, mode):
+        return 400, {"error": _engine_error(s, mode)}
+    if s.get("veoOpening") and not story_mod.is_stickman(mode) and not s.get("paidGeminiKey"):
         return 400, {"error": "오프닝 영상을 쓰려면 유료 Gemini 키가 필요합니다."}
     try:
         sc = int(b.get("sceneSec") or s.get("sceneSec", 12))
@@ -801,9 +865,9 @@ def start_auto_batch(b):
         exclude.append(given)
     need = count - (1 if given else 0)
     picked = []
-    if need > 0 and story_mod.is_story(mode):
-        # 스토리 모드는 역사 주제 목록이 아니라 프리셋 예시(이슈·장부)에서 고른다
-        hints = list(story_mod.PRESETS[preset]["topicHints"]) or ["요즘 사람들이 겪는 실화"]
+    if need > 0 and story_mod.has_presets(mode):
+        # 스토리·스틱맨 모드는 역사 주제 목록이 아니라 프리셋 예시에서 고른다
+        hints = story_mod.topic_hints(mode, preset) or ["요즘 사람들이 겪는 비교"]
         used = {t for t in exclude}
         picked = [{"title": h, "hook": ""} for h in hints if h not in used][:need]
         while len(picked) < need:
@@ -925,6 +989,15 @@ def _reuse_images(folder, n):
     return out
 
 
+def _default_hashtags(mode):
+    """설명란 해시태그 기본값 — 모드에 맞게."""
+    if story_mod.is_stickman(mode):
+        return stick_mod.hashtags()
+    if story_mod.is_story(mode):
+        return ["#웹툰", "#실화", "#이슈"]
+    return ["#역사", "#다큐"]
+
+
 def _make_meta(s, plan, scenes, data, minutes, mode="", preset=""):
     mode = story_mod.normalize_mode(mode or plan.get("mode"))
     preset = story_mod.normalize_preset(preset or plan.get("preset"), mode)
@@ -933,7 +1006,8 @@ def _make_meta(s, plan, scenes, data, minutes, mode="", preset=""):
         body = "\n".join(x["text"] for x in scenes)[:9000]
         cat = plan.get("category") or topics_mod.detect_category(plan.get("title", ""))
         tone = ("\n" + topics_mod.case_tone() + "\n") if topics_mod.is_case(cat) else ""
-        kind = "실화 스토리" if story_mod.is_story(mode) else "역사 다큐"
+        kind = ("스틱맨 비교·설명" if story_mod.is_stickman(mode)
+                else ("실화 스토리" if story_mod.is_story(mode) else "역사 다큐"))
         prompt = f"""{kind} 유튜브 영상의 조회수를 높이는 업로드 세트를 만든다.
 [제목(가제)] {plan["title"]}
 [길이] 약 {minutes}분
@@ -960,7 +1034,7 @@ def _make_meta(s, plan, scenes, data, minutes, mode="", preset=""):
             titles = [plan["title"]] + titles[:3]
         hashtags = [h.strip() for h in d.get("hashtags", []) if str(h).strip()]
         if not hashtags:
-            hashtags = (["#웹툰", "#실화", "#이슈"] if story_mod.is_story(mode) else ["#역사", "#다큐"])
+            hashtags = _default_hashtags(mode)
         return {
             "titles": titles or [plan["title"]],
             "thumbnail_lines": topics_mod.guard_lines(d.get("thumbnail_lines", [])),
@@ -976,10 +1050,10 @@ def _make_meta(s, plan, scenes, data, minutes, mode="", preset=""):
         return {"titles": [plan["title"]], "thumbnail_lines": [plan["title"][:8]],
                 "thumbnail_alt_lines": [],
                 "description": first,
-                "hashtags": (["#웹툰", "#실화", "#이슈"] if story_mod.is_story(mode)
-                             else ["#역사", "#다큐"]),
+                "hashtags": _default_hashtags(mode),
                 "tags": [", ".join(plan["title"].split())],
-                "playlist": "실화 스토리" if story_mod.is_story(mode) else "역사 미스터리",
+                "playlist": ("스틱맨 비교" if story_mod.is_stickman(mode)
+                             else ("실화 스토리" if story_mod.is_story(mode) else "역사 미스터리")),
                 "pinned_comment": "여러분의 생각은 어떠신가요?"}
 
 
@@ -1055,7 +1129,7 @@ def _ad_breaks(scene_plan, dur):
 def _credits(scene_images):
     seen, out = set(), []
     for im in scene_images:
-        if im.get("source") == "ai":
+        if im.get("source") in ("ai", "stickman"):
             continue
         t = (im.get("title") or "").replace("File:", "").strip()
         if not t or t in seen:
@@ -1075,7 +1149,7 @@ def _description_text(meta, chapters, data, credits=None, mode=""):
     desc = [meta.get("description", "").strip(), ""]
     for notice in story_mod.notices(mode):
         desc += [notice, ""]
-    desc += [AI_NOTICE, ""]
+    desc += [(story_mod.ai_notice(mode) or AI_NOTICE), ""]
     if chapters:
         for c in chapters:
             desc.append("%s %s" % (_ts(c["t"]), c["label"]))
@@ -1138,6 +1212,48 @@ def _write_meta_files(folder, meta, chapters, plan, data, dur, scenes, credits=N
     })
 
 
+STICK_SHORTS_SEC = 32.0
+
+
+def _stick_shorts(job, scene_images, narration, tail, mixed, out_path, gap=0.8, log=print):
+    """스틱맨 세로 쇼츠 — 앞 장면을 9:16 프레임으로 다시 조립하고 그 길이만큼 음성을 자른다.
+
+    가로 본편을 가운데 잘라 쓰면 2분할 카드가 반씩 잘려 나가므로 세로 프레임을 따로 굽는다.
+    """
+    try:
+        durations = [float(sc.get("duration") or 0.0) + tail
+                     for sc in (narration.get("scenes") or [])]
+        plan = stick_mod.vertical_plan(scene_images, durations, max_sec=STICK_SHORTS_SEC)
+        if not plan:
+            return {}
+        n = len(plan)
+        total = sum(p["duration"] for p in plan) - video_mod.XFADE * (n - 1)
+        if total < 3:
+            return {}
+        cues = sub_mod.build_cues((narration.get("scenes") or [])[:n], gap=gap, tail=tail)
+        rows = sub_mod.render_scene_pngs(cues["scenes"], os.path.join(job.folder, "자막_세로"),
+                                         prefix="short", w=1080, h=1920, size=50, margin_v=56)
+        for i, p in enumerate(plan):
+            p["cues"] = rows[i] if i < len(rows) else []
+        cut = os.path.join(job.folder, "audio", "쇼츠.wav")
+        util.ensure_dir(os.path.dirname(cut))
+        util.run([narration["ffmpeg"], "-v", "error", "-y", "-i", mixed,
+                  "-t", "%.3f" % max(1.0, total), "-c:a", "pcm_s16le", cut],
+                 check=True, banner=util.ffmpeg_banner(narration["ffmpeg"]))
+        work = os.path.join(job.folder, "쇼츠렌더")
+        util.ensure_dir(work)
+        got = video_mod.render(plan, work, cut, log=log, size=(1080, 1920),
+                               grade="null", motion=False)
+        if os.path.isfile(out_path):
+            os.remove(out_path)
+        os.replace(got, out_path)
+        shutil.rmtree(work, ignore_errors=True)
+        return {"start": 0.0, "sec": round(total, 1), "vertical": True, "scenes": n}
+    except Exception as ex:
+        log("세로 쇼츠 실패: %s" % str(ex)[:140])
+        return {}
+
+
 def _cleanup(folder):
     r = os.path.join(folder, "render")
     if os.path.isdir(r):
@@ -1182,6 +1298,12 @@ def state_payload():
                   for k in story_mod.MODES],
         "storyPresets": [{"key": k, "label": v["label"], "desc": v["desc"],
                           "hints": v["topicHints"]} for k, v in story_mod.PRESETS.items()],
+        "modePresets": {m: story_mod.preset_list(m) for m in story_mod.MODES},
+        "stickman": {"presets": [{"key": k, "label": v["label"], "desc": v["desc"],
+                                  "hints": v["topicHints"]} for k, v in stick_mod.PRESETS.items()],
+                     "faces": list(stick_mod.FACES), "props": list(stick_mod.PROPS),
+                     "sizes": {"wide": list(stick_mod.WIDE["size"]),
+                               "short": list(stick_mod.SHORT["size"])}},
         "goldenHours": {"weekday": ["07:30", "18:30"], "weekend": ["09:30"],
                         "next": auto_mod.golden_slots(3)},
         "commentHint": story_mod.PIN_HINT,
@@ -1190,6 +1312,10 @@ def state_payload():
         "keyCount": len(s.get("geminiKeys") or []),
         "keys": [util.mask_key(k) for k in s.get("geminiKeys") or []],
         "paidKeyMasked": util.mask_key(s.get("paidGeminiKey")) if s.get("paidGeminiKey") else "",
+        "hfTokenMasked": util.mask_key(s.get("hfToken")) if s.get("hfToken") else "",
+        "hasHfToken": bool(s.get("hfToken")),
+        "hfPreferred": bool(s.get("hfPreferred", True)),
+        "hfMotion": bool(s.get("hfMotion", True)),
         "imageEngine": s.get("imageEngine", "free"),
         "imageFallback": bool(s.get("imageFallback", True)),
         "veoOpening": bool(s.get("veoOpening")),
@@ -1399,6 +1525,16 @@ class Handler(BaseHTTPRequestHandler):
                     s["paidGeminiKey"] = str(b.get("paidGeminiKey") or "").strip()
                 if "imageEngine" in b and b["imageEngine"] in cost_mod.IMAGE_MODELS:
                     s["imageEngine"] = b["imageEngine"]
+                if "hfToken" in b:
+                    v = str(b.get("hfToken") or "").strip()
+                    if v:
+                        s["hfToken"] = v
+                if b.get("clearHfToken"):
+                    s["hfToken"] = ""
+                if "hfPreferred" in b:
+                    s["hfPreferred"] = bool(b.get("hfPreferred"))
+                if "hfMotion" in b:
+                    s["hfMotion"] = bool(b.get("hfMotion"))
                 if "imageFallback" in b:
                     s["imageFallback"] = bool(b["imageFallback"])
                 if "veoOpening" in b:
@@ -1430,11 +1566,13 @@ class Handler(BaseHTTPRequestHandler):
                     except Exception:
                         pass
                 util.save_settings(s)
-                chk = {"paid": {"ok": None}, "eleven": {"ok": None}}
+                chk = {"paid": {"ok": None}, "eleven": {"ok": None}, "hf": {"ok": None}}
                 if s.get("paidGeminiKey") and b.get("validate", True):
                     chk["paid"] = _validate_paid(s["paidGeminiKey"])
                 if s.get("elevenKey") and b.get("validate", True):
                     chk["eleven"] = _validate_eleven(s["elevenKey"])
+                if s.get("hfToken") and b.get("validate", True):
+                    chk["hf"] = _validate_hf(s["hfToken"])
                 return self._json({"ok": True, "state": state_payload(), "check": chk})
             if p == "/api/voices":
                 s = util.load_settings()
@@ -1571,10 +1709,10 @@ class Handler(BaseHTTPRequestHandler):
                 s = util.load_settings()
                 if not s.get("geminiKeys"):
                     return self._json({"error": "무료 Gemini API 키를 먼저 넣어 주세요."}, 400)
-                if s.get("imageEngine", "free") != "free" and not s.get("paidGeminiKey"):
-                    return self._json({"error": "유료 그림 엔진을 쓰려면 설정에 유료 Gemini 키가 필요합니다. "
-                                                "(또는 그림 엔진을 '무료'로 바꿔 주세요)"}, 400)
-                if s.get("veoOpening") and not s.get("paidGeminiKey"):
+                _mode_in = story_mod.normalize_mode(b.get("mode") or s.get("mode"))
+                if not _engine_ok(s, _mode_in):
+                    return self._json({"error": _engine_error(s, _mode_in)}, 400)
+                if s.get("veoOpening") and not story_mod.is_stickman(_mode_in) and not s.get("paidGeminiKey"):
                     return self._json({"error": "오프닝 영상을 쓰려면 유료 Gemini 키가 필요합니다."}, 400)
                 job = Job(text, minutes)
                 try:
@@ -1704,6 +1842,14 @@ def _validate_paid(key):
     try:
         models = media_mod.list_models(key)
         return {"ok": True, "models": models[:8], "count": len(models)}
+    except Exception as ex:
+        return {"ok": False, "error": str(ex)[:200]}
+
+
+def _validate_hf(token):
+    """Hugging Face 토큰이 살아 있는지 — whoami 로 확인(그림은 생성하지 않는다)."""
+    try:
+        return img_mod.hf_check(token)
     except Exception as ex:
         return {"ok": False, "error": str(ex)[:200]}
 

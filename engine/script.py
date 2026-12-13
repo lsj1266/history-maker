@@ -9,6 +9,7 @@ import urllib.request
 
 from . import jsonfix
 from . import sources as sources_mod
+from . import stickman as stick_mod
 from . import story as story_mod
 from . import topics as topics_mod
 
@@ -413,6 +414,9 @@ def plan_scenes(g: Gemini, facts, keyword, minutes, n_scenes, log=print, categor
             log("설계도 JSON 해석 실패 (%d/3): %s — 다시 요청합니다" % (attempt + 1, str(ex)[:90]))
     if d is None:
         d = best
+    if d is None and story_mod.is_stickman(mode):
+        log("스틱맨 설계도 JSON을 받지 못해 프리셋 기본 비교 장면으로 계속합니다")
+        d = stick_mod.fallback_plan(keyword, n_scenes, preset)
     if d is None:
         log("설계도 JSON을 세 번 받지 못해 줄글 설계도로 계속합니다")
         d = _plan_from_lines(g, facts, keyword, minutes, n_scenes, log=log, cat=cat)
@@ -420,13 +424,14 @@ def plan_scenes(g: Gemini, facts, keyword, minutes, n_scenes, log=print, categor
     if not scenes:
         raise GeminiError("장면 설계를 만들지 못했습니다.")
     out = []
+    stick = story_mod.is_stickman(mode)
     for i, s in enumerate(scenes[:n_scenes]):
         ko = str(s.get("keyword_ko") or keyword).strip()
         en = str(s.get("keyword_en") or "").strip()
         ip = str(s.get("imagePromptEn") or "").strip()
-        if not ip:
+        if not ip and not stick:
             ip = "%s, historical scene" % (en or ko)
-        out.append({
+        item = {
             "no": i + 1,
             "heading": str(s.get("heading") or "장면 %d" % (i + 1)).strip()[:40],
             "keyword_ko": ko,
@@ -434,20 +439,29 @@ def plan_scenes(g: Gemini, facts, keyword, minutes, n_scenes, log=print, categor
             "imagePromptEn": ip,
             "shot": str(s.get("shot") or "").strip(),
             "category": cat,
-        })
+        }
+        if stick:
+            item.update(stick_mod.plan_extra(s))
+        out.append(item)
     while len(out) < n_scenes:
-        out.append({"no": len(out) + 1, "heading": "이어지는 이야기",
+        out.append({"no": len(out) + 1, "heading": "이어가는 이야기" if not stick else "마지막 비교",
                     "keyword_ko": keyword, "keyword_en": "", "imagePromptEn": "",
                     "shot": "", "category": cat})
     title = topics_mod.guard_title(d.get("title") or keyword, 60, fallback=keyword)
-    return {"title": title, "hook": (d.get("hook") or "").strip(),
+    plan = {"title": title, "hook": (d.get("hook") or "").strip(),
             "category": cat, "scenes": out, "mode": mode, "preset": preset}
+    if stick:
+        plan.update(stick_mod.plan_labels(dict(d, preset=preset)))
+    return plan
 
 
 def _plan_prompt(facts, keyword, minutes, n_scenes, cat, extra_rules, mode, preset):
     """설계도 프롬프트 — 역사 다큐 / 웹툰·실화 스토리(v2.3.0)."""
     tone = ("\n" + topics_mod.case_tone() + "\n") if topics_mod.is_case(cat) else ""
     tail = tone + (("\n\n" + str(extra_rules).strip()) if extra_rules else "")
+    if story_mod.is_stickman(mode):
+        return stick_mod.plan_prompt(facts, keyword, minutes, n_scenes, preset=preset,
+                                     extra_rules=(str(extra_rules).strip() + tone.strip()) if (extra_rules or tone) else "")
     if story_mod.is_story(mode):
         return story_mod.script_rules(mode, preset) + ALGO_RULES + f"""
 [임무] 아래 자료로 유튜브 '웹툰·실화 스토리' 영상의 설계도를 만든다. 화자 한 명의 1인칭 시점으로 사건을 따라간다.
@@ -557,7 +571,8 @@ def write_scenes(g: Gemini, plan, facts, minutes, chars_per_scene, log=print, pr
     cat = plan.get("category") or topics_mod.detect_category(plan.get("title", ""))
     mode = story_mod.normalize_mode(mode or plan.get("mode"))
     preset = story_mod.normalize_preset(preset or plan.get("preset"), mode)
-    head = story_mod.script_rules(mode, preset) if story_mod.is_story(mode) else STYLE
+    head = story_mod.script_rules(mode, preset) if story_mod.has_presets(mode) else STYLE
+    stick = story_mod.is_stickman(mode)
     tone = ("\n" + topics_mod.case_tone() + "\n") if topics_mod.is_case(cat) else ""
     chunks = [scenes[i:i + 6] for i in range(0, len(scenes), 6)]
     full = []
@@ -568,7 +583,13 @@ def write_scenes(g: Gemini, plan, facts, minutes, chars_per_scene, log=print, pr
         heads = " / ".join("%d. %s" % (s["no"], s["heading"]) for s in scenes)
         lo = 2 if chars_per_scene <= 75 else 3
         hi = 3 if chars_per_scene <= 75 else 5
-        body = "\n".join("%d. %s (검색어: %s | %s)" % (s["no"], s["heading"], s["keyword_ko"], s["keyword_en"])
+        body = "\n".join("%d. %s (검색어: %s | %s)%s" % (
+            s["no"], s["heading"], s["keyword_ko"], s["keyword_en"],
+            (" | 왼쪽(%s): %s / 오른쪽(%s): %s" % (
+                s.get("leftLabel") or "왼쪽",
+                stick_mod.scene_spec(s, s["no"] - 1, preset)["left"]["caption"],
+                s.get("rightLabel") or "오른쪽",
+                stick_mod.scene_spec(s, s["no"] - 1, preset)["right"]["caption"])) if stick else "")
                          for s in ch)
         # 첫 장면은 프롤로그 — 연도·정의 대신 그날의 장면·역설로 연다 (v2.2.5)
         opening = ("\n[이번 장면은 영상의 첫 장면 — 프롤로그]\n"
@@ -592,6 +613,8 @@ def write_scenes(g: Gemini, plan, facts, minutes, chars_per_scene, log=print, pr
                  "- 숫자·금액은 [자료]에 있는 값만. 없으면 '공개되지 않았습니다'로 쓰고 지어내지 않는다.\n"
                  "- 대화는 짧게 한두 마디씩, 표정·손짓과 함께 보여 준다."
                  ) if story_mod.is_story(mode) else ""
+        if stick:
+            voice = "\n" + stick_mod.narration_hint(preset)
         prompt = head + ALGO_RULES + f"""
 [영상 제목] {plan["title"]}
 [첫 30초 후킹] {plan["hook"]}
@@ -640,6 +663,8 @@ def write_scenes(g: Gemini, plan, facts, minutes, chars_per_scene, log=print, pr
                 item["keyword_en"] = src["keyword_en"]
             item["imagePromptEn"] = src.get("imagePromptEn", "")
             item["shot"] = src.get("shot", "")
+            if stick:
+                item.update(stick_mod.plan_extra(src))
             if len(item["text"]) < 15 and ci == len(chunks) - 1:
                 continue
         full.extend([x for x in got if len(x["text"]) > 15])

@@ -457,7 +457,8 @@ class ServerTest(unittest.TestCase):
         for k in ("mode", "storyPreset", "storySubs", "autoComment", "modes", "storyPresets",
                   "goldenHours", "youtube", "youtubeByMode", "commentHint"):
             self.assertIn(k, st)
-        self.assertEqual([m["key"] for m in st["modes"]], ["history", "story"])
+        # v2.3.1 — 🏃 스틱맨 비교·설명 모드가 세 번째로 붙었다
+        self.assertEqual([m["key"] for m in st["modes"]], ["history", "story", "stickman"])
 
 
 @unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg 없음")

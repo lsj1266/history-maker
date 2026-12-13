@@ -11,18 +11,24 @@
 """
 import re
 
+from . import stickman as stick_mod
+
 MODE_HISTORY = "history"
 MODE_STORY = "story"
-MODES = (MODE_HISTORY, MODE_STORY)
+MODE_STICKMAN = "stickman"
+MODES = (MODE_HISTORY, MODE_STORY, MODE_STICKMAN)
 MODE_LABEL = {MODE_HISTORY: "역사 다큐 (실사 사극)",
-              MODE_STORY: "웹툰·실화 스토리 (1인칭)"}
-MODE_SHORT = {MODE_HISTORY: "역사 다큐", MODE_STORY: "웹툰·실화 스토리"}
-MODE_EMOJI = {MODE_HISTORY: "🏛️", MODE_STORY: "🏢"}
+              MODE_STORY: "웹툰·실화 스토리 (1인칭)",
+              MODE_STICKMAN: "스틱맨 비교·설명 (0원 벡터)"}
+MODE_SHORT = {MODE_HISTORY: "역사 다큐", MODE_STORY: "웹툰·실화 스토리",
+              MODE_STICKMAN: "스틱맨 비교"}
+MODE_EMOJI = {MODE_HISTORY: "🏛️", MODE_STORY: "🏢", MODE_STICKMAN: "🏃"}
 # 모드별 출력 폴더(영상 폴더 아래) — 결과물이 섞이지 않게
-MODE_DIR = {MODE_HISTORY: "", MODE_STORY: "웹툰스토리"}
+MODE_DIR = {MODE_HISTORY: "", MODE_STORY: "웹툰스토리", MODE_STICKMAN: "스틱맨"}
 # 모드별 유튜브 채널 슬롯(토큰 파일) — 채널이 섞이지 않게 1:1로 묶는다
 MODE_TOKEN = {MODE_HISTORY: "youtube_token_history.json",
-              MODE_STORY: "youtube_token_story.json"}
+              MODE_STORY: "youtube_token_story.json",
+              MODE_STICKMAN: "youtube_token_stickman.json"}
 LEGACY_TOKEN = "youtube_token.json"
 
 
@@ -33,6 +39,20 @@ def normalize_mode(mode, default=MODE_HISTORY):
 
 def is_story(mode):
     return normalize_mode(mode) == MODE_STORY
+
+
+def is_stickman(mode):
+    return normalize_mode(mode) == MODE_STICKMAN
+
+
+def is_text_mode(mode):
+    """하단 핵심 단어 자막을 쓰는 모드(웹툰 스토리·스틱맨)."""
+    return normalize_mode(mode) in (MODE_STORY, MODE_STICKMAN)
+
+
+def has_presets(mode):
+    """모드에 고를 프리셋이 있는지(역사 다큐만 없음)."""
+    return normalize_mode(mode) in (MODE_STORY, MODE_STICKMAN)
 
 
 def label(mode):
@@ -61,16 +81,47 @@ PRESET_LABEL = {k: v["label"] for k, v in PRESETS.items()}
 
 
 def normalize_preset(preset, mode=None):
-    """역사 모드는 프리셋 없음(''), 스토리 모드는 issue가 기본."""
-    if mode is not None and not is_story(mode):
-        return ""
+    """역사 모드는 프리셋 없음(''), 스토리·스틱맨은 각자의 기본 프리셋."""
+    m = normalize_mode(mode)
+    if mode is not None:
+        if m == MODE_HISTORY:
+            return ""
+        if m == MODE_STICKMAN:
+            return stick_mod.normalize_preset(preset)
     p = str(preset or "").strip().lower()
+    if p in stick_mod.PRESETS and m == MODE_STICKMAN:
+        return p
     return p if p in PRESETS else "issue"
 
 
 def preset_label(preset, mode=None):
+    if normalize_mode(mode) == MODE_STICKMAN:
+        return stick_mod.preset_label(preset)
     p = normalize_preset(preset, mode)
     return PRESET_LABEL.get(p, PRESET_LABEL["issue"])
+
+
+def preset_list(mode):
+    """화면에 보여 줄 프리셋 목록 [{key,label,desc,hints}] — 모드별로 다르다."""
+    m = normalize_mode(mode)
+    if m == MODE_STICKMAN:
+        src = stick_mod.PRESETS
+    elif m == MODE_STORY:
+        src = PRESETS
+    else:
+        return []
+    return [{"key": k, "label": v["label"], "desc": v["desc"], "hints": v["topicHints"]}
+            for k, v in src.items()]
+
+
+def topic_hints(mode, preset=""):
+    m = normalize_mode(mode)
+    if m == MODE_STICKMAN:
+        return stick_mod.preset_topic_hints(preset)
+    if m == MODE_STORY:
+        p = normalize_preset(preset, m)
+        return list(PRESETS[p]["topicHints"])
+    return []
 
 
 # ------------------------------------------------------------------ 화풍 (웹툰)
@@ -87,6 +138,12 @@ WEBTOON_STYLE_PAID = ("Korean webtoon style digital illustration, digital manhwa
                       "outlines, flat bright cel shading, warm cheerful colors, expressive modern "
                       "Korean characters, detailed contemporary Korean office, shop and street "
                       "backgrounds, single full-frame scene, 16:9 widescreen composition")
+# v2.3.1 — Hugging Face FLUX.1-schnell 은 짧은 프롬프트에서 선화가 가장 또렷하다.
+# (Pollinations FLUX 는 문장이 길어야 화풍이 먹혀 반대 — 그래서 문구를 따로 둔다)
+WEBTOON_LOOK_HF = ("Korean webtoon digital comic illustration, bold clean black ink outlines, "
+                   "vibrant bright cel shading, expressive anime eyes, crisp 2D manhwa art, "
+                   "flat vivid colors, single full-frame scene, "
+                   "plain clean background, no signboards, no wall posters, no lettering")
 WEBTOON_NEGATIVE = ("no text, no lettering, no speech bubble, no caption, no watermark, no logo, "
                     "no poster, no signboard, no menu board, no 3d render, no plastic 3d look, "
                     "no photorealistic photo, no japanese manga screentone, no chinese manhua style, "
@@ -136,6 +193,14 @@ def webtoon_prompt(scene, i=0, preset="issue"):
     if preset == "business":
         p = p.replace(WEBTOON_SCENE_HINT, WEBTOON_SCENE_HINT + ", ledgers, receipts, calculator", 1)
     return p[:700].rstrip(" .,")
+
+
+def webtoon_hf_style(preset="issue"):
+    """Hugging Face FLUX.1-schnell 용 웹툰 화풍 — 짧고 선명한 선화 중심."""
+    s = WEBTOON_LOOK_HF
+    if preset == "business":
+        s += ", small business office with a ledger and a calculator"
+    return s
 
 
 def webtoon_scene_style(preset="issue"):
@@ -198,7 +263,10 @@ BUSINESS_SCRIPT = """[사업·장부 팩트 분석 프리셋]
 
 def script_rules(mode, preset=""):
     """대본 프롬프트에 덧붙일 모드별 규칙."""
-    if not is_story(mode):
+    m = normalize_mode(mode)
+    if m == MODE_STICKMAN:
+        return stick_mod.script_rules(preset)
+    if m != MODE_STORY:
         return ""
     p = normalize_preset(preset, MODE_STORY)
     out = STORY_SCRIPT
@@ -209,7 +277,11 @@ def script_rules(mode, preset=""):
 
 def image_prompt_rules(mode, preset=""):
     """장면 설계도(imagePromptEn)에 덧붙일 그림 지시."""
-    if not is_story(mode):
+    m = normalize_mode(mode)
+    if m == MODE_STICKMAN:
+        return ("- [스틱맨 모드] 그림을 그리지 않는다. imagePromptEn은 비우거나 장면을 설명하는 짧은 한국어로 써도 된다. "
+                "대신 leftCaption·rightCaption·leftFace·rightFace·게이지 값이 화면을 이룬다.")
+    if m != MODE_STORY:
         return ""
     base = ("- [웹툰 화풍] imagePromptEn은 한국 웹툰(2D 디지털 일러스트)으로 그릴 장면을 영어로 쓴다. "
             "현대 한국인 인물의 표정과 손짓, 사무실·매장·거리·집 안 같은 구체적 배경을 넣는다. "
@@ -230,9 +302,19 @@ STORY_AI_NOTICE = ("[안내] 본 영상의 그림과 목소리는 AI로 만들�
 
 def notices(mode):
     """설명란에 넣을 고지문 목록."""
-    if not is_story(mode):
+    m = normalize_mode(mode)
+    if m == MODE_STICKMAN:
+        return stick_mod.notices()
+    if m != MODE_STORY:
         return []
     return [FICTION_NOTICE, STORY_AI_NOTICE]
+
+
+def ai_notice(mode):
+    """영상 속 그림·목소리 안내 — 스틱맨은 'AI 이미지'가 아니다."""
+    if normalize_mode(mode) == MODE_STICKMAN:
+        return stick_mod.STICKMAN_AI_NOTICE
+    return ""
 
 
 # ------------------------------------------------------------------ 제목·썸네일 문구
@@ -240,6 +322,8 @@ TITLE_TYPES = ("호기심형", "숫자형", "반전형")
 
 
 def alt_title_hint(mode):
+    if is_stickman(mode):
+        return stick_mod.alt_title_hint()
     if is_story(mode):
         return ("titles는 4개: 첫 번째가 메인 제목, 나머지 3개는 대체 제목(호기심형·숫자형·반전형). "
                 "숫자형은 실제 수치를 제목 앞에, 반전형은 '그런데'로 뒤집는 구조. 각 32자 이내, 낚시 금지.")
@@ -248,6 +332,8 @@ def alt_title_hint(mode):
 
 
 def thumbnail_hint(mode):
+    if is_stickman(mode):
+        return stick_mod.thumbnail_hint()
     if is_story(mode):
         return ("thumbnail_lines는 2~4어절의 굵은 카피 1~2줄(각 10자 이내). 모바일에서도 한눈에 읽히게. "
                 "숫자나 대비가 들어가면 더 좋다. thumbnail_alt_lines에는 결이 다른 대체 카피 1~2줄.")
@@ -258,6 +344,8 @@ def thumbnail_hint(mode):
 # ------------------------------------------------------------------ 댓글
 def first_comment(mode, title="", url="", preset=""):
     """업로드 직후 채널 주인이 다는 따뜻한 첫 댓글(질문·응원). 어뷰징 아님."""
+    if is_stickman(mode):
+        return stick_mod.first_comment(title, url, preset)
     if is_story(mode):
         if normalize_preset(preset, MODE_STORY) == "business":
             body = ("이 영상에 나온 장부 숫자, 여러분 가게나 회사와 비슷한가요? "

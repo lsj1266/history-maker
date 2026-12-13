@@ -265,7 +265,8 @@ def render_cue_png(text, path, w=CAP_W, h=CAP_H, size=CAP_SIZE, margin_v=CAP_MAR
     return path
 
 
-def render_scene_pngs(per_scene, subs_dir, prefix="cap", w=CAP_W, h=CAP_H):
+def render_scene_pngs(per_scene, subs_dir, prefix="cap", w=CAP_W, h=CAP_H,
+                      size=CAP_SIZE, margin_v=CAP_MARGIN_V):
     """장면별 자막 PNG → [[{png,start,end}]] (장면 로컬 시간)."""
     ensure_dir(subs_dir)
     fp = caption_font()
@@ -274,7 +275,8 @@ def render_scene_pngs(per_scene, subs_dir, prefix="cap", w=CAP_W, h=CAP_H):
         rows = []
         for j, c in enumerate(cues or []):
             p = os.path.join(subs_dir, "%s_%03d_%02d.png" % (prefix, i + 1, j + 1))
-            render_cue_png(c.get("text") or "", p, w=w, h=h, font_path=fp)
+            render_cue_png(c.get("text") or "", p, w=w, h=h, size=size, margin_v=margin_v,
+                           font_path=fp)
             rows.append({"png": p, "start": float(c["start"]), "end": float(c["end"])})
         out.append(rows)
     return out

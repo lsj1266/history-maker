@@ -51,7 +51,7 @@ NEGATIVE = ("no lettering, no captions, no watermark, no logo, no signage, no su
             "no weapon pointed at the viewer, no sensational gore")
 
 
-def scene_prompt(scene, i=0, category="", mode="", preset=""):
+def scene_prompt(scene, i=0, category="", mode="", preset="", engine="free"):
     """장면 → 영문 시네마틱 프롬프트. 사건·재난 편은 절제된 다큐 재현 지침을 붙인다.
 
     웹툰·실화 스토리 모드(v2.3.0)는 같은 자리에 한국 웹툰 화풍을 넣는다.
@@ -62,7 +62,8 @@ def scene_prompt(scene, i=0, category="", mode="", preset=""):
     shot = (scene.get("shot") or SHOTS[i % len(SHOTS)]).strip()
     cat = category or scene.get("category") or ""
     if story_mod.is_story(mode):
-        style = story_mod.webtoon_scene_style(preset)
+        style = (story_mod.webtoon_hf_style(preset) if str(engine) == "hf"
+                 else story_mod.webtoon_scene_style(preset))
         neg = story_mod.WEBTOON_NEGATIVE
         return "%s. %s. %s. %s" % (p, style, shot, neg)
     neg = NEGATIVE
@@ -86,6 +87,24 @@ FREE_AI_W, FREE_AI_H = 1024, 576
 FREE_AI_GAP = 47.0            # 같은 IP 45초/1장 + 여유 2초
 FREE_AI_TIMEOUT = 180
 FREE_AI_MAX_WAIT = 6 * FREE_AI_GAP   # 한 장에 매달리는 최대 시간(약 5분)
+
+# ---------------------------------------------------------------- 무료 고화질: Hugging Face FLUX.1-schnell (v2.3.1)
+# 성재님이 "연동" 지시(2026-12-14). 실측(2026-12-14) 결과:
+#   · router.huggingface.co/hf-inference/... 는 무료 계정에서 410(deprecated)/402(선불 크레딧)로 막힌다.
+#   · 무료로 선명한 웹툰이 나오는 검증된 길은 black-forest-labs 의 **Gradio Space API** 다.
+#       1) POST {space}/gradio_api/call/infer  → event_id
+#       2) GET  {space}/gradio_api/call/infer/{event_id} → SSE 'event: complete' + data[{url}]
+#       3) GET  {url} (Authorization 헤더) → 그림 바이트 → 1920×1080
+#   · 토큰이 없거나 실패하면 기존 무료(Pollinations)로 그대로 폴백한다.
+HF_SPACE = "https://black-forest-labs-flux-1-schnell.hf.space"
+HF_MODEL = "black-forest-labs/FLUX.1-schnell"
+HF_CALL_URL = HF_SPACE + "/gradio_api/call/infer"
+HF_W, HF_H = 1024, 576
+HF_STEPS = 4
+HF_TIMEOUT = 120
+HF_TRY = 4
+HF_MAX_WAIT = 60.0
+HF_UA = "HistoryMaker/2.3.1"
 
 
 def _retry_secs(text):
@@ -539,6 +558,252 @@ def _save_ai_image(raw, path):
     im = ImageEnhance.Contrast(im).enhance(1.04)
     im.save(path, "JPEG", quality=92)
     return path
+
+
+class HFError(RuntimeError):
+    """Hugging Face 호출 실패 — fatal 이면 재시도해도 소용없다(토큰·한도)."""
+
+    def __init__(self, message, fatal=False, status=0):
+        RuntimeError.__init__(self, message)
+        self.fatal = bool(fatal)
+        self.status = int(status or 0)
+
+
+def _hf_headers(token):
+    return {"Authorization": "Bearer " + str(token or "").strip(), "User-Agent": HF_UA}
+
+
+def hf_payload(prompt, seed=0, width=HF_W, height=HF_H, steps=HF_STEPS):
+    """Gradio Space infer() 인자 — [prompt, seed, randomize_seed, width, height, steps]."""
+    seed = int(seed or 0)
+    return {"data": [str(prompt or "")[:1500], seed, seed == 0,
+                     int(width), int(height), int(steps)]}
+
+
+def _hf_json(req, timeout=HF_TIMEOUT):
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            raw = r.read()
+    except urllib.error.HTTPError as ex:
+        body = ""
+        try:
+            body = ex.read()[:400].decode("utf-8", "replace")
+        except Exception:
+            pass
+        msg = re.sub(r"\s+", " ", body)[:180]
+        if ex.code in (401, 403):
+            raise HFError("Hugging Face 토큰이 올바르지 않거나 권한이 없습니다 (%d). "
+                          "설정에서 토큰(hf_...)을 다시 확인해 주세요. %s" % (ex.code, msg),
+                          fatal=True, status=ex.code)
+        if ex.code in (402, 429, 503):
+            raise HFError("Hugging Face Space가 붐빕니다 (%d)" % ex.code, status=ex.code)
+        if ex.code in (404, 410):
+            raise HFError("Hugging Face Space 주소가 바뀌었습니다 (%d) %s" % (ex.code, msg),
+                          status=ex.code)
+        raise HFError("Hugging Face 오류 (%d) %s" % (ex.code, msg),
+                      fatal=ex.code in (400, 422), status=ex.code)
+    try:
+        return json.loads(raw.decode("utf-8", "replace"))
+    except Exception:
+        raise HFError("Hugging Face 응답을 읽지 못했습니다: %s" % raw[:160].decode("utf-8", "replace"))
+
+
+def hf_submit(prompt, token, seed=0, width=HF_W, height=HF_H, steps=HF_STEPS):
+    """1단계 — event_id 를 받는다."""
+    data = json.dumps(hf_payload(prompt, seed, width, height, steps)).encode("utf-8")
+    headers = _hf_headers(token)
+    headers["Content-Type"] = "application/json"
+    req = urllib.request.Request(HF_CALL_URL, data=data, headers=headers, method="POST")
+    d = _hf_json(req)
+    event_id = str((d or {}).get("event_id") or "").strip()
+    if not event_id:
+        raise HFError("Hugging Face가 event_id 를 주지 않았습니다: %s" % str(d)[:160])
+    return event_id
+
+
+def _hf_file_url(arr):
+    """SSE 완료 데이터 → 그림 파일 주소."""
+    for item in arr or []:
+        if isinstance(item, dict):
+            url = item.get("url") or ""
+            if url:
+                return url
+            path = item.get("path") or ""
+            if path:
+                return HF_SPACE + "/gradio_api/file=" + str(path).lstrip("/")
+        elif isinstance(item, str) and item.startswith("http"):
+            return item
+    return ""
+
+
+def hf_poll(event_id, token, timeout=HF_TIMEOUT):
+    """2단계 — SSE 스트림에서 'event: complete' 의 첫 그림 주소를 꺼낸다."""
+    req = urllib.request.Request(HF_CALL_URL + "/" + str(event_id), headers=_hf_headers(token))
+    try:
+        resp = urllib.request.urlopen(req, timeout=timeout)
+    except urllib.error.HTTPError as ex:
+        if ex.code in (401, 403):
+            raise HFError("Hugging Face 토큰 권한이 없습니다 (%d)" % ex.code, fatal=True,
+                          status=ex.code)
+        raise HFError("Hugging Face 진행 상태를 읽지 못했습니다 (%d)" % ex.code, status=ex.code)
+    event = ""
+    with resp:
+        for raw in resp:
+            line = raw.decode("utf-8", "replace").strip() if isinstance(raw, bytes) else str(raw).strip()
+            if not line:
+                continue
+            if line.startswith("event:"):
+                event = line.split(":", 1)[1].strip()
+                continue
+            if not line.startswith("data:"):
+                continue
+            payload = line.split(":", 1)[1].strip()
+            if event == "error" or payload.startswith("You have exceeded") or "GPU quota" in payload:
+                msg = re.sub(r"\s+", " ", payload)[:180]
+                fatal = ("quota" in msg.lower() or "exceeded" in msg.lower()
+                         or "ZeroGPU" in msg)
+                raise HFError("Hugging Face Space 오류: " + msg, fatal=fatal, status=503)
+            if event not in ("complete", "generating", ""):
+                continue
+            try:
+                arr = json.loads(payload)
+            except Exception:
+                continue
+            url = _hf_file_url(arr if isinstance(arr, list) else [arr])
+            if url:
+                return url
+    raise HFError("Hugging Face가 그림 주소를 주지 않았습니다 (event=%s)" % (event or "없음"))
+
+
+def hf_download(url, token, timeout=HF_TIMEOUT):
+    """3단계 — 파일 주소에서 그림 바이트."""
+    req = urllib.request.Request(url, headers=_hf_headers(token))
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            ctype = (r.headers.get("Content-Type") or "").lower()
+            raw = r.read()
+    except urllib.error.HTTPError as ex:
+        raise HFError("Hugging Face 그림 내려받기 실패 (%d)" % ex.code, status=ex.code)
+    if not raw:
+        raise HFError("Hugging Face 그림이 비어 있습니다")
+    if ctype and not (ctype.startswith("image/") or ctype == "application/octet-stream"):
+        raise HFError("그림이 아닌 응답(%s)" % ctype)
+    return raw
+
+
+def _save_hf_image(raw, path):
+    """HF 원본 바이트 → 1920×1080 JPEG(워터마크 없음 · 프레임 자르기 없음)."""
+    from PIL import Image, ImageEnhance, ImageFilter, ImageStat
+    im = Image.open(io.BytesIO(raw))
+    im.load()
+    if im.width < 256 or im.height < 256:
+        raise ValueError("해상도 부족 %dx%d" % (im.width, im.height))
+    if im.mode != "RGB":
+        im = im.convert("RGB")
+    if ImageStat.Stat(im.convert("L")).stddev[0] < 8:
+        raise ValueError("그림이 아니라 단색 화면")
+    im = _crop_16x9(im)
+    im = im.resize((1920, 1080), Image.LANCZOS)
+    im = im.filter(ImageFilter.UnsharpMask(radius=1.4, percent=55, threshold=3))
+    im = ImageEnhance.Color(im).enhance(1.10)
+    im.save(path, "JPEG", quality=93)
+    return path
+
+
+def generate_hf_image(prompt, path, token, seed=None, log=None, should_stop=None,
+                      width=HF_W, height=HF_H, steps=HF_STEPS):
+    """Hugging Face FLUX.1-schnell 그림 1장 (0원) — Space 대기·혼잡을 스스로 풀어 간다."""
+    if not str(token or "").strip():
+        raise HFError("Hugging Face 토큰이 없습니다", fatal=True)
+    last = None
+    for attempt in range(HF_TRY):
+        if should_stop and should_stop():
+            return None
+        try:
+            event_id = hf_submit(prompt, token, seed or 0, width, height, steps)
+            url = hf_poll(event_id, token)
+            raw = hf_download(url, token)
+            return _save_hf_image(raw, path)
+        except HFError as ex:
+            last = ex
+            if ex.fatal:
+                raise
+            wait = min(HF_MAX_WAIT, max(4.0, 4.0 * (attempt + 1)))
+            if log:
+                log("Hugging Face 혼잡 (%s) — %.0f초 뒤 다시 시도" % (str(ex)[:70], wait))
+            if not _ai_sleep(wait, should_stop):
+                return None
+        except Exception as ex:
+            last = HFError(str(ex)[:160])
+            if log:
+                log("Hugging Face 그림 실패 (%s)" % str(ex)[:90])
+            if not _ai_sleep(2.0 * (attempt + 1), should_stop):
+                return None
+    if last:
+        raise last
+    return None
+
+
+def _hf_images(scenes, img_dir, token, log=print, progress=None, should_stop=None,
+               indices=None, span=(0, 100), mode="", preset=""):
+    """장면마다 Hugging Face 무료 고화질 웹툰 그림 → {전체 인덱스: record}."""
+    indices = list(indices if indices is not None else range(len(scenes)))
+    base, width = span
+    total = len(indices)
+    if not total:
+        return {}
+    log("Hugging Face FLUX.1-schnell 그림 %d장 (무료 토큰 · 장당 5~15초)" % total)
+    result = {}
+    fatal = None
+    for pos, gi in enumerate(indices):
+        if should_stop and should_stop():
+            break
+        scene = scenes[pos]
+        prompt = scene_prompt(scene, gi, scene.get("category") or "", mode=mode, preset=preset,
+                              engine="hf")
+        path = os.path.join(img_dir, "scene_%03d.jpg" % (gi + 1))
+        if os.path.exists(path) and os.path.getsize(path) > 30000:
+            result[gi] = {"path": path, "credit": "AI 생성 (Hugging Face FLUX.1-schnell · 무료)",
+                          "license": "AI generated", "title": "HF 웹툰 그림 %d" % (gi + 1),
+                          "page": "", "source": "ai", "engine": "hf"}
+        else:
+            try:
+                p = generate_hf_image(prompt, path, token, log=log, should_stop=should_stop)
+            except HFError as ex:
+                fatal = ex
+                log("Hugging Face 그림을 그리지 못했습니다: %s" % str(ex)[:140])
+                break
+            if p:
+                result[gi] = {"path": p, "credit": "AI 생성 (Hugging Face FLUX.1-schnell · 무료)",
+                              "license": "AI generated", "title": "HF 웹툰 그림 %d" % (gi + 1),
+                              "page": "", "source": "ai", "engine": "hf"}
+        done = pos + 1
+        if progress:
+            progress(base + width * 0.98 * done / total,
+                     "Hugging Face 그림 %d/%d장" % (done, total))
+    if fatal is not None:
+        # 남은 칸은 호출한 쪽이 Pollinations·대체 카드로 채운다
+        raise HFError(str(fatal), fatal=fatal.fatal, status=fatal.status)
+    if progress:
+        progress(base + width, "Hugging Face 그림 완료")
+    return result
+
+
+def hf_check(token):
+    """토큰 확인(whoami) — 그림을 만들지 않아 크레딧·시간을 쓰지 않는다."""
+    req = urllib.request.Request("https://huggingface.co/api/whoami-v2",
+                                 headers=_hf_headers(token))
+    try:
+        with urllib.request.urlopen(req, timeout=20) as r:
+            d = json.loads(r.read().decode("utf-8", "replace"))
+    except urllib.error.HTTPError as ex:
+        if ex.code in (401, 403):
+            return {"ok": False, "error": "토큰이 올바르지 않습니다 (401). hf_... 값을 다시 확인해 주세요."}
+        return {"ok": False, "error": "Hugging Face 확인 실패 (%d)" % ex.code}
+    except Exception as ex:
+        return {"ok": False, "error": str(ex)[:160]}
+    name = d.get("name") or (d.get("user") or {}).get("name") or ""
+    return {"ok": True, "name": name, "type": d.get("type") or "user"}
 
 
 def generate_free_ai_image(prompt, path, seed=None, log=None, should_stop=None,
@@ -1017,13 +1282,43 @@ def build_image_plan(scenes, data, workdir, log=print, progress=None, should_sto
         engine = "free"
     mode = story_mod.normalize_mode(settings.get("mode"))
     preset = story_mod.normalize_preset(settings.get("storyPreset"), mode)
+    # v2.3.1 — 웹툰·실화 스토리 모드에서 무료 그림을 고르면, HF 토큰이 있을 때
+    # Hugging Face FLUX.1-schnell 을 먼저 쓴다(선이 훨씬 또렷). 없으면 Pollinations 로 그대로.
+    hf_token = str(settings.get("hfToken") or "").strip()
+    if engine == "hf" and not hf_token:
+        log("Hugging Face 토큰이 없어 무료 AI 그림(Pollinations)으로 그립니다")
+        engine = "free"
+    if (engine == "free" and hf_token and settings.get("hfPreferred", True)
+            and story_mod.is_story(mode)):
+        log("웹툰 화풍은 무료 고화질(Hugging Face FLUX.1-schnell)로 그립니다")
+        engine = "hf"
     stats.setdefault("image_engine", engine)
     stats.setdefault("mode", mode)
     img_dir = ensure_dir(os.path.join(workdir, "images"))
     n = len(scenes)
     result = {}
 
-    if engine == "free":
+    if engine == "hf":
+        try:
+            result = _hf_images(scenes, img_dir, hf_token, log, progress, should_stop,
+                                mode=mode, preset=preset)
+        except HFError as ex:
+            log("Hugging Face 그림을 이어가지 못했습니다 (%s) — 무료 AI 그림으로 채웁니다"
+                % str(ex)[:100])
+            result = {}
+        missing = [i for i in range(n) if i not in result]
+        if missing:
+            log("Hugging Face 로 못 그린 %d장을 무료 AI 그림(Pollinations)으로 채웁니다" % len(missing))
+            if progress:
+                progress(60, "남은 장면을 무료 AI 그림으로 채우는 중…")
+            try:
+                result.update(_free_ai_images([scenes[i] for i in missing], data, img_dir, log,
+                                              progress, should_stop, indices=missing,
+                                              span=(60, 40), gap=settings.get("freeAiGap"),
+                                              mode=mode, preset=preset))
+            except Exception as ex2:
+                log("무료 AI 보충 실패: %s" % str(ex2)[:100])
+    elif engine == "free":
         result = _free_ai_images(scenes, data, img_dir, log, progress, should_stop,
                                  gap=settings.get("freeAiGap"), mode=mode, preset=preset)
         missing = [i for i in range(n) if i not in result]
@@ -1074,7 +1369,9 @@ def build_image_plan(scenes, data, workdir, log=print, progress=None, should_sto
     out = [result[i] for i in range(n)]
     ai = sum(1 for r in out if r.get("source") == "ai")
     wo = sum(1 for r in out if r.get("source") == "wikimedia")
-    if engine == "free":
+    if engine == "hf":
+        log("그림 준비 완료: Hugging Face 무료 고화질 %d장 · 위키백과 사진 %d장 (0원)" % (ai, wo))
+    elif engine == "free":
         log("그림 준비 완료: 무료 AI 그림 %d장 · 위키백과 사진 %d장 (0원)" % (ai, wo))
     else:
         log("그림 준비 완료: AI 생성 %d장 · 위키백과 사진 %d장" % (ai, wo))
