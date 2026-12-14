@@ -1080,6 +1080,12 @@ def finish(result=None, folder=None, upload=None, logs=None, settings=None, log=
             _log(log, "검수 패키지 이 PC 보관: %s" % local)
         except Exception:
             pass
+        # 패키지에 넣은 임시 프레임 폴더는 지운다 (패키지 안에 이미 있음)
+        try:
+            if os.path.isdir(work):
+                shutil.rmtree(work, ignore_errors=True)
+        except Exception:
+            pass
         # 기록
         with _LOCK:
             state = load_state(base=base)
@@ -1283,7 +1289,8 @@ def status(settings=None, roots=None):
         "on": bool(s.get("shareVideo", True)),
         "onedrive": {"on": bool(s.get("shareOneDrive", True)),
                      "roots": [{"root": r["root"], "label": r["label"]} for r in roots]},
-        "github": {"on": bool(cfg.get("enabled")), "repo": cfg.get("repo"),
+        "github": {"on": bool(cfg.get("enabled")), "pref": bool(s.get("shareGithub", True)),
+                   "repo": cfg.get("repo"),
                    "branch": cfg.get("branch"),
                    "tokenMasked": util.mask_key(cfg["token"]) if cfg.get("token") else "",
                    "index": raw_url("", "index.json", cfg.get("repo"), cfg.get("branch"))},

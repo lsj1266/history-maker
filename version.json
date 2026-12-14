@@ -4,6 +4,6 @@
   "notes": "v2.3.2 — 🤖 완성 영상을 로이(피클)가 직접 눈으로 검수하도록 자동으로 보냅니다. 성재님 요청 \"히스토리 만든영상을 네가 볼수없나\" → \"그래\" · \"업데이트하고 네가 봐봐\". 영상이 완성되면 engine/share.py 가 검수 패키지를 만들어 세 갈래로 보냅니다(되는 것을 전부, 하나가 막혀도 나머지는 그대로). ① 원드라이브·구글드라이브 '동기화 폴더'(설정 0): %OneDrive%\\히스토리메이커_완성영상\\<날짜_제목>\\ 에 그대로 써서 클라우드로 올라가고, 로이가 내려받아 봅니다(최근 10편 유지). ② GitHub cmd 브랜치 sync/history_previews/<편>/ : 설정 ⑥에 깃허브 토큰(권한 repo)을 한 번 붙여넣으면 켜지고, raw.githubusercontent.com 주소라 로이가 인증 없이 바로 읽습니다 — https://raw.githubusercontent.com/lsj1266/history-maker/cmd/sync/history_previews/index.json 가 최근 편 목록입니다. ③ 둘 다 실패하면 영상\\<편>\\검수\\패키지\\ 에 남기고 설정 ⑥ '지금 최근 3편 보내기' 로 다시 보낼 수 있습니다. 패키지에는 15초 간격 핵심 프레임 8~12장(1280px, frame_01…12.jpg) + 콘택트시트(한 장에 모아 보기) + 썸네일 + 대본.md + 자막.srt + 유튜브_제목설명.txt + 검수보고.md/json(제목·길이·장면·글자 수·자막·목소리 점검·유튜브 주소·제작 중 경고/오류) + 제작로그.txt 가 들어가고, 큰 MP4 는 올리지 않습니다(동기화 폴더에만 쇼츠 예고편 20MB 이하 1개). 배달은 별도 스레드라 제작·업로드를 1초도 막지 않고, 모든 예외는 삼켜 로그만 남깁니다. 처음 켤 때(v2.3.2 첫 실행) 이미 만들어 둔 최근 2~3편을 한 번 자동으로 보내므로 다시 만들 필요가 없습니다(.share_done.json 으로 1회만, 설정 ⑥ 버튼은 강제 재전송). 화면에는 완성 카드 아래 한 줄(🤖 로이 검수 전달 — 원드라이브 ✓ · 깃허브 ✓)과 설정 ⑥(자동 보내기 on/off, GitHub 토큰 저장/지우기, 지금 최근 3편 보내기, 동기화 폴더·최근 배달 기록)만 더했고 첫 화면 버튼은 그대로입니다. 토큰은 이 PC 의 설정.json 에만 저장되고 배포 ZIP 에는 들어가지 않습니다. 신규 시험 69개(tests/test_share.py — 프레임 계획·ffmpeg 명령·동기화 폴더 탐지·검수보고·Git Data API 커밋 순서/blob·tree·commit·ref·드라이브 업로드·중복 방지·백필 1회) 포함 전 시험 593개 통과.",
   "zip": "https://github.com/lsj1266/history-maker/releases/download/v2.3.2/history-maker-2.3.2.zip",
   "zipFallback": "https://codeload.github.com/lsj1266/history-maker/zip/refs/heads/main",
-  "sha256": "db9c971e855dddab83d1dcadd5348d1652f7a099e9f84c14e6780ac2a3f129bc",
-  "size": 434431
+  "sha256": "a0954f97590d905ce3c9f3c1cc3e0c88c465061c80bc7f38edc983d5255c0d36",
+  "size": 434498
 }

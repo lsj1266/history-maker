@@ -1744,7 +1744,8 @@ function renderShare(sh){
   const badge = document.getElementById('shareBadge');
   if(badge){ badge.textContent = sh.on ? '켜짐' : '꺼짐'; badge.className = 'badge' + (sh.on ? '' : ' red'); }
   const vOpt = document.getElementById('shareVideoOpt'); if(vOpt) vOpt.checked = !!sh.on;
-  const gOpt = document.getElementById('shareGithubOpt'); if(gOpt) gOpt.checked = !!(sh.github||{}).on || !!(gOpt.checked);
+  const gOpt = document.getElementById('shareGithubOpt');
+  if(gOpt) gOpt.checked = !(sh.github && sh.github.pref === false);
   const where = document.getElementById('shareWhere');
   if(where){
     const roots = ((sh.onedrive||{}).roots)||[];
