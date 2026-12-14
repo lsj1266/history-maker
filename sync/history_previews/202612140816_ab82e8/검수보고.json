@@ -1,0 +1,113 @@
+{
+  "kind": "히스토리메이커 검수보고",
+  "version": "2.3.2",
+  "id": "2026-12-14_0816_이삭토스트",
+  "created": "2026-12-14 16:22:09",
+  "title": "3평 가게에서 매출 538억이 된 토스트의 비밀",
+  "titles": [
+    "3평 가게에서 매출 538억이 된 토스트의 비밀",
+    "3평 매장에서 시작해 연매출 538억이 된 토스트의 비밀",
+    "여학생이 건넨 메모 한 장으로 538억 대박 난 이유",
+    "잔고 0원에서 매출 538억, 3평 토스트 신화"
+  ],
+  "mode": "story",
+  "modeLabel": "웹툰·실화 스토리 (1인칭)",
+  "preset": "issue",
+  "duration": 39,
+  "durationLabel": "0:39",
+  "scenes": 4,
+  "chars": 0,
+  "charsPerMin": 0,
+  "folder": "C:\\히스토리메이커_설치\\히스토리메이커\\영상\\웹툰스토리\\2026-12-14_0816_이삭토스트",
+  "video": "본편.mp4",
+  "videoInfo": {
+    "name": "본편.mp4",
+    "bytes": 6827536
+  },
+  "shorts": "",
+  "shortsSec": 0,
+  "thumbnail": "썸네일.png",
+  "subtitle": "",
+  "subsOn": false,
+  "hashtags": [
+    "#이삭토스트",
+    "#성공신화",
+    "#실화스토리",
+    "#동기부여"
+  ],
+  "chapters": [
+    {
+      "time": "00:00",
+      "label": "절박했던 3평의 시작"
+    }
+  ],
+  "upload": {},
+  "youtubeUrl": "",
+  "shortsUrl": "",
+  "narration": {},
+  "narrationText": "대본 점검: 문장 0개 · 평균 0자 · 45자 초과 0개 · 상투어 0개 · 감각 묘사 0/0장면",
+  "script": "# 3평 가게에서 매출 538억이 된 토스트의 비밀\n\n(후킹) 통장 잔고는 0원이었고 내 손에 남은 건 3평짜리 작은 가게 하나였습니다.\n\n[장면: 토스트 가게 창업 주부 | woman cooking toast small shop]\n통장 잔고는 0원이었고 세 평 매장만 남았습니다.\n아픈 남편을 대신해 차가\n\n[장면: 학교 앞 여학생 찾기 | woman searching school gate student]\n청주 아스팔트 길 위로 서늘한 바람이 불었습니다.\n소스 비법을 일러준 여학생을 찾아 인\n\n[장면: 일요일 휴무 닫힌 매장 | closed store front sunday light]\n일요일이면 쇠 셔터 내려가는 소리가 정적을 깼습니다. 다들 신앙 때문이라고 했지만 현실\n\n[장면: 이삭토스트 | Isaac Toast Sunday closed street]\n텅 빈 학원가 골목에 찬 바람이 불었습니다.\n학교와 학원이 쉬는 날이라 문을 열어도 손님이 없었죠.\n",
+  "warnings": [],
+  "logTail": [],
+  "settings": {
+    "mode": "history",
+    "storyPreset": "",
+    "imageEngine": "free",
+    "imageFallback": true,
+    "veoOpening": false,
+    "voiceEngine": "free",
+    "voice": "ko-KR-InJoonNeural",
+    "rate": "-4%",
+    "pitch": "-2Hz",
+    "bgmVolume": 0.11,
+    "sceneSec": 12,
+    "storySubs": true,
+    "autoComment": true,
+    "hf": true,
+    "paidImage": false,
+    "eleven": false
+  },
+  "frames": [
+    {
+      "file": "frame_01.jpg",
+      "t": 2.44,
+      "label": "0:02"
+    },
+    {
+      "file": "frame_02.jpg",
+      "t": 7.31,
+      "label": "0:07"
+    },
+    {
+      "file": "frame_03.jpg",
+      "t": 12.19,
+      "label": "0:12"
+    },
+    {
+      "file": "frame_04.jpg",
+      "t": 17.06,
+      "label": "0:17"
+    },
+    {
+      "file": "frame_05.jpg",
+      "t": 21.94,
+      "label": "0:21"
+    },
+    {
+      "file": "frame_06.jpg",
+      "t": 26.81,
+      "label": "0:26"
+    },
+    {
+      "file": "frame_07.jpg",
+      "t": 31.69,
+      "label": "0:31"
+    },
+    {
+      "file": "frame_08.jpg",
+      "t": 36.56,
+      "label": "0:36"
+    }
+  ],
+  "sheet": "콘택트시트.jpg"
+}
