@@ -579,7 +579,7 @@ def run_pipeline(job, plan_override=None, script_override=None):
         # v2.3.4 — 챕터를 먼저 계산해 화면 챕터 자막(왼쪽 아래 다큐 스타일)을 장면에 붙인다.
         #  설명란 타임스탬프와 영상 자막이 같은 시각·같은 이름을 쓰게 한 곳에서 만든다.
         chapters = _chapters(scene_plan, plan, scenes)
-        if not stick:
+        if not stick and not story_mod.is_story(mode):      # 역사 다큐에만 챕터 카드
             try:
                 ch_cues = _chapter_cues(chapters, scene_plan, job.folder, log=job.log)
                 for idx, rows in ch_cues.items():

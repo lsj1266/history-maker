@@ -379,6 +379,8 @@ class PipelineWiringTest(unittest.TestCase):
     def test_opening_clip_keeps_chapter_cue(self):
         src = io.open(os.path.join(ROOT, "서버.py"), encoding="utf-8").read()
         self.assertIn('"cues": scene_plan[0].get("cues") or []', src)
+        # 챕터 카드는 역사 다큐에만 — 웹툰·스토리 모드의 하단 자막과 섞지 않는다
+        self.assertIn("not stick and not story_mod.is_story(mode)", src)
 
     def test_version_is_234(self):
         self.assertEqual(version_mod.VERSION, "2.3.4")
