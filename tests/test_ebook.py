@@ -2,7 +2,9 @@
 """v2.2.6 — e북(텍스트·캡처) 재창작 · 우리역사넷 수집 · 성우 말투/노란딱지 규칙 테스트."""
 import base64
 import importlib.util
+import json
 import os
+import re
 import shutil
 import struct
 import sys
@@ -405,6 +407,20 @@ class IndexUiTest(unittest.TestCase):
         self.assertIn("{{VERSION}}", self.html)
 
 
+def _asked_scenes(prompt):
+    """설계도 프롬프트에서 '총 N개 장면'을 읽는다."""
+    m = re.search(r"총\s*(\d+)\s*개\s*장면", str(prompt or ""))
+    return int(m.group(1)) if m else 0
+
+
+def _asked_lines(prompt):
+    """집필 프롬프트의 '[이번에 쓸 장면]' 줄 수를 센다."""
+    if "[이번에 쓸 장면]" not in str(prompt or ""):
+        return 0
+    body = prompt.split("[이번에 쓸 장면]")[1].split("[자료]")[0]
+    return len(re.findall(r"^\s*\d+\.\s", body, re.M))
+
+
 class PipelineRefTest(unittest.TestCase):
     """참고 자료가 파이프라인에 실제로 걸리는지 — 추출 → 설계도 → 집필까지."""
 
@@ -435,8 +451,21 @@ class PipelineRefTest(unittest.TestCase):
                 if "역사적 사실만" in prompt and "JSON" in prompt:
                     return outer.STRUCT
                 if "설계도" in prompt:
-                    return outer.OUTLINE
-                return outer.SCRIPT
+                    # v2.3.3 — 요청한 장면 수만큼 설계도를 준다(모자라면 앱이 다시 요청한다)
+                    n = _asked_scenes(prompt) or 2
+                    scenes = [{"heading": "장면 %d" % (i + 1), "keyword_ko": "계유정난",
+                               "keyword_en": "coup %d" % (i + 1), "shot": "wide",
+                               "imagePromptEn": "dark palace courtyard %d" % (i + 1)}
+                              for i in range(n)]
+                    return json.dumps({"title": "하룻밤에 바뀐 조정", "hook": "그 밤, 누구도 잠들지 못했습니다",
+                                       "scenes": scenes}, ensure_ascii=False)
+                # 대본 — 요청한 장면 수만큼, 장면마다 완결된 문장으로
+                n = _asked_lines(prompt) or 2
+                blocks = []
+                for i in range(n):
+                    blocks.append("[장면: 장면 %d | coup %d]\n밤이 깊었습니다. 성 안이 조용했습니다. "
+                                  "등불 하나가 바람에 흔들렸습니다." % (i + 1, i + 1))
+                return "\n\n".join(blocks)
 
             def generate_with_images(self, prompt, images, **kw):
                 outer.prompts.append(prompt + " [IMAGE:%d]" % len(images))

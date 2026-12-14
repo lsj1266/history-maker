@@ -419,9 +419,14 @@ def build_report(result=None, folder=None, upload=None, logs=None, settings=None
                 (os.path.basename(folder.rstrip("\\/")) if folder else "") or "영상")
     mode = result.get("mode") or meta.get("mode") or (settings or {}).get("mode") or ""
     scenes = result.get("scenes") or len(work.get("scenes") or []) or 0
+    # v2.3.3 — 대본 글자 수: 결과에 없으면(폴더에서 다시 만드는 경로) 작업상태·대본.md에서 센다.
+    #  전에는 여기가 항상 0이라 검수보고에 "대본 0자"로 적혔다.
     chars = result.get("chars") or 0
-    if not chars and isinstance(meta.get("description"), str):
-        chars = 0
+    if not chars:
+        try:
+            chars = sum(len(str(s.get("text") or "")) for s in (work.get("scenes") or []))
+        except Exception:
+            chars = 0
     script_text = str(result.get("script") or "")
     if not script_text and folder:
         p = os.path.join(folder, SCRIPT_TXT)
@@ -431,6 +436,19 @@ def build_report(result=None, folder=None, upload=None, logs=None, settings=None
                     script_text = f.read()
             except Exception:
                 script_text = ""
+    if not chars and script_text:
+        # '[장면: …]' 마커·제목 줄을 뺀 내레이션 글자 수
+        body = [ln for ln in script_text.splitlines()
+                if ln.strip() and not ln.strip().startswith(("#", "[장면", "(후킹)"))]
+        chars = sum(len(ln.strip()) for ln in body)
+    # 자막 파일이 실제로 있는지 (모드·설정과 무관하게 폴더에 남은 사실을 본다)
+    sub_rel = str(result.get("subtitle") or "")
+    if not sub_rel and folder:
+        for cand in (os.path.join("자막", SUB_SRT), SUB_SRT):
+            if os.path.isfile(os.path.join(folder, cand)):
+                sub_rel = cand.replace(os.sep, "/")
+                break
+    subs_on = bool(result.get("subsOn")) or bool(sub_rel)
     narration = result.get("narrationCheck") or {}
     up = upload or result.get("upload") or {}
     if not isinstance(up, dict):
@@ -440,6 +458,15 @@ def build_report(result=None, folder=None, upload=None, logs=None, settings=None
         if up.get(k):
             title_url = str(up[k])
             break
+    if not logs and folder:
+        # v2.3.3 — 폴더에 남긴 제작로그를 읽어 경고·로그 꼬리를 채운다
+        p = os.path.join(folder, LOG_TXT)
+        if os.path.isfile(p):
+            try:
+                with open(p, encoding="utf-8") as f:
+                    logs = [ln.rstrip("\n") for ln in f.readlines() if ln.strip()][-200:]
+            except Exception:
+                logs = None
     shorts = up.get("shorts") if isinstance(up.get("shorts"), dict) else {}
     if pid is None:
         # 폴더 이름을 그대로 쓴다 — 같은 편을 다시 보내면 같은 자리에 덮어쓴다(중복 방지)
@@ -467,8 +494,8 @@ def build_report(result=None, folder=None, upload=None, logs=None, settings=None
         "shortsSec": result.get("shortsSec") or 0,
         "thumbnail": (result.get("thumbnail") or
                       _first_existing(folder, ("썸네일.png", "썸네일_A.png", "썸네일.jpg"))),
-        "subtitle": result.get("subtitle") or "",
-        "subsOn": bool(result.get("subsOn")),
+        "subtitle": sub_rel,
+        "subsOn": subs_on,
         "hashtags": result.get("hashtags") or meta.get("hashtags") or [],
         "chapters": result.get("chapters") or meta.get("chapters") or [],
         "upload": {k: up.get(k) for k in ("status", "action", "videoId", "url", "privacy",
@@ -480,7 +507,10 @@ def build_report(result=None, folder=None, upload=None, logs=None, settings=None
         "script": script_text[:20000],
         "warnings": _warnings(logs),
         "logTail": [str(x)[:300] for x in (logs or [])[-LOG_TAIL:]],
-        "settings": _settings_snapshot(dict((settings or {}), mode=(settings or {}).get("mode") or mode)),
+        "settings": _settings_snapshot(dict((settings or {}), mode=mode,
+                                             storyPreset=(result.get("preset") or
+                                                          meta.get("preset") or
+                                                          (settings or {}).get("storyPreset") or ""))),
     }
     if extra:
         rep.update({k: v for k, v in extra.items() if v not in (None, "")})
@@ -550,7 +580,7 @@ def report_markdown(rep):
     L.append("- 화질 설정: 그림=%s · 움직임=%s · 성우=%s(%s) · 자막=%s · BGM=%s" % (
         s.get("imageEngine", "-"), "HF 움직임" if s.get("hfMotion") else "정지+줌",
         s.get("voiceEngine", "-"), s.get("voice", "-"),
-        "켜짐" if r.get("subsOn") or s.get("storySubs") else "꺼짐", s.get("bgmVolume", "-")))
+        "켜짐" if r.get("subsOn") else "꺼짐", s.get("bgmVolume", "-")))
     up = r.get("upload") or {}
     if r.get("youtubeUrl"):
         L.append("- 유튜브: %s (%s%s)" % (r["youtubeUrl"], up.get("privacy") or "",

@@ -9,6 +9,7 @@
 """
 import json
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -25,15 +26,26 @@ from engine import util                      # noqa: E402
 
 
 class FakeGemini:
-    """프롬프트만 모으는 대역 — 대본 형식(마커)에 맞춰 답한다."""
+    """프롬프트만 모으는 대역 — 요청한 장면 수만큼 대본 형식(마커)으로 답한다.
+
+    v2.3.3 — write_scenes 가 '요청한 장면 수보다 적게 오면 다시 쓴다'로 바뀌어,
+    대역도 요청 수에 맞춰 답해야 호출 횟수를 셀 수 있다.
+    """
 
     def __init__(self, keys=None, log=print):
         self.prompts = []
 
     def generate(self, prompt, **kw):
         self.prompts.append(prompt)
-        return ("[장면: 첫 번째 | first]\n그날 밤 성문은 조용했습니다. 안쪽에서 등불 하나가 꺼졌죠.\n\n"
-                "[장면: 두 번째 | second]\n아무도 그 불이 왜 꺼졌는지 묻지 않았습니다.")
+        n = 2
+        if "[이번에 쓸 장면]" in prompt:
+            body = prompt.split("[이번에 쓸 장면]")[1].split("[자료]")[0]
+            n = len(re.findall(r"^\s*\d+\.\s", body, re.M)) or 2
+        out = []
+        for i in range(min(6, max(1, n))):
+            out.append("[장면: 장면 %d | scene %d]\n그날 밤 성문은 조용했습니다. 안쪽에서 등불 하나가 "
+                       "꺼졌죠. 바람이 차가웠습니다." % (i + 1, i + 1))
+        return "\n\n".join(out)
 
 
 class StoryStyleTest(unittest.TestCase):

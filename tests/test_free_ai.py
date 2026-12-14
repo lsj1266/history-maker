@@ -104,7 +104,9 @@ class PromptTest(unittest.TestCase):
         self.assertIn("cinematic close-up portrait photograph of", p)
         self.assertIn("fierce determined eyes", p)
         self.assertIn("face fully visible", p)
-        self.assertIn("detailed realistic East Asian facial features", p)
+        # v2.3.3 — 시대·지역에 맞는 얼굴(한국사면 Korean). 세계사에 East Asian을 붙이지 않는다.
+        self.assertIn("detailed realistic Korean facial features", p)
+        self.assertNotIn("East Asian", p)
         self.assertIn("an ancient Korean general", p)      # 이름만으로는 FLUX 가 역할을 모른다
         self.assertIn("adult Korean man", p)
         self.assertNotIn("wide establishing shot", p)      # 원거리 구도는 지운다

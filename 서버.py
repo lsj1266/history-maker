@@ -430,6 +430,9 @@ def run_pipeline(job, plan_override=None, script_override=None):
             plan["_data"] = data
             plan["_folder"] = job.folder
             job.log("제목: %s · 장면 %d개" % (plan["title"], len(plan["scenes"])))
+            # v2.3.3 — 실제 장면 수에 맞춰 장면당 글자 수를 다시 계산한다
+            #  (설계도가 모자라 이어 받았다면 장면 수가 달라질 수 있다)
+            per = max(25, min(160, int(job.minutes * 60 * 3.4 / max(1, len(plan["scenes"])))))
             job.set_step(2, 10, "대본 집필 중…")
             scenes = script_mod.write_scenes(
                 g, plan, facts, job.minutes, per, log=job.log,
@@ -440,6 +443,16 @@ def run_pipeline(job, plan_override=None, script_override=None):
             chars = sum(len(x["text"]) for x in scenes)
             job.log("대본 완성: %d장면 · %d자" % (len(scenes), chars))
             job.log(script_mod.report_text(script_mod.narration_report(scenes)))
+            # v2.3.3 — 🚦 렌더 전 대본 관문: 장면 수·글자 수·문장 끝맺음을 확인한다.
+            #  잘린 대본(예: 5분 설정에 4장면 35초)을 완성본으로 내보내지 않는다.
+            health = script_mod.script_health(scenes, job.minutes, len(plan["scenes"]),
+                                              check_chars=not story_mod.is_stickman(mode))
+            job.log(script_mod.health_text(health))
+            if not health["ok"]:
+                raise RuntimeError(
+                    "대본이 완성되지 않아 그림·렌더로 넘어가지 않고 멈췄습니다 — %s. "
+                    "무료 AI가 응답을 중간에 끊었을 때 생기는 일입니다. 다시 시작하면 이어서 새로 씁니다."
+                    % " · ".join(health["reasons"]))
             script_text = script_mod.script_to_text(plan, scenes)
             with open(os.path.join(job.folder, "대본.md"), "w", encoding="utf-8") as f:
                 f.write(script_text)
@@ -580,7 +593,8 @@ def run_pipeline(job, plan_override=None, script_override=None):
         thumb_img = _pick_thumb_source(scene_images, scenes)
         thumbs = thumb_mod.make_variants(thumb_img, job.folder,
                                          meta.get("thumbnail_lines") or [],
-                                         meta.get("thumbnail_alt_lines") or [])
+                                         meta.get("thumbnail_alt_lines") or [],
+                                         fallback_text=plan.get("title") or "")
         thumb_path = thumbs.get("a") or ""
         thumb_b = thumbs.get("b") or ""
         if not thumb_path:
@@ -664,6 +678,12 @@ def run_pipeline(job, plan_override=None, script_override=None):
             "subsOn": bool(scene_subs),
         }
         job.status = "done"
+        # v2.3.3 — 제작로그를 폴더에 남긴다 (나중에 검수보고·백필이 읽는다)
+        try:
+            with open(os.path.join(job.folder, share_mod.LOG_TXT), "w", encoding="utf-8") as f:
+                f.write("\n".join(job.logs) + "\n")
+        except Exception:
+            pass
         job.set_step(len(STEPS) + 1, 100, "완성!")
         job.log("완성: %s (약 %d분 %02d초)" % (video_path, int(dur // 60), int(dur % 60)))
         # v2.3.2 — 완성본을 로이에게 검수 배달 (별도 스레드 · 제작·업로드를 막지 않는다)
@@ -1065,7 +1085,7 @@ def _make_meta(s, plan, scenes, data, minutes, mode="", preset=""):
 {story_mod.thumbnail_hint(mode)}
 - hashtags는 3~5개. 이 영상에서 실제로 검색될 핵심어로.
 """
-        d = script_mod._extract_json(g.generate(prompt, max_tokens=1800, temperature=0.9, json_mode=True))
+        d = script_mod._extract_json(g.generate(prompt, max_tokens=4096, temperature=0.9, json_mode=True))
         titles = [topics_mod.guard_title(t, 60, fallback=plan["title"])
                   for t in d.get("titles", []) if str(t).strip()][:4]
         if plan["title"] not in titles:
@@ -1073,10 +1093,18 @@ def _make_meta(s, plan, scenes, data, minutes, mode="", preset=""):
         hashtags = [h.strip() for h in d.get("hashtags", []) if str(h).strip()]
         if not hashtags:
             hashtags = _default_hashtags(mode)
+        lines = topics_mod.guard_lines(d.get("thumbnail_lines", []))
+        alt = topics_mod.guard_lines(d.get("thumbnail_alt_lines", []))
+        if not lines:
+            # v2.3.3 — 메타 JSON이 잘려 문구가 비면 그 편 제목·훅에서 뽑는다("역사의 반전" 금지)
+            lines = thumb_mod.fallback_lines(plan.get("title") or "", plan.get("hook") or "")
+        if not alt:
+            alt = thumb_mod.fallback_lines(plan.get("hook") or "", plan.get("title") or "",
+                                           width=12)
         return {
             "titles": titles or [plan["title"]],
-            "thumbnail_lines": topics_mod.guard_lines(d.get("thumbnail_lines", [])),
-            "thumbnail_alt_lines": topics_mod.guard_lines(d.get("thumbnail_alt_lines", [])),
+            "thumbnail_lines": lines,
+            "thumbnail_alt_lines": alt,
             "description": str(d.get("description") or "").strip(),
             "hashtags": hashtags[:5],
             "tags": [t.strip().lstrip("#") for t in d.get("tags", []) if str(t).strip()][:10],
@@ -1085,7 +1113,9 @@ def _make_meta(s, plan, scenes, data, minutes, mode="", preset=""):
         }
     except Exception:
         first = scenes[0]["text"][:150] if scenes else ""
-        return {"titles": [plan["title"]], "thumbnail_lines": [plan["title"][:8]],
+        return {"titles": [plan["title"]],
+                "thumbnail_lines": thumb_mod.fallback_lines(plan.get("title") or "",
+                                                           plan.get("hook") or ""),
                 "thumbnail_alt_lines": [],
                 "description": first,
                 "hashtags": _default_hashtags(mode),

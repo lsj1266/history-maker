@@ -180,10 +180,97 @@ KOREA_LOOK = ("authentic pre-modern Korean setting "
               "only traditional Korean architecture: tiled roofs, stone walls, dirt roads, "
               "open countryside without any modern city, highway, vehicle or power line")
 WORLD_LOOK = ("authentic ancient historical setting, period-accurate costumes, "
-              "armor and architecture, East Asian historical drama photograph")
+              "architecture and objects of that exact era and region")
+# v2.3.3 — 세계사 지역별 고증. 전에는 세계사에도 'East Asian historical drama'·'Korean'·
+#   'East Asian facial features'를 씌워, 고대 이집트 파라오가 검은 갑옷 입은 동양 여자로 나왔다.
+REGION_KOREA = "korea"
+REGION_HINTS = {
+    "korea": KOREA_HINTS + ("한국", "조선", "고구려", "백제", "신라", "가야", "고려", "한양",
+                            "삼국", "경무대", "훈민정음", "임진", "병자", "세종", "이순신",
+                            "을지문덕", "광개토", "정조", "영조", "태조"),
+    "egypt": ("egypt", "egyptian", "pharaoh", "nile", "pyramid", "sphinx", "ramses", "ramesses",
+              "hieroglyph", "cleopatra", "luxor", "thebes", "sarcophagus", "mummy", "nubian",
+              "이집트", "파라오", "람세스", "피라미드", "나일", "클레오파트라", "투탕카멘",
+              "스핑크스", "미라"),
+    "china": ("china", "chinese", "han dynasty", "tang dynasty", "song dynasty", "ming dynasty",
+              "qing dynasty", "silk road", "forbidden city", "terracotta", "confucius", "qin shi",
+              "중국", "한나라", "당나라", "명나라", "청나라", "진시황", "장안", "공자", "만리장성"),
+    "japan": ("japan", "japanese", "samurai", "edo", "tokugawa", "shogun", "kyoto", "meiji",
+              "일본", "사무라이", "에도", "도쿠가와", "교토", "메이지"),
+    "rome": ("rome", "roman", "caesar", "legion", "gladiator", "colosseum", "greek", "greece",
+             "athens", "sparta", "byzantine", "trojan", "alexander", "로마", "그리스", "카이사르",
+             "콜로세움", "비잔틴", "알렉산더", "아테네", "스파르타"),
+    "islam": ("ottoman", "persian", "arab", "islamic", "mesopotamia", "babylon", "sumer",
+              "assyria", "turkish", "mughal", "suleiman", "오스만", "페르시아", "아랍",
+              "메소포타미아", "바빌론", "무굴"),
+    "europe": ("medieval", "europe", "european", "england", "france", "spain", "german", "viking",
+               "knight", "castle", "crusade", "renaissance", "britain", "napoleon", "중세", "유럽",
+               "영국", "프랑스", "독일", "바이킹", "기사", "십자군", "나폴레옹", "로마제국"),
+    "americas": ("aztec", "maya", "inca", "mexico", "peru", "아즈텍", "마야", "잉카"),
+}
+REGION_LOOK = {
+    "egypt": ("authentic ancient Egyptian setting, Egyptian people with sun-bronzed skin and black "
+              "kohl-lined eyes, white linen kilts and pleated dresses, broad beaded collars, nemes "
+              "headdress for royalty, bronze and gold jewelry, hieroglyph-carved sandstone temples, "
+              "painted tomb walls, date palms, Nile reeds, desert cliffs"),
+    "china": ("authentic ancient Chinese imperial setting, Chinese Han faces, silk hanfu robes, "
+              "lacquered lamellar armor, queue-free topknots, red timber columns, tiled palace roofs, "
+              "papermaking and porcelain props, misty mountains and rice fields"),
+    "japan": ("authentic feudal Japanese setting, Japanese faces, kimono and hakama, samurai lamellar "
+              "armor with horned kabuto, tatami rooms, shoji screens, cypress and stone-lantern gardens"),
+    "rome": ("authentic ancient Roman setting, Mediterranean and Italian faces, wool togas and tunics, "
+              "bronze lorica segmentata armor, red-crested helmets, marble columns and forums, "
+              "laurel wreaths, amphorae, dry cypress hills"),
+    "islam": ("authentic medieval Middle Eastern and Persian setting, Middle Eastern faces, turbans and "
+              "kaftans, curved swords, glazed mosaic tilework, domed bazaars, desert caravans"),
+    "europe": ("authentic medieval European setting, European faces, wool tunics and chain-mail with "
+               "great helms, stone castles with arrow slits, timber-framed towns, candlelit halls"),
+    "americas": ("authentic pre-Columbian Mesoamerican setting, Indigenous American faces, cotton and "
+                 "feather cloaks, jade and gold ornaments, stepped stone pyramids, jungle highlands"),
+    "world": ("authentic historical setting of that exact era and region, period-accurate costumes, "
+              "armor, architecture and everyday objects from that place and century"),
+}
+REGION_PEOPLE = {
+    "korea": "Korean", "egypt": "Egyptian", "china": "Chinese", "japan": "Japanese",
+    "rome": "Roman", "islam": "Middle Eastern", "europe": "European", "americas": "Indigenous",
+    "world": "",
+}
+# 세계사 인물 장면용 짧은 고증 (프롬프트 길이 제한 700자를 넘지 않게)
+REGION_LOOK_SHORT = {
+    "egypt": "authentic ancient Egyptian linen kilt, broad collar, kohl-lined eyes, sandstone wall",
+    "china": "authentic ancient Chinese silk robes, lacquered palace, Chinese faces",
+    "japan": "authentic feudal Japanese kimono, tatami and shoji, Japanese faces",
+    "rome": "authentic ancient Roman toga and bronze armor, marble columns",
+    "islam": "authentic medieval Middle Eastern turban and kaftan, mosaic tile wall",
+    "europe": "authentic medieval European wool tunic and chain mail, stone castle",
+    "americas": "authentic pre-Columbian cotton and feather cloak, stepped stone pyramid",
+    "world": "authentic period costume and setting of that era and region",
+}
+# 얼굴 생김새 — 'East Asian'을 모든 시대에 붙이지 않는다
+REGION_FACES = {
+    "korea": "detailed realistic Korean facial features",
+    "egypt": "detailed realistic Egyptian facial features, brown skin",
+    "china": "detailed realistic Chinese facial features",
+    "japan": "detailed realistic Japanese facial features",
+    "rome": "detailed realistic Mediterranean facial features",
+    "islam": "detailed realistic Middle Eastern facial features",
+    "europe": "detailed realistic European facial features",
+    "americas": "detailed realistic Indigenous American facial features",
+    "world": "detailed realistic facial features of that era and region",
+}
+# 세계사에서 절대 섞이면 안 되는 것 (지역을 바꿔 넣는다)
+WRONG_REGION_GUARD = {
+    "egypt": "no East Asian armor, no Chinese helmet, no Japanese kimono, no European plate armor",
+    "china": "no Egyptian headdress, no Roman armor, no Japanese kimono",
+    "japan": "no Chinese palace, no Egyptian headdress, no European plate armor",
+    "rome": "no East Asian armor, no Egyptian headdress, no medieval plate armor",
+    "islam": "no East Asian armor, no European plate armor",
+    "europe": "no East Asian armor, no Egyptian headdress",
+    "americas": "no European armor, no East Asian armor",
+    "world": "",
+}
 # 근현대 편(개항기·일제강점기·6·25·1960~2000년대)에는 갑옷·한옥 가드를 걸으면 안 된다.
-MODERN_LOOK = ("authentic 20th century Korean setting, period-accurate clothing "
-               "and streets of that decade, East Asian Korean faces, real locations")
+MODERN_LOOK = ("authentic 20th century Korean setting, period-accurate clothing "               "and streets of that decade, East Asian Korean faces, real locations")
 FREE_GUARD_MODERN = ("period-accurate 20th century detail, no fantasy armor, no anachronistic props, "
                      "no text, no lettering, no watermark, no CGI, no cartoon")
 MODERN_HINTS = ("japanese occupation", "korean war", "colonial", "steam locomotive", "tram",
@@ -195,11 +282,9 @@ MODERN_CATEGORIES = ("korea_case", "korea_novel", "korea_city")
 # 인물 장면은 원거리 전신 대신 얼굴이 또렷한 클로즈업·반신을 쓴다(뒷모습·뭉개진 얼굴 방지).
 # 주인공 → 얼굴 → 시대·지역 → 화풍 → 금지 순서로 짧게 쓴다(길면 주인공을 잊고 '예쁜 얼굴'만 그린다).
 PERSON_FRAMING = ("fierce determined eyes, face fully visible, sharp expressive face, "
-                  "detailed realistic East Asian facial features, facing camera, "
-                  "sharp focus on the eyes and face")
+                  "facing camera, sharp focus on the eyes and face")
 PERSON_FRAMING_WIDE = ("fierce determined eyes, face fully visible, sharp expressive face, "
-                       "detailed realistic East Asian facial features, facing camera, "
-                       "waist-up three-quarter angle, sharp focus on the eyes and face")
+                       "facing camera, waist-up three-quarter angle, sharp focus on the eyes and face")
 PERSON_LEAD = "cinematic close-up portrait photograph of %s"
 PERSON_LEAD_WIDE = "cinematic waist-up portrait photograph of %s"
 KOREA_LOOK_SHORT = "authentic ancient Korean armor and hanbok, traditional Korean setting"
@@ -209,6 +294,9 @@ FREE_STYLE_SHORT = ("photorealistic skin texture, dramatic cinematic lighting, "
 FREE_STYLE_SHORT_WORLD = FREE_STYLE_SHORT
 FREE_GUARD_SHORT = ("no western hats, no eyeglasses, no modern objects, no text, "
                     "no watermark, no cartoon")
+# 세계사 인물 장면용 짧은 가드 (700자 안에 지역 고증이 살아남게)
+FREE_GUARD_SHORT_WORLD = ("period-accurate costume, no modern objects, no text, "
+                          "no watermark, no cartoon")
 # 인물 성별 — 주인공 이름만으로는 FLUX 가 여성 얼굴을 자주 그린다(장수·왕이 여성으로 나옴)
 FEMALE_WORDS = ("queen", "princess", "empress", "woman", "women", "girl", "lady", "mother",
                 "wife", "daughter", "sister")
@@ -264,6 +352,25 @@ def _era(base, ko_text, category=""):
     return "world"
 
 
+def _region(base, ko_text, category="", era=""):
+    """세계사 지역 — 이집트·중국·로마·유럽 등 (v2.3.3).
+
+    전에는 세계사에도 'Korean'/'East Asian'을 붙여 고대 이집트 파라오가 중국 갑옷을 입었다.
+    """
+    if era in ("ancient", "modern"):
+        return REGION_KOREA
+    cat = str(category or "").strip().lower()
+    if cat.startswith("korea"):
+        return REGION_KOREA
+    low = (str(base or "") + " " + str(ko_text or "")).lower()
+    best, best_n = "world", 0
+    for name, words in REGION_HINTS.items():
+        n = sum(1 for w in words if w in low)
+        if n > best_n:
+            best, best_n = name, n
+    return best
+
+
 def _is_object_scene(base, ko_text):
     """유물·건축 그림(검·갑옷·탑·지도)인지 — 한국어 제목만으로 인물 클로즈업을 걸지 않게."""
     return bool(_OBJECT_RE.search(base)) or any(k in ko_text for k in OBJECT_WORDS_KO)
@@ -295,33 +402,41 @@ ROLE_MAP = (("general", "general"), ("king", "king"), ("soldier", "soldier"),
             ("선비", "scholar"), ("승려", "Buddhist monk"), ("농민", "farmer"))
 
 
-def _role(text, era="ancient"):
-    """장면 설명→ 'ancient Korean general' 같은 역할 문구(FLUX 가 알아듣는 말)."""
+def _role(text, era="ancient", region=""):
+    """장면 설명→ 'ancient Egyptian general' 같은 역할 문구(FLUX 가 알아듣는 말).
+
+    v2.3.3 — 지역을 붙인다. 전에는 세계사에도 'Korean'을 붙였다.
+    """
     t = str(text or "")
     low = t.lower()
+    who = REGION_PEOPLE.get(region or "", "")
+    prefix = ("ancient " if era == "ancient" else "") + (who + " " if who else "")
     for key, role in ROLE_MAP:
         if key.isascii():
             if re.search(r"\b%s(?:s|es)?\b" % re.escape(key), low):
-                return (("ancient " if era == "ancient" else "") + "Korean " + role)
+                return (prefix + role).strip()
         elif key in t:
-            return (("ancient " if era == "ancient" else "") + "Korean " + role)
+            return (prefix + role).strip()
     return ""
 
 
-def _gender_desc(text):
+def _gender_desc(text, region=""):
     """주인공이 남성·여성인지 — FLUX 가 장수·왕을 여성으로 그리는 일을 줄인다.
 
     여러 명이 주인공인 장면('Tang soldiers charging…')에는 성별을 붙이지 않는다.
+    v2.3.3 — 'adult Korean man' 고정을 풀고 지역을 따른다.
     """
     t = str(text or "")
     low = t.lower()
     if any(re.search(r"\b%s\b" % re.escape(w), low) for w in PLURAL_WORDS):
         return ""
+    who = REGION_PEOPLE.get(region or "", "")
+    base = "adult %s" % (who + " " if who else "")
     if any(w in low for w in FEMALE_WORDS) or any(w in t for w in FEMALE_WORDS_KO):
-        return "adult Korean woman"
+        return base + "woman"
     if (any(re.search(r"\b%s(?:s)?\b" % re.escape(w), low) for w in MALE_WORDS)
             or any(w in t for w in MALE_WORDS_KO)):
-        return "adult Korean man"
+        return base + "man"
     return ""
 
 
@@ -378,23 +493,33 @@ def free_ai_prompt(scene, i=0, category="", mode="", preset=""):
     # '16:9 widescreen cinematic composition' 은 그림 안에 액자를 그리게 만든다 → 전폭 구도로 바꾼다
     base = base.replace("16:9 widescreen cinematic composition", "full-frame edge-to-edge composition")
     ko_text = " ".join([str(scene.get("keyword_ko") or ""), str(scene.get("heading") or "")]).lower()
-    era = _era(base, ko_text, category or scene.get("category") or "")
-    if era == "ancient":
-        look, style, guard = KOREA_LOOK, FREE_STYLE, FREE_GUARD
-        look_short, style_short, guard_short = KOREA_LOOK_SHORT, FREE_STYLE_SHORT, FREE_GUARD_SHORT
-    elif era == "modern":
+    cat = category or scene.get("category") or ""
+    era = _era(base, ko_text, cat)
+    region = _region(base, ko_text, cat, era)
+    if era == "modern":
         look, style, guard = MODERN_LOOK, FREE_STYLE, FREE_GUARD_MODERN
         look_short, style_short, guard_short = MODERN_LOOK, FREE_STYLE_SHORT, FREE_GUARD_MODERN
+        faces = REGION_FACES[REGION_KOREA]
+    elif era == "ancient":
+        look, style, guard = KOREA_LOOK, FREE_STYLE, FREE_GUARD
+        look_short, style_short, guard_short = KOREA_LOOK_SHORT, FREE_STYLE_SHORT, FREE_GUARD_SHORT
+        faces = REGION_FACES[REGION_KOREA]
     else:
-        look, style, guard = WORLD_LOOK, FREE_STYLE_WORLD, FREE_GUARD_WORLD
-        look_short, style_short, guard_short = WORLD_LOOK_SHORT, FREE_STYLE_SHORT_WORLD, FREE_GUARD_WORLD
+        # v2.3.3 — 세계사는 지역 고증을 따른다(이집트·로마·중국·유럽…)
+        look = REGION_LOOK.get(region) or REGION_LOOK["world"]
+        look_short = REGION_LOOK_SHORT.get(region) or REGION_LOOK["world"]
+        style, style_short = FREE_STYLE_WORLD, FREE_STYLE_SHORT_WORLD
+        wrong = WRONG_REGION_GUARD.get(region) or ""
+        guard = FREE_GUARD_WORLD + (", " + wrong if wrong else "")
+        guard_short = FREE_GUARD_SHORT_WORLD + (", " + wrong if wrong else "")
+        faces = REGION_FACES.get(region) or REGION_FACES["world"]
     # 인물 판정: 영문 장면 설명을 우선하고, 한국어 제목만 걸린 경우엔 유물·건축 장면을 뺀다
     person = has_person(base) or (has_person(ko_text) and not _is_object_scene(base, ko_text))
 
     if person:
         subject, rest = _split_subject(_person_base(base))
-        desc = _gender_desc(subject + " " + ko_text)
-        role = _role(subject + " " + ko_text, era)
+        desc = _gender_desc(subject + " " + ko_text, region)
+        role = _role(subject + " " + ko_text, era, region)
         who = subject
         if desc:
             who = "%s, %s" % (who, desc)
@@ -402,7 +527,7 @@ def free_ai_prompt(scene, i=0, category="", mode="", preset=""):
             who = "%s %s, %s" % ("an" if role[:1].lower() in "aeiou" else "a", role, who)
         close = i % 2 == 0
         head = (PERSON_LEAD if close else PERSON_LEAD_WIDE) % who
-        face = (PERSON_FRAMING if close else PERSON_FRAMING_WIDE) + ". " + look_short
+        face = (PERSON_FRAMING if close else PERSON_FRAMING_WIDE) + ". " + faces + ". " + look_short
         rest = rest[:90].rstrip(" ,.;")        # 배경 설명은 한 토막만(구도가 넓어지지 않게)
         body = "%s. %s" % (face, rest) if rest else face
         return _fit_prompt(head, body, style_short, "", guard_short, limit=700)

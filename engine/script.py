@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """2단계 — 대본: 무료 Gemini API (여러 키 자동 순환, 429 자동 대기)."""
 import json
+import math
 import re
 import time
 import urllib.error
@@ -22,6 +23,20 @@ CURATED_TOPICS = topics_mod.CURATED_TOPICS
 
 class GeminiError(RuntimeError):
     pass
+
+
+# v2.3.3 — 응답이 '중간에서 끊긴' 상태로 돌아온 경우 (maxOutputTokens 초과·안전 차단).
+#   전에는 이걸 그냥 정상 응답으로 써서 4장면 35초짜리 대본이 완성본으로 나갔다.
+class TruncatedOutput(GeminiError):
+    def __init__(self, text="", finish=""):
+        self.text = str(text or "")
+        self.finish = str(finish or "")
+        GeminiError.__init__(self, "응답이 중간에 끊겼습니다(%s)" % (self.finish or "길이 한도"))
+
+
+# 글자가 있어도 '다 쓴 응답'이 아닌 finishReason 들
+CUT_FINISH = ("MAX_TOKENS", "SAFETY", "RECITATION", "BLOCKLIST", "PROHIBITED_CONTENT",
+              "SPII", "IMAGE_SAFETY", "LANGUAGE")
 
 
 def _http(url, payload=None, timeout=180):
@@ -64,6 +79,7 @@ class Gemini:
         self.dead = set()
         self.i = 0
         self.models = []
+        self.last_finish = ""        # v2.3.3 — 마지막 응답의 finishReason (진단용)
         self.no_thinking = False      # thinkingConfig 를 아예 보내지 않는다(전역)
         self.think_off = set()        # 이 모델에는 thinkingConfig 를 보내면 400 (v2.2.7)
         self.bad_models = set()       # 400 이 반복돼 제외한 모델 (v2.2.7)
@@ -137,9 +153,12 @@ class Gemini:
         time.sleep(min(wait, 60))
         return k
 
-    def generate(self, prompt, max_tokens=3000, temperature=0.9, json_mode=False, tries=8):
+    def generate(self, prompt, max_tokens=3000, temperature=0.9, json_mode=False, tries=8,
+                 want_complete=False):
+        """want_complete=True 면 '다 쓴 응답'만 돌려준다 — 길이 한도에서 끊기면
+        출력 한도를 늘려 한 번 더 받고, 그래도 끊기면 TruncatedOutput 을 올린다 (v2.3.3)."""
         return self._generate([{"text": prompt}], max_tokens=max_tokens, temperature=temperature,
-                              json_mode=json_mode, tries=tries)
+                              json_mode=json_mode, tries=tries, want_complete=want_complete)
 
     def generate_with_images(self, prompt, images, max_tokens=3000, temperature=0.2,
                              json_mode=False, tries=6):
@@ -201,7 +220,8 @@ class Gemini:
                                    ("HARM_CATEGORY_HARASSMENT", "HARM_CATEGORY_HATE_SPEECH",
                                     "HARM_CATEGORY_SEXUALLY_EXPLICIT", "HARM_CATEGORY_DANGEROUS_CONTENT")]}
 
-    def _generate(self, parts, max_tokens=3000, temperature=0.9, json_mode=False, tries=8):
+    def _generate(self, parts, max_tokens=3000, temperature=0.9, json_mode=False, tries=8,
+                  want_complete=False, _grow=0):
         """호출 — 400(invalid argument)을 만나면 같은 모델에서 설정을 하나씩 풀고,
         그래도 안 되면 그 모델을 버리고 다음 모델로 넘어간다 (v2.2.7).
 
@@ -230,12 +250,28 @@ class Gemini:
             d = _http(url, payload)
             if not d.get("_status") and "error" not in d:
                 text = ""
-                for c in (d.get("candidates") or [])[:1]:
+                cands = (d.get("candidates") or [])[:1]
+                finish = str((cands[0] if cands else {}).get("finishReason") or "")
+                for c in cands:
                     for p in (c.get("content", {}).get("parts") or []):
                         text += p.get("text", "")
+                self.last_finish = finish
                 if text.strip():
+                    cut = finish in CUT_FINISH
+                    if cut and _grow < 1 and finish == "MAX_TOKENS":
+                        # v2.3.3 — 길이 한도면 출력 한도를 늘려 한 번 더 받는다
+                        want = self._max_output(model, max_tokens, hard_cap)
+                        bigger = min(65536, max(4096, want * 2))
+                        if bigger > want:
+                            self.log("응답이 길이 한도에서 끊겼습니다 — 출력 한도를 %d로 늘려 다시 받습니다"
+                                     % bigger)
+                            return self._generate(parts, max_tokens=bigger, temperature=temperature,
+                                                  json_mode=json_mode, tries=tries,
+                                                  want_complete=want_complete, _grow=_grow + 1)
+                    if want_complete and cut:
+                        raise TruncatedOutput(text, finish)
                     return text.strip()
-                last = "빈 응답(%s)" % (d.get("candidates", [{}])[0].get("finishReason"))
+                last = "빈 응답(%s)" % (finish or "?")
                 continue
 
             status = d.get("_status") or 0
@@ -321,12 +357,13 @@ STYLE = """당신은 한국 유튜브 역사 다큐 채널의 메인 작가입�
 - 낭독체 보고서 금지. "~에 따르면", "~로 알려져 있다", "이러한 이유로", "따라서", "즉", "또한" 같은 문어체 연결어를 쓰지 않는다. 대신 "그런데", "그때", "그 순간", "결국"처럼 말하듯 잇는다.
 - 한 문장은 25자 안팎. 길어도 45자를 넘기지 않고, 한 문장에 접속사를 두 번 이상 넣지 않는다.
 - 장면마다 소리·냄새·온도·빛 같은 감각 묘사를 최소 하나 넣는다. (예: "젖은 흙 냄새", "쇠가 부딪는 소리", "볕에 달아오른 돌")
-- 장면의 마지막 문장은 다음 장면으로 넘기는 질문이나 미완의 문장으로 끝내, 컷이 바뀔 때 호흡이 끊기지 않게 한다.
+- 장면의 마지막 문장은 다음 장면으로 넘기는 질문이나 짧은 여운으로 끝내, 컷이 바뀔 때 호흡이 끊기지 않게 한다. 단, **문장을 중간에서 자르지 않는다** — 모든 문장은 마침표(.)·물음표(?)·느낌표(!)로 끝나야 한다. "~차가", "~속에" 처럼 단어 중간에서 끝나는 대본은 잘못된 대본이다(성우가 그대로 읽고 만다).
 - 상투어 금지: "충격적입니다", "경악을 금치 못합니다", "놀랍게도", "지금부터 알아보겠습니다", "살펴보겠습니다", "여러분".
 - 인물이 말하는 장면은 긴 인용 대신 짧은 한마디와 표정·몸짓으로 보여 준다.
 - 확인되지 않은 것은 단정하지 않고 '~라는 기록이 있다', '~로 추정된다'로 표현한다.
 - 내레이션만 쓴다. 지문·괄호·영어·이모지·마크다운(**, ##) 금지.
 - 문장은 짧게 끊는다. 한 문장은 45자 이내.
+- 모든 문장을 완결한다. 단어·문장 중간에서 자르지 않는다(마지막 문장도 마침표·물음표로 끝난다).
 - 시청자를 직접 부르지 않는다('여러분' 남용 금지). 영상은 담담하게, 그러나 긴장감 있게.
 - 2~3분에 한 번(대략 8~12문장마다) 시청자의 긴장을 다시 끌어올리는 전환 문장(Pattern Interrupt)을 넣는다. 예: '그런데 진짜 반전은 여기서 시작됩니다', '문제는 그다음이었습니다', '이때 아무도 예상하지 못한 일이 벌어집니다'. 같은 표현을 반복하지 않는다.
 - 마지막 3문장은 다음 영상으로 이어지는 여운과 질문으로 끝낸다.
@@ -381,35 +418,107 @@ JSON_STRICT = """
 """
 
 
+def _ask(g, prompt, **kw):
+    """generate 호출 — 시험용 가짜 Gemini가 want_complete 를 모르면 그것만 빼고 다시 부른다."""
+    try:
+        return g.generate(prompt, **kw)
+    except TypeError as ex:
+        if "want_complete" in str(ex):
+            kw.pop("want_complete", None)
+            return g.generate(prompt, **kw)
+        raise
+
+
+def _plan_call(g, prompt, temp_log, log, attempt_tag=""):
+    """설계도 한 번 요청 — 길이 한도로 잘리면 TruncatedOutput, JSON이 깨지면 ValueError."""
+    txt = _ask(g, prompt, max_tokens=8192, temperature=temp_log, json_mode=True, tries=4,
+               want_complete=True)
+    got = _extract_json(txt)
+    if not isinstance(got, dict):
+        raise ValueError("JSON이 아닙니다")
+    return got
+
+
+def _plan_fill(g, scenes, facts, keyword, minutes, n_scenes, log=print, cat="",
+               mode="", preset=""):
+    """모자란 장면을 '이어서 더' 받아 온다 (v2.3.3).
+
+    전에는 빈 장면을 "이어가는 이야기"로 채워 25개인 척했다 — 그래서 화면에는 장면 25개로
+    보이는데 실제 대본은 4장면짜리로 나갔다. 지금은 빈 장면을 만들지 않고, 남은 장면을
+    실제로 다시 요청한다(최대 4번).
+    """
+    scenes = list(scenes or [])
+    for round_no in range(4):
+        rest = int(n_scenes) - len(scenes)
+        if rest <= 0:
+            break
+        heads = " / ".join("%d. %s" % (i + 1, str(s.get("heading") or "").strip())
+                           for i, s in enumerate(scenes))
+        ask = (_plan_prompt(facts, keyword, minutes, rest, cat, "", mode, preset) +
+               "\n\n[이미 정한 장면 — 이어서 쓸 것]\n%s\n" % (heads or "(없음)") +
+               "- 위 장면에 이어지는 **뒤쪽 장면 %d개만** 새로 만든다. 이미 있는 장면은 다시 쓰지 않는다.\n"
+               "- scenes 배열의 길이는 정확히 %d개다.\n" % (rest, rest))
+        try:
+            got = _plan_call(g, ask, 0.8, log)
+            more = got.get("scenes") or []
+        except TruncatedOutput as ex:
+            log("이어 설계도 응답이 끊겼습니다(%s) — 다시 요청합니다" % (ex.finish or "길이"))
+            continue
+        except Exception as ex:
+            log("이어 설계도 실패: %s" % str(ex)[:90])
+            continue
+        for s in more[:rest]:
+            if not isinstance(s, dict):
+                continue
+            scenes.append(s)
+        log("모자란 장면 %d개를 이어서 받았습니다 (지금 %d/%d개)"
+            % (len(more[:rest]), len(scenes), int(n_scenes)))
+    return scenes
+
+
 def plan_scenes(g: Gemini, facts, keyword, minutes, n_scenes, log=print, category="",
                 extra_rules="", mode="", preset=""):
     """장면 설계도. extra_rules에는 v2.2.6 참고 자료 재창작 규칙이 들어온다.
 
     mode="story"면 1인칭 스토리·웹툰 화풍 설계도(v2.3.0), 그 밖에는 역사 다큐 설계도.
+    v2.3.3 — 잘린 응답을 정상으로 쓰지 않고, 모자란 장면은 이어서 더 받는다.
     """
     cat = topics_mod.detect_category(keyword, category)
     mode = story_mod.normalize_mode(mode)
     preset = story_mod.normalize_preset(preset, mode)
+    n_scenes = max(1, int(n_scenes or 1))
     prompt = _plan_prompt(facts, keyword, minutes, n_scenes, cat, extra_rules, mode, preset)
     # 1) JSON 그대로 → 2) 형식 지시를 붙여 재요청 → 3) 그래도 안 되면 줄글 설계도
     d = None
     best = None
-    need = max(2, (int(n_scenes or 1) + 1) // 2)
+    need = max(4, int(math.ceil(n_scenes * 0.75)))
+    need = min(need, n_scenes)
     for attempt in range(3):
         ask = prompt if attempt == 0 else prompt + JSON_STRICT
         temp = (0.85, 0.5, 0.25)[attempt]
         try:
-            txt = g.generate(ask, max_tokens=2400, temperature=temp, json_mode=True, tries=4)
-            got = _extract_json(txt)
-            if isinstance(got, dict) and (got.get("scenes") or []):
+            got = _plan_call(g, ask, temp, log)
+            if got.get("scenes"):
                 if len(got["scenes"]) >= need:
                     d = got
                     break
-                best = best or got
+                if best is None or len(got["scenes"]) > len(best.get("scenes") or []):
+                    best = got
                 log("설계도 장면이 %d개뿐입니다 (%d/%d개 필요) — 다시 요청합니다"
                     % (len(got["scenes"]), need, n_scenes))
             else:
                 log("설계도에 장면이 없습니다 (%d/3) — 다시 요청합니다" % (attempt + 1))
+        except TruncatedOutput as ex:
+            log("설계도 응답이 길이 한도에서 끊겼습니다(%s) (%d/3) — 다시 요청합니다"
+                % (ex.finish or "MAX_TOKENS", attempt + 1))
+            if ex.text:
+                try:
+                    part = _extract_json(ex.text)
+                    if isinstance(part, dict) and part.get("scenes"):
+                        if best is None or len(part["scenes"]) > len(best.get("scenes") or []):
+                            best = part
+                except Exception:
+                    pass
         except Exception as ex:
             log("설계도 JSON 해석 실패 (%d/3): %s — 다시 요청합니다" % (attempt + 1, str(ex)[:90]))
     if d is None:
@@ -420,9 +529,16 @@ def plan_scenes(g: Gemini, facts, keyword, minutes, n_scenes, log=print, categor
     if d is None:
         log("설계도 JSON을 세 번 받지 못해 줄글 설계도로 계속합니다")
         d = _plan_from_lines(g, facts, keyword, minutes, n_scenes, log=log, cat=cat)
-    scenes = d.get("scenes") or []
+    scenes = list(d.get("scenes") or [])
     if not scenes:
         raise GeminiError("장면 설계를 만들지 못했습니다.")
+    # v2.3.3 — 모자란 장면은 빈 장면으로 채우지 않고 이어서 더 받는다
+    if len(scenes) < n_scenes and not story_mod.is_stickman(mode):
+        scenes = _plan_fill(g, scenes, facts, keyword, minutes, n_scenes, log=log,
+                            cat=cat, mode=mode, preset=preset)
+    if len(scenes) < need:
+        raise GeminiError("장면 설계를 %d개 중 %d개밖에 받지 못했습니다. 대본을 쓰지 않고 멈췄습니다"
+                          " — 잠시 뒤 다시 시작해 주세요." % (n_scenes, len(scenes)))
     out = []
     stick = story_mod.is_stickman(mode)
     for i, s in enumerate(scenes[:n_scenes]):
@@ -510,8 +626,8 @@ def _plan_prompt(facts, keyword, minutes, n_scenes, cat, extra_rules, mode, pres
 - imagePromptEn에는 빛과 공기를 반드시 넣는다: 황금빛 역광(golden rim/back light), 안개·김·먼지(volumetric haze, drifting dust), 영화적 명암(dramatic chiaroscuro). 시대 배경에 맞는 조명만 고른다(밤 장면이면 횃불·달빛).
 - 질감과 렌즈를 지정한다: 35mm film still, shallow depth of field, fine grain, rich natural textures, subtle filmic color grade. 싸구려 만화·애니·플라스틱 3D·게임 그래픽 느낌 금지.
 - 같은 인물·장소가 다시 나오면 **똑같은 짧은 외형 묘사를 그대로 반복**한다(나이·얼굴·머리·복장·색). 장면마다 옷이나 얼굴이 바뀌면 안 된다.
-- [한국 주제] 한국사·한국 소설·한국 도시 이야기라면 반드시 'authentic Korean historical setting, Korean faces and traditional/period attire'를 넣고, 한옥·조선/개화기/근현대 한국 복장·한국 시골/도시 풍경을 구체적으로 묘사한다. (예: hanbok robes, tiled hanok roofs, dirt market streets, 1930s Gyeongseong) 고증에 맞는 소품만 쓰고 현대 물건은 넣지 않는다.
-- [세계사 주제] 같은 영화 스틸컷/명화 톤으로 통일한다. (realistic cinematic film still, photorealistic live-action historical drama photograph, dramatic chiaroscuro lighting, rich natural textures)
+- [한국 주제] 한국사·한국 소설·한국 도시 이야기라면 반드시 'authentic Korean historical setting, Korean faces and traditional/period attire'를 넣고, 한옥·조선/개화기/근현대 한국 복장·한국 시골/도시 풍경을 구체적으로 묘사한다. (예: hanbok robes, tiled hanok roofs, dirt market streets, 1930s Gyeongseong) 고증에 맞는 소품만 쓰고 현대 물건은 넣지 않는다. **한국사가 아닌 세계사 주제에는 이 지시를 쓰지 않는다.**
+- [세계사 주제] 그 나라·시대를 문장 **맨 앞**에 밝힌다. (예: 'ancient Egyptian tomb chamber', 'ancient Roman forum', 'medieval Chinese palace', 'medieval European castle', 'ancient Persian bazaar') 인물의 얼굴·피부·머리·복장·건축·소품을 그 지역·시대의 것으로 구체적으로 쓴다. (이집트=린넨 킬트·콜 화장·네메스, 로마=토가·로리카, 중국=한푸·칠기 전각, 유럽=사슬갑옷·석성) **한국 사극·한복·동양 갑옷·동양 얼굴은 절대 넣지 않는다** — 지역이 섞이면 잘못된 그림이 나온다.
 - [구도] wide establishing shot / medium shot / over-the-shoulder shot / close-up / low angle을 장면마다 교차한다. 인물 얼굴만 계속 나오지 않게 넓은 풍경컷을 섞는다.
 - 자료에 없는 사실을 지어내지 않는다. 자료가 얕으면 배경지식으로 보강하되 연도·인물·수치는 자료와 일치시킨다.""" + tail + """
 - imagePromptEn에는 피(blood)·시체(corpse)·유혈(gore)·상해(graphic injury)·총구를 사람에게 겨누는 장면(gun pointing at a person)을 넣지 않는다. 긴장감은 시대 배경·실루엣·얼굴의 표정·신문 호외·어두운 거리·사건 전후의 공기로 만든다."""
@@ -566,7 +682,14 @@ def _clean_narration(t):
 
 def write_scenes(g: Gemini, plan, facts, minutes, chars_per_scene, log=print, progress=None,
                  should_stop=None, extra_rules="", mode="", preset=""):
-    """장면 6개씩 나눠 집필하고 이어 붙인다."""
+    """장면 6개씩 나눠 집필하고 이어 붙인다.
+
+    v2.3.3 — 잘린 응답·빠진 장면을 그대로 통과시키지 않는다.
+      · 요청한 장면 수보다 적게 오면 그 묶음을 한 번 더 쓰게 하고,
+        그래도 빠지면 빠진 장면 하나씩 따로 받는다.
+      · 응답이 길이 한도에서 끊기면(want_complete) 그 사실을 로그로 남기고 그 장면을 다시 받는다.
+      · 마지막에 문장이 중간에서 끊긴 장면을 찾아 다시 쓴다(repair_cut_scenes).
+    """
     scenes = plan["scenes"]
     cat = plan.get("category") or topics_mod.detect_category(plan.get("title", ""))
     mode = story_mod.normalize_mode(mode or plan.get("mode"))
@@ -575,22 +698,21 @@ def write_scenes(g: Gemini, plan, facts, minutes, chars_per_scene, log=print, pr
     stick = story_mod.is_stickman(mode)
     tone = ("\n" + topics_mod.case_tone() + "\n") if topics_mod.is_case(cat) else ""
     chunks = [scenes[i:i + 6] for i in range(0, len(scenes), 6)]
-    full = []
-    prev_tail = ""
-    for ci, ch in enumerate(chunks):
-        if should_stop and should_stop():
-            raise InterruptedError("사용자가 중지했습니다")
-        heads = " / ".join("%d. %s" % (s["no"], s["heading"]) for s in scenes)
-        lo = 2 if chars_per_scene <= 75 else 3
-        hi = 3 if chars_per_scene <= 75 else 5
-        body = "\n".join("%d. %s (검색어: %s | %s)%s" % (
+    heads = " / ".join("%d. %s" % (s["no"], s["heading"]) for s in scenes)
+    lo = 2 if chars_per_scene <= 75 else 3
+    hi = 3 if chars_per_scene <= 75 else 5
+
+    def scene_line(s):
+        return "%d. %s (검색어: %s | %s)%s" % (
             s["no"], s["heading"], s["keyword_ko"], s["keyword_en"],
             (" | 왼쪽(%s): %s / 오른쪽(%s): %s" % (
                 s.get("leftLabel") or "왼쪽",
                 stick_mod.scene_spec(s, s["no"] - 1, preset)["left"]["caption"],
                 s.get("rightLabel") or "오른쪽",
                 stick_mod.scene_spec(s, s["no"] - 1, preset)["right"]["caption"])) if stick else "")
-                         for s in ch)
+
+    def build_prompt(ch, ci, prev_tail, per_scene=None):
+        body = "\n".join(scene_line(s) for s in ch)
         # 첫 장면은 프롤로그 — 연도·정의 대신 그날의 장면·역설로 연다 (v2.2.5)
         opening = ("\n[이번 장면은 영상의 첫 장면 — 프롤로그]\n"
                    "- 첫 문장은 연도·정의·'~은 ~이다' 같은 소개가 아니라, 그날의 장면·역설·미스터리로 시작한다. "
@@ -607,7 +729,8 @@ def write_scenes(g: Gemini, plan, facts, minutes, chars_per_scene, log=print, pr
         ending = ("\n[마지막 묶음 — 엔딩]\n"
                   "- 마지막 문장에 '시청해 주셔서 감사합니다', '구독과 좋아요', '다음 영상에서 만나요' 같은 "
                   "종료 인사를 절대 쓰지 않는다.\n"
-                  "- 여운·반전 질문·다음 편을 궁금하게 하는 연결 훅 중 하나로 끝낸다."
+                  "- 여운·반전 질문·다음 편을 궁금하게 하는 연결 훅 중 하나로 끝낸다. 단, 영상의 마지막 문장도 "
+                  "**완결된 문장**(마침표·물음표)으로 끝낸다."
                   ) if ci == n_ch - 1 else ""
         voice = ("\n- 화자는 처음 정한 1인칭 화자 한 명이다. '나'와 '우리'로 말하고, 시점을 바꾸지 않는다.\n"
                  "- 숫자·금액은 [자료]에 있는 값만. 없으면 '공개되지 않았습니다'로 쓰고 지어내지 않는다.\n"
@@ -615,7 +738,9 @@ def write_scenes(g: Gemini, plan, facts, minutes, chars_per_scene, log=print, pr
                  ) if story_mod.is_story(mode) else ""
         if stick:
             voice = "\n" + stick_mod.narration_hint(preset)
-        prompt = head + ALGO_RULES + f"""
+        per = per_scene or chars_per_scene
+        want = len(ch) if not per_scene else 1
+        return head + ALGO_RULES + f"""
 [영상 제목] {plan["title"]}
 [첫 30초 후킹] {plan["hook"]}
 [전체 장면 목록] {heads}
@@ -627,25 +752,32 @@ def write_scenes(g: Gemini, plan, facts, minutes, chars_per_scene, log=print, pr
 [자료]
 {facts}
 
-[임무] 이번 장면들의 내레이션을 쓴다. 장면당 약 {chars_per_scene}자(±15%), 문장 {lo}~{hi}개.{opening}{middle}{ending}{voice}
+[임무] 이번 장면들의 내레이션을 쓴다. 장면당 약 {per}자(±15%), 문장 {lo if not per_scene else 2}~{hi if not per_scene else 4}개.{opening}{middle}{ending}{voice}
 - 장면 사이가 매끄럽게 이어지게 쓴다. 각 장면 첫 문장은 앞 장면의 마지막 상황을 말하듯 받아 시작한다. ("그런데 그 탑에는…")
 - 장면 제목·번호("1장", "첫 번째 장면", "다음 장면에서는")를 읽지 않는다. 이야기가 저절로 이어지듯 넘긴다.
 - "~했습니다"와 "~였죠"를 섞어, 밤에 불 끄고 듣는 이야기꾼 리듬을 만든다.
-- 각 장면 마지막 문장은 다음 장면으로 넘기는 질문·미완의 문장으로 끝낸다. (영상 마지막 장면이면 여운 있는 마무리)
+- 각 장면은 **완결된 문장**으로 끝낸다. 다음 장면으로 넘기는 질문이나 짧은 여운은 좋지만, 단어나 문장을 중간에서 자르지 않는다. 모든 문장은 마침표(.)·물음표(?)·느낌표(!)로 끝난다. "…차가", "…속에" 처럼 잘린 말로 끝내면 안 된다.
 - 문장은 25자 안팎으로 짧게 끊고, 한 문장에 쉼표를 두 개 이상 넣지 않는다.
 - 장면마다 소리·냄새·온도·빛 중 최소 하나를 감각적으로 넣는다.
 - 낭독체 금지. "~에 따르면", "~로 알려져 있다", "따라서", "즉", "또한", "지금부터", "살펴보겠습니다", "여러분", "충격적입니다", "놀랍게도"를 쓰지 않는다.
 - 설명조 금지. 구체적 장면·인물·숫자·반전으로 끌고 간다.
 
-[출력 형식] 정확히 이 형식만. 다른 말 금지.
+[출력 형식] 정확히 이 형식만. 다른 말 금지. 장면 {want}개를 빠짐없이 쓴다.
 [장면: {ch[0]["keyword_ko"]} | Romanized or English image keywords]
 (내레이션 문장들)
 
 [장면: ...]
 (내레이션 문장들)
 """ + tone + (("\n\n" + str(extra_rules).strip()) if extra_rules else "")
-        txt = g.generate(prompt, max_tokens=int(chars_per_scene * len(ch) * 2.4) + 700,
-                         temperature=0.92)
+
+    def ask_chunk(ch, ci, prev_tail):
+        prompt = build_prompt(ch, ci, prev_tail)
+        try:
+            txt = _ask(g, prompt, max_tokens=int(chars_per_scene * len(ch) * 2.4) + 900,
+                       temperature=0.92, want_complete=True)
+        except TruncatedOutput as ex:
+            log("응답이 길이 한도에서 끊겼습니다(%s) — 이 묶음을 다시 씁니다" % (ex.finish or "길이"))
+            txt = ex.text or ""
         got = parse_script(txt)
         if not got:
             # 마커를 빠뜨린 경우: 문단을 장면 수로 나눠 배분
@@ -653,6 +785,36 @@ def write_scenes(g: Gemini, plan, facts, minutes, chars_per_scene, log=print, pr
             got = [{"keyword_ko": ch[i]["keyword_ko"] if i < len(ch) else ch[-1]["keyword_ko"],
                     "keyword_en": ch[i]["keyword_en"] if i < len(ch) else ch[-1]["keyword_en"],
                     "text": p} for i, p in enumerate(paras)]
+        return got
+
+    def ask_one(src, ci, prev_tail):
+        """장면 하나만 다시 받는다 — 빠졌거나 문장이 잘린 장면."""
+        one = build_prompt([src], ci, prev_tail, per_scene=chars_per_scene)
+        try:
+            txt = _ask(g, one, max_tokens=int(chars_per_scene * 2.4) + 700,
+                       temperature=0.85, want_complete=True)
+        except TruncatedOutput as ex:
+            txt = ex.text or ""
+        got = parse_script(txt)
+        if got:
+            best = max(got, key=lambda x: len(x.get("text") or ""))
+            return best.get("text") or ""
+        txt = _clean_narration(txt)
+        return txt if len(txt) > 15 else ""
+
+    full = []
+    prev_tail = ""
+    for ci, ch in enumerate(chunks):
+        if should_stop and should_stop():
+            raise InterruptedError("사용자가 중지했습니다")
+        got = ask_chunk(ch, ci, prev_tail)
+        # v2.3.3 — 요청한 장면 수보다 적게 왔으면 한 번 더 쓴다 (전에는 그냥 넘어갔다)
+        usable = [x for x in got if len(str(x.get("text") or "").strip()) >= MIN_SCENE_CHARS]
+        if len(usable) < len(ch):
+            log("이번 묶음 장면이 %d/%d개뿐입니다 — 한 번 더 씁니다" % (len(usable), len(ch)))
+            again = ask_chunk(ch, ci, prev_tail)
+            if len([x for x in again if len(str(x.get("text") or "").strip()) >= MIN_SCENE_CHARS]) > len(usable):
+                got = again
         for i, item in enumerate(got):
             src = ch[i] if i < len(ch) else ch[-1]
             item["heading"] = src["heading"]
@@ -665,14 +827,151 @@ def write_scenes(g: Gemini, plan, facts, minutes, chars_per_scene, log=print, pr
             item["shot"] = src.get("shot", "")
             if stick:
                 item.update(stick_mod.plan_extra(src))
-            if len(item["text"]) < 15 and ci == len(chunks) - 1:
-                continue
-        full.extend([x for x in got if len(x["text"]) > 15])
+        kept = [x for x in got if len(str(x.get("text") or "").strip()) >= MIN_SCENE_CHARS]
+        kept = kept[:len(ch)]        # 요청보다 많이 와도 묶음 수만큼만 쓴다
+        # 빠진 장면은 그 장면만 따로 받아 자리에 끼운다
+        if len(kept) < len(ch):
+            missing = ch[len(kept):] if len(kept)<len(ch) else []
+            for src in missing:
+                if should_stop and should_stop():
+                    raise InterruptedError("사용자가 중지했습니다")
+                text = ask_one(src, ci, prev_tail or (kept[-1]["text"] if kept else ""))
+                if len(text) >= MIN_SCENE_CHARS:
+                    item = {"no": src["no"], "heading": src["heading"],
+                            "keyword_ko": src["keyword_ko"], "keyword_en": src["keyword_en"],
+                            "text": text, "imagePromptEn": src.get("imagePromptEn", ""),
+                            "shot": src.get("shot", "")}
+                    if stick:
+                        item.update(stick_mod.plan_extra(src))
+                    kept.append(item)
+                    log("빠진 장면 %d(%s)을 따로 받았습니다" % (src["no"], src["heading"][:16]))
+        full.extend(kept)
         prev_tail = full[-1]["text"] if full else prev_tail
         if progress:
             progress(int((ci + 1) * 100 / len(chunks)), "%d/%d 묶음 집필 완료" % (ci + 1, len(chunks)))
-        log("대본 %d/%d 묶음 완료 (누적 %d자)" % (ci + 1, len(chunks), sum(len(x["text"]) for x in full)))
+        log("대본 %d/%d 묶음 완료 (누적 %d자·%d장면)"
+            % (ci + 1, len(chunks), sum(len(x["text"]) for x in full), len(full)))
+    # v2.3.3 — 문장이 중간에 끊긴 장면은 다시 쓴다
+    full = repair_cut_scenes(g, plan, full, facts, chars_per_scene, log=log,
+                             should_stop=should_stop, mode=mode, preset=preset,
+                             extra_rules=extra_rules, ask_one=ask_one)
     return full
+
+
+MIN_SCENE_CHARS = 15          # 이보다 짧은 장면은 '빠진 장면'으로 본다 (v2.3.3)
+_END_OK = ".?!…。！？\"'”’)」』»~"     # 문장이 이 글자로 끝나야 '다 쓴 문장'
+
+
+def is_cut_sentence(text):
+    """문장이 중간에서 끊겼는가 — 마지막 글자가 문장부호가 아니면 잘린 것으로 본다.
+
+    v2.3.3 — "아픈 남편을 대신해 차가", "세타우가 움직" 처럼 단어 중간에서 끝난 대본이
+    그대로 성우·영상으로 나가던 문제를 잡는다.
+    """
+    t = str(text or "").strip()
+    if not t:
+        return True
+    tail = t[-1]
+    if tail in _END_OK:
+        return False
+    # 마침표 없이 '~다/~요/~죠/~까/~네' 로 끝나는 한국어 문장은 정상으로 본다
+    if re.search(r"(다|요|죠|까|네|지|함|음)$", t[-3:]):
+        return False
+    return True
+
+
+def script_health(scenes, minutes=5, n_scenes=None, check_chars=True):
+    """대본이 '완성된 5분 분량'인지 점검한다 (v2.3.3 — 렌더 전 관문).
+
+    반환: {ok, scenes, chars, minScenes, minChars, cut[], short[], reasons[]}
+    """
+    texts = [str(s.get("text") or "") for s in (scenes or [])]
+    total = sum(len(t) for t in texts)
+    mins = float(minutes or 5)
+    want = int(n_scenes or max(8, round(mins * 60 / 12.0)))
+    min_scenes = max(3, int(math.floor(want * 0.8)))
+    min_chars = int(mins * 60 * 3.4 * 0.85)      # 성우 실측 초당 3.4자 × 85%
+    cut = [i + 1 for i, t in enumerate(texts) if is_cut_sentence(t)]
+    short = [i + 1 for i, t in enumerate(texts) if len(t.strip()) < MIN_SCENE_CHARS]
+    reasons = []
+    if not texts:
+        reasons.append("대본이 비어 있습니다")
+    if len(texts) < min_scenes:
+        reasons.append("장면 %d개(최소 %d개)" % (len(texts), min_scenes))
+    if check_chars and total < min_chars:
+        reasons.append("대본 %d자(최소 %d자)" % (total, min_chars))
+    if cut:
+        reasons.append("문장이 중간에 끊긴 장면 %d개 (%s)"
+                       % (len(cut), ", ".join(str(x) for x in cut[:6])))
+    return {"ok": not reasons, "scenes": len(texts), "chars": total,
+            "minScenes": min_scenes, "minChars": min_chars,
+            "cut": cut, "short": short, "reasons": reasons}
+
+
+def health_text(h):
+    """점검 결과 한 줄 — 화면·로그에 그대로 쓴다."""
+    h = h or {}
+    if h.get("ok"):
+        return "대본 점검 통과: %d장면 · %d자 (최소 %d장면 · %d자)" % (
+            h.get("scenes", 0), h.get("chars", 0), h.get("minScenes", 0), h.get("minChars", 0))
+    return "대본 점검 실패: " + " · ".join(h.get("reasons") or [])
+
+
+def _repair_prompt(src, prev_tail, facts, chars_per_scene, mode, preset):
+    head = story_mod.script_rules(mode, preset) if story_mod.has_presets(mode) else STYLE
+    ko = src.get("keyword_ko") or ""
+    en = src.get("keyword_en") or ""
+    return head + ALGO_RULES + f"""
+[이번 장면] {src.get('no', '')}. {src.get('heading', '')} (검색어: {ko} | {en})
+[앞 장면 끝부분] {(str(prev_tail or ''))[-200:] or "(없음)"}
+[자료]
+{facts}
+
+[임무] 이 장면 하나의 내레이션만 다시 쓴다. 약 {chars_per_scene}자(±15%), 문장 2~4개.
+- 앞 장면에서 이어지게 시작하고, 모든 문장을 마침표·물음표로 끝낸다. 단어 중간에서 자르지 않는다.
+- 장면 제목·번호를 읽지 않는다. 감각 묘사 하나를 넣는다.
+
+[출력 형식] 정확히 이 형식만.
+[장면: {ko} | {en}]
+(내레이션 문장들)
+"""
+
+
+def repair_cut_scenes(g, plan, scenes, facts, chars_per_scene, log=print, should_stop=None,
+                      mode="", preset="", extra_rules="", ask_one=None, limit=10):
+    """문장이 중간에 끊긴 장면을 하나씩 다시 써서 갈아 끼운다 (v2.3.3)."""
+    scenes = list(scenes or [])
+    bad = [i for i, s in enumerate(scenes) if is_cut_sentence(s.get("text"))]
+    if not bad:
+        return scenes
+    log("문장이 중간에 끊긴 장면 %d개를 다시 씁니다 (%s)"
+        % (len(bad), ", ".join(str(i + 1) for i in bad[:6])))
+    for i in bad[:limit]:
+        if should_stop and should_stop():
+            raise InterruptedError("사용자가 중지했습니다")
+        src = scenes[i]
+        prev = scenes[i - 1].get("text", "") if i > 0 else ""
+        text = ""
+        if ask_one:
+            try:
+                text = ask_one(src, 0, prev)
+            except Exception as ex:
+                log("장면 %d 다시 쓰기 실패: %s" % (i + 1, str(ex)[:80]))
+        if not text or is_cut_sentence(text) or len(text.strip()) < MIN_SCENE_CHARS:
+            try:
+                prompt = _repair_prompt(src, prev, facts, chars_per_scene, mode, preset)
+                txt = _ask(g, prompt, max_tokens=int(chars_per_scene * 2.4) + 700,
+                           temperature=0.8, want_complete=True)
+                got = parse_script(txt)
+                text = (max(got, key=lambda x: len(x.get("text") or ""))["text"]
+                        if got else _clean_narration(txt))
+            except Exception as ex:
+                log("장면 %d 다시 쓰기 실패: %s" % (i + 1, str(ex)[:80]))
+                text = ""
+        if text and not is_cut_sentence(text) and len(text.strip()) >= MIN_SCENE_CHARS:
+            scenes[i] = dict(src, text=text.strip())
+            log("장면 %d 다시 씀 (%d자)" % (i + 1, len(text.strip())))
+    return scenes
 
 
 MARK = re.compile(r"^\s*[\[\(]\s*장면\s*[:：]?\s*(.+?)\s*[\]\)]\s*$")

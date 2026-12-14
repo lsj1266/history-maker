@@ -88,7 +88,7 @@ class StoryStyleTest(unittest.TestCase):
         p = story_mod.webtoon_prompt(sc, 0, "issue")
         self.assertIn("manhwa webtoon panel", p)
         self.assertIn("thick ink outlines", p)
-        self.assertIn("close-up bust shot", p)
+        self.assertIn("medium shot of", p)   # v2.3.3 — 얼굴 클로즈업보다 상황이 보이는 구도
         self.assertIn("no speech bubble", p)
         self.assertIn("no text", p)
         self.assertLessEqual(len(p), 700)
@@ -102,7 +102,7 @@ class StoryStyleTest(unittest.TestCase):
         self.assertIn("manhwa webtoon panel", p)
         self.assertNotIn("close-up bust shot", p)
         b = story_mod.webtoon_prompt(sc, 1, "business")
-        self.assertIn("ledgers", b)
+        self.assertIn("ledger", b)
 
     def test_paid_prompt_uses_webtoon_style_in_story_only(self):
         sc = {"imagePromptEn": "a Korean owner at a shop counter", "shot": "medium"}

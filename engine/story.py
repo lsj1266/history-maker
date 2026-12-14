@@ -145,16 +145,24 @@ WEBTOON_LOOK_HF = ("Korean webtoon digital comic illustration, bold clean black 
                    "flat vivid colors, single full-frame scene, "
                    "plain clean background, no signboards, no wall posters, no lettering")
 WEBTOON_NEGATIVE = ("no text, no lettering, no speech bubble, no caption, no watermark, no logo, "
-                    "no poster, no signboard, no menu board, no 3d render, no plastic 3d look, "
-                    "no photorealistic photo, no japanese manga screentone, no chinese manhua style, "
+                    "no 3d render, no plastic 3d look, no photorealistic photo, "
+                    "no japanese manga screentone, no chinese manhua style, "
                     "no blood, no gore, no weapon pointed at the viewer")
 
-# 웹툰 인물 장면: 얼굴이 또렷한 반신·클로즈업 위주(FLUX 앞머리 효과)
+# 웹툰 인물 장면: 얼굴만 큰 클로즈업보다 '상황이 보이는' 구도를 기본으로 한다 (v2.3.3)
+WEBTOON_SHOTS = ("medium shot of %s", "wide establishing shot of %s", "medium-wide shot of %s",
+                 "over-the-shoulder shot of %s", "close-up on the face of %s")
 WEBTOON_PERSON_LEAD = "close-up bust shot of %s"
 WEBTOON_PERSON_LEAD_WIDE = "waist-up shot of %s"
-WEBTOON_PERSON_FRAMING = "expressive cartoon face, clear big eyes"
-WEBTOON_SCENE_HINT = ("plain empty wall background, simple shapes, bright flat lighting, "
-                      "clean flat colors, no gradients, no poster, no notice board, no sign")
+WEBTOON_PERSON_FRAMING = "expressive cartoon face, clear emotion"
+# v2.3.3 — 'plain empty wall background'를 쓰면 텅 빈 네모 배경만 나온다.
+#  가게·골목·사무실 같은 실제 공간과 소품을 요구한다.
+WEBTOON_SCENE_HINT = ("detailed Korean everyday background the action happens in "
+                      "(small shop counter and griddle, narrow alley, apartment kitchen, office desk, "
+                      "street with parked scooters), visible props and furniture, "
+                      "bright flat lighting, clean flat colors, no lettering on signs")
+WEBTOON_SCENE_HINT_BUSINESS = ("small business interior: ledger, receipts, calculator, desk, "
+                               "bright flat lighting, clean flat colors, no lettering")
 
 PERSON_HINTS = ("boss", "manager", "staff", "employee", "worker", "owner", "clerk", "ceo",
                 "worker", "customer", "person", "people", "man", "woman", "team", "crew",
@@ -178,20 +186,25 @@ def _clip(text, n):
 
 
 def webtoon_prompt(scene, i=0, preset="issue"):
-    """장면 → 무료 AI(FLUX)용 한 줄 영문 웹툰 프롬프트. 700자 이내."""
+    """장면 → 무료 AI(FLUX)용 한 줄 영문 웹툰 프롬프트. 700자 이내.
+
+    v2.3.3 — '미소녀 얼굴 클로즈업'·'텅 빈 네모 건물'이 나오던 프롬프트를 고쳤다.
+    장면 설명(인물·행동·장소)을 길게 살리고, 구도를 돌려 쓰며, 빈 벽 배경을 요구하지 않는다.
+    """
     base = re.sub(r"\s+", " ", str(scene.get("imagePromptEn") or "").strip())
     if not base:
-        base = str(scene.get("keyword_en") or scene.get("heading") or "a modern Korean office scene")
+        base = str(scene.get("keyword_en") or scene.get("heading") or "a modern Korean shop scene")
     ko = " ".join([str(scene.get("keyword_ko") or ""), str(scene.get("heading") or "")])
+    hint = WEBTOON_SCENE_HINT_BUSINESS if preset == "business" else WEBTOON_SCENE_HINT
+    if preset == "business" and not re.search(r"ledger|receipt|calculator", base, re.I):
+        base = base + ", with a ledger and a calculator on the desk"
     person = has_person(base) or has_person(ko)
     if person:
-        lead = (WEBTOON_PERSON_LEAD if i % 2 == 0 else WEBTOON_PERSON_LEAD_WIDE) % _clip(base, 95)
-        p = ". ".join([WEBTOON_LOOK_SHORT, lead, WEBTOON_PERSON_FRAMING,
-                       WEBTOON_SCENE_HINT, WEBTOON_NEGATIVE])
+        shot = WEBTOON_SHOTS[i % len(WEBTOON_SHOTS)] % _clip(base, 220)
+        p = ". ".join([WEBTOON_LOOK_SHORT, shot, WEBTOON_PERSON_FRAMING,
+                       hint, WEBTOON_NEGATIVE])
     else:
-        p = ". ".join([WEBTOON_LOOK, _clip(base, 180), WEBTOON_SCENE_HINT, WEBTOON_NEGATIVE])
-    if preset == "business":
-        p = p.replace(WEBTOON_SCENE_HINT, WEBTOON_SCENE_HINT + ", ledgers, receipts, calculator", 1)
+        p = ". ".join([WEBTOON_LOOK, _clip(base, 240), hint, WEBTOON_NEGATIVE])
     return p[:700].rstrip(" .,")
 
 
@@ -245,6 +258,7 @@ STORY_SCRIPT = """당신은 한국 유튜브 '실화 스토리' 채널의 메인
 - 40~60% 지점에는 반전·재환기를 둔다. 앞에서 믿게 한 것을 뒤집거나, 예상 밖 숫자를 꺼낸다. ("그런데 장부의 마지막 줄은 달랐습니다")
 - 같은 표현·같은 문장 구조를 반복하지 않는다. "그런데"도 세 번 넘게 쓰지 않는다.
 - 마지막 문장은 여운·반전 질문·다음 편 연결 훅이다. "시청해 주셔서 감사합니다", "구독과 좋아요 부탁드립니다", "다음 영상에서 만나요" 같은 마무리 인사를 절대 쓰지 않는다.
+- 모든 문장은 완결한다. 단어·문장 중간에서 자르지 않는다(마지막 문장도 마침표·물음표로 끝난다).
 
 [출력]
 - 내레이션만 쓴다. 지문·괄호·영어·이모지·마크다운(**, ##) 금지.
@@ -283,9 +297,11 @@ def image_prompt_rules(mode, preset=""):
                 "대신 leftCaption·rightCaption·leftFace·rightFace·게이지 값이 화면을 이룬다.")
     if m != MODE_STORY:
         return ""
-    base = ("- [웹툰 화풍] imagePromptEn은 한국 웹툰(2D 디지털 일러스트)으로 그릴 장면을 영어로 쓴다. "
-            "현대 한국인 인물의 표정과 손짓, 사무실·매장·거리·집 안 같은 구체적 배경을 넣는다. "
-            "'Korean webtoon illustration' 느낌이 나도록 인물·행동·배경을 구체적으로. "
+    base = ("- [웹툰 화풍] imagePromptEn은 한국 웹툰(2D 디지털 일러스트)으로 그릴 **한 장면**을 영어 20~35단어로 쓴다. "
+            "반드시 ①누가(나이·역할·복장) ②무엇을 하는 중인지(행동·표정) ③어디서(구체적 장소: 3평 토스트 가게 철판 앞, "
+            "학원가 골목, 사무실 책상, 아파트 주방, 편의점 계산대) ④시간·날씨·빛을 넣는다. "
+            "'close-up portrait', 'plain background', 'empty wall', 'simple shapes'처럼 얼굴만 크게 그리거나 배경을 비우는 지시는 쓰지 않는다. "
+            "인물은 매 장면 다른 사람이 아니라 같은 화자다(나이·머리·복장을 반복). "
             "사진·3D·일본 만화·중국 만화 느낌은 쓰지 않는다. 말풍선·글자·간판 글씨는 넣지 않는다. "
             "(no speech bubble, no text, no lettering)")
     if normalize_preset(preset, MODE_STORY) == "business":

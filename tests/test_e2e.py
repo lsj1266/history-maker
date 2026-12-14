@@ -175,7 +175,7 @@ class DocE2ETest(BaseE2E):
                   "voiceEngine": "free", "bgmVolume": 0.11})
         util.save_settings(s)
 
-        job = srv.Job("첨성대", 5)
+        job = srv.Job("첨성대", 4)
         job.base = {"shorts": True}
         srv.JOBS[job.id] = job
         cls.job = cls._run(job)
@@ -389,7 +389,11 @@ def fake_collect(query, log=print, progress=None, keywords=None):
 
 
 # 완전 자동 E2E용 — 3장면 × 짧은 내레이션(빨리 끝나는 영상)
-SHORT_TEXT = "짧은 내레이션 문장입니다. 두 번째 문장. 세 번째 문장."
+# v2.3.3 — 대본 관문을 통과할 만큼은 되되, 렌더가 느려지지 않게 짧게 유지한다
+#  (이 시험은 1분 목표로 돌린다 → 최소 글자 수 173자)
+SHORT_TEXT = ("짧은 내레이션 문장입니다. 두 번째 문장입니다. 세 번째 문장입니다. "
+              "네 번째 문장은 조금 더 깁니다. 다섯 번째 문장도 이어집니다. "
+              "여섯 번째 문장에서 장면이 바뀝니다. 마지막 문장은 완결됩니다.")
 SHORT_OUTLINE = {
     "title": "완전 자동 테스트 다큐", "hook": "버튼 하나로 끝날까요?",
     "scenes": [
@@ -449,7 +453,7 @@ class BatchAutoE2ETest(BaseE2E):
         eleven_mod.tts = fake_eleven
         yt_mod._http = fake_yt_http
         srv.src_mod.collect = fake_collect
-        srv._budget = lambda minutes, scene_sec=12: (3, 25)
+        srv._budget = lambda minutes, scene_sec=12: (3, 25)   # 자동 3편은 가볍게
 
         s = dict(util.DEFAULT_SETTINGS)
         s.update({"geminiKeys": ["FAKE_KEY"], "paidGeminiKey": "PAID_FAKE",
@@ -467,7 +471,7 @@ class BatchAutoE2ETest(BaseE2E):
                       {"title": "로마 유리잔과 신라", "hook": "1500년 전 교역"},
                       {"title": "명량의 물길", "hook": "13척의 비밀"}]
         cls.plan = auto_mod.plan_batch(cls.N, "scheduled", hour=10)
-        cls.batch = srv.BatchJob(cls.topics, 5, {"shorts": True, "sceneSec": 12}, cls.plan)
+        cls.batch = srv.BatchJob(cls.topics, 1, {"shorts": True, "sceneSec": 12}, cls.plan)
         srv.BATCHES[cls.batch.id] = cls.batch
         t = threading.Thread(target=srv.run_batch, args=(cls.batch,), daemon=True)
         t.start()
