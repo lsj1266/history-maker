@@ -79,6 +79,7 @@ WARN_MARKS = ("실패", "오류", "경고", "건너", "대체", "없습니다", 
 
 _LOCK = threading.Lock()
 _LAST = {"at": "", "ok": False, "summary": "", "id": ""}
+_ROOTS = {"at": 0.0, "roots": None}      # sync_roots 60초 기억
 
 
 def _now():
@@ -243,7 +244,21 @@ def sync_roots(env=None, isdir=None, listdir=None):
                     %USERPROFILE%\\OneDrive · OneDrive - 회사이름
       · 구글 드라이브(데스크톱): %USERPROFILE%\\Google Drive · 내 드라이브 · G:\\내 드라이브
     반환: [{"kind": "onedrive"|"gdrive", "root": 절대경로, "label": "원드라이브"}, …]
+
+    실제 환경으로 부를 때는 60초 동안 결과를 기억한다 — 화면 상태를 자주 읽어도 폴더를
+    매번 훑지 않게(홈 폴더가 큰 PC 에서 느려지지 않게).
     """
+    if env is None and isdir is None and listdir is None:
+        now = time.time()
+        if _ROOTS["roots"] is not None and now - _ROOTS["at"] < 60:
+            return [dict(r) for r in _ROOTS["roots"]]
+        roots = _scan_roots({}, os.path.isdir, os.listdir)
+        _ROOTS["at"], _ROOTS["roots"] = now, roots
+        return [dict(r) for r in roots]
+    return _scan_roots(env, isdir, listdir)
+
+
+def _scan_roots(env, isdir, listdir):
     env = dict(os.environ if env is None else env)
     isdir = isdir or (lambda p: os.path.isdir(p))
     listdir = listdir or (lambda p: os.listdir(p))
