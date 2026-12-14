@@ -382,8 +382,11 @@ class PipelineWiringTest(unittest.TestCase):
         # 챕터 카드는 역사 다큐에만 — 웹툰·스토리 모드의 하단 자막과 섞지 않는다
         self.assertIn("not stick and not story_mod.is_story(mode)", src)
 
-    def test_version_is_234(self):
-        self.assertEqual(version_mod.VERSION, "2.3.4")
+    def test_version_is_at_least_234(self):
+        # 현재 버전의 정확한 값은 그 판의 시험 파일(tests/test_v235.py)이 확인한다.
+        # 여기서는 v2.3.4 기능이 이 빌드에 들어 있는지만 본다(다음 판에서도 안 깨지게).
+        nums = tuple(int(x) for x in version_mod.VERSION.split(".")[:3])
+        self.assertGreaterEqual(nums, (2, 3, 4))
 
 
 if __name__ == "__main__":

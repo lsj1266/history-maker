@@ -115,6 +115,7 @@ from engine import util                        # noqa: E402
 from engine import version as version_mod      # noqa: E402
 from engine import video as video_mod          # noqa: E402
 from engine import youtube_upload as yt_mod    # noqa: E402
+from engine import ytstory as ytstory_mod     # noqa: E402
 
 PORT = 4320
 MAX_BODY = 80 * 1024 * 1024        # 요청 본문 상한 (책 캡처 10장 × 수 MB)
@@ -208,7 +209,7 @@ class BatchJob:
         self.started = time.time()
         self.current = None
         self.episodes = [{"no": i + 1, "topic": t.get("title", ""), "hook": t.get("hook", ""),
-                          "keys": t.get("keys") or [],
+                          "keys": t.get("keys") or [], "ytPart": int(t.get("ytPart") or 0),
                           "status": "pending", "title": "", "folder": "", "error": "",
                           "jobId": "", "upload": {}, "duration": 0}
                          for i, t in enumerate(topics)]
@@ -362,8 +363,9 @@ def run_pipeline(job, plan_override=None, script_override=None):
             # 0) 참고 자료(e북 텍스트·캡처)가 있으면 사실만 먼저 뽑는다 (v2.2.6)
             ref = (job.base or {}).get("ref") or {}
             ref_block = ""
+            ebook_used = ebook_mod.has_material(ref)
             g = None
-            if ebook_mod.has_material(ref):
+            if ebook_used:
                 job.set_step(1, 0, "참고 자료에서 역사적 사실만 뽑는 중…")
                 job.log("참고 자료로 대본을 새로 씁니다 — 원문 문장·표현은 쓰지 않고 사실만 뽑습니다")
                 if ref.get("images"):
@@ -384,6 +386,39 @@ def run_pipeline(job, plan_override=None, script_override=None):
 
             # 1) 자료 수집 (긴 AI 제목은 핵심어로 재검색, 그래도 0건이면 AI 지식 개요)
             job.set_step(1, 0, "자료를 모으는 중…")
+            # v2.3.5 — 유튜브 역사 낭독 영상을 주소로 주면, 그 낭독을 스토리 마디로 잘라
+            #  한 편에 마디 하나씩 새 다큐로 재창작한다 (engine/ytstory.py)
+            yt_prep, yt_part, yt_rules, yt_pages = None, None, "", []
+            if ytstory_mod.is_youtube_url(job.input):
+                job.set_step(1, 4, "유튜브 스토리 자료를 읽는 중… (제목·목차·자막)")
+                try:
+                    part_idx = int((job.base or {}).get("ytPart") or 0)
+                except Exception:
+                    part_idx = 0
+                yt_prep = ytstory_mod.prepare(job.input, count=max(1, part_idx + 1), log=job.log)
+                if yt_prep.get("ok"):
+                    yt_part = ytstory_mod.part_for(yt_prep, part_idx)
+                    yt_rules = ytstory_mod.rewrite_rules(yt_prep, yt_part)
+                    yt_pages = [ytstory_mod.source_page(yt_prep, yt_part)]
+                    unit_n = len(yt_prep.get("units") or [])
+                    job.log("유튜브 스토리 자료: 스토리 마디 %d개 중 %d번째를 이번 편으로 씁니다"
+                            % (unit_n, (yt_part or {}).get("no") or 1))
+                    if yt_part:
+                        job.log("이번 마디: %s (%s~%s%s)"
+                                % (yt_part.get("partTitle") or yt_part.get("title") or "",
+                                   ytstory_mod.ts_label(yt_part.get("start")),
+                                   ytstory_mod.ts_label(yt_part.get("end")),
+                                   " · 자막 %d자" % yt_part["chars"] if yt_part.get("chars") else ""))
+                    if yt_prep.get("source") == "description":
+                        job.log("자막 없이 제목·설명·목차만으로 재창작합니다 — 공공 사료로 사실을 보강합니다")
+                    ref_block = ((ref_block + "\n\n") if ref_block else "") + \
+                        ytstory_mod.facts_block(yt_prep, yt_part)
+                    job.input = ytstory_mod.part_topic(yt_prep, yt_part) or job.input
+                    if not ((job.base or {}).get("keywords") or []):
+                        job.base["keywords"] = src_mod.split_keywords(job.input, 4)
+                else:
+                    job.log("유튜브 자료를 읽지 못했습니다(%s) — AI 지식으로 계속합니다"
+                            % (yt_prep.get("error") or "알 수 없는 이유")[:90])
             # v2.3.0 — 기사·블로그 주소를 주면 본문을 직접 읽어 참고 자료로 쓴다("이슈 URL")
             if src_mod.is_article_url(job.input):
                 job.log("기사 주소에서 본문을 읽습니다…")
@@ -400,6 +435,9 @@ def run_pipeline(job, plan_override=None, script_override=None):
             data = collect_for_job(job.input, kws, log=job.log,
                                    progress=_progress(job, 1, 0, 100))
             _check_stop(job)
+            if yt_pages:                 # 설명란 '참고 자료' 맨 앞에 영상 출처를 남긴다
+                data["pages"] = yt_pages + [p for p in (data.get("pages") or [])
+                                             if p.get("url") != yt_pages[0].get("url")]
             if data.get("ko") or data.get("en"):
                 job.log("자료 출처: " + ", ".join("%s(%s)" % (p["title"], p["site"]) for p in data["pages"][:3]))
             job.folder = job.folder or os.path.join(
@@ -419,7 +457,8 @@ def run_pipeline(job, plan_override=None, script_override=None):
             extra_rules = ""
             if ref_block:
                 facts = ref_block + "\n\n[공공 사료 — 우리역사넷·백과·공식 기록]\n" + facts
-                extra_rules = ebook_mod.REWRITE
+                extra_rules = "\n\n".join(x for x in (ebook_mod.REWRITE if ebook_used else "",
+                                                       yt_rules) if x) or ebook_mod.REWRITE
                 job.log("참고 자료 + 공공 사료를 합쳐 새 대본을 씁니다 (원문 표현 0%)")
 
             # 2) 대본
@@ -743,6 +782,8 @@ def run_batch(batch):
             job = Job(ep["topic"], batch.minutes)
             job.base = dict(batch.base or {})
             job.base["keywords"] = ep.get("keys") or []
+            if (batch.base or {}).get("yt"):
+                job.base["ytPart"] = int(ep.get("ytPart") or 0)
             job.base["deferShare"] = True      # 업로드 주소까지 보고 나서 검수 배달
             JOBS[job.id] = job
             ep["jobId"] = job.id
@@ -904,7 +945,28 @@ def start_auto_batch(b):
     exclude = auto_mod.history_titles() + [str(x) for x in (b.get("exclude") or [])]
     if given:
         exclude.append(given)
-    need = count - (1 if given else 0)
+    # v2.3.5 — 유튜브 역사 낭독 영상 주소면, 그 영상의 스토리 마디를 편수만큼 나눠 시리즈로 만든다
+    yt_topics, yt_info, yt_logs = None, {}, []
+    if given and ytstory_mod.is_youtube_url(given) and not story_mod.has_presets(mode):
+        yt_prep = ytstory_mod.prepare(given, count=count, log=lambda m: yt_logs.append(str(m)))
+        if yt_prep.get("ok") and yt_prep.get("parts"):
+            yt_topics = [{"title": ytstory_mod.part_topic(yt_prep, p), "hook": "",
+                          "keys": src_mod.split_keywords(ytstory_mod.part_topic(yt_prep, p), 4),
+                          "ytPart": int(p.get("index") or 0)} for p in yt_prep["parts"]]
+            yt_info = {"url": yt_prep.get("url") or given, "videoId": yt_prep.get("videoId"),
+                       "title": yt_prep.get("title") or "", "parts": len(yt_topics),
+                       "source": yt_prep.get("source") or ""}
+            yt_logs.append("유튜브 스토리 자료: 스토리 마디 %d개 중 %d편으로 나눕니다 (%s)"
+                           % (len(yt_prep.get("units") or []), len(yt_topics),
+                              "자막" if yt_prep.get("source") == "transcript" else "설명·목차만"))
+        else:
+            yt_logs.append("유튜브 자료를 읽지 못했습니다(%s) — 영상 제목으로 만듭니다"
+                           % (yt_prep.get("error") or "알 수 없는 이유"))
+            title = ytstory_mod.read_title(given) or ""
+            if title:
+                given = title
+                exclude.append(title)
+    need = 0 if yt_topics else count - (1 if given else 0)
     picked = []
     if need > 0 and story_mod.has_presets(mode):
         # 스토리·스틱맨 모드는 역사 주제 목록이 아니라 프리셋 예시에서 고른다
@@ -917,13 +979,13 @@ def start_auto_batch(b):
         picked = auto_mod.pick_topics(
             need, exclude=exclude, keys=s.get("geminiKeys"),
             log=lambda m: print("[자동] " + str(m), flush=True), category=category)
-    topics = ([{"title": given, "hook": ""}] if given else []) + picked
+    topics = yt_topics or (([{"title": given, "hook": ""}] if given else []) + picked)
     if not topics:
         return 400, {"error": "주제를 고르지 못했습니다. 잠시 뒤 다시 시도해 주세요."}
     plan = auto_mod.plan_batch(count, action, b.get("startDate"), interval, hour, 0)
     batch = BatchJob(topics, minutes,
                      {"shorts": bool(b.get("shorts", True)), "sceneSec": sc,
-                      "category": category, "mode": mode, "preset": preset,
+                      "category": category, "mode": mode, "preset": preset, "yt": yt_info,
                       "subs": bool(b.get("subs", s.get("storySubs", True))),
                       "autoComment": bool(b.get("autoComment", s.get("autoComment", True)))}, plan)
     batch.log("자동 설계: %d편 · %s%s" % (
@@ -934,6 +996,10 @@ def start_auto_batch(b):
                                   (" · " + story_mod.preset_label(preset, mode)) if story_mod.is_story(mode) else ""))
     if category:
         batch.log("분야: %s" % topics_mod.CATEGORY_LABEL.get(category, category))
+    for line in yt_logs:
+        batch.log("  " + line)
+    if yt_info.get("url"):
+        batch.log("유튜브 스토리 자료: %s" % (yt_info.get("title") or yt_info["url"])[:80])
     for i, t in enumerate(topics, 1):
         batch.log("  %d편 주제: %s%s" % (i, t["title"], (" — " + t["hook"]) if t.get("hook") else ""))
     BATCHES[batch.id] = batch

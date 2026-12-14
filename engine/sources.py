@@ -456,6 +456,11 @@ def split_input(text):
         return {"kind": "keyword", "value": t}
     host, path = m.group(1).lower(), (m.group(2) or "")
     title = urllib.parse.unquote(path.split("#")[0])
+    if "youtube.com" in host or "youtu.be" in host or "youtube-nocookie.com" in host:
+        # v2.3.5 — 유튜브 역사 낭독 영상은 자막·목차를 스토리 자료로 쓴다 (engine/ytstory.py)
+        from . import ytstory as _yt
+        if _yt.video_id(t):
+            return {"kind": "youtube", "value": t, "url": t, "videoId": _yt.video_id(t)}
     if "namu.wiki" in host:
         title = re.sub(r"^/w/", "", title).replace("_", " ")
         return {"kind": "namu", "value": title, "url": t}
@@ -551,7 +556,7 @@ def knowledge_stub(text):
 
 
 def is_article_url(text):
-    """나무위키·위키백과가 아닌 일반 기사·블로그 주소인가 (v2.3.0)."""
+    """나무위키·위키백과·유튜브가 아닌 일반 기사·블로그 주소인가 (v2.3.0 · v2.3.5)."""
     t = str(text or "").strip()
     if not re.match(r"https?://", t):
         return False
@@ -599,6 +604,19 @@ def collect(user_input, log=print, progress=None, keywords=None):
     """
     info = split_input(user_input)
     kw = info["value"]
+    if info.get("kind") == "youtube":
+        # v2.3.5 — 서버는 영상 제목·스토리 마디로 바꿔 넘긴다. 여기까지 왔으면 제목만 읽어
+        # 그 이름으로 공공 사료(위키·나무위키·우리역사넷)를 찾는다.
+        from . import ytstory as _yt
+        try:
+            kw = _yt.read_title(user_input) or ""
+        except Exception:
+            kw = ""
+        if log:
+            log("영상 제목으로 공공 사료를 찾습니다: " + (kw or "(제목을 읽지 못함)"))
+        if not kw:
+            raise RuntimeError("자료를 찾지 못했습니다. 유튜브 영상 정보를 읽지 못했습니다.")
+        info = {"kind": "keyword", "value": kw, "url": info.get("url") or ""}
     if not kw:
         raise ValueError("주제나 위키 주소를 입력해 주세요.")
 
