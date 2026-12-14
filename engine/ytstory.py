@@ -846,18 +846,29 @@ def video_topic(title):
     return best[:48]
 
 
+def _weak_label(label):
+    """마디 제목으로 쓰기 어려운 조각인가 — 잘린 문장('…')·문장 껍데기('~습니다')·너무 짧은 말."""
+    t = str(label or "").strip()
+    if len(t) < 5 or t.endswith("…"):
+        return True
+    if t.startswith(("그런데", "그러나", "그때", "한편", "이제", "그 순간", "자,")):
+        return True
+    return bool(re.search(r"(니다|였다|했다|이었다|였습니다|하습니다|됩니다|습니다)[.!?。]?$", t))
+
+
 def part_topic(prep, part=None):
-    """그 편의 주제 이름 — 챕터 이름을 우선, 없으면 영상 주제 + 챕터 이름."""
+    """그 편의 주제 이름 — 챕터 이름을 우선, 모자라면 영상 주제로."""
     prep = prep or {}
     part = part or {}
     label = clean_label(part.get("partTitle") or part.get("title") or "")
     vid = video_topic(prep.get("title") or "")
-    plain = not any(g in label for g in GENERIC_LABELS)
-    if label and len(label) >= 3 and plain and part.get("chaptered", True):
+    usable = (label and len(label) >= 3 and not _weak_label(label)
+              and not any(g in label for g in GENERIC_LABELS))
+    if usable and part.get("chaptered", True):
         return label[:60]
-    if vid and label and len(label) >= 2:
+    if vid and usable:
         return ("%s — %s" % (vid, label))[:60]
-    return (vid or label or str(prep.get("title") or "")[:60]).strip()
+    return (vid or (label if not _weak_label(label) else "") or str(prep.get("title") or "")[:60]).strip()
 
 
 # ------------------------------------------------------------------ 프롬프트
@@ -909,6 +920,12 @@ def condense(text, budget=FACTS_BUDGET):
     return "".join(mark + " ".join(block) for mark, block in chunks if block).strip()
 
 
+def _part_name(part):
+    """프롬프트에 쓸 마디 이름 — 잘린 문장 조각이면 비운다."""
+    label = str((part or {}).get("partTitle") or (part or {}).get("title") or "").strip()
+    return "" if _weak_label(label) else label
+
+
 def facts_block(info, part=None, budget=FACTS_BUDGET):
     """대본 프롬프트에 넣을 `[참고 유튜브 스토리 자료 — 채널명 · 제목]` 블록."""
     info = info or {}
@@ -921,9 +938,10 @@ def facts_block(info, part=None, budget=FACTS_BUDGET):
                                        if info.get("lengthSec") else ""))
     part = part or {}
     if part:
-        lines.append("- 이번 편이 다룰 스토리 마디: %d/%d — '%s' (%s~%s)"
+        name = _part_name(part)
+        lines.append("- 이번 편이 다룰 스토리 마디: %d/%d%s (%s~%s)"
                      % (part.get("no", 1), part.get("count") or 1,
-                        part.get("partTitle") or part.get("title") or "",
+                        (" — '%s'" % name) if name else "",
                         ts_label(part.get("start", 0)), ts_label(part.get("end", 0))))
         if info.get("lengthSec"):
             lines.append("- 원문 낭독은 %s짜리 한 편이다. 이번 편은 그중 이 마디만 5분 다큐로 다시 쓴다."
@@ -955,9 +973,10 @@ def rewrite_rules(info=None, part=None):
         str(info.get("channel") or "유튜브"), str(info.get("title") or "")[:60])
     tail = ""
     if part:
-        tail = ("\n- 이번 편은 위 영상의 스토리 마디 %d/%d '%s'(%s~%s) 하나만 다룬다."
+        name = _part_name(part)
+        tail = ("\n- 이번 편은 위 영상의 스토리 마디 %d/%d%s(%s~%s) 하나만 다룬다."
                 % (part.get("no", 1), part.get("count") or 1,
-                   part.get("partTitle") or part.get("title") or "",
+                   (" '%s'" % name) if name else " ",
                    ts_label(part.get("start", 0)), ts_label(part.get("end", 0))))
     return head + REWRITE + tail
 
@@ -1130,6 +1149,7 @@ def source_page(prep, part=None):
     site = "유튜브" + ((" · " + prep["channel"]) if prep.get("channel") else "")
     title = str(prep.get("title") or "").strip()
     part = part or {}
-    if part.get("partTitle"):
-        title = "%s — %s" % (title, part["partTitle"])
+    label = str(part.get("partTitle") or "").strip()
+    if label and not _weak_label(label) and not any(g in label for g in GENERIC_LABELS):
+        title = "%s — %s" % (title, label)
     return {"site": site, "title": title[:90], "url": prep.get("url") or ""}

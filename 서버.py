@@ -415,7 +415,12 @@ def run_pipeline(job, plan_override=None, script_override=None):
                         ytstory_mod.facts_block(yt_prep, yt_part)
                     job.input = ytstory_mod.part_topic(yt_prep, yt_part) or job.input
                     if not ((job.base or {}).get("keywords") or []):
-                        job.base["keywords"] = src_mod.split_keywords(job.input, 4)
+                        # 영상 주제와 마디 제목 둘 다로 공공 사료를 찾는다 (마디 제목만으로는 좁다)
+                        kws_now = src_mod.split_keywords(job.input, 4)
+                        for extra in src_mod.split_keywords(yt_prep.get("title") or "", 4):
+                            if extra not in kws_now:
+                                kws_now.append(extra)
+                        job.base["keywords"] = kws_now[:6]
                 else:
                     job.log("유튜브 자료를 읽지 못했습니다(%s) — AI 지식으로 계속합니다"
                             % (yt_prep.get("error") or "알 수 없는 이유")[:90])
