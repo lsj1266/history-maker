@@ -1237,9 +1237,15 @@ def backfill(settings=None, log=None, limit=3, runner=None, roots=None, http=Non
     done = util.read_json(done_path, {})
     if not isinstance(done, dict):
         done = {}
+    retry = 0
     if done.get("version") == _version() and not force:
-        out["skipped"] = "이미 한 번 보냈습니다 (v%s)" % _version()
-        return out
+        # 지난번 배달이 전부 실패했다면 최대 3번까지 다시 시도한다(패키지는 이미 있으니 빠름)
+        if done.get("failed") and int(done.get("tries") or 0) < 3:
+            retry = int(done.get("tries") or 0) + 1
+            force = True
+        else:
+            out["skipped"] = "이미 한 번 보냈습니다 (v%s)" % _version()
+            return out
     targets = backfill_targets(root=root, limit=limit, skip_sent=not force)
     if not targets:
         out["skipped"] = "보낼 완성본이 없습니다"
@@ -1264,7 +1270,8 @@ def backfill(settings=None, log=None, limit=3, runner=None, roots=None, http=Non
                                         for x in out["sent"])))
     try:
         util.write_json(done_path, {"version": _version(), "at": _now(),
-                                    "ids": [os.path.basename(f) for f in targets]})
+                                    "ids": [os.path.basename(f) for f in targets],
+                                    "failed": not out["ok"], "tries": retry})
     except Exception:
         pass
     return out

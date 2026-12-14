@@ -732,6 +732,34 @@ class BackfillTest(unittest.TestCase):
                             roots=[{"root": self.sent}], limit=3, root=self.root)
         self.assertTrue(r2["skipped"])
 
+
+    def test_failed_delivery_retries_next_start(self):
+        """보낼 곳이 없어 실패하면 다음 시작에 다시 시도한다(최대 3번)."""
+        make_output_folder(self.tmp, "2026-12-14_1000_a")
+        r1 = share.backfill(settings=SETTINGS, base=self.base, runner=FakeRunner(),
+                            roots=[], limit=3, root=self.root)
+        self.assertFalse(r1["ok"])
+        done = util.read_json(os.path.join(self.base, share.DONE_FILE), {})
+        self.assertTrue(done.get("failed"))
+        r2 = share.backfill(settings=SETTINGS, base=self.base, runner=FakeRunner(),
+                            roots=[{"root": self.sent}], limit=3, root=self.root)
+        self.assertFalse(r2.get("skipped"))          # 건너뛰지 않고 다시 보낸다
+        self.assertTrue(r2["ok"], r2)
+        done = util.read_json(os.path.join(self.base, share.DONE_FILE), {})
+        self.assertFalse(done.get("failed"))
+        r3 = share.backfill(settings=SETTINGS, base=self.base, runner=FakeRunner(),
+                            roots=[{"root": self.sent}], limit=3, root=self.root)
+        self.assertTrue(r3["skipped"])
+
+    def test_retry_gives_up_after_three(self):
+        make_output_folder(self.tmp, "2026-12-14_1000_a")
+        for i in range(4):
+            share.backfill(settings=SETTINGS, base=self.base, runner=FakeRunner(),
+                           roots=[], limit=3, root=self.root)
+        r = share.backfill(settings=SETTINGS, base=self.base, runner=FakeRunner(),
+                           roots=[], limit=3, root=self.root)
+        self.assertTrue(r["skipped"])
+
     def test_force_resends(self):
         folder = make_output_folder(self.tmp, "2026-12-14_1000_a")
         write(os.path.join(folder, "검수", "패키지", "검수보고.json"), b"{}")
