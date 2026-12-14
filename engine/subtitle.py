@@ -303,3 +303,92 @@ def count_emphasis(cues):
     for c in cues or []:
         n += len(_EMPH_RE.findall(_clean(c.get("text"))))
     return n
+
+
+# ------------------------------------------------------------------ 챕터 자막 (v2.3.4)
+# 글로비TV「창경궁」처럼 화면 왼쪽 아래에 **장(chapter) 제목이 잠깐 떴다 사라진다**.
+# 자막(하단 대사)과 달리 박스 없이 얇은 금색 선 + 연도(금색) + 제목(흰색)만 — 다큐 스타일.
+GOLD = (198, 162, 92, 255)
+WHITE_A = (255, 255, 255, 255)
+CH_CARD_SEC = 4.4          # 챕터 제목이 화면에 머무는 시간(초)
+CH_FADE = 0.55             # 나타났다 사라지는 시간(초)
+CH_CARD_W, CH_CARD_H = 1100, 210     # 전면 1920×1080 대신 카드 크기만(메모리 1/8)
+
+
+def _split_chapter(label):
+    """'1418년 · 수강궁' → ('1418년', '수강궁'). 연도가 없으면 ('', 제목)."""
+    t = _clean(label)
+    if "·" in t:
+        a, b = t.split("·", 1)
+        return a.strip(), b.strip() or a.strip()
+    m = re.match(r"^\s*(\d{3,4}\s*년?)\s*,?\s*(.+)$", t)
+    if m and m.group(2).strip():
+        return m.group(1).strip(), m.group(2).strip()
+    return "", t
+
+
+def chapter_card(label, path, w=CAP_W, h=CAP_H, font_path=None, kicker="CHAPTER"):
+    """챕터 제목 → 작은 투명 PNG(기본 1100×300) + 화면에 놓일 위치.
+
+    v2.3.4 — 1920×1080 전면 PNG 를 6~8장 겹치면 4GB PC 에서 ffmpeg 가 메모리 부족으로 죽었다.
+    그래서 글자가 들어갈 만큼만 큰 카드(1100×300)를 만들어 왼쪽 아래에 얹는다(메모리 1/8).
+
+    돌려주는 값: (경로, {"x":.., "y":.., "w":1100, "h":300})
+    """
+    from PIL import Image, ImageDraw, ImageFont
+    ensure_dir(os.path.dirname(os.path.abspath(path)))
+    fp = font_path or caption_font()
+    cw, ch = CH_CARD_W, CH_CARD_H
+    im = Image.new("RGBA", (cw, ch), (0, 0, 0, 0))
+    if not fp:
+        im.save(path)
+        return path, {"x": 0, "y": 0, "w": cw, "h": ch}
+    d = ImageDraw.Draw(im)
+    year, title = _split_chapter(label)
+    f_kick = ImageFont.truetype(fp, 22)
+    f_year = ImageFont.truetype(fp, 38)
+    size = 62
+    f_title = ImageFont.truetype(fp, size)
+    while size > 34 and d.textlength(title, font=f_title) > cw - 70:
+        size -= 2
+        f_title = ImageFont.truetype(fp, size)
+    # 배경 박스는 글자 폭에 맞춘다 — 짧은 제목에 긴 검은 띠가 남지 않게
+    tw = d.textlength(title, font=f_title)
+    yw = d.textlength(year, font=f_year) if year else 0
+    kw = d.textlength(" ".join(str(kicker or "CHAPTER")), font=f_kick)
+    box_w = int(min(cw, max(tw, yw, kw) + 34 * 2))
+    d.rounded_rectangle([0, 0, box_w, ch - 1], radius=6, fill=(0, 0, 0, 132))
+    d.rectangle([0, 0, 5, ch - 1], fill=GOLD)                # 금색 세로 막대
+    x = 34
+    d.text((x, 16), " ".join(str(kicker or "CHAPTER")), font=f_kick, fill=GOLD)
+    ty = 52
+    if year:
+        d.text((x, ty), year, font=f_year, fill=GOLD)
+        ty += 50
+    d.text((x, ty), title, font=f_title, fill=WHITE_A)
+    im.save(path, "PNG")
+    ox = max(0, int(w * 0.065) - 26)
+    oy = max(0, int(h - 150) - ch)
+    return path, {"x": ox, "y": oy, "w": cw, "h": ch}
+
+
+def render_chapter_cards(rows, subs_dir, w=CAP_W, h=CAP_H, limit=CH_CARD_SEC,
+                         fade=CH_FADE):
+    """[{label, scene, duration?}] → {장면 번호: [{png,start,end,fade,x,y}]} (장면 로컬 시간).
+
+    첫 챕터(0:00)는 장면이 시작되자마자 뜨고, 나머지도 장면 머리에서 뜬다.
+    장면이 짧아 카드가 장면 끝을 넘으면 그 장면 길이에 맞춰 줄인다.
+    """
+    ensure_dir(subs_dir)
+    fp = caption_font()
+    out = {}
+    for i, r in enumerate(rows or []):
+        scene = int(r.get("scene") or 0)
+        dur = float(r.get("duration") or limit)
+        end = max(0.8, min(float(limit), dur - 0.15))
+        p = os.path.join(subs_dir, "chapter_%03d.png" % (i + 1))
+        _p, pos = chapter_card(r.get("label") or "", p, w=w, h=h, font_path=fp)
+        cue = {"png": p, "start": 0.0, "end": round(end, 3), "fade": float(fade)}
+        cue.update(pos)
+        out.setdefault(scene, []).append(cue)
+    return out

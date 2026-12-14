@@ -574,7 +574,18 @@ def run_pipeline(job, plan_override=None, script_override=None):
                 scene_plan.append({"image": scene_images[i]["path"], "duration": dur,
                                    "cues": cues})
         if opening:
-            scene_plan[0] = {"video": opening["path"], "duration": scene_plan[0]["duration"]}
+            scene_plan[0] = {"video": opening["path"], "duration": scene_plan[0]["duration"],
+                             "cues": scene_plan[0].get("cues") or []}
+        # v2.3.4 — 챕터를 먼저 계산해 화면 챕터 자막(왼쪽 아래 다큐 스타일)을 장면에 붙인다.
+        #  설명란 타임스탬프와 영상 자막이 같은 시각·같은 이름을 쓰게 한 곳에서 만든다.
+        chapters = _chapters(scene_plan, plan, scenes)
+        if not stick:
+            try:
+                ch_cues = _chapter_cues(chapters, scene_plan, job.folder, log=job.log)
+                for idx, rows in ch_cues.items():
+                    scene_plan[idx]["cues"] = list(scene_plan[idx].get("cues") or []) + rows
+            except Exception as ex:
+                job.log("챕터 자막을 얹지 못해 계속합니다: %s" % str(ex)[:120])
         final = video_mod.render(scene_plan, job.folder, mixed, log=job.log,
                                  progress=_progress(job, 5, 0, 100),
                                  should_stop=job.stop.is_set, bgm_volume=s.get("bgmVolume", 0.11),
@@ -601,7 +612,6 @@ def run_pipeline(job, plan_override=None, script_override=None):
             job.log("썸네일 생성 실패")
         if thumb_b:
             job.log("썸네일 2종 완성 (A/B 테스트용)")
-        chapters = _chapters(scene_plan, plan, scenes)
         ad_breaks = _ad_breaks(scene_plan, dur)
         credits = _credits(scene_images)
         shorts = ""
@@ -1141,25 +1151,37 @@ def _pick_thumb_source(scene_images, scenes):
     return best or scene_images[0]["path"]
 
 
-def _chapters(scene_plan, plan, scenes, every=120):
-    """설명란 타임스탬프 목차 — 0:00부터 실제 장면 길이로 계산한다."""
+def _chapters(scene_plan, plan, scenes, every=None, target=8):
+    """설명란 타임스탬프 목차 — 0:00부터 실제 장면 길이로 계산한다.
+
+    v2.3.4 — 레퍼런스(글로비TV「창경궁」 · 4분 8초에 7~9챕터)에 맞춰 챕터를 촘촘하게 한다.
+      전에는 every=120초 고정이라 5분 영상이 2~3챕터뿐이었다.
+      지금은 영상 길이/8(최소 30초·최대 120초) 간격으로 잡아 대개 7~9챕터가 된다.
+    · 챕터 이름은 가능하면 '1418년 · 수강궁'처럼 연도를 앞세운다(script.chapter_label).
+    · 'scene' 에 그 챕터가 시작되는 장면 번호를 담아 화면 챕터 자막(subtitle.chapter_card)에 쓴다.
+    """
+    rows = list(plan.get("scenes") or [])
     heads = []
     for i in range(len(scene_plan)):
         h = ""
-        if i < len(plan.get("scenes", [])):
-            h = (plan["scenes"][i] or {}).get("heading") or ""
+        if i < len(rows):
+            h = (rows[i] or {}).get("heading") or ""
         heads.append(h)
-    total = sum(max(0.0, sc["duration"] - 0.8) for sc in scene_plan)
+    total = sum(max(0.0, sc["duration"] - video_mod.XFADE) for sc in scene_plan)
     first = heads[0] if heads and heads[0] else "오프닝"
-    out = [{"t": 0, "label": first}]
+    first_label = script_mod.chapter_label(first, (scenes[0] if scenes else {}).get("text") or "")
+    out = [{"t": 0, "label": first_label, "scene": 0}]
+    if every is None:
+        every = max(30.0, min(120.0, (total / float(max(1, target))) if total else 120.0))
     acc, last = 0.0, 0.0
     bounds = []
     for i, sc in enumerate(scene_plan):
-        acc += max(0.0, sc["duration"] - 0.8)
+        acc += max(0.0, sc["duration"] - video_mod.XFADE)
         head = heads[i] if i < len(heads) else ""
-        bounds.append((acc, head))
-        if acc - last >= every and head:
-            out.append({"t": int(acc), "label": head})
+        bounds.append((acc, head, i))
+        if acc - last >= every and head and acc - last >= 25:
+            label = script_mod.chapter_label(head, (scenes[i] if i < len(scenes) else {}).get("text") or "")
+            out.append({"t": int(acc), "label": label, "scene": i})
             last = acc
     # 유튜브 목차는 3개 이상이어야 한다 — 모자라면 균등 간격으로 채운다
     if total >= 240 and len(out) < 3:
@@ -1167,8 +1189,31 @@ def _chapters(scene_plan, plan, scenes, every=120):
             t = total * frac
             best = min(bounds, key=lambda b: abs(b[0] - t))
             if best[1] and all(abs(int(best[0]) - c["t"]) >= 30 for c in out):
-                out.append({"t": int(best[0]), "label": best[1]})
+                out.append({"t": int(best[0]),
+                            "label": script_mod.chapter_label(best[1], ""),
+                            "scene": best[2]})
     out = sorted({c["t"]: c for c in out}.values(), key=lambda c: c["t"])
+    return out
+
+
+def _chapter_cues(chapters, scene_plan, folder, log=print, w=1920, h=1080):
+    """챕터 제목을 화면 왼쪽 아래 다큐 자막으로 얹기 — {장면 번호: [{png,start,end,fade}]}.
+
+    장면 그림을 굽는 순간에 같이 얹는다(영상을 다시 인코딩하지 않는다).
+    """
+    rows = []
+    for c in chapters or []:
+        idx = int(c.get("scene") or 0)
+        if idx < 0 or idx >= len(scene_plan):
+            continue
+        rows.append({"label": c.get("label") or "", "scene": idx,
+                     "duration": float(scene_plan[idx].get("duration") or 0.0)})
+    if not rows:
+        return {}
+    out = sub_mod.render_chapter_cards(rows, os.path.join(folder, "챕터"), w=w, h=h)
+    if out:
+        log("챕터 자막 %d개를 화면에 얹습니다 (%s)" % (len(out),
+                                               " · ".join(str(c.get("label")) for c in chapters[:3]) + (" …" if len(chapters) > 3 else "")))
     return out
 
 
@@ -1224,7 +1269,21 @@ def _description_text(meta, chapters, data, credits=None, mode=""):
         desc.append("")
     srcs = [p for p in (data.get("pages") or []) if p.get("url")]
     if srcs:
-        desc.append("자료: " + " · ".join(p["site"] + " " + p["url"] for p in srcs))
+        # v2.3.4 — 참고 자료를 번호·제목·주소 형식으로 정리한다(레퍼런스 영상 설명란 방식).
+        desc.append("참고 자료:")
+        seen = set()
+        n = 0
+        for p in srcs[:10]:
+            url = str(p.get("url") or "").strip()
+            if not url or url in seen:
+                continue
+            seen.add(url)
+            n += 1
+            title = str(p.get("title") or "").strip()
+            site = str(p.get("site") or "").strip()
+            head = (site + " · " + title) if (site and title) else (site or title or "자료")
+            desc.append("%d. %s — %s" % (n, head, url))
+        desc.append("")
     if meta.get("hashtags"):
         desc.append("")
         desc.append(" ".join(meta["hashtags"][:5]))
@@ -1393,6 +1452,13 @@ def state_payload():
         "elevenVoiceId": s.get("elevenVoiceId", ""),
         "elevenModel": s.get("elevenModel", "eleven_multilingual_v2"),
         "voice": s.get("voice"),
+        "rate": s.get("rate"),
+        "pitch": s.get("pitch"),
+        "voiceProfile": s.get("voiceProfile"),
+        "voiceLabel": speech_mod.normalize_voice(s).get("label"),
+        "voiceProfiles": speech_mod.voice_profiles(),
+        "sentencePause": s.get("sentencePause"),
+        "gap": s.get("gap"),
         "bgmVolume": s.get("bgmVolume", 0.11),
         "sceneSec": s.get("sceneSec", 12),
         "topics": script_mod.CURATED_TOPICS,
@@ -1610,6 +1676,29 @@ class Handler(BaseHTTPRequestHandler):
                     s["veoOpening"] = bool(b["veoOpening"])
                 if "voiceEngine" in b and b["voiceEngine"] in cost_mod.VOICE_MODELS:
                     s["voiceEngine"] = b["voiceEngine"]
+                # v2.3.4 — 다큐 목소리 프로파일(차분한 다큐 남성 기본) · 직접 설정
+                if "voiceProfile" in b:
+                    from engine import speech as speech_mod
+                    key = str(b.get("voiceProfile") or "").strip()
+                    s["voiceProfile"] = key if key in speech_mod.VOICE_PROFILES else speech_mod.DEFAULT_VOICE_PROFILE
+                    if s["voiceProfile"] != "custom":
+                        p = speech_mod.VOICE_PROFILES[s["voiceProfile"]]
+                        s["voice"], s["rate"], s["pitch"] = p["voice"], p["rate"], p["pitch"]
+                        s["sentencePause"], s["gap"] = p["sentencePause"], p["gap"]
+                if "rate" in b:
+                    s["rate"] = str(b.get("rate") or "").strip() or s.get("rate", "-6%")
+                if "pitch" in b:
+                    s["pitch"] = str(b.get("pitch") or "").strip() or s.get("pitch", "-2Hz")
+                if "sentencePause" in b:
+                    try:
+                        s["sentencePause"] = max(0.0, min(0.8, float(b["sentencePause"])))
+                    except Exception:
+                        pass
+                if "gap" in b:
+                    try:
+                        s["gap"] = max(0.4, min(1.6, float(b["gap"])))
+                    except Exception:
+                        pass
                 if "elevenKey" in b:
                     v = str(b.get("elevenKey") or "").strip()
                     if v:

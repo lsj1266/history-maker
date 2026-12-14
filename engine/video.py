@@ -29,30 +29,35 @@ W, H, SW, SH = 1920, 1080, 2048, 1152
 
 
 def _motion(i, n_frames):
-    """아주 느린 카메라 움직임 (줌 5.5% · 좌우/상하 패닝)."""
-    kind = i % 5
-    zmax = 1.055
+    """아주 느린 카메라 움직임 — 8가지(줌인/줌아웃·좌우/상하/대각 패닝).
+
+    v2.3.4 — 정지화면이 단조롭게 느껴진다는 지적에 따라 ① 움직임 종류를 5→8가지로,
+    ② 줌 양을 장면마다 4.5~8%로 달리하고, ③ 처음과 끝이 부드럽게 붙는 곡선(smoothstep)으로
+    움직인다. 지수 함수 없이 곱셈만 써서 구형 ffmpeg 빌드에서도 안전하다.
+    """
     f = max(2, n_frames - 1)
-    if kind == 0:
-        z = "1+%.3f*on/%d" % (zmax - 1, f)
-        x = "iw/2-(iw/zoom/2)"
-        y = "ih/2-(ih/zoom/2)"
-    elif kind == 1:
-        z = "%.3f-%.3f*on/%d" % (zmax, zmax - 1, f)
-        x = "iw/2-(iw/zoom/2)"
-        y = "ih/2-(ih/zoom/2)"
-    elif kind == 2:
-        z = "1+%.3f*on/%d" % (zmax - 1, f)
-        x = "(iw-iw/zoom)*on/%d" % f
-        y = "ih/2-(ih/zoom/2)"
-    elif kind == 3:
-        z = "1+%.3f*on/%d" % (zmax - 1, f)
-        x = "(iw-iw/zoom)*(1-on/%d)" % f
-        y = "ih/2-(ih/zoom/2)"
-    else:
-        z = "%.3f-%.3f*on/%d" % (zmax, zmax - 1, f)
-        x = "iw/2-(iw/zoom/2)"
-        y = "(ih-ih/zoom)*(1-on/%d)" % f
+    p = "on/%d" % f
+    e = "%s*%s*(3-2*%s)" % (p, p, p)      # smoothstep — 시작·끝이 천천히
+    d = (0.045, 0.065, 0.070, 0.075, 0.050, 0.080, 0.055, 0.072)[i % 8]
+    cx = "iw/2-(iw/zoom/2)"
+    cy = "ih/2-(ih/zoom/2)"
+    kind = i % 8
+    if kind == 0:                             # 천천히 줌인 (가운데)
+        z, x, y = "1+%.3f*%s" % (d, e), cx, cy
+    elif kind == 1:                           # 천천히 줌아웃 (가운데)
+        z, x, y = "%.3f-%.3f*%s" % (1 + d, d, e), cx, cy
+    elif kind == 2:                           # 줌인 + 왼쪽→오른쪽
+        z, x, y = "1+%.3f*%s" % (d, e), "(iw-iw/zoom)*%s" % e, cy
+    elif kind == 3:                           # 줌인 + 오른쪽→왼쪽
+        z, x, y = "1+%.3f*%s" % (d, e), "(iw-iw/zoom)*(1-%s)" % e, cy
+    elif kind == 4:                           # 줌아웃 + 오른쪽→왼쪽
+        z, x, y = "%.3f-%.3f*%s" % (1 + d, d, e), "(iw-iw/zoom)*(1-%s)" % e, cy
+    elif kind == 5:                           # 줌인 + 대각선(좌상→우하)
+        z, x, y = "1+%.3f*%s" % (d, e), "(iw-iw/zoom)*%s" % e, "(ih-ih/zoom)*%s" % e
+    elif kind == 6:                           # 줌아웃 + 위→아래
+        z, x, y = "%.3f-%.3f*%s" % (1 + d, d, e), cx, "(ih-ih/zoom)*%s" % e
+    else:                                     # 줌인 + 아래→위
+        z, x, y = "1+%.3f*%s" % (d, e), cx, "(ih-ih/zoom)*(1-%s)" % e
     return z, x, y
 
 
@@ -335,6 +340,39 @@ def burn_cues(ffmpeg, work, src, cues, out, log=print, crf="20", fps=FPS, ffprob
     return out
 
 
+def _overlay_graph(rows, w=W, h=H, offset=0.0, fps=FPS):
+    """자막·챕터카드 PNG 묶음 → ffmpeg 필터 그래프 문자열 (순수 함수 — 시험용).
+
+    v2.3.4 — 챕터 자막은 cue 에 "fade"(초)가 있으면 살짝 나타났다 사라진다.
+    PNG 는 반복 재생되는 입력이라 fade 의 st 는 그 입력의 0초부터 센다.
+    """
+    parts, cur = [], "[0:v]"
+    for k, c in enumerate(rows, 1):
+        if c.get("x") is not None or c.get("y") is not None:
+            # 카드(작은 PNG) — 화면 좌표에 그대로 얹는다(메모리·속도 절약)
+            chain = "[%d:v]setsar=1,format=yuva420p" % k
+            ox = int(c.get("x") or 0)
+            oy = int(c.get("y") or 0)
+        else:
+            chain = "[%d:v]scale=%d:%d,setsar=1,format=yuva420p" % (k, w, h)
+            ox = oy = 0
+        dur = max(0.1, float(c.get("end") or 0.0) - float(c.get("start") or 0.0))
+        try:
+            fd = float(c.get("fade") or 0.0)
+        except Exception:
+            fd = 0.0
+        if fd > 0:
+            fd = min(fd, dur / 2.0)
+            chain += ",fade=t=in:st=0:d=%.2f:alpha=1,fade=t=out:st=%.2f:d=%.2f:alpha=1" \
+                     % (fd, max(0.0, dur - fd), fd)
+        parts.append(chain + "[s%d];" % k)
+        parts.append("%s[s%d]overlay=%d:%d:enable='between(t,%.2f,%.2f)'[o%d];"
+                     % (cur, k, ox, oy, max(0.0, float(c["start"]) - offset),
+                        max(0.0, float(c["end"]) - offset), k))
+        cur = "[o%d]" % k
+    return "".join(parts) + "%sformat=yuv420p[v]" % cur
+
+
 def _burn_rows(ffmpeg, work, src, rows, out, crf="20", fps=FPS, w=W, h=H,
                offset=0.0, ss=None, dur=None, ffprobe=None):
     """자막 PNG 묶음 하나를 얹어 새 mp4 로 굽는다. offset 만큼 시간축을 옮겨 얹는다."""
@@ -351,14 +389,7 @@ def _burn_rows(ffmpeg, work, src, rows, out, crf="20", fps=FPS, w=W, h=H,
         # 입력마다 스레드를 1로 묶는다 — 기본값이면 입력 8장에서도 메모리 할당 실패(실측)
         args += ["-loop", "1", "-framerate", str(fps), "-threads", "1",
                  "-i", os.path.relpath(c["png"], work).replace("\\", "/")]
-    parts, cur = [], "[0:v]"
-    for k, c in enumerate(rows, 1):
-        parts.append("[%d:v]scale=%d:%d,setsar=1,format=yuva420p[s%d];" % (k, w, h, k))
-        parts.append("%s[s%d]overlay=0:0:enable='between(t,%.2f,%.2f)'[o%d];"
-                     % (cur, k, max(0.0, float(c["start"]) - offset),
-                        max(0.0, float(c["end"]) - offset), k))
-        cur = "[o%d]" % k
-    graph = "".join(parts) + "%sformat=yuv420p[v]" % cur
+    graph = _overlay_graph(rows, w=w, h=h, offset=offset, fps=fps)
     args += ["-filter_complex", graph, "-map", "[v]", "-r", str(fps)]
     if dur:
         args += ["-t", "%.3f" % float(dur)]
@@ -420,9 +451,14 @@ def render(scene_plan, workdir, audio_wav, log=print, progress=None, should_stop
         for gi in idxs:
             for c in (scene_plan[gi].get("cues") or []):
                 if c.get("png"):
-                    cue_rows.append({"png": c["png"],
-                                     "start": acc + float(c.get("start") or 0.0),
-                                     "end": acc + float(c.get("end") or 0.0)})
+                    row = {"png": c["png"],
+                           "start": acc + float(c.get("start") or 0.0),
+                           "end": acc + float(c.get("end") or 0.0),
+                           "fade": float(c.get("fade") or 0.0)}
+                    if c.get("x") is not None:
+                        row["x"] = int(c["x"])
+                        row["y"] = int(c.get("y") or 0)
+                    cue_rows.append(row)
             acc += durs[gi] - XFADE
         if cue_rows:
             burned = "batch_%02d_subs.mp4" % bi

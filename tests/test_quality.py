@@ -5,6 +5,7 @@
 """
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -144,10 +145,18 @@ class TimingTest(unittest.TestCase):
         self.assertAlmostEqual(video_mod.scene_tail(1.0), 1.0 + video_mod.XFADE, places=3)
 
     def test_motion_is_slow_and_varied(self):
-        zs = [video_mod._motion(i, 300) for i in range(5)]
-        self.assertGreaterEqual(len({(z[1], z[2]) for z in zs}), 4)
-        for z, x, y in zs:
-            self.assertIn("0.055", z)
+        """v2.3.4 — 8가지 움직임(줌인/아웃·좌우/상하/대각)에 줌 양 4.5~8%로 장면마다 다르다."""
+        rows = [video_mod._motion(i, 300) for i in range(8)]
+        self.assertGreaterEqual(len({(z[1], z[2]) for z in rows}), 6)
+        deltas = []
+        for z, x, y in rows:
+            m = re.search(r"0\.(\d{3})", z)
+            self.assertIsNotNone(m, z)
+            deltas.append(int(m.group(1)) / 1000.0)
+        self.assertGreaterEqual(min(deltas), 0.04)
+        self.assertLessEqual(max(deltas), 0.09)
+        self.assertGreaterEqual(len(set(deltas)), 5)       # 장면마다 줌 속도가 다르다
+        self.assertIn("on/299*on/299*(3-2*on/299)", rows[0][0])   # 시작·끝이 부드러운 곡선
 
 
 class NarrationReportTest(unittest.TestCase):
@@ -296,7 +305,8 @@ class DescriptionTest(unittest.TestCase):
         times = [c["t"] for c in ch[1:]]
         self.assertEqual(times, sorted(times))
         for a, b in zip(times, times[1:]):
-            self.assertGreaterEqual(b - a, 100)
+            self.assertGreaterEqual(b - a, 40)      # v2.3.4 — 레퍼런스처럼 촘촘하게(최소 25초)
+        self.assertGreaterEqual(len(ch), 6)          # 6분 영상이면 7~9챕터
         breaks = srv._ad_breaks(scene_plan, 384)
         self.assertTrue(all(30 < b < 384 - 30 for b in breaks))
         self.assertEqual(breaks, sorted(breaks))

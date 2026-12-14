@@ -279,6 +279,22 @@ MODERN_HINTS = ("japanese occupation", "korean war", "colonial", "steam locomoti
                 "1980", "1990", "2000", "일제", "개항", "근대", "분단", "6·25", "전쟁기")
 MODERN_CATEGORIES = ("korea_case", "korea_novel", "korea_city")
 
+# v2.3.4 — 연도 고증. 장면 제목·설명에 연도가 있으면 프롬프트 맨 앞에 'the year 1418'을 박고,
+#   그 시대에 없던 물건을 금지 문구로 막는다(현대물·시대 착오 방지).
+_YEAR_RE = re.compile(r"(?<!\d)(1[0-9]{3}|20[0-9]{2})(?!\d)\s*년?")
+ANACHRONISM_ANCIENT = ("no wristwatch, no plastic, no electric light, no glass window pane, "
+                       "no concrete building, no printed poster")
+ANACHRONISM_MODERN = ("no smartphones, no flat-screen displays, no signage of later decades")
+
+
+def era_year(*texts):
+    """장면 문구에서 연도를 꺼낸다('1418'). 없으면 빈 문자열."""
+    for t in texts or []:
+        m = _YEAR_RE.search(str(t or ""))
+        if m:
+            return m.group(1)
+    return ""
+
 # 인물 장면은 원거리 전신 대신 얼굴이 또렷한 클로즈업·반신을 쓴다(뒷모습·뭉개진 얼굴 방지).
 # 주인공 → 얼굴 → 시대·지역 → 화풍 → 금지 순서로 짧게 쓴다(길면 주인공을 잊고 '예쁜 얼굴'만 그린다).
 PERSON_FRAMING = ("fierce determined eyes, face fully visible, sharp expressive face, "
@@ -513,6 +529,15 @@ def free_ai_prompt(scene, i=0, category="", mode="", preset=""):
         guard = FREE_GUARD_WORLD + (", " + wrong if wrong else "")
         guard_short = FREE_GUARD_SHORT_WORLD + (", " + wrong if wrong else "")
         faces = REGION_FACES.get(region) or REGION_FACES["world"]
+    # v2.3.4 — 연도가 있으면 맨 앞에 못 박고, 그 시대에 없던 물건을 금지한다
+    year = era_year(ko_text, base, scene.get("heading") or "")
+    if year:
+        anchor = "the year %s, " % year
+        look = anchor + look
+        look_short = anchor + look_short
+        anti = ", " + (ANACHRONISM_MODERN if era == "modern" else ANACHRONISM_ANCIENT)
+        guard = guard + anti
+        guard_short = guard_short + anti
     # 인물 판정: 영문 장면 설명을 우선하고, 한국어 제목만 걸린 경우엔 유물·건축 장면을 뺀다
     person = has_person(base) or (has_person(ko_text) and not _is_object_scene(base, ko_text))
 

@@ -1,8 +1,12 @@
 # -*- coding: utf-8 -*-
 """4단계 — 성우 내레이션.
 
-· 무료  : edge-tts (한국어 남성 다큐 성우, 기본 -12% · -8Hz)
+· 무료  : edge-tts (한국어 다큐 성우 · 기본 "차분한 다큐 남성" ko-KR-InJoonNeural)
 · 유료  : ElevenLabs eleven_multilingual_v2 (stability .65 / similarity .75 / style .25)
+
+v2.3.4 — 레퍼런스(글로비TV「창경궁」) 목소리를 기준으로 삼아
+  ① 목소리·속도·음높이를 '프로파일'로 묶어 차분한 다큐 톤이 기본이 되게 하고,
+  ② 문장 단위로 끊어 읽고 문장 사이에 쉼(기본 0.34초)을 넣어 또박또박한 다큐 호흡을 만든다.
 
 문단별 음성을 만든 뒤 48kHz 모노 WAV로 규격을 통일해 이어 붙인다
 (edge-tts 24kHz · ElevenLabs 44.1kHz를 섞어도 안전).
@@ -14,6 +18,99 @@ from concurrent.futures import ThreadPoolExecutor
 
 from . import eleven
 from .util import ensure_dir, probe_duration, run, sha1_text
+
+
+# ------------------------------------------------------------------ 목소리 프로파일 (v2.3.4)
+# 성재님: "음성은 딱 이게 좋은 것 같아" (글로비TV 창경궁 편) → 과장·급함 없이 차분하고 또박또박.
+#   속도는 -4~-6% 범위(예전 -12%는 "목소리 너무이상해"로 반려). 문장 사이 쉼으로 호흡을 만든다.
+VOICE_PROFILES = {
+    "doc_male_calm": {"label": "차분한 다큐 남성 (기본)", "voice": "ko-KR-InJoonNeural",
+                      "rate": "-6%", "pitch": "-2Hz", "sentencePause": 0.34, "gap": 0.9,
+                      "desc": "낮고 담담한 다큐 내레이터 · 문장 사이 0.34초 쉼 · 0원"},
+    "doc_male_deep": {"label": "낮고 묵직한 다큐 남성", "voice": "ko-KR-GookMinNeural",
+                      "rate": "-5%", "pitch": "-4Hz", "sentencePause": 0.36, "gap": 0.95,
+                      "desc": "더 낮고 무게 있는 목소리 · 장엄한 사건편 · 0원"},
+    "doc_male_soft": {"label": "부드러운 다큐 남성", "voice": "ko-KR-HyunsuMultilingualNeural",
+                      "rate": "-5%", "pitch": "-1Hz", "sentencePause": 0.32, "gap": 0.9,
+                      "desc": "조금 더 자연스럽고 부드러운 남성 · 0원"},
+    "doc_female_calm": {"label": "차분한 다큐 여성", "voice": "ko-KR-SunHiNeural",
+                        "rate": "-4%", "pitch": "-1Hz", "sentencePause": 0.32, "gap": 0.9,
+                        "desc": "차분한 여성 내레이터 · 0원"},
+    "custom": {"label": "직접 설정 (목소리·속도·음높이)",
+               "voice": "ko-KR-InJoonNeural", "rate": "-4%", "pitch": "-2Hz",
+               "sentencePause": 0.2, "gap": 0.8, "desc": "직접 고른 목소리와 속도"},
+}
+DEFAULT_VOICE_PROFILE = "doc_male_calm"
+
+
+def voice_profiles():
+    """화면에 보여 줄 선택지 — [{key,label,desc,voice,rate,pitch}] (custom 포함)."""
+    return [{"key": k, "label": v["label"], "desc": v["desc"], "voice": v["voice"],
+             "rate": v["rate"], "pitch": v["pitch"]} for k, v in VOICE_PROFILES.items()]
+
+
+def _pct(v, default=0.0):
+    """'-6%' → -6.0 (숫자만)."""
+    m = re.match(r"^\s*([+-]?\d+(?:\.\d+)?)", str(v or ""))
+    return float(m.group(1)) if m else float(default)
+
+
+def normalize_voice(settings):
+    """설정 → {profile, voice, rate, pitch, sentencePause, gap, label}.
+
+    기본은 '차분한 다큐 남성'(doc_male_calm). 예전 설정(설정.json에 voiceProfile이 없는 경우)도
+    이 기본을 따른다 — 자동 업데이트가 설정을 보존해도 새 다큐 톤이 기본이 되게 하려는 것이다.
+    'custom'을 고르면 그때만 설정의 voice/rate/pitch를 그대로 쓴다.
+    """
+    s = dict(settings or {})
+    key = str(s.get("voiceProfile") or "").strip()
+    if key not in VOICE_PROFILES:
+        key = DEFAULT_VOICE_PROFILE
+    p = dict(VOICE_PROFILES[key])
+    voice = str(s.get("voice") or "").strip() if key == "custom" else p["voice"]
+    rate = str(s.get("rate") or "").strip() if key == "custom" else p["rate"]
+    pitch = str(s.get("pitch") or "").strip() if key == "custom" else p["pitch"]
+    # 속도 제한 — 너무 느리면 "목소리 이상해"(실제 반려), 너무 빠르면 급해 보인다
+    rate_num = max(-10.0, min(6.0, _pct(rate, _pct(p["rate"]))))
+    rate = ("%+.0f%%" % rate_num) if rate_num else "+0%"
+    try:
+        pause = float(s.get("sentencePause", p["sentencePause"]))
+    except Exception:
+        pause = p["sentencePause"]
+    pause = max(0.0, min(0.8, pause))
+    try:
+        gap = float(s.get("gap", p["gap"]))
+    except Exception:
+        gap = p["gap"]
+    gap = max(0.4, min(1.6, gap))
+    return {"profile": key, "label": p["label"], "voice": voice or p["voice"],
+            "rate": rate, "pitch": pitch or p["pitch"],
+            "sentencePause": round(pause, 3), "gap": round(gap, 3)}
+
+
+def speech_units(text, limit=220, sentence_pause=0.0):
+    """내레이션 → TTS 단위 목록.
+
+    sentence_pause > 0이면 **문장마다 따로 읽고** 그 사이에 쉼을 넣는다(다큐 호흡).
+    문장이 limit보다 길면 지금처럼 쉼표 기준으로 나눈다.
+    """
+    text = re.sub(r"\s+", " ", str(text or "")).strip()
+    if not text:
+        return []
+    shaped = re.sub(r"([,;:])(?=\S)", r"\1 ", text)
+    shaped = re.sub(r"\s+([.!?])", r"\1", shaped)
+    if sentence_pause <= 0:
+        return split_paragraphs(shaped, limit=limit)
+    out = []
+    for sent in re.split(r"(?<=[.!?。…])\s+", shaped):
+        sent = sent.strip()
+        if not sent:
+            continue
+        if len(sent) <= limit:
+            out.append(sent)
+        else:
+            out.extend(split_paragraphs(sent, limit=limit))
+    return out
 
 
 def split_paragraphs(text, limit=220):
@@ -90,9 +187,9 @@ def build_narration(scenes, workdir, settings, log=print, progress=None, should_
     """장면별 음성을 만들고 (파일, 길이) 목록을 돌려준다."""
     from .util import find_ffmpeg
     ffmpeg, ffprobe = find_ffmpeg(log)
-    voice = settings.get("voice") or "ko-KR-InJoonNeural"
-    rate = settings.get("rate") or "-4%"
-    pitch = settings.get("pitch") or "-2Hz"
+    v = normalize_voice(settings or {})
+    voice, rate, pitch = v["voice"], v["rate"], v["pitch"]
+    sentence_pause = v["sentencePause"]
     engine = settings.get("voiceEngine") or "free"
     el_key = settings.get("elevenKey") or ""
     el_voice = settings.get("elevenVoiceId") or ""
@@ -103,18 +200,19 @@ def build_narration(scenes, workdir, settings, log=print, progress=None, should_
 
     audio_dir = ensure_dir(os.path.join(workdir, "audio"))
     cache_dir = ensure_dir(os.path.join(workdir, ".tts_cache"))
-    try:
-        gap = max(0.2, min(2.0, float(settings.get("gap", 0.8))))
-    except Exception:
-        gap = 0.8
+    gap = v["gap"]
+    log("성우 프로파일: %s · %s · 속도 %s · 음높이 %s · 문장 사이 %.2f초 쉼"
+        % (v["label"], voice, rate, pitch, sentence_pause))
     sil = os.path.join(cache_dir, "_sil_empty.wav")
     if not os.path.isfile(sil):
         _silence(sil, 0.01, ffmpeg)
 
-    paras = []               # (scene_idx, paragraph)
+    # v2.3.4 — 문장 단위로 끊어 읽고 문장 사이에 쉼을 넣는다(다큐 호흡)
+    units = []               # [(scene_idx, 문장)]
     for si, s in enumerate(scenes):
-        for para in split_paragraphs(s["text"]):
-            paras.append((si, para))
+        for para in speech_units(s["text"], sentence_pause=sentence_pause):
+            units.append((si, para))
+    paras = units
 
     def run_engine(eng):
         """(engine별 캐시 키, 생성 함수)로 모든 문단 준비 → [(scene_idx, wav)]"""
@@ -180,6 +278,11 @@ def build_narration(scenes, workdir, settings, log=print, progress=None, should_
     if progress:
         progress(62, "장면별 음성 이어 붙이는 중…")
 
+    # 문장 사이 쉼 파일 (프로파일 값 · 캐시)
+    pause_file = os.path.join(cache_dir, "_pause%03d.wav" % int(round(sentence_pause * 100)))
+    if sentence_pause > 0 and not os.path.isfile(pause_file):
+        _silence(pause_file, sentence_pause, ffmpeg)
+
     # 장면별 이어 붙이기
     scene_audio = []
     for si, s in enumerate(scenes):
@@ -188,9 +291,12 @@ def build_narration(scenes, workdir, settings, log=print, progress=None, should_
             raise RuntimeError("내레이션이 비어 있는 장면이 있습니다: %s" % s.get("heading"))
         lst = os.path.join(audio_dir, "scene_%03d.txt" % (si + 1))
         with open(lst, "w", encoding="utf-8") as f:
-            for j in parts:
+            for k, j in enumerate(parts):
                 f.write("file '%s'\n" % os.path.abspath(j[1]["wav"]).replace("\\", "/"))
-                f.write("file '%s'\n" % os.path.abspath(sil).replace("\\", "/"))
+                if k < len(parts) - 1 and sentence_pause > 0:
+                    f.write("file '%s'\n" % os.path.abspath(pause_file).replace("\\", "/"))
+                elif k < len(parts) - 1:
+                    f.write("file '%s'\n" % os.path.abspath(sil).replace("\\", "/"))
         out = os.path.join(audio_dir, "scene_%03d.wav" % (si + 1))
         _concat_wav(lst, out, ffmpeg)
         dur = probe_duration(out, ffprobe)

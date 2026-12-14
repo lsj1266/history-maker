@@ -67,9 +67,13 @@ DEFAULT_SETTINGS = {
     "elevenKey": "",
     "elevenVoiceId": "",
     "elevenModel": "eleven_multilingual_v2",
+    # v2.3.4 — 레퍼런스(글로비TV 창경궁) 목소리 기준: 차분한 다큐 남성 · 문장 사이 쉼
+    "voiceProfile": "doc_male_calm",   # engine/speech.VOICE_PROFILES
     "voice": "ko-KR-InJoonNeural",
-    "rate": "-4%",
+    "rate": "-6%",
     "pitch": "-2Hz",
+    "sentencePause": 0.34,        # 문장 사이 쉼(초) — 또박또박한 다큐 호흡
+    "gap": 0.9,                   # 장면 사이 쉼(초)
     "bgmVolume": 0.11,
     "sceneSec": 12,
     # v2.3.0 — 제작 모드: history(역사 다큐·실사 사극) | story(웹툰·실화 스토리 1인칭)
@@ -134,6 +138,18 @@ def load_settings():
         s["mode"] = "history" if str(s.get("mode")) != "story" else "story"
     s["storySubs"] = bool(s.get("storySubs", True))
     s["autoUpdate"] = bool(s.get("autoUpdate", True))
+    # v2.3.4 — 목소리 프로파일 정규화 (차분한 다큐 남성이 기본)
+    try:
+        from . import speech as speech_mod
+        vp = speech_mod.normalize_voice(s)
+        s["voiceProfile"] = vp["profile"]
+        s["voice"] = vp["voice"]
+        s["rate"] = vp["rate"]
+        s["pitch"] = vp["pitch"]
+        s["sentencePause"] = vp["sentencePause"]
+        s["gap"] = vp["gap"]
+    except Exception:
+        s["voiceProfile"] = s.get("voiceProfile") or "doc_male_calm"
     s["remoteCmd"] = bool(s.get("remoteCmd", True))
     s["shortcutCreated"] = bool(s.get("shortcutCreated", False))
     s["shortcutIconVersion"] = str(s.get("shortcutIconVersion") or "")

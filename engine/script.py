@@ -403,6 +403,71 @@ ENDING_BAN = ("시청해 주셔서 감사합니다", "끝까지 봐 주셔서 �
               "좋아요와 구독", "다음 영상에서 만나요", "이상으로 마칩니다", "감사합니다")
 
 
+# ------------------------------------------------------------------ 다큐 해설 (v2.3.4)
+# 성재님이 레퍼런스로 보낸 글로비TV 「서울 창경궁, 궁궐에 코끼리가 살던 때」(4분 8초)의 구성:
+#   · 첫 12~15초는 제목 반복이 아니라 '궁궐 안에 코끼리가 살았다'는 사실 하나로 붙잡는다.
+#   · 1418년 수강궁 → 1909년 동물원 → 1983년 복원 → 2022년 연결처럼 연도로 시간을 못 박는다.
+#   · 감탄·과장 없이 "~했습니다/~였습니다"로 담담하게, 마지막은 오늘과 이어 붙이고 시청자에게 묻는다.
+DOC_RULES = """
+[다큐 해설 — 연도·사료로 신뢰를 쌓는 구성]
+- 프롤로그(첫 12~15초): 시청자를 붙잡는 사실·질문 1~2문장으로 바로 들어간다. 제목을 그대로 읽거나 "오늘은 ~에 대해"로 예고하지 않는다. 이야기의 한 장면에서 시작한다. (예: "서울 한복판, 임금이 살던 궁궐 안에 코끼리와 사자가 살던 때가 있습니다.")
+- 연도·장소·숫자의 못: 장면마다 그 장면이 언제인지 알 수 있게 연도를 앞세운다. 단, [자료]에 있는 연도만 쓴다. "1418년, 수강궁."처럼 짧게 끊고 장면으로 들어간다. 시간 순서를 뒤섞지 않는다(예: 1418 → 1909 → 1983 → 2022).
+- 사료의 말투: "기록에 따르면", "당시 신문에는 이렇게 적혔습니다"처럼 근거를 밝힌다. 확인되지 않은 이야기는 "~라는 이야기가 전합니다"로 구분하고, 단정하지 않는다.
+- 감정 과잉 금지: "충격", "경악", "놀랍게도", "믿기 힘들겠지만" 같은 감탄·과장을 쓰지 않는다. 사실과 장면만으로 담담하게 긴장을 만든다.
+- 호흡: 한 장면은 짧은 문장 3~5개. 문장 사이는 "그런데", "그로부터", "그때"로 잇고, 같은 어미가 세 문장 넘게 이어지지 않게 한다.
+- 챕터: 연도나 장소가 바뀌는 지점에서 새 챕터가 시작되게 쓴다. 4분 이상 영상이면 7~9개 챕터가 되도록 장면을 묶는다.
+- 에필로그(마지막 20~25초): 지금과 이어지는 한두 문장 + 시청자에게 묻는 질문 한 문장("여러분은 ~에 대해 어떤 기억을 갖고 계신가요?"). 구독·좋아요·감사 인사는 절대 쓰지 않는다.
+"""
+
+PROLOGUE_RULES = """
+[이번 장면은 영상의 첫 장면 — 프롤로그]
+- 첫 문장은 연도·정의·'~은 ~이다'가 아니라 그날의 장면·역설·낯선 사실 하나로 시작한다. (예: '임금이 사는 궁궐 마당에 코끼리가 서 있었습니다.')
+- 12~15초 분량(3~4문장) 안에 숫자·갈등·의문 중 최소 둘을 넣고, 답은 주지 않은 채 질문 하나를 심는다.
+- 제목을 그대로 읽지 않고, 채널 소개·인사도 넣지 않는다.
+"""
+
+EPILOGUE_RULES = """
+[이번 장면은 영상의 마지막 — 에필로그]
+- 마지막 20~25초: 그때의 일이 오늘 어디에 남아 있는지(현장·기록·사람들의 기억) 한두 문장으로 이어 붙인다.
+- 끝은 시청자에게 묻는 질문 한 문장으로 닫는다. (예: '여러분은 그 자리에 서 보신 적이 있나요? 어떤 기억이 남아 있나요?')
+- '시청해 주셔서 감사합니다', '구독과 좋아요', '다음 영상에서 만나요' 같은 종료 인사는 절대 쓰지 않는다.
+- 영상의 마지막 문장도 완결된 문장(마침표·물음표)으로 끝낸다.
+"""
+
+# 연도 — 4자리(1000~2099). '1418년'만 장면 라벨로 쓴다.
+_YEAR_RE = re.compile(r"(?<!\d)(1[0-9]{3}|20[0-9]{2})(?!\d)\s*년?")
+
+
+def doc_year(*texts):
+    """글에서 첫 연도를 '1418년' 형태로 꺼낸다. 없으면 빈 문자열."""
+    for t in texts or []:
+        m = _YEAR_RE.search(str(t or ""))
+        if m:
+            return m.group(1) + "년"
+    return ""
+
+
+def chapter_label(heading, *texts):
+    """챕터 이름 — 연도가 있으면 '1418년 · 수강궁'처럼 앞세운다 (글로비TV 방식).
+
+    연도가 없으면 장면 제목 그대로. 제목에 이미 연도가 있으면 두 번 붙이지 않는다.
+    """
+    head = re.sub(r"\s+", " ", str(heading or "")).strip(" .·-")
+    if not head:
+        head = "장면"
+    if _YEAR_RE.search(head):
+        return head
+    year = doc_year(*texts)
+    return (year + " · " + head) if year else head
+
+
+def doc_block(mode=""):
+    """역사 다큐 모드에만 붙는 다큐 해설 규칙(웹툰·스틱맨은 기존 규칙 그대로)."""
+    if story_mod.is_story(mode) or story_mod.is_stickman(mode):
+        return ""
+    return DOC_RULES
+
+
 def _extract_json(text):
     """깨진 JSON도 살려서 해석한다 (engine/jsonfix.py — v2.2.3)."""
     return jsonfix.loads_loose(text)
@@ -603,7 +668,7 @@ def _plan_prompt(facts, keyword, minutes, n_scenes, cat, extra_rules, mode, pres
 - 같은 인물이 다시 나오면 같은 외형 묘사(나이·머리·복장·체형)를 그대로 반복한다. 장면마다 얼굴·옷이 바뀌면 안 된다.
 - 자료에 없는 사실·수치를 지어내지 않는다. 자료가 얕으면 "공개되지 않았다"로 쓰고 배경지식으로 보강한다.
 - imagePromptEn에는 피·시체·유혈·상해·총구를 사람에게 겨누는 장면을 넣지 않는다.""" + tail
-    return STYLE + ALGO_RULES + f"""
+    return STYLE + ALGO_RULES + DOC_RULES + f"""
 [임무] 아래 자료로 유튜브 역사 다큐 영상의 설계도를 만든다.
 [영상 길이] 약 {minutes}분, 총 {n_scenes}개 장면
 [자료]
@@ -622,6 +687,9 @@ def _plan_prompt(facts, keyword, minutes, n_scenes, cat, extra_rules, mode, pres
  ]
 }}
 - scenes는 정확히 {n_scenes}개. 사건의 시간 순서나 인과 순서를 따라 자연스럽게 이어지게 구성한다.
+- 장면 제목(heading)은 14자 이내에 **자료에 있는 연도를 앞세운다**. (예: "1418년 수강궁", "1909년 창경원", "1983년 복원 공사") 자료에 연도가 없는 장면만 연도 없이 쓴다.
+- 장면은 연도·장소가 바뀌는 지점에서 새로 시작한다. 그래야 설명란 챕터가 7~9개로 자연스럽게 나뉜다.
+- imagePromptEn 맨 앞에 그 장면의 시대를 못 박는다: "the year 1418 in Joseon Korea" / "the year 1909 in Gyeongseong"처럼 **연도 + 지역**을 먼저 쓰고 장면을 이어 쓴다. 연도를 모르면 왕조·세기(예: "18th century Joseon")로 쓴다.
 - imagePromptEn은 반드시 영어. 16:9 와이드 시네마틱 구도(wide cinematic composition)로 쓴다. 그림에 글자·간판·자막·워터마크가 들어가지 않도록 'no text, no lettering, no watermark, no signage'를 전제로 시각 요소만 쓴다.
 - imagePromptEn에는 빛과 공기를 반드시 넣는다: 황금빛 역광(golden rim/back light), 안개·김·먼지(volumetric haze, drifting dust), 영화적 명암(dramatic chiaroscuro). 시대 배경에 맞는 조명만 고른다(밤 장면이면 횃불·달빛).
 - 질감과 렌즈를 지정한다: 35mm film still, shallow depth of field, fine grain, rich natural textures, subtle filmic color grade. 싸구려 만화·애니·플라스틱 3D·게임 그래픽 느낌 금지.
@@ -696,6 +764,7 @@ def write_scenes(g: Gemini, plan, facts, minutes, chars_per_scene, log=print, pr
     preset = story_mod.normalize_preset(preset or plan.get("preset"), mode)
     head = story_mod.script_rules(mode, preset) if story_mod.has_presets(mode) else STYLE
     stick = story_mod.is_stickman(mode)
+    doc = doc_block(mode)            # v2.3.4 — 역사 다큐 모드 전용 다큐 해설 규칙
     tone = ("\n" + topics_mod.case_tone() + "\n") if topics_mod.is_case(cat) else ""
     chunks = [scenes[i:i + 6] for i in range(0, len(scenes), 6)]
     heads = " / ".join("%d. %s" % (s["no"], s["heading"]) for s in scenes)
@@ -713,8 +782,9 @@ def write_scenes(g: Gemini, plan, facts, minutes, chars_per_scene, log=print, pr
 
     def build_prompt(ch, ci, prev_tail, per_scene=None):
         body = "\n".join(scene_line(s) for s in ch)
-        # 첫 장면은 프롤로그 — 연도·정의 대신 그날의 장면·역설로 연다 (v2.2.5)
-        opening = ("\n[이번 장면은 영상의 첫 장면 — 프롤로그]\n"
+        # 첫 장면은 프롤로그 — 연도·정의 대신 그날의 장면·역설로 연다 (v2.2.5 · v2.3.4)
+        opening = ("\n" + PROLOGUE_RULES) if (ci == 0 and doc) else (
+                   "\n[이번 장면은 영상의 첫 장면 — 프롤로그]\n"
                    "- 첫 문장은 연도·정의·'~은 ~이다' 같은 소개가 아니라, 그날의 장면·역설·미스터리로 시작한다. "
                    "(예: '밖의 적은 다 막았는데, 그는 안쪽 침실에서 죽었습니다.')\n"
                    "- 첫 두 문장 안에 숫자·갈등·의문 중 최소 둘을 넣고, 시청자가 멈출 수 없는 질문 하나를 심는다. 답은 바로 주지 않는다."
@@ -726,7 +796,7 @@ def write_scenes(g: Gemini, plan, facts, minutes, chars_per_scene, log=print, pr
                   "시청자를 한 번 크게 다시 붙잡는다. (예: '그런데 장부의 마지막 줄은 달랐습니다')\n"
                   "- 반전은 한 번만, 과장 없이 보여 주고 다음 장면에서 회수한다."
                   ) if (mid_hi >= 0.4 and mid_lo <= 0.65) else ""
-        ending = ("\n[마지막 묶음 — 엔딩]\n"
+        ending = (("\n" + EPILOGUE_RULES) if doc else "") + ("\n[마지막 묶음 — 엔딩]\n"
                   "- 마지막 문장에 '시청해 주셔서 감사합니다', '구독과 좋아요', '다음 영상에서 만나요' 같은 "
                   "종료 인사를 절대 쓰지 않는다.\n"
                   "- 여운·반전 질문·다음 편을 궁금하게 하는 연결 훅 중 하나로 끝낸다. 단, 영상의 마지막 문장도 "
@@ -740,7 +810,7 @@ def write_scenes(g: Gemini, plan, facts, minutes, chars_per_scene, log=print, pr
             voice = "\n" + stick_mod.narration_hint(preset)
         per = per_scene or chars_per_scene
         want = len(ch) if not per_scene else 1
-        return head + ALGO_RULES + f"""
+        return head + ALGO_RULES + doc + f"""
 [영상 제목] {plan["title"]}
 [첫 30초 후킹] {plan["hook"]}
 [전체 장면 목록] {heads}
@@ -754,12 +824,13 @@ def write_scenes(g: Gemini, plan, facts, minutes, chars_per_scene, log=print, pr
 
 [임무] 이번 장면들의 내레이션을 쓴다. 장면당 약 {per}자(±15%), 문장 {lo if not per_scene else 2}~{hi if not per_scene else 4}개.{opening}{middle}{ending}{voice}
 - 장면 사이가 매끄럽게 이어지게 쓴다. 각 장면 첫 문장은 앞 장면의 마지막 상황을 말하듯 받아 시작한다. ("그런데 그 탑에는…")
+- 연도가 바뀌는 장면은 첫 문장에서 연도를 짧게 밝힌다. ("1418년, 수강궁.") [자료]에 있는 연도만 쓴다.
 - 장면 제목·번호("1장", "첫 번째 장면", "다음 장면에서는")를 읽지 않는다. 이야기가 저절로 이어지듯 넘긴다.
 - "~했습니다"와 "~였죠"를 섞어, 밤에 불 끄고 듣는 이야기꾼 리듬을 만든다.
 - 각 장면은 **완결된 문장**으로 끝낸다. 다음 장면으로 넘기는 질문이나 짧은 여운은 좋지만, 단어나 문장을 중간에서 자르지 않는다. 모든 문장은 마침표(.)·물음표(?)·느낌표(!)로 끝난다. "…차가", "…속에" 처럼 잘린 말로 끝내면 안 된다.
 - 문장은 25자 안팎으로 짧게 끊고, 한 문장에 쉼표를 두 개 이상 넣지 않는다.
 - 장면마다 소리·냄새·온도·빛 중 최소 하나를 감각적으로 넣는다.
-- 낭독체 금지. "~에 따르면", "~로 알려져 있다", "따라서", "즉", "또한", "지금부터", "살펴보겠습니다", "여러분", "충격적입니다", "놀랍게도"를 쓰지 않는다.
+- 낭독체 금지. "~에 따르면", "~로 알려져 있다", "따라서", "즉", "또한", "지금부터", "살펴보겠습니다", "충격적입니다", "놀랍게도"를 쓰지 않는다. ("여러분"은 마지막 에필로그 질문에서 한 번만 쓸 수 있다)
 - 설명조 금지. 구체적 장면·인물·숫자·반전으로 끌고 간다.
 
 [출력 형식] 정확히 이 형식만. 다른 말 금지. 장면 {want}개를 빠짐없이 쓴다.

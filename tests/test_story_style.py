@@ -113,7 +113,10 @@ class FirstScenePrologueTest(unittest.TestCase):
         self.assertEqual(len(g.prompts), 2)
         self.assertIn("프롤로그", g.prompts[0])
         self.assertIn("침실", g.prompts[0])
-        self.assertNotIn("프롤로그", g.prompts[1])
+        # v2.3.4 — 다큐 해설 규칙은 모든 묶음에 붙지만, '이번 장면이 프롤로그' 지시는 첫 묶음에만
+        self.assertIn("[이번 장면은 영상의 첫 장면", g.prompts[0])
+        self.assertNotIn("[이번 장면은 영상의 첫 장면", g.prompts[1])
+        self.assertIn("[다큐 해설", g.prompts[1])
 
     def test_scene_prompt_bans_reading_headings(self):
         g = FakeGemini()

@@ -560,8 +560,24 @@ code{background:#10151f;border:1px solid #414d66;border-radius:5px;padding:2px 6
 
     <section>
       <h4>③ 성우 엔진</h4>
-      <div class="opt" data-voice="free"><input type="radio" name="voice" value="free"><div><b>무료 — edge-tts 차분한 다큐 톤</b><small>한국어 남성 성우 · 속도 -12% · 음높이 -8Hz · 0원</small></div></div>
+      <div class="opt" data-voice="free"><input type="radio" name="voice" value="free"><div><b>무료 — edge-tts 차분한 다큐 톤</b><small>한국어 다큐 성우 · 아래에서 목소리 선택 · 0원</small></div></div>
       <div class="opt" data-voice="elevenlabs"><input type="radio" name="voice" value="elevenlabs"><div><b>ElevenLabs — 다국어 다큐 성우</b><small>eleven_multilingual_v2 · stability 0.65 · similarity 0.75 · style 0.25 · 1,000자당 약 112원</small></div></div>
+      <div style="margin-top:12px">
+        <label class="blk">다큐 목소리 <span class="small" id="voiceProfileHint">(차분한 다큐 톤이 기본으로 잡혀 있습니다)</span></label>
+        <select id="voiceProfile" onchange="onVoiceProfile()" style="width:100%"></select>
+        <div class="small" id="voiceProfileDesc" style="margin-top:6px;line-height:1.7"></div>
+        <div id="customVoiceFields" class="row" style="display:none;margin-top:8px;gap:10px;flex-wrap:wrap">
+          <label class="small" style="flex:1;min-width:150px">속도 (%)
+            <input type="number" id="voiceRate" min="-10" max="6" step="1" value="-6" style="width:100%">
+          </label>
+          <label class="small" style="flex:1;min-width:150px">음높이 (Hz)
+            <input type="number" id="voicePitch" min="-8" max="4" step="1" value="-2" style="width:100%">
+          </label>
+          <label class="small" style="flex:1;min-width:150px">문장 사이 쉼 (초)
+            <input type="number" id="sentencePause" min="0" max="0.8" step="0.02" value="0.34" style="width:100%">
+          </label>
+        </div>
+      </div>
       <div id="elFields" style="display:none;margin-top:10px">
         <input type="password" id="elevenKey" placeholder="ElevenLabs API 키 (xi-api-key)">
         <div class="row" style="margin-top:8px">
@@ -985,6 +1001,7 @@ function fillSettings(s){
   document.getElementById('fallbackOpt').checked = !!s.imageFallback;
   document.getElementById('veoOpt').checked = !!s.veoOpening;
   document.querySelectorAll('input[name=voice]').forEach(r=>{ r.checked = (r.value === s.voiceEngine); });
+  renderVoiceProfiles(s);
   document.getElementById('elFields').style.display = s.voiceEngine==='elevenlabs' ? 'block' : 'none';
   document.getElementById('elevenKey').placeholder = s.elevenKeyMasked ? `저장됨: ${s.elevenKeyMasked}` : 'ElevenLabs API 키 (xi-api-key)';
   document.getElementById('elevenVoice').value = s.elevenVoiceId || '';
@@ -1721,6 +1738,36 @@ function copyText(t){
   });
 }
 
+/* ---------------- 다큐 목소리 프로파일 (v2.3.4) ---------------- */
+function renderVoiceProfiles(s){
+  const sel = document.getElementById('voiceProfile');
+  if(!sel) return;
+  const list = (s && s.voiceProfiles) || [];
+  if(!sel.dataset.ready && list.length){
+    sel.innerHTML = list.map(p=>`<option value="${p.key}">${escapeHtml(p.label)}</option>`).join('');
+    sel.dataset.ready = '1';
+  }
+  if(!list.length) return;
+  sel.value = (s && s.voiceProfile) || 'doc_male_calm';
+  onVoiceProfile(s);
+}
+function onVoiceProfile(s){
+  const st = s || S.st || {};
+  const sel = document.getElementById('voiceProfile');
+  const key = sel ? sel.value : 'doc_male_calm';
+  const list = st.voiceProfiles || [];
+  const p = list.find(x=>x.key===key) || list[0] || {};
+  const desc = document.getElementById('voiceProfileDesc');
+  if(desc) desc.textContent = p.desc ? `🔊 ${p.desc}` : '';
+  const box = document.getElementById('customVoiceFields');
+  if(box) box.style.display = key === 'custom' ? 'flex' : 'none';
+  if(key === 'custom'){
+    const r = document.getElementById('voiceRate'); if(r && !r.dataset.init){ r.value = (st.rate||'-4%').replace('%',''); r.dataset.init='1'; }
+    const pi = document.getElementById('voicePitch'); if(pi && !pi.dataset.init){ pi.value = (st.pitch||'-2Hz').replace('Hz',''); pi.dataset.init='1'; }
+    const sp = document.getElementById('sentencePause'); if(sp && !sp.dataset.init){ sp.value = st.sentencePause != null ? st.sentencePause : 0.2; sp.dataset.init='1'; }
+  }
+}
+
 /* ---------------- 설정 ---------------- */
 function openSettings(){ document.getElementById('mask').classList.add('on'); previewCost();
   const yt = channelOf(currentMode()); renderYt(yt); }
@@ -1885,6 +1932,8 @@ async function saveSettings(){
     imageFallback: document.getElementById('fallbackOpt').checked,
     veoOpening: document.getElementById('veoOpt').checked,
     voiceEngine: chosen('voice','free'),
+    voiceProfile: (document.getElementById('voiceProfile')||{}).value || 'doc_male_calm',
+    sentencePause: parseFloat((document.getElementById('sentencePause')||{}).value||0.34),
     elevenVoiceId: document.getElementById('elevenVoice').value.trim(),
     bgmVolume: parseInt(document.getElementById('bgmRange').value)/100,
     autoUpdate: document.getElementById('autoUpdateOpt').checked,
@@ -1894,6 +1943,12 @@ async function saveSettings(){
   };
   const pk = document.getElementById('paidKey').value.trim();
   if(pk) body.paidGeminiKey = pk;
+  if(body.voiceProfile === 'custom'){
+    const vr = parseFloat((document.getElementById('voiceRate')||{}).value);
+    const vp = parseFloat((document.getElementById('voicePitch')||{}).value);
+    if(!isNaN(vr)) body.rate = (vr>=0?'+':'') + Math.round(vr) + '%';
+    if(!isNaN(vp)) body.pitch = Math.round(vp) + 'Hz';
+  }
   const ek = document.getElementById('elevenKey').value.trim();
   if(ek) body.elevenKey = ek;
   const hfEl = document.getElementById('hfToken');
