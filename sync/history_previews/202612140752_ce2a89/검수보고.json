@@ -1,0 +1,111 @@
+{
+  "kind": "히스토리메이커 검수보고",
+  "version": "2.3.2",
+  "id": "2026-12-14_0752_람세스",
+  "created": "2026-12-14 16:22:25",
+  "title": "모두가 감탄한 신의 아들, 그가 마주한 가장 어두운 그림자",
+  "titles": [
+    "모두가 감탄한 신의 아들, 그가 마주한 가장 어두운 그림자",
+    "신의 아들 파라오를 노린 왕실의 암살 음모",
+    "왕실 인장이 흙밭에 떨어진 한 이유",
+    "BC 1200년, 왕을 죽이려 한 형제의"
+  ],
+  "mode": "history",
+  "modeLabel": "역사 다큐 (실사 사극)",
+  "preset": "",
+  "duration": 35,
+  "durationLabel": "0:35",
+  "scenes": 4,
+  "chars": 0,
+  "charsPerMin": 0,
+  "folder": "C:\\히스토리메이커_설치\\히스토리메이커\\영상\\2026-12-14_0752_람세스",
+  "video": "본편.mp4",
+  "videoInfo": {
+    "name": "본편.mp4",
+    "bytes": 10259686
+  },
+  "shorts": "",
+  "shortsSec": 0,
+  "thumbnail": "썸네일.png",
+  "subtitle": "",
+  "subsOn": false,
+  "hashtags": [
+    "#역사",
+    "#다큐"
+  ],
+  "chapters": [
+    {
+      "time": "00:00",
+      "label": "어둠에 싸인 왕가의 무덤"
+    }
+  ],
+  "upload": {},
+  "youtubeUrl": "",
+  "shortsUrl": "",
+  "narration": {},
+  "narrationText": "대본 점검: 문장 0개 · 평균 0자 · 45자 초과 0개 · 상투어 0개 · 감각 묘사 0/0장면",
+  "script": "# 모두가 감탄한 신의 아들, 그가 마주한 가장 어두운 그림자\n\n(후킹) 세상의 모든 부와 권력을 움켜쥔 파라오, 하지만 그는 그날 밤 그늘진 궁전 복도에서 단 한 명의 친구조차 믿지 못하고 있었습니다.\n\n[장면: 고대 이집트 무덤, 횃불, 파라오 상자 | ancient Egyptian tomb, flickering torches, stone sarcophagus]\n동생을 향한 분노가 어둠처럼 짙어졌죠.\n 그는 과연 어떤 잔인한 반격을 준비하고 있었을까요.\n\n[장면: 세타우, 뱀 약초, 사막 비밀실 | Setau alchemist, desert lab, clay jars snakes]\n메마른 흙냄새 속에 독사를 다루던 세타우가 움직\n\n[장면: 람세스 | Egyptian desert serpent handler]\n세타우의 손 끝에서 뱀의 차가운 비늘이 쓸려나갔죠. 왕을 노리던 자들의 흔적이 흙냄새 속에\n\n[장면: 람세스 | ancient egypt secret investigator desert night]\n그 흙냄새 속에서 흩날리던 건 붉은 인장이었죠.\n왕실 깊은 곳의 도장이 왜 거기 떨어\n",
+  "warnings": [],
+  "logTail": [],
+  "settings": {
+    "mode": "history",
+    "storyPreset": "",
+    "imageEngine": "free",
+    "imageFallback": true,
+    "veoOpening": false,
+    "voiceEngine": "free",
+    "voice": "ko-KR-InJoonNeural",
+    "rate": "-4%",
+    "pitch": "-2Hz",
+    "bgmVolume": 0.11,
+    "sceneSec": 12,
+    "storySubs": true,
+    "autoComment": true,
+    "hf": true,
+    "paidImage": false,
+    "eleven": false
+  },
+  "frames": [
+    {
+      "file": "frame_01.jpg",
+      "t": 2.19,
+      "label": "0:02"
+    },
+    {
+      "file": "frame_02.jpg",
+      "t": 6.56,
+      "label": "0:06"
+    },
+    {
+      "file": "frame_03.jpg",
+      "t": 10.94,
+      "label": "0:10"
+    },
+    {
+      "file": "frame_04.jpg",
+      "t": 15.31,
+      "label": "0:15"
+    },
+    {
+      "file": "frame_05.jpg",
+      "t": 19.69,
+      "label": "0:19"
+    },
+    {
+      "file": "frame_06.jpg",
+      "t": 24.06,
+      "label": "0:24"
+    },
+    {
+      "file": "frame_07.jpg",
+      "t": 28.44,
+      "label": "0:28"
+    },
+    {
+      "file": "frame_08.jpg",
+      "t": 32.81,
+      "label": "0:32"
+    }
+  ],
+  "sheet": "콘택트시트.jpg"
+}
