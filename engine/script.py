@@ -835,7 +835,9 @@ def write_scenes(g: Gemini, plan, facts, minutes, chars_per_scene, log=print, pr
             for src in missing:
                 if should_stop and should_stop():
                     raise InterruptedError("사용자가 중지했습니다")
-                text = ask_one(src, ci, prev_tail or (kept[-1]["text"] if kept else ""))
+                # 프롤로그·중반·엔딩 지시가 붙지 않도록 묶음 위치를 비껴 간다
+                text = ask_one(src, 0 if src.get("no") == 1 else 99,
+                               prev_tail or (kept[-1]["text"] if kept else ""))
                 if len(text) >= MIN_SCENE_CHARS:
                     item = {"no": src["no"], "heading": src["heading"],
                             "keyword_ko": src["keyword_ko"], "keyword_en": src["keyword_en"],
