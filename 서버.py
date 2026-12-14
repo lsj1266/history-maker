@@ -100,6 +100,7 @@ from engine import music as music_mod          # noqa: E402
 from engine import omni as omni_mod            # noqa: E402
 from engine import remote_cmd as remote_mod    # noqa: E402
 from engine import script as script_mod        # noqa: E402
+from engine import share as share_mod          # noqa: E402
 from engine import shorts as shorts_mod        # noqa: E402
 from engine import shortcut as shortcut_mod    # noqa: E402
 from engine import sources as src_mod          # noqa: E402
@@ -665,6 +666,9 @@ def run_pipeline(job, plan_override=None, script_override=None):
         job.status = "done"
         job.set_step(len(STEPS) + 1, 100, "완성!")
         job.log("완성: %s (약 %d분 %02d초)" % (video_path, int(dur // 60), int(dur % 60)))
+        # v2.3.2 — 완성본을 로이에게 검수 배달 (별도 스레드 · 제작·업로드를 막지 않는다)
+        if not (job.base or {}).get("deferShare"):
+            _share_later(job)
     except Interrupted as ex:
         job.status = "cancelled"
         job.message = str(ex) or "중지되었습니다"
@@ -709,6 +713,7 @@ def run_batch(batch):
             job = Job(ep["topic"], batch.minutes)
             job.base = dict(batch.base or {})
             job.base["keywords"] = ep.get("keys") or []
+            job.base["deferShare"] = True      # 업로드 주소까지 보고 나서 검수 배달
             JOBS[job.id] = job
             ep["jobId"] = job.id
             ep["status"] = "running"
@@ -755,6 +760,12 @@ def run_batch(batch):
                     batch.log("업로드 실패: %s" % str(ex)[:200])
             ep["upload"] = up
             ep["status"] = "done"
+            # v2.3.2 — 유튜브 주소까지 담아 로이에게 검수 배달 (별도 스레드)
+            try:
+                job.result["upload"] = up
+                _share_later(job, upload=up, log=batch.log)
+            except Exception:
+                pass
             auto_mod.add_history({
                 "title": ep["title"], "input": ep["topic"], "folder": ep["folder"],
                 "videoId": up.get("videoId", ""),
@@ -940,6 +951,10 @@ def _manual_upload(job, action, publish_at, mode=None):
                                      comment=bool(util.load_settings().get("autoComment", True)))
         job.result["upload"] = up
         if up.get("status") == "done":
+            try:
+                _share_later(job, upload=up)       # 유튜브 주소가 붙은 검수보고로 다시 배달
+            except Exception:
+                pass
             auto_mod.add_history({
                 "title": job.result.get("title") or job.input, "input": job.input,
                 "folder": job.result.get("folder", job.folder or ""),
@@ -951,6 +966,29 @@ def _manual_upload(job, action, publish_at, mode=None):
     except Exception as ex:
         job.result["upload"] = {"status": "error", "error": str(ex)[:300]}
         job.log("업로드 실패: %s" % str(ex)[:200])
+
+
+def _share_later(job, upload=None, log=None):
+    """v2.3.2 — 완성본 검수 패키지를 로이에게 배달한다 (별도 스레드 · 실패해도 제작은 그대로).
+
+    배달 갈래: 원드라이브·구글드라이브 동기화 폴더(설정 0) → GitHub cmd 브랜치(토큰 있으면)
+             → 그래도 안 되면 이 PC `영상/<편>/검수/패키지` 에 남는다.
+    """
+    try:
+        s = util.load_settings()
+        if not s.get("shareVideo", True):
+            return None
+        result = dict(job.result or {})
+        result["folder"] = result.get("folder") or job.folder or ""
+        return share_mod.finish_async(result=result, upload=upload,
+                                      logs=list(job.logs or []),
+                                      log=log or job.log, folder=result["folder"])
+    except Exception as ex:
+        try:
+            job.log("검수 배달 준비 실패: %s" % str(ex)[:120])
+        except Exception:
+            pass
+        return None
 
 
 def _yt_wait(state):
@@ -1308,6 +1346,7 @@ def state_payload():
                         "next": auto_mod.golden_slots(3)},
         "commentHint": story_mod.PIN_HINT,
         "update": updater_mod.status(enabled=bool(s.get("autoUpdate", True))),
+        "share": share_mod.status(s),
         "hasKey": bool(s.get("geminiKeys")),
         "keyCount": len(s.get("geminiKeys") or []),
         "keys": [util.mask_key(k) for k in s.get("geminiKeys") or []],
@@ -1565,6 +1604,29 @@ class Handler(BaseHTTPRequestHandler):
                             s["sceneSec"] = sc
                     except Exception:
                         pass
+                # v2.3.2 — 완성 영상 검수 배달(원드라이브 폴더 · GitHub cmd 브랜치)
+                for k in ("shareVideo", "shareOneDrive", "shareGithub", "shareDriveApi"):
+                    if k in b:
+                        s[k] = bool(b.get(k))
+                if "shareKeep" in b:
+                    try:
+                        s["shareKeep"] = max(1, min(50, int(b["shareKeep"])))
+                    except Exception:
+                        pass
+                if "githubRepo" in b:
+                    v = str(b.get("githubRepo") or "").strip()
+                    if v:
+                        s["githubRepo"] = v
+                if "githubBranch" in b:
+                    v = str(b.get("githubBranch") or "").strip()
+                    if v:
+                        s["githubBranch"] = v
+                if "githubToken" in b:
+                    v = str(b.get("githubToken") or "").strip()
+                    if v:
+                        s["githubToken"] = v
+                if b.get("clearGithubToken"):
+                    s["githubToken"] = ""
                 util.save_settings(s)
                 chk = {"paid": {"ok": None}, "eleven": {"ok": None}, "hf": {"ok": None}}
                 if s.get("paidGeminiKey") and b.get("validate", True):
@@ -1691,6 +1753,26 @@ class Handler(BaseHTTPRequestHandler):
                 threading.Thread(target=_manual_upload, args=(job, action, publish_at, mode),
                                  daemon=True).start()
                 return self._json({"ok": True, "started": True})
+            if p == "/api/share/now":
+                # 최근 완성본을 로이에게 다시 보내기 (화면 설정 ⑥ 버튼 · v2.3.2)
+                try:
+                    limit = max(1, min(5, int(b.get("limit") or 3)))
+                except Exception:
+                    limit = 3
+                s = util.load_settings()
+                if not s.get("shareVideo", True):
+                    return self._json({"error": "검수 배달이 꺼져 있습니다."}, 400)
+
+                def _go():
+                    try:
+                        share_mod.backfill(settings=util.load_settings(), limit=limit,
+                                           force=True,
+                                           log=lambda m: print("  * [검수] " + str(m), flush=True))
+                    except Exception as ex:
+                        print("  * [검수] 보내기 실패: %s" % str(ex)[:150], flush=True)
+                threading.Thread(target=_go, name="hm-share-now", daemon=True).start()
+                return self._json({"ok": True, "limit": limit,
+                                   "message": "최근 %d편을 보냅니다 (1~2분 걸립니다)" % limit})
             if p == "/api/start":
                 with LOCK:
                     if RUNNING.get("id"):
@@ -2052,6 +2134,12 @@ def main():
         remote_mod.start_background(
             execute=_remote_execute, log=_remote_log,
             is_enabled=lambda: bool(util.load_settings().get("remoteCmd", True)))
+    # v2.3.2 완성 영상 검수 배달 — 첫 실행 때 이미 만들어 둔 최근 2~3편도 한 번 보낸다
+    if util.load_settings().get("shareVideo", True):
+        print("  * 검수 배달: 완성되면 프레임·대본·보고서를 로이에게 보냅니다 "
+              "(원드라이브 폴더 → GitHub cmd 브랜치)")
+        share_mod.start_backfill(
+            log=lambda m: print("  * [검수] " + str(m), flush=True), limit=3)
     threading.Timer(1.0, lambda: webbrowser.open(url)).start()
     try:
         httpd.serve_forever()

@@ -90,6 +90,15 @@ DEFAULT_SETTINGS = {
     "shortcutCreated": False,
     # v2.2.2 색깔 아이콘(.ico)을 바로가기에 적용한 버전 — 낡으면 한 번 갱신
     "shortcutIconVersion": "",
+    # v2.3.2 완성 영상 검수 배달 — 로이가 직접 볼 수 있게
+    "shareVideo": True,          # 완성되면 검수 패키지(프레임·대본·보고서)를 자동으로 보낸다
+    "shareOneDrive": True,       # ㉠ 원드라이브·구글드라이브 동기화 폴더 (설정 0)
+    "shareGithub": True,         # ㉡ GitHub cmd 브랜치 sync/history_previews (토큰 필요)
+    "shareDriveApi": True,       # ㉢ drive_token.json 이 있을 때만
+    "githubToken": "",           # GitHub 토큰 (이 PC 설정.json 에만 · 배포 ZIP 미포함)
+    "githubRepo": "lsj1266/history-maker",
+    "githubBranch": "cmd",
+    "shareKeep": 10,             # 동기화 폴더에 남길 최근 편수
 }
 
 ENGINES = ("free", "nano3", "flash")
@@ -128,6 +137,18 @@ def load_settings():
     s["remoteCmd"] = bool(s.get("remoteCmd", True))
     s["shortcutCreated"] = bool(s.get("shortcutCreated", False))
     s["shortcutIconVersion"] = str(s.get("shortcutIconVersion") or "")
+    # v2.3.2 검수 배달
+    s["shareVideo"] = bool(s.get("shareVideo", True))
+    s["shareOneDrive"] = bool(s.get("shareOneDrive", True))
+    s["shareGithub"] = bool(s.get("shareGithub", True))
+    s["shareDriveApi"] = bool(s.get("shareDriveApi", True))
+    s["githubToken"] = str(s.get("githubToken") or "").strip()
+    s["githubRepo"] = str(s.get("githubRepo") or "lsj1266/history-maker").strip()
+    s["githubBranch"] = str(s.get("githubBranch") or "cmd").strip()
+    try:
+        s["shareKeep"] = max(1, min(50, int(s.get("shareKeep", 10))))
+    except Exception:
+        s["shareKeep"] = 10
     s["imageFallback"] = bool(s.get("imageFallback", True))
     try:
         s["bgmVolume"] = float(s.get("bgmVolume", 0.11))

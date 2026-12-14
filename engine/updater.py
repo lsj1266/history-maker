@@ -53,6 +53,7 @@ PROTECTED_FILES = {
     ".update_failed",
     ".remote_seen.json",
     ".remote_state.json",
+    ".share_done.json",
 }
 PROTECTED_DIRS = {
     "영상",        # 결과물 (OUTPUT_ROOT)

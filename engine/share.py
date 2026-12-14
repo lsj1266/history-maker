@@ -1,0 +1,1298 @@
+# -*- coding: utf-8 -*-
+"""v2.3.2 완성 영상 자동 검수 배달 — 만든 영상을 로이가 직접 볼 수 있게..
+
+성재님: "히스토리 만든영상을 네가 볼수없나" → "그래" · "업데이트하고 네가 봐봐"
+
+왜 필요한가
+  히스토리메이커는 지금까지 완성본을 이 PC(`영상\날짜_제목\`)에만 두었다.
+  그래서 로이는 영상이 어떻게 나왔는지(그림·자막·구성·대본)를 볼 수 없었고,
+  성재님이 화면을 찍어 보내야만 확인할 수 있었다.
+
+무엇을 하나 (영상 1편이 완성될 때마다 자동 · 0원)
+  1) 검수 패키지를 만든다 — 15초 간격 핵심 프레임(8~12장) + 한 장에 모은 콘택트시트
+     + 썸네일 + 대본 + 자막 + 유튜브 메타 + 검수보고(JSON/MD) + 제작로그(경고·오류)
+  2) 배달한다 — 세 갈래 중 되는 것을 전부 (하나가 막혀도 나머지는 그대로 간다)
+     ㉠ 원드라이브·구글드라이브 '동기화 폴더'  … 설정 0. PC 에 원드라이브가 깔려 있으면 바로 동작
+        `%OneDrive%\\히스토리메이커_완성영상\\<편>` → 클라우드로 올라가 로이가 내려받아 본다
+     ㉡ GitHub `cmd` 브랜치 `sync/history_previews/<편>/`  … 깃허브 토큰을 한 번 넣으면 동작
+        raw.githubusercontent.com 주소라 로이가 인증 없이 바로 읽는다 (JPG·JSON·TXT 만, MP4 제외)
+     ㉢ 실패해도 이 PC 의 `영상\<편>\검수\` 에 그대로 남는다 (나중에 다시 보낼 수 있다)
+  3) `.remote_state.json` 에 최근 20편의 제목·길이·유튜브 주소·배달 결과를 남긴다
+
+원칙
+  · 영상 제작·업로드를 절대 막지 않는다 — 배달은 별도 스레드, 모든 예외는 삼키고 로그만 남긴다
+  · 유료 API·피클 크레딧 0원 (urllib + ffmpeg 만)
+  · 큰 MP4 는 올리지 않는다 — GitHub 용량·회선 부담 없이 '보이는 것'만 보낸다
+    (원드라이브 쪽에는 이미 만든 쇼츠 예고편 MP4 하나만, 20MB 이하일 때)
+  · 처음 켤 때(v2.3.2 첫 실행) 이미 만들어 둔 최근 2~3편도 한 번 올려서,
+    성재님이 다시 만들지 않아도 로이가 바로 볼 수 있게 한다
+"""
+import base64
+import json
+import math
+import os
+import re
+import shutil
+import threading
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+
+from . import util
+
+MARK_DIR = "히스토리메이커_완성영상"          # 배달 폴더 이름 (동기화 폴더 안)
+STATE_FILE = ".remote_state.json"             # 최근 편 기록 (이 PC 에만 · 배포 ZIP 제외)
+DONE_FILE = ".share_done.json"                # 백필 1회 기록
+
+FRAME_EVERY = 15          # 초마다 한 장
+FRAME_MIN, FRAME_MAX = 8, 12
+FRAME_W = 1280            # 프레임 가로 (읽기 좋고 용량은 작게)
+SHEET_TILE = 480          # 콘택트시트 한 칸
+
+GH_API = "https://api.github.com"
+DEFAULT_REPO = "lsj1266/history-maker"
+DEFAULT_BRANCH = "cmd"
+GH_PREFIX = "sync/history_previews"
+RAW_HEAD = "https://raw.githubusercontent.com/%s/%s/%s"
+
+STATE_MAX = 20            # .remote_state.json 에 남길 편수
+KEEP = 10                 # 동기화 폴더에 남길 최근 편수 (패키지는 1~2MB라 작다)
+MAX_GH_BYTES = 3 * 1024 * 1024     # GitHub 에 올릴 파일 하나의 상한 (프레임·JSON 뿐)
+MAX_MOVIE_MB = 20         # 동기화 폴더에 같이 넣을 예고편 MP4 상한
+LOG_TAIL = 60             # 제작로그에서 담을 줄 수
+TIMEOUT = 25
+UA = "HistoryMaker-Share/2.3 (personal history documentary tool; python-urllib)"
+
+REPORT_JSON = "검수보고.json"
+REPORT_MD = "검수보고.md"
+SCRIPT_TXT = "대본.md"
+META_TXT = "유튜브_제목설명.txt"
+SUB_SRT = "자막.srt"
+THUMB = "썸네일.png"
+SHEET = "콘택트시트.jpg"
+SHORTS_MP4 = "쇼츠_예고편.mp4"
+LOG_TXT = "제작로그.txt"
+
+# 로그에서 '사람이 봐야 할 줄'만 골라내는 표시
+WARN_MARKS = ("실패", "오류", "경고", "건너", "대체", "없습니다", "못했", "못 합", "!", "⚠", "✗")
+
+_LOCK = threading.Lock()
+_LAST = {"at": "", "ok": False, "summary": "", "id": ""}
+
+
+def _now():
+    return time.strftime("%Y-%m-%d %H:%M:%S")
+
+
+def _stamp():
+    return time.strftime("%Y%m%d-%H%M%S")
+
+
+def _log(log, msg):
+    if log:
+        try:
+            log(msg)
+        except Exception:
+            pass
+
+
+# ================================================================== 이름/경로
+def safe_id(stamp, title, limit=40):
+    """배달 폴더 이름 — `20261214-0937_제목` (윈도우에서 못 쓰는 글자는 지운다)."""
+    return "%s_%s" % (stamp, util.safe_name(title, limit)) if title else "%s_영상" % stamp
+
+
+def slug(stamp, seed=""):
+    """GitHub 경로용 — 한글·공백 없이 URL 에 그대로 써도 되는 이름."""
+    st = re.sub(r"[^0-9A-Za-z]", "", str(stamp or ""))[:14] or time.strftime("%Y%m%d%H%M%S")
+    h = util.sha1_text("%s|%s" % (stamp, seed))[:6]
+    return "%s_%s" % (st, h)
+
+
+def mark_root(sync_root, mark=MARK_DIR):
+    return os.path.join(sync_root, mark)
+
+
+def package_dir(root, pid):
+    return os.path.join(root, MARK_DIR, pid)
+
+
+# ================================================================== 프레임 계획
+def frames_plan(dur, every=FRAME_EVERY, lo=FRAME_MIN, hi=FRAME_MAX):
+    """영상 길이 → 캡처 시각 목록 [(번호, 초)] — 8~12장, 고르게.
+
+    15초마다 잡되 너무 많아지면 12장으로 줄이고(고르게), 짧은 영상은 8장을 채운다.
+    """
+    try:
+        dur = float(dur or 0)
+    except Exception:
+        return []
+    if dur <= 1.0:
+        return []
+    n = int(dur // max(1, int(every))) + 1
+    n = max(int(lo), min(int(hi), n))
+    n = max(1, min(n, int(dur)))          # 1초에 한 장보다 촘촘할 수는 없다
+    step = dur / float(n)
+    out = []
+    for i in range(n):
+        sec = round(step * (i + 0.5), 2)
+        sec = max(0.0, min(sec, dur - 0.3))
+        out.append((i + 1, sec))
+    return out
+
+
+def ts_label(sec):
+    """초 → `M:SS` (검수보고에 사람이 읽는 시각)."""
+    try:
+        sec = max(0, int(float(sec)))
+    except Exception:
+        sec = 0
+    return "%d:%02d" % (sec // 60, sec % 60)
+
+
+def frame_name(no):
+    return "frame_%02d.jpg" % int(no)
+
+
+def frame_args(ffmpeg, video, seconds, out_path, width=FRAME_W):
+    """ffmpeg 한 장 캡처 — `-ss`를 입력 앞에 두어 빠르게(키프레임 탐색)."""
+    return [ffmpeg, "-v", "error", "-y", "-ss", "%.2f" % max(0.0, float(seconds)),
+            "-i", video, "-frames:v", "1", "-vf", "scale=%d:-2" % int(width),
+            "-q:v", "4", out_path]
+
+
+def sheet_args(ffmpeg, pattern, out_path, count, cols=4, tile=SHEET_TILE):
+    """콘택트시트 — 프레임을 한 장에 모아 로이가 한 번에 본다 (실패해도 무해)."""
+    count = max(1, int(count))
+    cols = max(1, min(int(cols), count))
+    rows = max(1, int(math.ceil(count / float(cols))))
+    return [ffmpeg, "-v", "error", "-y", "-start_number", "1", "-i", pattern,
+            "-frames:v", "1",
+            "-vf", "scale=%d:-2,tile=%dx%d:padding=4:margin=4:color=0x111111" % (tile, cols, rows),
+            out_path]
+
+
+def extract_frames(video, work_dir, dur=None, runner=None, ffmpeg=None, log=None,
+                   every=FRAME_EVERY, lo=FRAME_MIN, hi=FRAME_MAX):
+    """완성본 → 검수용 프레임 + 콘택트시트. {ok, frames:[{file,t,label}], sheet, error}"""
+    if runner is None:
+        runner = util.run
+    out = {"ok": False, "frames": [], "sheet": "", "error": ""}
+    if not video or not os.path.isfile(video):
+        out["error"] = "영상 파일이 없습니다"
+        return out
+    try:
+        util.ensure_dir(work_dir)
+    except Exception as ex:
+        out["error"] = str(ex)[:120]
+        return out
+    if not dur:
+        try:
+            dur = util.probe_duration(video, "ffprobe") or 0
+        except Exception:
+            dur = 0
+    plan = frames_plan(dur, every=every, lo=lo, hi=hi)
+    if not plan:
+        out["error"] = "영상 길이를 알 수 없어 프레임을 잡지 못했습니다"
+        return out
+    if not ffmpeg:
+        try:
+            ffmpeg = util.find_ffmpeg(log)[0]
+        except Exception as ex:
+            out["error"] = "ffmpeg 없음: %s" % str(ex)[:100]
+            return out
+    for no, sec in plan:
+        path = os.path.join(work_dir, frame_name(no))
+        try:
+            args = frame_args(ffmpeg, video, sec, path)
+            if runner is util.run:
+                runner(args, timeout=180)
+            else:
+                runner(args)
+            if os.path.isfile(path) and os.path.getsize(path) > 0:
+                out["frames"].append({"file": frame_name(no), "t": sec, "label": ts_label(sec)})
+        except Exception as ex:
+            _log(log, "검수 프레임 %s 실패: %s" % (frame_name(no), str(ex)[:90]))
+    if not out["frames"]:
+        out["error"] = "프레임을 한 장도 만들지 못했습니다"
+        return out
+    out["ok"] = True
+    # 콘택트시트 (한 장에 모아 보기) — 실패해도 프레임은 그대로 쓴다
+    sheet = os.path.join(work_dir, SHEET)
+    try:
+        pattern = os.path.join(work_dir, "frame_%02d.jpg")
+        args = sheet_args(ffmpeg, pattern, sheet, len(out["frames"]))
+        if runner is util.run:
+            runner(args, timeout=180)
+        else:
+            runner(args)
+        if os.path.isfile(sheet) and os.path.getsize(sheet) > 0:
+            out["sheet"] = SHEET
+    except Exception as ex:
+        _log(log, "콘택트시트는 건너뜁니다: %s" % str(ex)[:80])
+    return out
+
+
+# ================================================================== 동기화 폴더 찾기
+def sync_roots(env=None, isdir=None, listdir=None):
+    """이 PC 에서 '클라우드로 자동으로 올라가는 폴더' 후보를 찾는다.
+
+    윈도우 기본값을 쓴다 — 실제로는 존재하는 폴더만 돌려준다.
+      · 원드라이브: %OneDrive% · %OneDriveConsumer% · %OneDriveCommercial%
+                    %USERPROFILE%\\OneDrive · OneDrive - 회사이름
+      · 구글 드라이브(데스크톱): %USERPROFILE%\\Google Drive · 내 드라이브 · G:\\내 드라이브
+    반환: [{"kind": "onedrive"|"gdrive", "root": 절대경로, "label": "원드라이브"}, …]
+    """
+    env = dict(os.environ if env is None else env)
+    isdir = isdir or (lambda p: os.path.isdir(p))
+    listdir = listdir or (lambda p: os.listdir(p))
+
+    def expand(p):
+        return os.path.expandvars(str(p or "")).strip().rstrip("\\/")
+
+    kind_label = {"onedrive": "원드라이브", "gdrive": "구글 드라이브"}
+    found, seen = [], set()
+
+    def push(kind, path, label=""):
+        p = expand(path)
+        if not p or len(p) < 4:
+            return
+        norm = os.path.normcase(os.path.abspath(p))
+        if norm in seen:
+            return
+        try:
+            if not isdir(p):
+                return
+        except Exception:
+            return
+        seen.add(norm)
+        found.append({"kind": kind, "root": p, "label": label or kind_label.get(kind, kind)})
+
+    # 1) 환경변수 (원드라이브 설치 시 윈도우가 넣어 준다)
+    for k in ("OneDrive", "OneDriveConsumer", "OneDriveCommercial"):
+        v = env.get(k)
+        if v:
+            push("onedrive", v, "원드라이브")
+    # 2) 사용자 폴더 안
+    home = env.get("USERPROFILE") or (
+        (env.get("HOMEDRIVE", "") + env.get("HOMEPATH", "")) if env.get("HOMEDRIVE") else "")
+    home = expand(home)
+    if home:
+        for sub in ("OneDrive", "OneDrive - Personal", "내 드라이브", "Google Drive", "GoogleDrive"):
+            push("onedrive" if "OneDrive" in sub else "gdrive", os.path.join(home, sub))
+        try:
+            for name in listdir(home):
+                n = str(name)
+                if n.lower().startswith("onedrive"):
+                    push("onedrive", os.path.join(home, n), "원드라이브")
+                elif n.lower() in ("google drive", "googledrive"):
+                    push("gdrive", os.path.join(home, n), "구글 드라이브")
+        except Exception:
+            pass
+    # 3) 구글 드라이브 데스크톱의 가상 드라이브 문자
+    for drive in ("G:", "H:", "I:"):
+        for sub in ("내 드라이브", "My Drive", "Google Drive"):
+            push("gdrive", "%s\\%s" % (drive, sub), "구글 드라이브")
+    return found
+
+
+# ================================================================== 검수보고
+def _mode_label(mode):
+    try:
+        from . import story as story_mod
+        return story_mod.MODE_LABEL.get(story_mod.normalize_mode(mode), "")
+    except Exception:
+        return ""
+
+
+def _narration_text(rep_script):
+    try:
+        from . import script as script_mod
+        return script_mod.report_text(rep_script.get("narrationCheck") or {})
+    except Exception:
+        return ""
+
+
+def _warnings(lines):
+    out = []
+    for ln in lines or []:
+        s = str(ln or "").strip()
+        if not s:
+            continue
+        if any(m in s for m in WARN_MARKS):
+            out.append(s)
+    # 중복 제거 + 너무 많으면 뒤쪽(최근) 위주로
+    uniq = []
+    for s in out:
+        if s not in uniq:
+            uniq.append(s)
+    return uniq[-30:]
+
+
+def _settings_snapshot(settings):
+    """키는 절대 담지 않는다 — 화질 판단에 필요한 값만."""
+    s = settings or {}
+    keep = ("mode", "storyPreset", "imageEngine", "imageFallback", "veoOpening", "voiceEngine",
+            "voice", "rate", "pitch", "bgmVolume", "sceneSec", "storySubs", "autoComment",
+            "hfMotion", "hfPreferred")
+    snap = {k: s.get(k) for k in keep if k in s}
+    snap["hf"] = bool(s.get("hfToken"))
+    snap["paidImage"] = bool(s.get("paidGeminiKey"))
+    snap["eleven"] = bool(s.get("elevenKey"))
+    return snap
+
+
+def _file_info(folder, name):
+    if not folder or not name:
+        return {"name": "", "bytes": 0}
+    p = os.path.join(folder, name)
+    try:
+        return {"name": name, "bytes": os.path.getsize(p)}
+    except Exception:
+        return {"name": name, "bytes": 0}
+
+
+def _pick_from_folder(folder):
+    """폴더 하나에서 '본편' 을 찾는다 (백필·재전송용)."""
+    if not folder or not os.path.isdir(folder):
+        return ""
+    direct = os.path.join(folder, "본편.mp4")
+    if os.path.isfile(direct):
+        return direct
+    best, size = "", 0
+    try:
+        for name in os.listdir(folder):
+            if not name.lower().endswith(".mp4"):
+                continue
+            if "쇼츠" in name or "shorts" in name.lower():
+                continue
+            p = os.path.join(folder, name)
+            try:
+                sz = os.path.getsize(p)
+            except Exception:
+                sz = 0
+            if sz > size:
+                best, size = p, sz
+    except Exception:
+        pass
+    return best
+
+
+def build_report(result=None, folder=None, upload=None, logs=None, settings=None,
+                 probe=None, extra=None, pid=None):
+    """검수보고(dict) — 완성 직후(result) 또는 예전 폴더(folder) 어느 쪽에서도 만든다."""
+    result = dict(result or {})
+    folder = folder or result.get("folder") or ""
+    probe = probe or (lambda p: util.probe_duration(p))
+    meta = util.read_json(os.path.join(folder, "메타.json"), {}) if folder else {}
+    if not isinstance(meta, dict):
+        meta = {}
+    work = util.read_json(os.path.join(folder, "작업상태.json"), {}) if folder else {}
+    if not isinstance(work, dict):
+        work = {}
+    video_path = ""
+    if folder:
+        video_path = _pick_from_folder(folder) or ""
+    dur = result.get("duration") or meta.get("duration") or 0
+    if not dur and video_path:
+        try:
+            dur = int(round(probe(video_path) or 0))
+        except Exception:
+            dur = 0
+    title = str(result.get("title") or meta.get("title") or
+                (os.path.basename(folder.rstrip("\\/")) if folder else "") or "영상")
+    mode = result.get("mode") or meta.get("mode") or (settings or {}).get("mode") or ""
+    scenes = result.get("scenes") or len(work.get("scenes") or []) or 0
+    chars = result.get("chars") or 0
+    if not chars and isinstance(meta.get("description"), str):
+        chars = 0
+    script_text = str(result.get("script") or "")
+    if not script_text and folder:
+        p = os.path.join(folder, SCRIPT_TXT)
+        if os.path.isfile(p):
+            try:
+                with open(p, encoding="utf-8") as f:
+                    script_text = f.read()
+            except Exception:
+                script_text = ""
+    narration = result.get("narrationCheck") or {}
+    up = upload or result.get("upload") or {}
+    if not isinstance(up, dict):
+        up = {}
+    title_url = ""
+    for k in ("url", "youtubeUrl"):
+        if up.get(k):
+            title_url = str(up[k])
+            break
+    shorts = up.get("shorts") if isinstance(up.get("shorts"), dict) else {}
+    if pid is None:
+        # 폴더 이름을 그대로 쓴다 — 같은 편을 다시 보내면 같은 자리에 덮어쓴다(중복 방지)
+        base = os.path.basename(folder.rstrip("\\/")) if folder else ""
+        pid = util.safe_name(base, 50) if base else safe_id(_stamp(), title)
+    rep = {
+        "kind": "히스토리메이커 검수보고",
+        "version": _version(),
+        "id": pid,
+        "created": _now(),
+        "title": title,
+        "titles": result.get("titles") or meta.get("titles") or [],
+        "mode": mode,
+        "modeLabel": _mode_label(mode),
+        "preset": result.get("preset") or meta.get("preset") or "",
+        "duration": int(dur or 0),
+        "durationLabel": ts_label(dur),
+        "scenes": int(scenes or 0),
+        "chars": int(chars or 0),
+        "charsPerMin": round((chars or 0) / max(1.0, (dur or 0) / 60.0), 0) if chars and dur else 0,
+        "folder": folder,
+        "video": os.path.basename(video_path) if video_path else "",
+        "videoInfo": _file_info(folder, os.path.basename(video_path)) if video_path else {},
+        "shorts": result.get("shorts") or "",
+        "shortsSec": result.get("shortsSec") or 0,
+        "thumbnail": (result.get("thumbnail") or
+                      _first_existing(folder, ("썸네일.png", "썸네일_A.png", "썸네일.jpg"))),
+        "subtitle": result.get("subtitle") or "",
+        "subsOn": bool(result.get("subsOn")),
+        "hashtags": result.get("hashtags") or meta.get("hashtags") or [],
+        "chapters": result.get("chapters") or meta.get("chapters") or [],
+        "upload": {k: up.get(k) for k in ("status", "action", "videoId", "url", "privacy",
+                                          "publishAt", "error", "reason") if up.get(k)},
+        "youtubeUrl": title_url,
+        "shortsUrl": shorts.get("url") or "",
+        "narration": narration,
+        "narrationText": _narration_text({"narrationCheck": narration}),
+        "script": script_text[:20000],
+        "warnings": _warnings(logs),
+        "logTail": [str(x)[:300] for x in (logs or [])[-LOG_TAIL:]],
+        "settings": _settings_snapshot(dict((settings or {}), mode=(settings or {}).get("mode") or mode)),
+    }
+    if extra:
+        rep.update({k: v for k, v in extra.items() if v not in (None, "")})
+    return rep
+
+
+def _reuse_frames(prev_dir, work_dir):
+    """지난번에 만든 패키지의 프레임을 그대로 다시 쓴다 (다시 인코딩하지 않는다)."""
+    rep = util.read_json(os.path.join(prev_dir or "", REPORT_JSON), {})
+    frames = (rep or {}).get("frames") or []
+    if not frames:
+        return None
+    src = os.path.join(prev_dir, "frames")
+    util.ensure_dir(work_dir)
+    ok = []
+    for fr in frames:
+        name = fr.get("file") or ""
+        p = os.path.join(src, name)
+        if not name or not os.path.isfile(p):
+            continue
+        try:
+            shutil.copy2(p, os.path.join(work_dir, name))
+        except Exception:
+            continue
+        ok.append(fr)
+    if not ok:
+        return None
+    out = {"ok": True, "frames": ok, "sheet": "", "error": ""}
+    sheet = os.path.join(prev_dir, SHEET)
+    if os.path.isfile(sheet):
+        try:
+            shutil.copy2(sheet, os.path.join(work_dir, SHEET))
+            out["sheet"] = SHEET
+        except Exception:
+            pass
+    return out
+
+
+def _first_existing(folder, names):
+    for n in names:
+        if folder and os.path.isfile(os.path.join(folder, n)):
+            return n
+    return ""
+
+
+def _version():
+    try:
+        from . import version as version_mod
+        return version_mod.VERSION
+    except Exception:
+        return ""
+
+
+def report_markdown(rep):
+    """로이가 먼저 읽는 요약 — 제목·길이·자막·목소리·업로드·경고를 한눈에."""
+    r = rep or {}
+    L = []
+    L.append("# 🎬 %s" % (r.get("title") or "제목 없음"))
+    L.append("")
+    L.append("- 만든 때: %s · 모드: %s%s · v%s" % (
+        r.get("created", ""), r.get("modeLabel") or r.get("mode") or "-",
+        ((" · " + r["preset"]) if r.get("preset") else ""), r.get("version", "")))
+    L.append("- 길이: **%s** (%s초) · 장면 %s개 · 대본 %s자 (분당 %s자)" % (
+        r.get("durationLabel", "0:00"), r.get("duration", 0), r.get("scenes", 0),
+        r.get("chars", 0), r.get("charsPerMin", 0)))
+    s = r.get("settings") or {}
+    L.append("- 화질 설정: 그림=%s · 움직임=%s · 성우=%s(%s) · 자막=%s · BGM=%s" % (
+        s.get("imageEngine", "-"), "HF 움직임" if s.get("hfMotion") else "정지+줌",
+        s.get("voiceEngine", "-"), s.get("voice", "-"),
+        "켜짐" if r.get("subsOn") or s.get("storySubs") else "꺼짐", s.get("bgmVolume", "-")))
+    up = r.get("upload") or {}
+    if r.get("youtubeUrl"):
+        L.append("- 유튜브: %s (%s%s)" % (r["youtubeUrl"], up.get("privacy") or "",
+                                       (" · " + up["publishAt"]) if up.get("publishAt") else ""))
+    else:
+        L.append("- 유튜브: %s" % (up.get("reason") or up.get("status") or "올리지 않음"))
+    if r.get("shortsUrl"):
+        L.append("- 쇼츠: %s" % r["shortsUrl"])
+    nt = r.get("narrationText") or ""
+    if nt:
+        L.append("")
+        L.append("## 목소리 점검")
+        for line in str(nt).splitlines():
+            if line.strip():
+                L.append("- " + line.strip())
+    ch = r.get("chapters") or []
+    if ch:
+        L.append("")
+        L.append("## 구성 (챕터)")
+        for c in ch[:14]:
+            if isinstance(c, dict):
+                L.append("- %s %s" % (c.get("time", ""), c.get("label", "")))
+    if r.get("title" ) or r.get("titles"):
+        L.append("")
+        L.append("## 제목안")
+        for i, t in enumerate((r.get("titles") or [])[:4], 1):
+            L.append("%d. %s" % (i, t))
+    w = r.get("warnings") or []
+    L.append("")
+    L.append("## 제작 중 경고·오류 %d줄" % len(w))
+    if w:
+        for x in w[-12:]:
+            L.append("- " + x)
+    else:
+        L.append("- 없음")
+    fr = r.get("frames") or []
+    if fr:
+        L.append("")
+        L.append("## 프레임 (%d장 · 15초 간격)" % len(fr))
+        L.append(", ".join("%s=%s" % (f.get("file", ""), f.get("label", "")) for f in fr))
+    L.append("")
+    L.append("_파일: %s · %s · %s · %s · 프레임 %s장_%s" % (
+        REPORT_JSON, SCRIPT_TXT, META_TXT, SUB_SRT, len(fr),
+        (" · " + SHEET) if r.get("sheet") else ""))
+    return "\n".join(L) + "\n"
+
+
+# ================================================================== 파일 모으기
+def _read(path):
+    try:
+        with open(path, "rb") as f:
+            return f.read()
+    except Exception:
+        return b""
+
+
+def collect_files(rep, folder, work_dir, runner=None, log=None, with_movie=True,
+                  prev_dir=None):
+    """검수 패키지 파일 {상대이름: bytes} + 프레임 추출 결과.
+
+    work_dir 안에 프레임·콘택트시트를 새로 만들고, 나머지는 완성 폴더에서 복사한다.
+    prev_dir(지난번 패키지)에 프레임이 이미 있으면 다시 인코딩하지 않고 그대로 쓴다.
+    """
+    runner = runner or util.run
+    video = _pick_from_folder(folder)
+    ffmpeg = ""
+    if video and not rep.get("duration"):
+        try:
+            ffmpeg, ffprobe = util.find_ffmpeg(None)
+            dur = int(round(util.probe_duration(video, ffprobe) or 0))
+            if dur > 0:
+                rep["duration"] = dur
+                rep["durationLabel"] = ts_label(dur)
+        except Exception as ex:
+            _log(log, "영상 길이를 읽지 못했습니다: %s" % str(ex)[:100])
+    got = None
+    if prev_dir:
+        got = _reuse_frames(prev_dir, work_dir)
+    if not got:
+        got = extract_frames(video, work_dir, dur=rep.get("duration"), runner=runner,
+                            ffmpeg=ffmpeg or None, log=log)
+    rep["frames"] = got.get("frames") or []
+    rep["sheet"] = got.get("sheet") or ""
+    files = {}
+    # 1) 보고서 2종 (프레임 목록이 확정된 뒤에 만든다)
+    files[REPORT_JSON] = json.dumps(rep, ensure_ascii=False, indent=2).encode("utf-8")
+    files[REPORT_MD] = report_markdown(rep).encode("utf-8")
+    # 2) 완성 폴더의 원문
+    for name in (SCRIPT_TXT, META_TXT):
+        p = os.path.join(folder, name) if folder else ""
+        if p and os.path.isfile(p):
+            files[name] = _read(p)
+    sub = os.path.join(folder, "자막", SUB_SRT) if folder else ""
+    if sub and os.path.isfile(sub):
+        files[SUB_SRT] = _read(sub)
+    thumb = rep.get("thumbnail") or ""
+    if thumb and folder:
+        p = os.path.join(folder, thumb)
+        if os.path.isfile(p):
+            files[thumb] = _read(p)
+    # 3) 로그 (경고·오류 중심)
+    log_lines = list(rep.get("warnings") or [])
+    if log_lines:
+        files[LOG_TXT] = ("\n".join(log_lines) + "\n").encode("utf-8")
+    # 4) 프레임 + 콘택트시트
+    for fr in rep.get("frames") or []:
+        p = os.path.join(work_dir, fr.get("file", ""))
+        if os.path.isfile(p):
+            files["frames/" + fr["file"]] = _read(p)
+    if rep.get("sheet"):
+        p = os.path.join(work_dir, rep["sheet"])
+        if os.path.isfile(p):
+            files[SHEET] = _read(p)
+    # 5) 예고편 MP4 (동기화 폴더용 — GitHub 에는 올리지 않는다)
+    if with_movie and folder:
+        mp4 = os.path.join(folder, SHORTS_MP4)
+        if os.path.isfile(mp4):
+            try:
+                mb = os.path.getsize(mp4) / (1024.0 * 1024.0)
+                if mb <= MAX_MOVIE_MB:
+                    files["__movie__" + SHORTS_MP4] = _read(mp4)
+            except Exception:
+                pass
+    return files
+
+
+# ================================================================== 동기화 폴더 배달
+def deliver_sync(rep, files, roots, keep=KEEP, log=None):
+    """클라우드 동기화 폴더에 패키지를 쓴다. {ok, paths[], error}"""
+    out = {"ok": False, "paths": [], "error": ""}
+    if not roots:
+        out["error"] = "동기화 폴더를 찾지 못했습니다"
+        return out
+    pid = rep.get("id") or _stamp()
+    for r in roots:
+        root = r.get("root") or ""
+        try:
+            dest = package_dir(root, pid)
+            util.ensure_dir(dest)
+            frame_dir = os.path.join(dest, "frames")
+            for name, data in files.items():
+                if name.startswith("frames/"):
+                    util.ensure_dir(frame_dir)
+                    path = os.path.join(dest, name.replace("/", os.sep))
+                elif name.startswith("__movie__"):
+                    name = name[len("__movie__"):]
+                    path = os.path.join(dest, name)
+                else:
+                    path = os.path.join(dest, name.replace("/", os.sep))
+                with open(path, "wb") as f:
+                    f.write(data)
+            out["paths"].append(dest)
+            _log(log, "검수 패키지 배달: %s (%d개 파일)" % (dest, len(files)))
+        except Exception as ex:
+            out["error"] = "%s: %s" % (r.get("label", root), str(ex)[:120])
+            _log(log, "검수 패키지 배달 실패(%s): %s" % (root, str(ex)[:120]))
+    out["ok"] = bool(out["paths"])
+    try:
+        prune_sync(roots, keep=keep, log=log)
+    except Exception:
+        pass
+    return out
+
+
+def prune_sync(roots, keep=KEEP, log=None):
+    """동기화 폴더에 쌓인 배달본 중 오래된 것 정리 (우리가 만든 것만 · 원본은 영상 폴더에 그대로)."""
+    keep = max(1, int(keep or KEEP))
+    removed = []
+    for r in roots or []:
+        root = mark_root(r.get("root") or "")
+        try:
+            names = [n for n in os.listdir(root)
+                     if os.path.isfile(os.path.join(root, n, REPORT_JSON))]
+        except Exception:
+            continue
+        names.sort(reverse=True)          # 이름이 날짜로 시작 → 최신이 앞
+        for n in names[keep:]:
+            try:
+                shutil.rmtree(os.path.join(root, n), ignore_errors=True)
+                removed.append(n)
+            except Exception:
+                pass
+    if removed:
+        _log(log, "오래된 검수본 %d개 정리 (원본 영상은 그대로)" % len(removed))
+    return removed
+
+
+# ================================================================== GitHub (cmd 브랜치)
+def github_cfg(settings=None):
+    s = settings or {}
+    token = str(s.get("githubToken") or "").strip()
+    repo = str(s.get("githubRepo") or DEFAULT_REPO).strip() or DEFAULT_REPO
+    branch = str(s.get("githubBranch") or DEFAULT_BRANCH).strip() or DEFAULT_BRANCH
+    return {"token": token, "repo": repo, "branch": branch,
+            "enabled": bool(s.get("shareGithub", True)) and bool(token)}
+
+
+def _http_json(method, url, headers, data=None, timeout=TIMEOUT):
+    req = urllib.request.Request(url, data=data, headers=headers or {}, method=method)
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            body = r.read()
+            try:
+                return r.status, json.loads(body.decode("utf-8") or "{}")
+            except Exception:
+                return r.status, {}
+    except urllib.error.HTTPError as ex:
+        try:
+            body = ex.read().decode("utf-8", "replace")
+        except Exception:
+            body = ""
+        try:
+            return ex.code, json.loads(body or "{}")
+        except Exception:
+            return ex.code, {"message": body[:200]}
+    except urllib.error.URLError as ex:
+        return 0, {"message": "인터넷 연결 실패 (%s)" % str(getattr(ex, "reason", ex))[:80]}
+    except Exception as ex:
+        return 0, {"message": str(ex)[:120]}
+
+
+def _gh(method, url, token, body=None, http=None):
+    data = None if body is None else json.dumps(body, ensure_ascii=False).encode("utf-8")
+    headers = {"Authorization": "Bearer " + token, "Accept": "application/vnd.github+json",
+               "Content-Type": "application/json", "User-Agent": UA}
+    if http is not None:
+        return http(method, url, headers, data)
+    return _http_json(method, url, headers, data)
+
+
+def gh_files(rep, files, prefix=None):
+    """패키지 → GitHub 커밋 목록 [(repo path, bytes)] (큰 파일·MP4 제외)."""
+    prefix = (prefix or GH_PREFIX).strip("/")
+    folder = "%s/%s" % (prefix, slug(rep.get("id") or rep.get("created", ""),
+                                     rep.get("title", "")))
+    out = []
+    for name, data in (files or {}).items():
+        if name.startswith("__movie__"):
+            continue
+        if len(data) > MAX_GH_BYTES:
+            continue
+        out.append(("%s/%s" % (folder, name), data))
+    return out, folder
+
+
+def push_github(files, cfg, message="", http=None, log=None):
+    """Git Data API 로 한 커밋에 여러 파일을 올린다 (blob → tree → commit → ref).
+
+    파일이 없으면 아무것도 하지 않는다. 실패는 dict 로 돌려주고 예외를 던지지 않는다.
+    """
+    out = {"ok": False, "commit": "", "error": "", "folder": ""}
+    token = (cfg or {}).get("token") or ""
+    repo = (cfg or {}).get("repo") or DEFAULT_REPO
+    branch = (cfg or {}).get("branch") or DEFAULT_BRANCH
+    if not token:
+        out["error"] = "깃허브 토큰이 없습니다"
+        return out
+    if not files:
+        out["error"] = "올릴 파일이 없습니다"
+        return out
+    api = "%s/repos/%s" % (GH_API, repo)
+    st, d = _gh("GET", "%s/git/ref/heads/%s" % (api, branch), token, http=http)
+    if st == 404:                                   # cmd 브랜치가 아직 없다 → 기본 브랜치에서 만든다
+        st2, repo_info = _gh("GET", api, token, http=http)
+        base = str((repo_info or {}).get("default_branch") or "main")
+        st3, d3 = _gh("GET", "%s/git/ref/heads/%s" % (api, base), token, http=http)
+        if st3 != 200:
+            out["error"] = "기본 브랜치(%s)를 읽지 못했습니다 (%s)" % (base, st3)
+            return out
+        base_sha = ((d3.get("object") or {}).get("sha")) or ""
+        if not base_sha:
+            out["error"] = "기본 브랜치 커밋을 찾지 못했습니다"
+            return out
+        st4, _ = _gh("POST", "%s/git/refs" % api, token,
+                     {"ref": "refs/heads/" + branch, "sha": base_sha}, http=http)
+        if st4 not in (200, 201):
+            out["error"] = "cmd 브랜치를 만들지 못했습니다 (%s)" % st4
+            return out
+        d = {"object": {"sha": base_sha}}
+    elif st != 200:
+        out["error"] = "브랜치 확인 실패 (%s) %s" % (st, (d or {}).get("message", ""))
+        return out
+    head = ((d.get("object") or {}).get("sha")) or ""
+    st, c = _gh("GET", "%s/git/commits/%s" % (api, head), token, http=http)
+    if st != 200:
+        out["error"] = "기준 커밋을 읽지 못했습니다 (%s)" % st
+        return out
+    base_tree = ((c.get("tree") or {}).get("sha")) or ""
+    entries = []
+    for path, data in files:
+        st, b = _gh("POST", "%s/git/blobs" % api, token,
+                    {"content": base64.b64encode(data).decode("ascii"), "encoding": "base64"},
+                    http=http)
+        if st not in (200, 201) or not b.get("sha"):
+            out["error"] = "blob 실패 %s (%s)" % (path, st)
+            return out
+        entries.append({"path": path, "mode": "100644", "type": "blob", "sha": b["sha"]})
+    st, t = _gh("POST", "%s/git/trees" % api, token,
+                {"base_tree": base_tree, "tree": entries}, http=http)
+    if st not in (200, 201) or not t.get("sha"):
+        out["error"] = "tree 실패 (%s) %s" % (st, (t or {}).get("message", ""))
+        return out
+    st, cm = _gh("POST", "%s/git/commits" % api, token,
+                 {"message": message or "검수 패키지", "tree": t["sha"], "parents": [head]},
+                 http=http)
+    if st not in (200, 201) or not cm.get("sha"):
+        out["error"] = "commit 실패 (%s) %s" % (st, (cm or {}).get("message", ""))
+        return out
+    st, rf = _gh("PATCH", "%s/git/refs/heads/%s" % (api, branch), token,
+                 {"sha": cm["sha"], "force": False}, http=http)
+    if st not in (200, 201):
+        out["error"] = "브랜치 갱신 실패 (%s) %s" % (st, (rf or {}).get("message", ""))
+        return out
+    out.update({"ok": True, "commit": cm["sha"], "folder": ""})
+    _log(log, "GitHub cmd 브랜치에 검수 패키지 %d개 올림 (%s)" % (len(files), cm["sha"][:8]))
+    return out
+
+
+def raw_url(rep_or_folder, name, repo=None, branch=None, prefix=None):
+    """로이가 바로 읽는 주소 (인증 없음).
+
+    raw_url("", "index.json")               → sync/history_previews/index.json
+    raw_url("sync/history_previews/2026…", "검수보고.json") → 그 편의 보고서
+    """
+    pre = (prefix or GH_PREFIX).strip("/")
+    folder = str(rep_or_folder or "").strip("/")
+    if folder and not folder.startswith(pre + "/"):
+        folder = "%s/%s" % (pre, folder)
+    path = (folder + "/" if folder else pre + "/") + str(name or "").lstrip("/")
+    return RAW_HEAD % (repo or DEFAULT_REPO, branch or DEFAULT_BRANCH,
+                       urllib.parse.quote(path, safe="/"))
+
+
+def publish_index(state, cfg=None, http=None, log=None):
+    """`sync/history_previews/index.json` — 최근 편 목록 (로이가 가장 먼저 보는 파일)."""
+    cfg = cfg or {}
+    rows = []
+    for v in (state or {}).get("videos") or []:
+        rows.append({k: v.get(k) for k in ("id", "title", "at", "duration", "mode", "youtubeUrl",
+                                           "shortsUrl", "folder", "ghFolder")
+                     if v.get(k) is not None})
+    body = {"updated": _now(), "version": _version(), "count": len(rows),
+            "note": "히스토리메이커가 만든 영상의 검수 패키지 목록 (최신이 앞)",
+            "videos": rows}
+    data = json.dumps(body, ensure_ascii=False, indent=2).encode("utf-8")
+    return [("%s/index.json" % GH_PREFIX.strip("/"), data)]
+
+
+# ================================================================== 구글 드라이브(선택)
+def drive_cfg(settings=None, base=None):
+    """드라이브 업로드는 '토큰이 이미 있을 때'만 — 없으면 조용히 건너뛴다.
+
+    (원드라이브 동기화 폴더가 없는 PC 를 위한 예비 경로. 새로 동의를 받는 흐름은 두지 않는다 —
+     유튜브 연결을 건드리지 않기 위해서다.)
+    """
+    s = settings or {}
+    path = os.path.join(base or util.BASE, "drive_token.json")
+    if not os.path.isfile(path):
+        return {"enabled": False, "reason": "드라이브 토큰 없음"}
+    d = util.read_json(path, {})
+    tok = str((d or {}).get("accessToken") or (d or {}).get("access_token") or "").strip()
+    if not tok:
+        return {"enabled": False, "reason": "드라이브 토큰이 비어 있음"}
+    return {"enabled": bool(s.get("shareDriveApi", True)), "token": tok,
+            "folder": str(s.get("driveFolder") or MARK_DIR), "reason": ""}
+
+
+def drive_folder_query(name):
+    """드라이브에서 폴더를 찾는 q (이름 + 폴더 + 휴지통 아님)."""
+    safe = str(name or MARK_DIR).replace("\\", "\\\\").replace("'", "\\'")
+    return "mimeType='application/vnd.google-apps.folder' and name='%s' and trashed=false" % safe
+
+
+def upload_drive(files, cfg, http=None, log=None):
+    """드라이브 폴더로 올린다 (멀티파트 업로드, 5MB 이하 파일). {ok, folderId, error}"""
+    out = {"ok": False, "folderId": "", "error": ""}
+    cfg = cfg or {}
+    if not cfg.get("enabled") or not cfg.get("token"):
+        out["error"] = cfg.get("reason") or "드라이브 사용 안 함"
+        return out
+    http = http or _http_json
+    auth = {"Authorization": "Bearer " + cfg["token"], "User-Agent": UA}
+    name = cfg.get("folder") or MARK_DIR
+    q = drive_folder_query(name)
+    url = ("https://www.googleapis.com/drive/v3/files?q=%s&fields=files(id,name)&pageSize=1"
+           % urllib.parse.quote(q))
+    st, d = http("GET", url, auth, None)
+    folder_id = ""
+    if st == 200 and (d.get("files") or []):
+        folder_id = (d["files"][0] or {}).get("id") or ""
+    if not folder_id:
+        st, d = http("POST", "https://www.googleapis.com/drive/v3/files", auth,
+                     json.dumps({"name": name,
+                                 "mimeType": "application/vnd.google-apps.folder"}).encode("utf-8"))
+        if st not in (200, 201):
+            out["error"] = "드라이브 폴더 만들기 실패 (%s)" % st
+            return out
+        folder_id = (d or {}).get("id") or ""
+    if not folder_id:
+        out["error"] = "드라이브 폴더 id 를 받지 못했습니다"
+        return out
+    ok = 0
+    for fname, data in (files or {}).items():
+        if fname.startswith("__movie__"):
+            continue
+        meta = {"name": fname.replace("/", "_"), "parents": [folder_id]}
+        boundary = "hm" + util.sha1_text(fname + _now())[:16]
+        body = (("--%s\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n%s\r\n"
+                 "--%s\r\nContent-Type: application/octet-stream\r\n\r\n" % (boundary,
+                                                                           json.dumps(meta), boundary))
+                ).encode("utf-8") + data + ("\r\n--%s--\r\n" % boundary).encode("utf-8")
+        st, d = http("POST", "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart",
+                     dict(auth, **{"Content-Type": "multipart/related; boundary=" + boundary}), body)
+        if st in (200, 201):
+            ok += 1
+    out["ok"] = ok > 0
+    out["folderId"] = folder_id
+    if not ok:
+        out["error"] = "드라이브 업로드 0건"
+    return out
+
+
+# ================================================================== 기록 (.remote_state.json)
+def state_path(base=None):
+    return os.path.join(base or util.BASE, STATE_FILE)
+
+
+def load_state(base=None):
+    d = util.read_json(state_path(base), {})
+    if not isinstance(d, dict):
+        d = {}
+    if not isinstance(d.get("videos"), list):
+        d["videos"] = []
+    return d
+
+
+def save_state(state, base=None):
+    state = dict(state or {})
+    state["updated"] = _now()
+    vids = [v for v in (state.get("videos") or []) if isinstance(v, dict)]
+    state["videos"] = vids[:STATE_MAX]
+    state["count"] = len(state["videos"])
+    try:
+        util.write_json(state_path(base), state)
+    except Exception:
+        pass
+    return state
+
+
+def state_push(state, entry):
+    """같은 id 는 갱신, 새 id 는 맨 앞으로."""
+    state = dict(state or {})
+    vids = [v for v in (state.get("videos") or []) if isinstance(v, dict)]
+    vid = str((entry or {}).get("id") or "")
+    vids = [v for v in vids if str(v.get("id")) != vid]
+    vids.insert(0, dict(entry or {}))
+    state["videos"] = vids[:STATE_MAX]
+    state["count"] = len(state["videos"])
+    return state
+
+
+# ================================================================== 한 편 배달 (총괄)
+def deliver(rep, files, settings=None, roots=None, http=None, log=None, runner=None,
+            base=None, with_movie=True):
+    """패키지 한 벌을 모든 갈래로 배달하고 결과를 모은다. 예외를 던지지 않는다."""
+    s = settings or util.load_settings()
+    res = {"id": rep.get("id"), "at": _now(), "onedrive": {}, "github": {}, "drive": {},
+           "local": ""}
+    roots = sync_roots() if roots is None else roots
+    if s.get("shareOneDrive", True) and roots:
+        res["onedrive"] = deliver_sync(rep, files, roots, keep=s.get("shareKeep", KEEP), log=log)
+    elif roots:
+        res["onedrive"] = {"ok": False, "error": "동기화 폴더 배달 꺼짐"}
+    else:
+        res["onedrive"] = {"ok": False, "error": "동기화 폴더 없음"}
+    cfg = github_cfg(s)
+    if cfg.get("enabled"):
+        gh, folder = gh_files(rep, files)
+        res["github"] = push_github(gh, cfg, message="검수: %s" % (rep.get("title") or ""),
+                                    http=http, log=log)
+        if res["github"].get("ok"):
+            res["github"]["folder"] = folder
+            res["github"]["index"] = raw_url("", "index.json")
+            res["github"]["report"] = raw_url(folder, REPORT_JSON)
+            res["github"]["sheet"] = raw_url(folder, SHEET)
+    else:
+        res["github"] = {"ok": False, "error": "깃허브 토큰 없음 (설정 ⑥에 한 번 넣으면 켜집니다)"}
+    dcfg = drive_cfg(s, base=base)
+    if dcfg.get("enabled"):
+        res["drive"] = upload_drive(files, dcfg, http=http, log=log)
+    else:
+        res["drive"] = {"ok": False, "error": dcfg.get("reason") or "사용 안 함"}
+    return res
+
+
+def _share_dir(folder):
+    return os.path.join(folder, "검수") if folder else ""
+
+
+def finish(result=None, folder=None, upload=None, logs=None, settings=None, log=None,
+           runner=None, http=None, base=None, with_movie=True, roots=None):
+    """완성 직후(또는 예전 폴더) 한 편을 검수 배달한다. 어떤 경우에도 예외를 던지지 않는다.
+
+    반환: {"ok": bool, "id", "at", "onedrive", "github", "drive", "local", "summary"}
+    """
+    s = settings or util.load_settings()
+    out = {"ok": False, "id": "", "at": _now(), "onedrive": {}, "github": {}, "drive": {},
+           "local": "", "summary": "", "skipped": ""}
+    try:
+        if not s.get("shareVideo", True):
+            out["skipped"] = "검수 배달 꺼짐"
+            return out
+        rep = build_report(result=result, folder=folder, upload=upload, logs=logs, settings=s)
+        if not rep.get("folder"):
+            out["skipped"] = "영상 폴더를 찾지 못했습니다"
+            return out
+        if not _pick_from_folder(rep["folder"]):
+            out["skipped"] = "완성본(본편 mp4)이 없는 폴더입니다"
+            return out
+        here = _share_dir(rep["folder"])
+        work = os.path.join(here, "frames_tmp")
+        prev = os.path.join(here, "패키지")
+        if os.path.isdir(work):
+            shutil.rmtree(work, ignore_errors=True)
+        files = collect_files(rep, rep["folder"], work, runner=runner, log=log,
+                              with_movie=with_movie,
+                              prev_dir=prev if os.path.isdir(prev) else None)
+        res = deliver(rep, files, settings=s, roots=roots, http=http, log=log,
+                      base=base, with_movie=with_movie)
+        # 이 PC 에도 한 벌 남긴다 (배달이 다 실패해도 여기서 다시 보낼 수 있다)
+        local = os.path.join(here, "패키지")
+        try:
+            util.ensure_dir(local)
+            for name, data in files.items():
+                if name.startswith("__movie__"):
+                    continue
+                path = os.path.join(local, name.replace("/", os.sep))
+                util.ensure_dir(os.path.dirname(path))
+                with open(path, "wb") as f:
+                    f.write(data)
+            out["local"] = local
+            _log(log, "검수 패키지 이 PC 보관: %s" % local)
+        except Exception:
+            pass
+        # 기록
+        with _LOCK:
+            state = load_state(base=base)
+            entry = {
+                "id": rep.get("id"), "title": rep.get("title"), "at": rep.get("created"),
+                "duration": rep.get("duration"), "mode": rep.get("mode"),
+                "folder": rep.get("folder"), "youtubeUrl": rep.get("youtubeUrl"),
+                "shortsUrl": rep.get("shortsUrl"),
+                "frames": [f.get("file") for f in rep.get("frames") or []],
+                "onedrive": (res.get("onedrive") or {}).get("paths") or [],
+                "github": (res.get("github") or {}).get("folder") or "",
+                "githubReport": (res.get("github") or {}).get("report") or "",
+                "drive": (res.get("drive") or {}).get("folderId") or "",
+            }
+            state = state_push(state, entry)
+            save_state(state, base=base)
+        # 깃허브 목록(index.json)도 함께 갱신
+        gcfg = github_cfg(s)
+        if gcfg.get("enabled") and (res.get("github") or {}).get("ok"):
+            try:
+                idx = publish_index(load_state(base=base), gcfg)
+                push_github(idx, gcfg, message="검수 목록 갱신 (%d편)" % load_state(base=base).get("count", 0),
+                            http=http, log=log)
+            except Exception:
+                pass
+        out.update({"id": rep.get("id"), "onedrive": res["onedrive"], "github": res["github"],
+                    "drive": res["drive"]})
+        out["ok"] = bool((res.get("onedrive") or {}).get("ok") or
+                         (res.get("github") or {}).get("ok") or
+                         (res.get("drive") or {}).get("ok"))
+        out["summary"] = summary_line(out)
+        with _LOCK:
+            _LAST.update({"at": out["at"], "ok": out["ok"], "summary": out["summary"],
+                          "id": out["id"]})
+        return out
+    except Exception as ex:
+        out["error"] = str(ex)[:200]
+        _log(log, "검수 배달 오류: %s" % str(ex)[:200])
+        return out
+
+
+def summary_line(res):
+    """화면에 한 줄로 — `원드라이브 ✓ · 깃허브 ✓` / 안 되는 것은 이유까지."""
+    parts = []
+    od = (res or {}).get("onedrive") or {}
+    gh = (res or {}).get("github") or {}
+    dr = (res or {}).get("drive") or {}
+    if od.get("ok"):
+        parts.append("원드라이브 ✓")
+    elif od.get("error"):
+        parts.append("원드라이브 ✗")
+    if gh.get("ok"):
+        parts.append("깃허브 ✓")
+    elif gh.get("error"):
+        parts.append("깃허브 ✗")
+    if dr.get("ok"):
+        parts.append("드라이브 ✓")
+    if not parts:
+        return "보낼 곳이 없습니다"
+    return " · ".join(parts)
+
+
+def finish_async(result=None, folder=None, upload=None, logs=None, settings=None, log=None,
+                 base=None, runner=None, http=None):
+    """제작·업로드를 막지 않게 별도 스레드로 배달."""
+    def _run():
+        try:
+            finish(result=result, folder=folder, upload=upload, logs=logs, settings=settings,
+                   log=log, base=base, runner=runner, http=http)
+        except Exception:
+            pass
+    t = threading.Thread(target=_run, name="hm-share", daemon=True)
+    t.start()
+    return t
+
+
+# ================================================================== 처음 켤 때 (백필)
+def backfill_targets(root=None, limit=3, isdir=None, listdir=None, skip_sent=True):
+    """`영상` 폴더에서 '완성된 최근 편' 최대 limit개 (최신이 앞).
+
+    모드별 폴더(`영상\웨톤스토리`, `영상\스틱맨`) 아래에도 있어 한 단계 더 들여다본다.
+    완성 판정: 본편(또는 가장 큰 mp4) 있고 썸네일이나 메타가 있는 폴더. `검수` 폴더는 제외.
+    """
+    root = root or util.OUTPUT_ROOT
+    isdir = isdir or (lambda p: os.path.isdir(p))
+    listdir = listdir or (lambda p: os.listdir(p))
+
+    def children(base):
+        try:
+            return sorted((n for n in listdir(base) if isdir(os.path.join(base, n))),
+                          reverse=True)
+        except Exception:
+            return []
+
+    cands = []
+    for name in children(root):
+        path = os.path.join(root, name)
+        if name in ("검수",):
+            continue
+        if _pick_from_folder(path):
+            cands.append(path)
+            continue
+        for sub in children(path):          # 모드별 폴더
+            deep = os.path.join(path, sub)
+            if _pick_from_folder(deep):
+                cands.append(deep)
+    out = []
+    for folder in cands:
+        if not (os.path.isfile(os.path.join(folder, "메타.json")) or
+                os.path.isfile(os.path.join(folder, "썸네일.png")) or
+                os.path.isfile(os.path.join(folder, "유튜브_제목설명.txt")) or
+                os.path.isfile(os.path.join(folder, "대본.md"))):
+            continue
+        if skip_sent and os.path.isdir(os.path.join(folder, "검수", "패키지")):
+            continue                       # 이미 보낸 편
+        out.append(folder)
+    # 폴더 이름이 `날짜_시각_제목` 이므로 이름 큰 것이 최신
+    out.sort(key=lambda p: os.path.basename(p).lower(), reverse=True)
+    return out[:max(1, int(limit))]
+
+
+def backfill(settings=None, log=None, limit=3, runner=None, roots=None, http=None, base=None,
+             force=False, root=None):
+    """이미 만들어 둔 최근 편을 한 번 올린다 (v2.3.2 를 처음 켤 때 1회).
+
+    `force`면 .share_done.json 을 무시하고 다시 보낸다.
+    """
+    s = settings or util.load_settings()
+    out = {"ok": False, "sent": [], "skipped": "", "error": ""}
+    if not s.get("shareVideo", True):
+        out["skipped"] = "검수 배달 꺼짐"
+        return out
+    done_path = os.path.join(base or util.BASE, DONE_FILE)
+    done = util.read_json(done_path, {})
+    if not isinstance(done, dict):
+        done = {}
+    if done.get("version") == _version() and not force:
+        out["skipped"] = "이미 한 번 보냈습니다 (v%s)" % _version()
+        return out
+    targets = backfill_targets(root=root, limit=limit, skip_sent=not force)
+    if not targets:
+        out["skipped"] = "보낼 완성본이 없습니다"
+        try:
+            util.write_json(done_path, {"version": _version(), "at": _now(), "ids": []})
+        except Exception:
+            pass
+        return out
+    for folder in targets:
+        try:
+            res = finish(folder=folder, logs=[], settings=s, log=log, runner=runner,
+                         roots=roots, http=http, base=base)
+            out["sent"].append({"folder": folder, "ok": res.get("ok"),
+                                "summary": res.get("summary", ""), "error": res.get("error", "")})
+        except Exception as ex:
+            out["sent"].append({"folder": folder, "ok": False, "error": str(ex)[:150]})
+    out["ok"] = any(x.get("ok") for x in out["sent"])
+    if log:
+        log("예전에 만든 영상 %d편 검수 배달: %s" % (
+            len(out["sent"]), ", ".join("%s %s" % (os.path.basename(x["folder"]),
+                                                  "✓" if x.get("ok") else "✗")
+                                        for x in out["sent"])))
+    try:
+        util.write_json(done_path, {"version": _version(), "at": _now(),
+                                    "ids": [os.path.basename(f) for f in targets]})
+    except Exception:
+        pass
+    return out
+
+
+_BACKFILL = {"started": False}
+
+
+def start_backfill(settings=None, log=None, delay=45, limit=3, base=None):
+    """서버가 켜진 뒤 한 번 — 예전 완성본을 로이에게 보낸다 (제작 중이면 건너뛴다)."""
+    if _BACKFILL["started"]:
+        return None
+    _BACKFILL["started"] = True
+
+    def _run():
+        try:
+            time.sleep(max(0, int(delay)))
+            backfill(settings=settings, log=log, limit=limit, base=base)
+        except Exception as ex:
+            _log(log, "예전 영상 배달 건너뜀: %s" % str(ex)[:120])
+    t = threading.Thread(target=_run, name="hm-share-backfill", daemon=True)
+    t.start()
+    return t
+
+
+# ================================================================== 화면 상태
+def status(settings=None, roots=None):
+    """설정 화면·상태 API 에 보여 줄 값."""
+    s = settings or util.load_settings()
+    roots = sync_roots() if roots is None else roots
+    cfg = github_cfg(s)
+    dcfg = drive_cfg(s)
+    with _LOCK:
+        last = dict(_LAST)
+    state = load_state()
+    return {
+        "on": bool(s.get("shareVideo", True)),
+        "onedrive": {"on": bool(s.get("shareOneDrive", True)),
+                     "roots": [{"root": r["root"], "label": r["label"]} for r in roots]},
+        "github": {"on": bool(cfg.get("enabled")), "repo": cfg.get("repo"),
+                   "branch": cfg.get("branch"),
+                   "tokenMasked": util.mask_key(cfg["token"]) if cfg.get("token") else "",
+                   "index": raw_url("", "index.json", cfg.get("repo"), cfg.get("branch"))},
+        "drive": {"on": bool(dcfg.get("enabled")), "reason": dcfg.get("reason", "")},
+        "last": last,
+        "count": len(state.get("videos") or []),
+        "recent": [{"id": v.get("id"), "title": v.get("title"), "at": v.get("at"),
+                    "duration": v.get("duration"), "youtubeUrl": v.get("youtubeUrl"),
+                    "onedrive": bool(v.get("onedrive")), "github": bool(v.get("github"))}
+                   for v in (state.get("videos") or [])[:5]],
+        "mark": MARK_DIR,
+    }
