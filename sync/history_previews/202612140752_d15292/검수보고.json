@@ -1,0 +1,111 @@
+{
+  "kind": "히스토리메이커 검수보고",
+  "version": "2.3.2",
+  "id": "2026-12-14_0752_경무대 똥통 사건",
+  "created": "2026-12-14 16:22:41",
+  "title": "대통령 관저를 분노하게 한 네 칸의 그림",
+  "titles": [
+    "대통령 관저를 분노하게 한 네 칸의 그림",
+    "신문 만화 네 칸 때문에 취조실에 갇힌 사연",
+    "1958년, 네 칸 만화에 내려진 벌금 450환",
+    "권력을 풍자했다가 범죄자가 되어버린 만화가"
+  ],
+  "mode": "history",
+  "modeLabel": "역사 다큐 (실사 사극)",
+  "preset": "",
+  "duration": 56,
+  "durationLabel": "0:56",
+  "scenes": 5,
+  "chars": 0,
+  "charsPerMin": 0,
+  "folder": "C:\\히스토리메이커_설치\\히스토리메이커\\영상\\2026-12-14_0752_경무대 똥통 사건",
+  "video": "본편.mp4",
+  "videoInfo": {
+    "name": "본편.mp4",
+    "bytes": 7746019
+  },
+  "shorts": "",
+  "shortsSec": 0,
+  "thumbnail": "썸네일.png",
+  "subtitle": "",
+  "subsOn": false,
+  "hashtags": [
+    "#역사",
+    "#다큐"
+  ],
+  "chapters": [
+    {
+      "time": "00:00",
+      "label": "어둠 속의 경무대"
+    }
+  ],
+  "upload": {},
+  "youtubeUrl": "",
+  "shortsUrl": "",
+  "narration": {},
+  "narrationText": "대본 점검: 문장 0개 · 평균 0자 · 45자 초과 0개 · 상투어 0개 · 감각 묘사 0/0장면",
+  "script": "# 대통령 관저를 분노하게 한 네 칸의 그림\n\n(후킹) 모든 권력을 쥔 경무대 담장 안으로 전달된 건 단 네 칸짜리 신문 그림이었습니다.\n\n[장면: 경무대, 1950년대 서울, 대통령 관저 | 1950s Seoul, presidential mansion, nighttime]\n차디찬 밤바람이 불던 관저 안으로\n\n[장면: 경무대 똥통 사건 | ]\n: 차디찬 밤바람을 뚫고 신문이 올라갑니다. 쾨쾨한 먹물 냄새 속 네 칸 그림이 있었죠. 대체 어떤 내용이었을까요. -> 약간 줄이기\n\n[장면: 경무대 똥통 사건 | ]\n장면 17:\n내레이션:\n나흘 동안 무시무시한 문초가 이어졌습니다.\n명예를 더럽혔다며 억지 혐\n\n[장면: 경무대 똥통 사건 | ]\n취조실에 갇혔죠. 450환의 벌금형이 내려졌습니다. 그 죗값은 무엇이었을까요.\" .\n Let's strictly keep each scene around 3\n\n[장면: 경무대 똥통 사건 | ]\n[장면: 경무대 똥통 사건 | South Korea political cartoon 1950s Gobau Yeonggam press\n",
+  "warnings": [],
+  "logTail": [],
+  "settings": {
+    "mode": "history",
+    "storyPreset": "",
+    "imageEngine": "free",
+    "imageFallback": true,
+    "veoOpening": false,
+    "voiceEngine": "free",
+    "voice": "ko-KR-InJoonNeural",
+    "rate": "-4%",
+    "pitch": "-2Hz",
+    "bgmVolume": 0.11,
+    "sceneSec": 12,
+    "storySubs": true,
+    "autoComment": true,
+    "hf": true,
+    "paidImage": false,
+    "eleven": false
+  },
+  "frames": [
+    {
+      "file": "frame_01.jpg",
+      "t": 3.5,
+      "label": "0:03"
+    },
+    {
+      "file": "frame_02.jpg",
+      "t": 10.5,
+      "label": "0:10"
+    },
+    {
+      "file": "frame_03.jpg",
+      "t": 17.5,
+      "label": "0:17"
+    },
+    {
+      "file": "frame_04.jpg",
+      "t": 24.5,
+      "label": "0:24"
+    },
+    {
+      "file": "frame_05.jpg",
+      "t": 31.5,
+      "label": "0:31"
+    },
+    {
+      "file": "frame_06.jpg",
+      "t": 38.5,
+      "label": "0:38"
+    },
+    {
+      "file": "frame_07.jpg",
+      "t": 45.5,
+      "label": "0:45"
+    },
+    {
+      "file": "frame_08.jpg",
+      "t": 52.5,
+      "label": "0:52"
+    }
+  ],
+  "sheet": "콘택트시트.jpg"
+}
