@@ -504,7 +504,7 @@ def build_report(result=None, folder=None, upload=None, logs=None, settings=None
         subs_note = "하단 자막 없음(자막 파일을 만들지 못함) · 챕터 카드 %d장" % card_n
     else:
         subs_note = "무자막 모드(%s) — 화면 왼쪽 아래 챕터 카드 %d장만 얹었습니다" % (
-            _mode_label(mode) or "역사 다큐", card_n)
+            story_mod.MODE_SHORT.get(story_mod.normalize_mode(mode), "역사 다큐"), card_n)
     motion = _motion_info(result, meta, logs)
     narration = result.get("narrationCheck") or {}
     up = upload or result.get("upload") or {}
