@@ -72,12 +72,17 @@ class FreeGeminiRotationTest(unittest.TestCase):
 
 class ImagePromptTest(unittest.TestCase):
     def test_prompt_has_cinematic_spec(self):
+        # v2.3.6 — 화풍이 '밝고 선명한 현대 다큐 일러스트'로 바뀌었다(어둡고 올드한 문구 제거).
         p = img_mod.scene_prompt({"imagePromptEn": "a lone scholar in a hanok courtyard",
                                   "shot": "wide establishing shot"}, 0)
         low = p.lower()
-        for token in ("cinematic film still", "16:9", "no text", "no watermark", "no logo",
-                      "golden rim light", "film grain", "wide establishing shot"):
+        for token in ("modern high-definition historical documentary illustration",
+                      "bright natural daylight", "crisp clean lighting",
+                      "vibrant balanced colors", "no text", "no watermark", "no logo",
+                      "wide establishing shot"):
             self.assertIn(token, low, token)
+        for gone in ("chiaroscuro", "muted", "film grain", "sepia", "golden rim"):
+            self.assertNotIn(gone, low, gone)
 
     def test_prompt_never_asks_for_letters(self):
         p = img_mod.scene_prompt({"imagePromptEn": "market street", "keyword_en": "market"}, 1)

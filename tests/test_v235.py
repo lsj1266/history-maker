@@ -508,7 +508,9 @@ class WiringTest(unittest.TestCase):
 # ------------------------------------------------------------------ 9. 버전
 class VersionTest(unittest.TestCase):
     def test_version_is_235(self):
-        self.assertEqual(version_mod.VERSION, "2.3.5")
+        # 현재 버전의 정확한 값은 그 판의 시험 파일(tests/test_v236.py)이 확인한다.
+        nums = tuple(int(x) for x in version_mod.VERSION.split(".")[:3])
+        self.assertGreaterEqual(nums, (2, 3, 5))
         data = json.loads(read_text(os.path.join(ROOT, "version.json")))
         self.assertEqual(data["version"], "2.3.5")
         self.assertIn("2.3.5", data["zip"])

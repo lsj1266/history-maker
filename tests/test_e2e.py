@@ -206,7 +206,8 @@ class DocE2ETest(BaseE2E):
     def test_2_ai_images(self):
         self.assertEqual(len(MEDIA_CALLS["image"]), N_SCENES)
         self.assertTrue(all(c["aspect"] == "16:9" for c in MEDIA_CALLS["image"]))
-        self.assertIn("cinematic film still", MEDIA_CALLS["image"][0]["prompt"])
+        self.assertIn("modern high-definition historical documentary illustration",
+                      MEDIA_CALLS["image"][0]["prompt"])
         self.assertEqual(self.job.stats.get("ai_images"), N_SCENES)
         self.assertGreater(self.job.stats.get("image_usd", 0), 0)
         self.assertGreater(self.job.stats.get("video_usd", 0), 0)

@@ -166,7 +166,7 @@ class PromptTest(unittest.TestCase):
     def test_scene_prompt_style(self):
         p = images.scene_prompt({"imagePromptEn": "a Joseon market at night", "shot": "medium shot"})
         self.assertIn("a Joseon market at night", p)
-        self.assertIn("cinematic film still", p)
+        self.assertIn("modern high-definition historical documentary illustration", p)
         self.assertIn("no cartoon", p)
         self.assertIn("medium shot", p)
         # 영문 프롬프트가 비어도 검색어로 대체
@@ -317,15 +317,16 @@ class VideoSpecTest(unittest.TestCase):
         self.assertAlmostEqual(video.XFADE, 0.8)
 
     def test_grade(self):
-        self.assertIn("contrast=1.06", video.GRADE)
-        self.assertIn("saturation=0.86", video.GRADE)
-        self.assertIn("vignette", video.GRADE)
+        # v2.3.6 — 비네트·채도 감소·음수 밝기(어둡고 올드한 화면의 원인)를 뺐다.
+        self.assertNotIn("vignette", video.GRADE)
+        self.assertIn("saturation=1.10", video.GRADE)
+        self.assertIn("brightness=0.025", video.GRADE)
 
     def test_filter_strings(self):
         f = video._image_filter(0, 100, 4.0, video.W, video.H, video.SW, video.SH, video.GRADE)
         self.assertIn("zoompan", f)
         self.assertIn("s=1920x1080", f)
-        self.assertIn("vignette", f)
+        self.assertNotIn("vignette", f)
         v = video._video_filter(0, 4.0, video.W, video.H, video.SW, video.SH, video.GRADE)
         self.assertNotIn("zoompan", v)
         self.assertIn("trim=duration=4.000", v)

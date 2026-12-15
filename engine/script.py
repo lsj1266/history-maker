@@ -683,7 +683,7 @@ def _plan_prompt(facts, keyword, minutes, n_scenes, cat, extra_rules, mode, pres
      "keyword_ko": "이미지 검색용 한국어 명사 2~3개",
      "keyword_en": "English image search terms 2-4 words",
      "shot": "wide establishing / medium / over-the-shoulder / close-up / low angle 중 하나",
-     "imagePromptEn": "English visual prompt for a cinematic painting of this scene. No text in image. Describe place, people, light, mood, period-accurate objects."}}
+     "imagePromptEn": "English visual prompt for a bright, clean modern historical documentary illustration of this scene. No text in image. Describe place, people, natural daylight, clear detail, period-accurate objects."}}
  ]
 }}
 - scenes는 정확히 {n_scenes}개. 사건의 시간 순서나 인과 순서를 따라 자연스럽게 이어지게 구성한다.
@@ -691,8 +691,8 @@ def _plan_prompt(facts, keyword, minutes, n_scenes, cat, extra_rules, mode, pres
 - 장면은 연도·장소가 바뀌는 지점에서 새로 시작한다. 그래야 설명란 챕터가 7~9개로 자연스럽게 나뉜다.
 - imagePromptEn 맨 앞에 그 장면의 시대를 못 박는다: "the year 1418 in Joseon Korea" / "the year 1909 in Gyeongseong"처럼 **연도 + 지역**을 먼저 쓰고 장면을 이어 쓴다. 연도를 모르면 왕조·세기(예: "18th century Joseon")로 쓴다.
 - imagePromptEn은 반드시 영어. 16:9 와이드 시네마틱 구도(wide cinematic composition)로 쓴다. 그림에 글자·간판·자막·워터마크가 들어가지 않도록 'no text, no lettering, no watermark, no signage'를 전제로 시각 요소만 쓴다.
-- imagePromptEn에는 빛과 공기를 반드시 넣는다: 황금빛 역광(golden rim/back light), 안개·김·먼지(volumetric haze, drifting dust), 영화적 명암(dramatic chiaroscuro). 시대 배경에 맞는 조명만 고른다(밤 장면이면 횃불·달빛).
-- 질감과 렌즈를 지정한다: 35mm film still, shallow depth of field, fine grain, rich natural textures, subtle filmic color grade. 싸구려 만화·애니·플라스틱 3D·게임 그래픽 느낌 금지.
+- imagePromptEn에는 **밝고 선명한 빛**을 반드시 넣는다: 자연광·대낮 햇빛(bright natural daylight, crisp clean lighting), 맑은 공기, 선명한 색(vibrant balanced colors). 밤·화재·촛불 장면만 그 순간의 빛(횃불·달빛)을 쓰고, 어둡고 칙칙한 톤·과한 그림자·세피아는 쓰지 않는다.
+- 질감과 구도를 지정한다: clean detailed realism, clear focal subject, soft natural shadows, clean uncluttered composition. 싸구려 만화·애니·플라스틱 3D·게임 그래픽 느낌 금지.
 - 같은 인물·장소가 다시 나오면 **똑같은 짧은 외형 묘사를 그대로 반복**한다(나이·얼굴·머리·복장·색). 장면마다 옷이나 얼굴이 바뀌면 안 된다.
 - [한국 주제] 한국사·한국 소설·한국 도시 이야기라면 반드시 'authentic Korean historical setting, Korean faces and traditional/period attire'를 넣고, 한옥·조선/개화기/근현대 한국 복장·한국 시골/도시 풍경을 구체적으로 묘사한다. (예: hanbok robes, tiled hanok roofs, dirt market streets, 1930s Gyeongseong) 고증에 맞는 소품만 쓰고 현대 물건은 넣지 않는다. **한국사가 아닌 세계사 주제에는 이 지시를 쓰지 않는다.**
 - [세계사 주제] 그 나라·시대를 문장 **맨 앞**에 밝힌다. (예: 'ancient Egyptian tomb chamber', 'ancient Roman forum', 'medieval Chinese palace', 'medieval European castle', 'ancient Persian bazaar') 인물의 얼굴·피부·머리·복장·건축·소품을 그 지역·시대의 것으로 구체적으로 쓴다. (이집트=린넨 킬트·콜 화장·네메스, 로마=토가·로리카, 중국=한푸·칠기 전각, 유럽=사슬갑옷·석성) **한국 사극·한복·동양 갑옷·동양 얼굴은 절대 넣지 않는다** — 지역이 섞이면 잘못된 그림이 나온다.

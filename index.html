@@ -212,7 +212,7 @@ code{background:#10151f;border:1px solid #414d66;border-radius:5px;padding:2px 6
   <div class="card hero" id="heroCard">
     <div class="hero-line">한 번 누르면 끝</div>
     <div class="modeseg" id="modeSeg">
-      <button data-v="history" class="on" onclick="setMode('history')">🏛️ 역사 다큐<small>실사 사극 · 무자막 · 전용 채널</small></button>
+      <button data-v="history" class="on" onclick="setMode('history')">🏛️ 역사 다큐<small>밝은 다큐 일러스트 · 무자막 · 전용 채널</small></button>
       <button data-v="story" onclick="setMode('story')">🏢 웹툰·실화 스토리<small>1인칭 · 웹툰 · 하단 자막 · 전용 채널</small></button>
       <button data-v="stickman" onclick="setMode('stickman')">🏃 스틱맨 비교·설명<small>A vs B 2분할 · AI 그림 0% · 0원 · 전용 채널</small></button>
     </div>
@@ -831,7 +831,7 @@ function renderModeUI(){
     ? `지금 고른 모드로 · ${S.minutes}분 · 스틱맨 2분할(좌우 롱폼·상하 쇼츠) · AI 그림 0% · 하단 자막 · 썸네일 2종 · 전용 채널 업로드 + 첫 댓글까지`
     : (isStory()
       ? `지금 고른 모드로 · ${S.minutes}분 · 웹툰 그림 · 1인칭 대본 · 하단 자막 · 썸네일 2종 · 전용 채널 업로드 + 첫 댓글까지`
-      : `지금 고른 모드로 · ${S.minutes}분 다큐 1편 · 실사 사극 그림 · 썸네일 2종 · 전용 채널 업로드 + 첫 댓글까지`);
+      : `지금 고른 모드로 · ${S.minutes}분 다큐 1편 · 밝은 다큐 일러스트 · 썸네일 2종 · 전용 채널 업로드 + 첫 댓글까지`);
   const bh = document.getElementById('bigHint');
   if(bh && isStickman()) bh.textContent = '자료 수집 → 대본 → 스틱맨 직접 렌더링(0원·장당 1초 미만) → 성우·BGM → 영상 조립까지 한 번에. (5분 영상 약 8~12분)';
   renderChannel();
@@ -1027,7 +1027,7 @@ function fillSettings(s){
   const box = document.getElementById('imgOpts');
   box.innerHTML = '';
   const opts = [
-    ['free','무료 — 0원 AI 시네마틱 그림','0원 · AI가 그리는 실사 사극 화풍 역사 그림(사진 아님) · 장당 약 45초 · 25장이면 약 20분'],
+    ['free','무료 — 0원 AI 다큐 일러스트 그림','0원 · AI가 그리는 밝고 선명한 현대 다큐 일러스트 · 장당 약 45초 · 25장이면 약 20분'],
     ['hf','🤗 무료 고화질 — Hugging Face FLUX.1-schnell','0원 · 무료 토큰 필요 · 웹툰 선화가 가장 또렷 · 장당 3~8초'],
     ['nano3', s.models.images.nano3,'장당 약 71원(2K) · 시네마틱 사극 화풍 · 16:9 · 구 Imagen 후속'],
     ['flash', s.models.images.flash,'장당 약 141원(2K) · 빠르지만 조금 더 비쌈']

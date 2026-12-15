@@ -90,7 +90,12 @@ class RenderCompatCase(unittest.TestCase):
     def check(self, plan, expected, monkey_cmd_cap=None):
         td, out, cmds = self.render(plan, expected, monkey_cmd_cap)
         self.assertTrue(os.path.isfile(out), "본편 파일이 없습니다")
-        self.assertGreater(os.path.getsize(out), 40000)
+        # v2.3.6 — 비네트를 빼자 단색 시험 그림은 아주 작게 압축된다(약 7KB).
+        #   크기 대신 '영상+음성 스트림이 실제로 있는지'로 확인한다.
+        self.assertGreater(os.path.getsize(out), 2000)
+        ok, info = video_mod.check_video(out)
+        self.assertTrue(ok, info)
+        self.assertEqual((info["video"], info["audio"]), (1, 1))
         self.assertAlmostEqual(_duration(out), expected, delta=0.8)
         # 필터는 파일이 아니라 명령줄로만 넘어간다
         stray = [f for f in os.listdir(os.path.join(td, "render"))

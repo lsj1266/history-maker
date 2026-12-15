@@ -330,7 +330,7 @@ class RegionPromptTest(unittest.TestCase):
               "imagePromptEn": "an ancient Egyptian soldier guarding the tomb entrance",
               "category": "world_history"}
         p = self._p(sc)
-        self.assertIn("portrait photograph of", p)
+        self.assertIn("portrait of", p)
         self.assertIn("Egyptian", p)
         self.assertIn("Egyptian facial features", p)
         self.assertNotIn("Korean", p)

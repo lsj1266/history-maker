@@ -73,13 +73,13 @@ class PromptTest(unittest.TestCase):
         p = img_mod.free_ai_prompt(self._landscape(), 0)
         self.assertNotIn("\n", p)
         self.assertIn("Goguryeo stone fortress wall", p)
-        self.assertIn("cinematic photograph from a Korean historical drama", p)
+        self.assertIn("modern Korean historical documentary illustration", p)
         self.assertIn("wide establishing shot", p)
         self.assertLessEqual(len(p), 1400)
 
     def test_style_is_live_action_not_oil_painting(self):
         p = img_mod.free_ai_prompt(self._landscape(), 3)
-        self.assertIn("photorealistic skin texture", p)
+        self.assertIn("clear detailed realism", p)
         self.assertNotIn("oil painting", p)
         self.assertNotIn("film still", p)        # 'film still' 은 두 칸 필름 그림을 만든다
 
@@ -101,8 +101,8 @@ class PromptTest(unittest.TestCase):
 
     def test_person_scene_gets_face_closeup(self):
         p = img_mod.free_ai_prompt(self._general(), 0)
-        self.assertIn("cinematic close-up portrait photograph of", p)
-        self.assertIn("fierce determined eyes", p)
+        self.assertIn("wide documentary illustration of this historical scene", p)
+        self.assertIn("determined eyes", p)
         self.assertIn("face fully visible", p)
         # v2.3.3 — 시대·지역에 맞는 얼굴(한국사면 Korean). 세계사에 East Asian을 붙이지 않는다.
         self.assertIn("detailed realistic Korean facial features", p)
@@ -114,7 +114,7 @@ class PromptTest(unittest.TestCase):
 
     def test_person_scene_alternates_waist_up(self):
         p1 = img_mod.free_ai_prompt(self._general(), 1)
-        self.assertIn("cinematic waist-up portrait photograph of", p1)
+        self.assertIn("medium-shot documentary illustration", p1)
         self.assertIn("waist-up three-quarter angle", p1)
 
     def test_queen_is_woman(self):
@@ -393,11 +393,11 @@ class LabelTest(unittest.TestCase):
         self.assertIn("무료 — 0원 AI 시네마틱 그림", html)
         self.assertNotIn("무료 — 위키백과·커먼즈 사진", html)
         self.assertIn("(사진 아님)", html)
-        self.assertIn("실사 사극 화풍", html)
+        self.assertIn("밝은 다큐 일러스트", html)
         self.assertNotIn("유화", html)
 
     def test_cost_label_says_live_action(self):
-        self.assertIn("실사 사극", cost_mod.IMAGE_MODELS["free"]["label"])
+        self.assertIn("다큐 일러스트", cost_mod.IMAGE_MODELS["free"]["label"])
 
 
 if __name__ == "__main__":

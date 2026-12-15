@@ -11,7 +11,14 @@ v2.2.4 — 필터를 파일로 넘기지 않고 명령줄에 직접 넣는다(-f
 "Unrecognized option" 오류로 죽었다. 인라인 -filter_complex 는
 ffmpeg 2.x부터 모든 빌드에 있다. 명령줄이 길어지면 묶음을 절반으로 쪼개 굽고
 xfade로 이어 붙여 Windows 8191자 한계에도 걸리지 않는다.
+
+v2.3.6 — '사진만 남고 영상이 없다'는 지적에 따라 세 가지를 바꿨다.
+ ① 색보정에서 비네트(가장자리 어둡게)와 채도 감소를 뺐다 — 화면 전체가 어둡고 탁해지던 원인.
+ ② 자막·챕터 카드를 얹다가 실패해도 영상을 통째로 잃지 않는다(자막 없이 계속).
+ ③ 고급 필터(줌·디졸브)가 어떤 이유로든 실패하면 '기본 렌더'(정지 그림 이어 붙이기)로
+    반드시 mp4 를 만든다. 결과는 ffprobe 로 영상·음성 스트림까지 확인한 뒤에만 돌려준다.
 """
+import json
 import os
 import re
 import subprocess
@@ -24,7 +31,9 @@ FPS = 25
 XFADE = 0.8
 BATCH = 4          # 한 번에 굽는 컷 수 (메모리 4GB PC에서도 안전)
 
-GRADE = "eq=contrast=1.06:saturation=0.86:brightness=-0.012,vignette=PI/5"
+# v2.3.6 — 밝고 선명한 화면. 비네트(가장자리 어둡게)·채도 감소·음수 밝기는 '어둡고 올드'의 원인이라 뺐다.
+#   대신 살짝 밝게(+0.025)·채도 올림(1.10)·미세한 선명도(무료 그림 1024×576 확대 보정).
+GRADE = "eq=contrast=1.035:saturation=1.10:brightness=0.025,unsharp=3:3:0.45:3:3:0.0"
 W, H, SW, SH = 1920, 1080, 2048, 1152
 
 
@@ -294,6 +303,77 @@ def _xfade_merge(ffmpeg, ffprobe, work, files, out, log, progress, should_stop,
 BURN_CHUNK = 8            # 한 구간에 얹는 자막 수(입력이 많으면 메모리가 넘친다 — 실측)
 
 
+# ---------------------------------------------------------------- 결과 검증 (v2.3.6)
+def check_video(path, ffprobe="ffprobe", need_audio=None, min_bytes=1024):
+    """mp4 가 실제로 쓸 수 있는 파일인가 — (ok, 정보 dict). 영상 스트림이 없으면 실패.
+
+    '파일은 있는데 재생이 안 되거나 음성만·영상만 있는' 경우를 성공으로 처리하지 않기 위해
+    ffprobe 로 스트림을 직접 본다.
+    """
+    info = {"path": path or "", "size": 0, "video": 0, "audio": 0,
+            "duration": 0.0, "width": 0, "height": 0, "reason": ""}
+    if not path or not os.path.isfile(path):
+        info["reason"] = "파일이 없습니다"
+        return False, info
+    try:
+        info["size"] = os.path.getsize(path)
+    except OSError:
+        info["size"] = 0
+    if info["size"] < int(min_bytes):
+        info["reason"] = "파일이 너무 작습니다(%d바이트)" % info["size"]
+        return False, info
+    try:
+        p = subprocess.run([ffprobe or "ffprobe", "-v", "error", "-print_format", "json",
+                            "-show_format", "-show_streams", path],
+                           capture_output=True, text=True, timeout=120,
+                           encoding="utf-8", errors="replace")
+        data = json.loads(p.stdout or "{}")
+    except Exception as ex:
+        info["reason"] = "검사(ffprobe) 실패: %s" % str(ex)[:120]
+        return False, info
+    streams = data.get("streams") or []
+    for s in streams:
+        if s.get("codec_type") == "video":
+            info["video"] += 1
+            info["width"] = int(s.get("width") or 0)
+            info["height"] = int(s.get("height") or 0)
+        elif s.get("codec_type") == "audio":
+            info["audio"] += 1
+    try:
+        info["duration"] = round(float((data.get("format") or {}).get("duration") or 0.0), 3)
+    except Exception:
+        info["duration"] = 0.0
+    if need_audio is None:
+        need_audio = True
+    if info["video"] < 1:
+        info["reason"] = "영상 스트림이 없습니다"
+        return False, info
+    if need_audio and info["audio"] < 1:
+        info["reason"] = "음성 스트림이 없습니다"
+        return False, info
+    if info["duration"] <= 0.2:
+        info["reason"] = "재생 길이가 0초입니다"
+        return False, info
+    return True, info
+
+
+def _mux_audio(ffmpeg, work, merged, audio_wav, final, log=print, banner="", ffprobe="ffprobe"):
+    """영상 + 내레이션/BGM 합치기. 실패하면 한 번 다시(재인코딩) 시도한다."""
+    adur = 0.0
+    try:
+        adur = _dur(os.path.abspath(audio_wav), ffprobe or "ffprobe")
+    except Exception:
+        adur = 0.0
+    fade_st = max(0.0, adur - 2.0) if adur else 0.0
+    af = ("afade=t=out:st=%.2f:d=2" % fade_st) if fade_st > 0 else "anull"
+    cmd = [ffmpeg, "-v", "error", "-y", "-i", merged, "-i", audio_wav,
+           "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2",
+           "-af", af, "-movflags", "+faststart", final]
+    run(cmd, cwd=work, check=True, banner=banner)
+    return final
+
+
+
 def burn_cues(ffmpeg, work, src, cues, out, log=print, crf="20", fps=FPS, ffprobe=None,
               w=W, h=H):
     """이미 구운 영상 위에 하단 자막 PNG 를 시간대별로 얹는다.
@@ -400,7 +480,35 @@ def _burn_rows(ffmpeg, work, src, rows, out, crf="20", fps=FPS, w=W, h=H,
 
 
 def render(scene_plan, workdir, audio_wav, log=print, progress=None, should_stop=None,
-           bgm_volume=0.11, size=None, grade=None, motion=True):
+           bgm_volume=0.11, size=None, grade=None, motion=True, fallback=True):
+    """영상 조립 — 고급 렌더(줌·디졸브·챕터 자막) → 실패하면 기본 렌더로 반드시 mp4 를 만든다.
+
+    v2.3.6 — 성재님 "사진만있고 영상이없니" · "아예없어". 어떤 이유로든 고급 렌더가
+    실패했을 때 사진만 남기고 끝나는 일이 없도록, 기본 렌더(정지 그림 이어 붙이기)를
+    자동으로 한 번 더 돌린다.
+    """
+    try:
+        return _render_main(scene_plan, workdir, audio_wav, log=log, progress=progress,
+                            should_stop=should_stop, bgm_volume=bgm_volume, size=size,
+                            grade=grade, motion=motion)
+    except InterruptedError:
+        raise
+    except Exception as ex:
+        if not fallback:
+            raise
+        log("고급 렌더 실패 — 기본 렌더로 영상은 반드시 만듭니다: %s" % str(ex)[:200])
+        try:
+            return render_simple(scene_plan, workdir, audio_wav, log=log, progress=progress,
+                                 should_stop=should_stop, size=size)
+        except InterruptedError:
+            raise
+        except Exception as ex2:
+            raise RuntimeError("영상을 만들지 못했습니다 — 고급 렌더: %s / 기본 렌더: %s"
+                               % (str(ex)[:300], str(ex2)[:300]))
+
+
+def _render_main(scene_plan, workdir, audio_wav, log=print, progress=None, should_stop=None,
+                 bgm_volume=0.11, size=None, grade=None, motion=True):
     """
     scene_plan: [{"image": path, "duration": sec, "cues": [{png,start,end}]}] 또는
                 [{"video": path, "duration": sec}]
@@ -462,8 +570,14 @@ def render(scene_plan, workdir, audio_wav, log=print, progress=None, should_stop
             acc += durs[gi] - XFADE
         if cue_rows:
             burned = "batch_%02d_subs.mp4" % bi
-            out = burn_cues(ffmpeg, work, out, cue_rows, burned, log=log, ffprobe=ffprobe,
-                            w=w, h=h)
+            try:
+                out = burn_cues(ffmpeg, work, out, cue_rows, burned, log=log, ffprobe=ffprobe,
+                                w=w, h=h)
+            except Exception as ex:
+                # v2.3.6 — 자막·챕터 카드 하나 때문에 영상을 통째로 잃지 않는다
+                log("자막·챕터 카드를 얹지 못했습니다 — 자막 없이 영상을 계속 만듭니다: %s"
+                    % str(ex)[:160])
+                out = "batch_%02d.mp4" % bi
         batch_files.append(out)
         done_dur += btotal
         if progress:
@@ -488,19 +602,101 @@ def render(scene_plan, workdir, audio_wav, log=print, progress=None, should_stop
 
     if progress:
         progress(93, "음성과 영상 합치는 중…")
+    # 병합 결과가 진짜 영상인지 먼저 본다(영상 스트림이 없으면 여기서 멈춘다)
+    ok, info = check_video(os.path.join(work, merged), ffprobe, need_audio=False)
+    if not ok:
+        raise RuntimeError("영상 묶음을 이어 붙이지 못했습니다(%s) — %s"
+                           % (info.get("reason"), merged))
     final = os.path.join(workdir, "본편_무음.mp4")
-    adur = _dur(os.path.abspath(audio_wav), ffprobe)
-    fade_st = max(0.0, adur - 2.0)
-    cmd = [ffmpeg, "-v", "error", "-y", "-i", merged, "-i", audio_wav,
-           "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2",
-           "-af", "afade=t=out:st=%.2f:d=2" % fade_st,
-           "-movflags", "+faststart", final]
     try:
-        run(cmd, cwd=work, check=True, banner=banner)
+        _mux_audio(ffmpeg, work, merged, audio_wav, final, log=log, banner=banner,
+                   ffprobe=ffprobe)
     except Exception as ex:
         raise RuntimeError("음성·영상 합치기 실패 — %s\n영상 엔진: %s"
                            % (str(ex)[:600], banner or "(버전 확인 실패)"))
-    log("본편 영상 완성: " + final)
+    ok, info = check_video(final, ffprobe)
+    if not ok:
+        raise RuntimeError("본편 mp4 가 완성되지 않았습니다(%s) — %s"
+                           % (info.get("reason"), final))
+    log("본편 영상 완성: %s (%.0f초 · %d×%d · 음성 포함)"
+        % (final, info.get("duration") or 0, info.get("width") or w, info.get("height") or h))
+    if progress:
+        progress(100, "영상 완료")
+    return final
+
+
+def _simple_filter(inputs, durs, idxs, w=W, h=H):
+    """기본 렌더 필터 — 줌·디졸브 없이 정지 그림을 순서대로 이어 붙인다(가장 안전한 길)."""
+    parts = []
+    for k, gi in enumerate(idxs):
+        parts.append("[%d:v]scale=%d:%d:force_original_aspect_ratio=increase:flags=lanczos,"
+                     "crop=%d:%d,setsar=1,fps=%d,trim=duration=%.3f,setpts=PTS-STARTPTS,"
+                     "format=yuv420p[v%d];" % (k, w, h, w, h, FPS, durs[gi], k))
+    parts.append("".join("[v%d]" % k for k in range(len(idxs)))
+                 + "concat=n=%d:v=1:a=0,format=yuv420p[v]" % len(idxs))
+    return "".join(parts)
+
+
+def render_simple(scene_plan, workdir, audio_wav, log=print, progress=None,
+                  should_stop=None, size=None):
+    """v2.3.6 기본 렌더 — 고급 렌더가 실패했을 때도 '사진만 남는 일'을 막는다.
+
+    zoompan·xfade·자막 없이 정지 그림을 이어 붙이고 음성을 입힌다(항상 성공하는 경로).
+    """
+    w, h = (int(size[0]), int(size[1])) if size else (W, H)
+    ffmpeg, ffprobe = find_ffmpeg(log)
+    banner = ffmpeg_banner(ffmpeg)
+    work = os.path.join(workdir, "render_simple")
+    os.makedirs(work, exist_ok=True)
+    inputs, durs = [], []
+    for s in scene_plan:
+        if s.get("video"):
+            inputs.append(("video", os.path.relpath(s["video"], work).replace("\\", "/")))
+        else:
+            inputs.append(("image", os.path.relpath(s["image"], work).replace("\\", "/")))
+        durs.append(round(max(0.6, float(s["duration"])), 3))
+    n = len(scene_plan)
+    if n == 0:
+        raise RuntimeError("장면이 없습니다")
+    batches = [list(range(i, min(i + BATCH, n))) for i in range(0, n, BATCH)]
+    files = []
+    for bi, idxs in enumerate(batches):
+        if should_stop and should_stop():
+            raise InterruptedError("사용자가 중지했습니다")
+        sec = sum(durs[i] for i in idxs)
+        text = _simple_filter(inputs, durs, idxs, w=w, h=h)
+        out = "s_%02d.mp4" % bi
+        cmd = ([ffmpeg, "-v", "error", "-y"] + _input_args(inputs, idxs)
+               + ["-filter_complex", text, "-map", "[v]", "-t", "%.3f" % sec,
+                  "-r", str(FPS), "-c:v", "libx264", "-preset", "veryfast", "-crf", "21",
+                  "-maxrate", "6M", "-bufsize", "12M", "-pix_fmt", "yuv420p",
+                  "-threads", "2", "-progress", "pipe:1", "-nostats", out])
+        _run_ffmpeg(cmd, work, sec, log, progress, should_stop,
+                    5 + 80.0 * bi / max(1, len(batches)), 80.0 / max(1, len(batches)), ffmpeg)
+        files.append(out)
+        log("기본 렌더 %d/%d 묶음 완료" % (bi + 1, len(batches)))
+    merged = files[0]
+    if len(files) > 1:
+        lst = os.path.join(work, "simple_list.txt")
+        with open(lst, "w", encoding="utf-8") as f:
+            for name in files:
+                f.write("file '%s'\n" % name)
+        merged = "simple_merged.mp4"
+        run([ffmpeg, "-v", "error", "-y", "-f", "concat", "-safe", "0",
+             "-i", "simple_list.txt", "-c", "copy", "-movflags", "+faststart", merged],
+            cwd=work, check=True, banner=banner)
+    ok, info = check_video(os.path.join(work, merged), ffprobe, need_audio=False)
+    if not ok:
+        raise RuntimeError("기본 렌더도 영상을 만들지 못했습니다(%s)" % info.get("reason"))
+    if progress:
+        progress(92, "음성과 영상 합치는 중…")
+    final = os.path.join(workdir, "본편_무음.mp4")
+    _mux_audio(ffmpeg, work, merged, audio_wav, final, log=log, banner=banner,
+               ffprobe=ffprobe)
+    ok, info = check_video(final, ffprobe)
+    if not ok:
+        raise RuntimeError("기본 렌더 mp4 가 완성되지 않았습니다(%s)" % info.get("reason"))
+    log("기본 렌더로 본편 영상 완성: %s (%.0f초)" % (final, info.get("duration") or 0))
     if progress:
         progress(100, "영상 완료")
     return final

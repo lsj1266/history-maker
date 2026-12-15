@@ -76,7 +76,7 @@ DEFAULT_SETTINGS = {
     "gap": 0.9,                   # 장면 사이 쉼(초)
     "bgmVolume": 0.11,
     "sceneSec": 12,
-    # v2.3.0 — 제작 모드: history(역사 다큐·실사 사극) | story(웹툰·실화 스토리 1인칭)
+    # v2.3.0 — 제작 모드: history(역사 다큐·밝은 다큐 일러스트) | story(웹툰·실화 스토리 1인칭)
     "mode": "history",
     "storyPreset": "issue",     # issue(1인칭 이슈·실화) | business(사업·장부 팩트 분석)
     "storySubs": True,          # 스토리 모드 하단 핵심 단어 강조 자막

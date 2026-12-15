@@ -262,7 +262,7 @@ class ReportTest(unittest.TestCase):
         self.assertEqual(rep["youtubeUrl"], "https://youtu.be/x")
         self.assertEqual(len(rep["warnings"]), 1)
         self.assertIn("썸네일", rep["warnings"][0])
-        self.assertEqual(rep["modeLabel"], "역사 다큐 (실사 사극)")
+        self.assertEqual(rep["modeLabel"], "역사 다큐 (밝은 현대 다큐 일러스트)")
 
     def test_from_folder_backfill(self):
         rep = share.build_report(folder=self.folder, settings=SETTINGS,

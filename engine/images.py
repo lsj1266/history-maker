@@ -34,15 +34,34 @@ BAD_WORDS = ("logo", "icon", "symbol", "coat of arms", "flag of", "disambig", "e
              "signature", "speaker icon", "red pencil", "folder", "crystal clear")
 OK_MIME = ("image/jpeg", "image/png", "image/webp")
 
-# 시네마틱 역사 다큐 화풍 고정 문구
-STYLE = ("realistic cinematic film still, photorealistic live-action historical drama look, "
-         "golden rim light with soft volumetric haze, dramatic chiaroscuro, "
-         "fine 35mm film grain, shallow depth of field, rich natural textures, "
-         "muted filmic color grade, 16:9 widescreen cinematic composition, "
-         "no text, no modern objects")
+# v2.3.6 — 화풍을 '밝고 선명한 현대 역사 다큐 일러스트'로 바꾼다.
+#   성재님(2026-12-15 07:53): "히스토리 작업사진 봤는데 너무 어둡고 올드" · "예시준거대로안나"
+#   레퍼런스 = 글로비TV 「서울 창경궁」(밝은 자연광 · 맑은 채광 · 선명한 색 · 깔끔한 구도).
+#   ※ 예전 문구(chiaroscuro · muted filmic grade · film grain · golden rim haze)가
+#     그림을 어둡고 칙칙하고 올드하게 만들었다 → 전부 뺀다. 밤·화재 같은 꼭 필요한 장면만 대비를 쓴다.
+#   ※ 밤·화재·촛불 장면만 자연스러운 어둠을 허락하고, 나머지는 대낮 자연광으로 그린다(NIGHT_WORDS).
+NIGHT_WORDS = ("night", "midnight", "darkness", "moonlight", "torch", "candle", "fire",
+               "flames", "burning", "bonfire", "lantern", "밤", "달빛", "횃불", "촛불",
+               "화재", "불길", "불타", "야경", "새벽", "일몰", "석양")
+NIGHT_LOOK = ("natural light of that moment (torchlight, firelight or moonlight), "
+              "clear readable detail, clean colors, no muddy brown haze")
+
+
+def is_night_scene(*texts):
+    """밤·화재 장면인가 — 이때만 어두운 조명을 그대로 둔다."""
+    low = " ".join(str(t or "") for t in texts).lower()
+    return any(w in low for w in NIGHT_WORDS)
+
+
+BRIGHT = ("bright natural daylight, crisp clean lighting, vibrant balanced colors, "
+          "clear focal subject, light airy atmosphere, clean detailed realism")
+STYLE = ("modern high-definition historical documentary illustration, " + BRIGHT + ", "
+         "soft natural shadows, clean uncluttered composition, "
+         "full-frame edge-to-edge composition, no text, no modern objects")
 SHOTS = ["wide establishing shot", "medium shot", "over-the-shoulder shot",
-         "intimate close-up", "low angle dramatic shot", "high wide shot"]
+         "wide historical landscape shot", "low angle shot", "high wide shot"]
 NEGATIVE = ("no lettering, no captions, no watermark, no logo, no signage, no subtitles, "
+            "no passport photo, no headshot portrait, no posing at the camera, "
             "no modern clothing or objects, no modern buildings, no photorealistic modern scene, "
             "no cartoon, no anime, no plastic 3D look, no game render, no illustration outline, "
             "historically accurate period detail, "
@@ -83,6 +102,9 @@ def scene_prompt(scene, i=0, category="", mode="", preset="", engine="free"):
 #   · 402 FREE_LIMIT / 503 SERVICE_UNAVAILABLE 모두 본문에 "Retry after Ns" 를 준다 → 그만큼 쉰다.
 FREE_AI_URL = "https://image.pollinations.ai/prompt/"
 FREE_AI_MODEL = "flux"
+# v2.3.6 — 한도(402/429)에 걸리면 다른 무료 모델로 번갈아 시도한다.
+#   같은 모델만 재시도하면 "48초 쉬고 다시"를 반복하다 빈 칸(대체 카드)이 남았다.
+FREE_AI_MODELS = ("flux", "turbo")
 FREE_AI_W, FREE_AI_H = 1024, 576
 FREE_AI_GAP = 47.0            # 같은 IP 45초/1장 + 여유 2초
 FREE_AI_TIMEOUT = 180
@@ -150,19 +172,17 @@ def _ai_sleep(secs, should_stop=None):
     return True
 
 
-FREE_COLOR = ("rich warm color palette, warm golden highlights, deep shadows, "
-              "natural realistic skin tones, crisp fine detail, epic scale, "
+FREE_COLOR = ("vibrant balanced colors, clear crisp detail, natural realistic skin tones, "
+              "epic scale, clean airy atmosphere, "
               "full-frame edge-to-edge composition, no frame, no border, no letterbox")
 # FLUX 는 부정어(no ...)를 거의 듣지 않고, 프롬프트가 길수록 주인공·시대 고증을 흘린다.
 # 그래서 무료 모드 전용으로 "짧고 초점 맞는" 화풍 문구를 따로 둔다(2026-12 실제 확인).
 # v2.2.9 — 유화(oil painting)를 빼고 '실사 대하사극 사진'으로 바꾼다.
 #   ※ 'film still'(영화 스틸)은 FLUX 가 영화 필름 두 칸으로 그려 버려 쓰지 않는다 — 'photograph' 로 쓴다.
-FREE_STYLE = ("cinematic photograph from a Korean historical drama, real actors, "
-              "photorealistic skin texture, cinematic lighting, shallow depth of field, "
-              "fine 35mm film grain, muted filmic color grade")
-FREE_STYLE_WORLD = ("cinematic photograph from a historical drama, real actors, "
-                    "photorealistic skin texture, cinematic lighting, shallow depth of field, "
-                    "fine 35mm film grain, period-accurate costumes")
+FREE_STYLE = ("modern Korean historical documentary illustration, clear detailed realism, "
+              "clean uncluttered composition, soft natural shadows")
+FREE_STYLE_WORLD = ("modern historical documentary illustration, clear detailed realism, "
+                    "clean uncluttered composition, period-accurate costumes")
 FREE_GUARD = ("authentic ancient Korean armor, traditional hanbok, "
               "period-accurate weapons: bows, spears, swords, halberds; "
               "no western hats, no eyeglasses, no modern buildings, no cars, no firearms, "
@@ -270,7 +290,9 @@ WRONG_REGION_GUARD = {
     "world": "",
 }
 # 근현대 편(개항기·일제강점기·6·25·1960~2000년대)에는 갑옷·한옥 가드를 걸으면 안 된다.
-MODERN_LOOK = ("authentic 20th century Korean setting, period-accurate clothing "               "and streets of that decade, East Asian Korean faces, real locations")
+MODERN_LOOK = ("authentic 20th century Korean setting, period-accurate clothing "
+               "and streets of that decade, East Asian Korean faces, real locations, "
+               "bright overcast daylight, clean clear view")
 FREE_GUARD_MODERN = ("period-accurate 20th century detail, no fantasy armor, no anachronistic props, "
                      "no text, no lettering, no watermark, no CGI, no cartoon")
 MODERN_HINTS = ("japanese occupation", "korean war", "colonial", "steam locomotive", "tram",
@@ -297,16 +319,20 @@ def era_year(*texts):
 
 # 인물 장면은 원거리 전신 대신 얼굴이 또렷한 클로즈업·반신을 쓴다(뒷모습·뭉개진 얼굴 방지).
 # 주인공 → 얼굴 → 시대·지역 → 화풍 → 금지 순서로 짧게 쓴다(길면 주인공을 잊고 '예쁜 얼굴'만 그린다).
-PERSON_FRAMING = ("fierce determined eyes, face fully visible, sharp expressive face, "
-                  "facing camera, sharp focus on the eyes and face")
-PERSON_FRAMING_WIDE = ("fierce determined eyes, face fully visible, sharp expressive face, "
-                       "facing camera, waist-up three-quarter angle, sharp focus on the eyes and face")
-PERSON_LEAD = "cinematic close-up portrait photograph of %s"
-PERSON_LEAD_WIDE = "cinematic waist-up portrait photograph of %s"
+# v2.3.6 — 인물 장면도 '정면 증명사진 클로즈업'이 아니라 사건·건축·풍경이 보이는 넓은 그림으로.
+#   (콘택트시트 12칸 중 5칸이 맥락 없는 인물 정면 클로즈업이던 지적)
+PERSON_FRAMING = ("full scene visible, the person about one third of the frame, "
+                  "environment, architecture and landscape fill the picture, "
+                  "face turned toward the scene, not staring at the viewer")
+PERSON_FRAMING_WIDE = ("medium shot within the scene, waist-up figure, "
+                       "clear expressive face in three-quarter view, looking toward the scene "
+                       "rather than at the viewer, surroundings still visible")
+PERSON_LEAD = "wide documentary illustration of this historical scene: %s"
+PERSON_LEAD_MEDIUM = "medium-shot documentary illustration of this historical scene: %s"
 KOREA_LOOK_SHORT = "authentic ancient Korean armor and hanbok, traditional Korean setting"
 WORLD_LOOK_SHORT = "authentic ancient armor and period costumes"
-FREE_STYLE_SHORT = ("photorealistic skin texture, dramatic cinematic lighting, "
-                    "shallow depth of field, 35mm film photograph")
+FREE_STYLE_SHORT = ("clear detailed documentary illustration, soft natural shadows, "
+                    "clean readable composition")
 FREE_STYLE_SHORT_WORLD = FREE_STYLE_SHORT
 FREE_GUARD_SHORT = ("no western hats, no eyeglasses, no modern objects, no text, "
                     "no watermark, no cartoon")
@@ -456,6 +482,20 @@ def _gender_desc(text, region=""):
     return ""
 
 
+_YEAR_ANCHOR_RE = re.compile(r"^the year\s+(?:\d{3,4}|\d{1,2}(?:st|nd|rd|th) century)\b[^,]{0,60},\s*",
+                            re.I)
+
+
+def _strip_year_anchor(base):
+    """맨 앞 'the year 1418 in Joseon Korea,' 를 장면 설명에서 떼어 낸다.
+
+    v2.3.6 — v2.3.4가 연도를 맨 앞에 박으면서, 이 문구가 인물 주어로 잡혀
+    'close-up portrait of the year 1418 in Joseon Korea' 같은 그림이 나왔다.
+    """
+    b = _YEAR_ANCHOR_RE.sub("", str(base or "")).strip()
+    return b or str(base or "")
+
+
 def _split_subject(base):
     """장면 설명 → (첫 절=인물·주제, 나머지). FLUX 는 맨 앞 단어를 가장 세게 듣는다.
 
@@ -466,6 +506,13 @@ def _split_subject(base):
     if not parts:
         return "a historical Korean figure", ""
     subject = parts[0]
+    # 첫 토막이 '배경·시대'면 사람이 나오는 토막을 주어로 쓴다 (v2.3.6)
+    if not has_person(subject):
+        for q in parts[1:4]:
+            if has_person(q):
+                subject = q
+                parts = [q] + [x for x in parts if x is not q]
+                break
     if len(subject) > 150:                     # 너무 길면 주어만 남긴다
         subject = subject[:150].rsplit(" ", 1)[0]
     return subject, ", ".join(parts[1:])
@@ -512,6 +559,9 @@ def free_ai_prompt(scene, i=0, category="", mode="", preset=""):
     cat = category or scene.get("category") or ""
     era = _era(base, ko_text, cat)
     region = _region(base, ko_text, cat, era)
+    # v2.3.6 — 대낮 자연광을 프롬프트 맨 앞에 박는다. 밤·화재 장면만 그 순간의 빛을 쓴다.
+    night = is_night_scene(ko_text, base, scene.get("heading") or "", scene.get("keyword_en") or "")
+    light = NIGHT_LOOK if night else BRIGHT
     if era == "modern":
         look, style, guard = MODERN_LOOK, FREE_STYLE, FREE_GUARD_MODERN
         look_short, style_short, guard_short = MODERN_LOOK, FREE_STYLE_SHORT, FREE_GUARD_MODERN
@@ -542,7 +592,7 @@ def free_ai_prompt(scene, i=0, category="", mode="", preset=""):
     person = has_person(base) or (has_person(ko_text) and not _is_object_scene(base, ko_text))
 
     if person:
-        subject, rest = _split_subject(_person_base(base))
+        subject, rest = _split_subject(_person_base(_strip_year_anchor(base)))
         desc = _gender_desc(subject + " " + ko_text, region)
         role = _role(subject + " " + ko_text, era, region)
         who = subject
@@ -550,15 +600,19 @@ def free_ai_prompt(scene, i=0, category="", mode="", preset=""):
             who = "%s, %s" % (who, desc)
         if role and role.lower() not in who.lower():
             who = "%s %s, %s" % ("an" if role[:1].lower() in "aeiou" else "a", role, who)
-        close = i % 2 == 0
-        head = (PERSON_LEAD if close else PERSON_LEAD_WIDE) % who
-        face = (PERSON_FRAMING if close else PERSON_FRAMING_WIDE) + ". " + faces + ". " + look_short
+        # 5장면에 1번만 조금 가까이 — 나머지는 사건·건축·풍경이 보이는 넓은 그림
+        close = (i % 5 == 4)
+        head = (PERSON_LEAD_MEDIUM if close else PERSON_LEAD) % who
+        # 700자 제한에서 얼굴·시대 고증이 잘리지 않게: 짧은 빛 문구 → 얼굴 → 시대 순서
+        light_p = "warm firelight and moonlight" if night else "bright natural daylight"
+        face = ((PERSON_FRAMING_WIDE if close else PERSON_FRAMING) + ". " + light_p + ". "
+                + faces + ". " + look_short)
         rest = rest[:90].rstrip(" ,.;")        # 배경 설명은 한 토막만(구도가 넓어지지 않게)
         body = "%s. %s" % (face, rest) if rest else face
         return _fit_prompt(head, body, style_short, "", guard_short, limit=700)
 
     shot = str(scene.get("shot") or SHOTS[i % len(SHOTS)]).strip()
-    return _fit_prompt(look, base, "%s, %s" % (style, shot), FREE_COLOR, guard)
+    return _fit_prompt(light + ", " + look, base, "%s, %s" % (style, shot), FREE_COLOR, guard)
 
 
 def free_ai_url(prompt, seed=None, width=FREE_AI_W, height=FREE_AI_H, model=FREE_AI_MODEL):
@@ -968,7 +1022,7 @@ def generate_free_ai_image(prompt, path, seed=None, log=None, should_stop=None,
     hard = 0
     soft = 0
     base_seed = seed
-    while hard < 3 and soft < 10 and time.time() < deadline:
+    while hard < 4 and soft < 14 and time.time() < deadline:
         if should_stop and should_stop():
             return None
         if not _ai_gap_wait(gap, should_stop):
@@ -976,7 +1030,9 @@ def generate_free_ai_image(prompt, path, seed=None, log=None, should_stop=None,
         use_seed = None if base_seed is None else (int(base_seed) + hard + soft * 7)
         # 서버 캐시는 seed 를 무시할 때가 있어, 다시 시도할 때는 프롬프트에 표시를 붙여 새로 그린다
         use_prompt = prompt if (hard + soft) == 0 else (prompt + ", variation %d" % (hard + soft + 1))
-        url = free_ai_url(use_prompt, use_seed)
+        # 한도에 걸렸으면 다음 시도는 다른 무료 모델로 (모델마다 대기 줄이 다르다)
+        model = FREE_AI_MODELS[(hard + soft) % len(FREE_AI_MODELS)]
+        url = free_ai_url(use_prompt, use_seed, model=model)
         _ai_mark()
         try:
             raw = _fetch_ai(url)
@@ -985,8 +1041,12 @@ def generate_free_ai_image(prompt, path, seed=None, log=None, should_stop=None,
         except _RateLimited as ex:
             soft += 1
             wait = max(5.0, min(ex.wait + 1.0, 180.0))
+            if soft >= 3:
+                wait = min(wait, 65.0)          # 길게 매달리지 말고 다른 모델로 빨리 넘어간다
             if log:
-                log("무료 AI 한도 — %.0f초 쉬고 다시 (그림 %s)" % (wait, os.path.basename(path)))
+                log("무료 AI 한도 — %.0f초 쉬고 %s 모델로 다시 (그림 %s)"
+                    % (wait, FREE_AI_MODELS[soft % len(FREE_AI_MODELS)],
+                       os.path.basename(path)))
             if not _ai_sleep(wait, should_stop):
                 return None
             # 서버가 알려 준 대기 시간을 이미 지켰으니, 다음 요청에 간격을 또 더하지 않는다
@@ -1017,6 +1077,7 @@ def _free_ai_images(scenes, data, img_dir, log=print, progress=None, should_stop
         progress(base, "무료 AI 그림 %d장 그리는 중… (약 %d분)" % (total, mins))
 
     result = {}
+    failed = []
     t0 = time.time()
     for pos, gi in enumerate(indices):
         if should_stop and should_stop():
@@ -1040,12 +1101,40 @@ def _free_ai_images(scenes, data, img_dir, log=print, progress=None, should_stop
                               "license": "AI generated", "title": "무료 AI 그림 %d" % (gi + 1),
                               "page": "", "source": "ai"}
             else:
-                log("무료 AI 그림 %d번 장면을 못 그렸습니다 — 대체 카드로 채웁니다" % (gi + 1))
+                failed.append(gi)
+                log("무료 AI 그림 %d번 장면이 지금은 안 되어 다음에 다시 시도합니다" % (gi + 1))
         done = pos + 1
         if progress:
             left = max(0.0, (time.time() - t0) / done * (total - done)) if done else 0.0
             progress(base + width * 0.02 + width * 0.96 * done / total,
                      "무료 AI 그림 %d/%d장 · 남은 시간 약 %d분" % (done, total, int(left / 60 + 0.5)))
+    # v2.3.6 — 못 그린 칸은 한 번 더: 다른 장면을 그리는 동안 한도가 풀려 있기 쉽다.
+    #   (전에는 바로 대체 카드로 채워 '빈 그림'이 남았다)
+    if failed and not (should_stop and should_stop()):
+        log("무료 AI 그림 %d장이 남아 한 번 더 시도합니다 (총 6분까지)" % len(failed))
+        retry_end = time.time() + 360
+        for gi in list(failed):
+            if should_stop and should_stop():
+                break
+            if time.time() > retry_end:
+                log("다시 시도 시간(6분)을 넘겨 남은 %d장은 옆 장면 그림으로 채웁니다" % len(failed))
+                break
+            pos2 = indices.index(gi) if gi in indices else 0
+            scene = scenes[pos2] if pos2 < len(scenes) else {}
+            prompt = free_ai_prompt(scene, gi, data.get("category") or scene.get("category") or "",
+                                    mode=mode, preset=preset)
+            path = os.path.join(img_dir, "scene_%03d.jpg" % (gi + 1))
+            seed = 2000 + (gi + 1) * 53
+            p2 = generate_free_ai_image(prompt, path, seed=seed, log=log,
+                                        should_stop=should_stop, gap=min(gap, 20.0))
+            if p2:
+                result[gi] = {"path": p2, "credit": "AI 생성 (Pollinations FLUX · 무료 0원)",
+                              "license": "AI generated", "title": "무료 AI 그림 %d" % (gi + 1),
+                              "page": "", "source": "ai"}
+                failed.remove(gi)
+                log("무료 AI 그림 %d번 장면 완성 (다시 시도)" % (gi + 1))
+        if failed:
+            log("무료 AI 그림 %d장을 끝내 못 그렸습니다 — 옆 장면 그림으로 채웁니다" % len(failed))
     if progress:
         progress(base + width, "무료 AI 그림 완료")
     return result

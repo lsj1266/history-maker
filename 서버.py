@@ -639,6 +639,15 @@ def run_pipeline(job, plan_override=None, script_override=None):
             if os.path.isfile(video_path):
                 os.remove(video_path)
             os.replace(final, video_path)
+        # v2.3.6 — '사진만 남고 영상이 없다'를 막는 마지막 관문:
+        #   이름을 바꾼 뒤 실제 mp4(영상+음성 스트림)인지 다시 확인한다.
+        vok, vinfo = video_mod.check_video(video_path, narration["ffprobe"])
+        if not vok:
+            raise RuntimeError("본편 mp4 를 만들지 못했습니다 — %s (%s). 그림·대본은 %s 에 그대로 있습니다."
+                               % (vinfo.get("reason"), video_path, job.folder))
+        job.log("영상 확인: %.0f초 · %d×%d · 음성 포함 (%s)"
+                % (vinfo.get("duration") or 0, vinfo.get("width") or 0,
+                   vinfo.get("height") or 0, os.path.basename(video_path)))
         _check_stop(job)
 
         # 6) 유튜브 메타 (제목 3안·썸네일·설명·재생목록·고정댓글) + 유입용 세로 쇼츠
@@ -753,6 +762,27 @@ def run_pipeline(job, plan_override=None, script_override=None):
         job.message = str(ex)[:300]
         job.log("오류: " + str(ex)[:400])
         traceback.print_exc()
+        # v2.3.6 — 실패해도 왜 멈췄는지 폴더에 남긴다(사진만 보고 원인을 모르는 일 방지)
+        try:
+            if job.folder:
+                util.ensure_dir(job.folder)
+                with open(os.path.join(job.folder, "제작실패.txt"), "w", encoding="utf-8") as f:
+                    f.write("제작이 끝까지 가지 못했습니다.\n"
+                            "이유: %s\n\n" % str(ex)[:2000])
+                    f.write("PC 에는 남은 그림·대본·음성은 그대로 있습니다.\n"
+                            "아래 로그 마지막 줄이 원인입니다 — 이 파일을 로이에게 보내면 바로 고칩니다.\n\n")
+                    f.write("\n".join(job.logs[-60:]) + "\n")
+                with open(os.path.join(job.folder, share_mod.LOG_TXT), "w", encoding="utf-8") as f:
+                    f.write("\n".join(job.logs) + "\n")
+                # v2.3.6 — 영상이 안 나온 이유를 로이에게도 보낸다(완성본이 없어도 보고는 간다)
+                if not (job.base or {}).get("deferShare"):
+                    try:
+                        share_mod.share_failure_async(folder=job.folder, error=str(ex),
+                                                      logs=list(job.logs), log=job.log)
+                    except Exception:
+                        pass
+        except Exception:
+            pass
     finally:
         with LOCK:
             if RUNNING.get("id") == job.id:

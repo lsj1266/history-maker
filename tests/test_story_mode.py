@@ -111,12 +111,12 @@ class StoryStyleTest(unittest.TestCase):
         self.assertIn("no speech bubble", story_p)
         self.assertNotIn("cinematic film still", story_p)
         hist_p = img_mod.scene_prompt(sc, 0, mode="history")
-        self.assertIn("realistic cinematic film still", hist_p)
+        self.assertIn("modern high-definition historical documentary illustration", hist_p)
 
     def test_free_prompt_switches_style(self):
         sc = {"imagePromptEn": "a Korean manager in a small office", "shot": "medium"}
         self.assertIn("manhwa webtoon panel", img_mod.free_ai_prompt(sc, 0, mode="story"))
-        self.assertIn("cinematic photograph from a Korean historical drama",
+        self.assertIn("modern Korean historical documentary illustration",
                       img_mod.free_ai_prompt(sc, 0, mode="history"))
 
     def test_script_rules_first_person_and_ending_ban(self):

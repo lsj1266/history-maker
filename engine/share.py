@@ -66,6 +66,8 @@ UA = "HistoryMaker-Share/2.3 (personal history documentary tool; python-urllib)"
 
 REPORT_JSON = "검수보고.json"
 REPORT_MD = "검수보고.md"
+FAIL_MD = "실패보고.md"           # v2.3.6 — 영상이 안 만들어진 건의 이유
+FAIL_PREFIX = "sync/history_failures"
 SCRIPT_TXT = "대본.md"
 META_TXT = "유튜브_제목설명.txt"
 SUB_SRT = "자막.srt"
@@ -1170,6 +1172,98 @@ def finish(result=None, folder=None, upload=None, logs=None, settings=None, log=
         out["error"] = str(ex)[:200]
         _log(log, "검수 배달 오류: %s" % str(ex)[:200])
         return out
+
+
+def failure_id(folder=""):
+    """제작 실패 건의 id — 폴더 이름 + `_FAIL`."""
+    base = (re.split(r"[\\/]", str(folder or "").rstrip("/\\"))[-1]) or "unknown"
+    return "%s_FAIL" % base
+
+
+def failure_markdown(folder="", error="", logs=None, settings=None):
+    """v2.3.6 — 영상이 나오지 않은 이유를 그 자리에서 읽을 수 있게 적는다."""
+    s = settings or {}
+    lines = list(logs or [])
+    warn = _warnings(lines)
+    parts = ["# ⚠ 제작이 끝까지 가지 못했습니다", ""]
+    parts.append("- 폴더: `%s`" % (folder or "(알 수 없음)"))
+    parts.append("- 시각: %s · 버전: v%s" % (_now(), _version()))
+    parts.append("- 이유: **%s**" % (str(error or "알 수 없는 이유")[:600]))
+    parts.append("- 그림 모드: %s · 성우: %s" % (s.get("imageEngine", "free"),
+                                                s.get("voiceEngine", "free")))
+    if warn:
+        parts += ["", "## 경고·오류", ""] + ["- " + str(w)[:300] for w in warn[:25]]
+    parts += (["", "## 제작로그 마지막 60줄", "", "```"]
+              + [str(x)[:400] for x in lines[-60:]] + ["```", ""])
+    return "\n".join(parts)
+
+
+def share_failure(folder="", error="", logs=None, settings=None, log=None, http=None,
+                  base=None):
+    """영상이 안 만들어진 건도 로이가 볼 수 있게 보낸다(검수 배달과 같은 갈래).
+
+    완성본이 없어 `finish()`가 건너뛰는 경우에도 **이유·로그**는 전달해야 다음에 바로 고친다.
+    예외를 던지지 않는다.
+    """
+    out = {"ok": False, "id": "", "local": "", "github": {}, "skipped": "", "error": ""}
+    try:
+        s = settings or util.load_settings()
+        if not s.get("shareVideo", True):
+            out["skipped"] = "검수 배달 꺼짐"
+            return out
+        lines = list(logs or [])
+        md = failure_markdown(folder, error, lines, s)
+        files = {FAIL_MD: md.encode("utf-8"),
+                 LOG_TXT: ("\n".join(str(x) for x in lines) + "\n").encode("utf-8")}
+        out["id"] = failure_id(folder)
+        try:
+            if folder:
+                local = util.ensure_dir(os.path.join(_share_dir(folder), "패키지"))
+                for name, data in files.items():
+                    with open(os.path.join(local, name), "wb") as f:
+                        f.write(data)
+                out["local"] = local
+        except Exception:
+            pass
+        try:
+            roots = sync_roots()
+            if roots and s.get("shareOneDrive", True):
+                rep = {"id": out["id"], "title": os.path.basename(str(folder or "")),
+                       "created": _now()}
+                deliver_sync(rep, dict(files), roots, keep=KEEP, log=log)
+        except Exception:
+            pass
+        cfg = github_cfg(s)
+        if cfg.get("enabled"):
+            rep = {"id": out["id"], "title": os.path.basename(str(folder or "")),
+                   "created": _now()}
+            gh, fpath = gh_files(rep, files, prefix=FAIL_PREFIX)
+            res = push_github(gh, cfg, message="제작 실패 보고: %s" % (rep.get("title") or ""),
+                              http=http, log=log)
+            out["github"] = res
+            if res.get("ok"):
+                out["github"]["folder"] = fpath
+                out["report"] = raw_url(fpath, FAIL_MD, prefix=FAIL_PREFIX)
+        out["ok"] = bool((out.get("github") or {}).get("ok") or out.get("local"))
+        _log(log, "제작 실패 보고를 보냈습니다: %s"
+             % (out.get("report") or out.get("local") or "(실패)"))
+        return out
+    except Exception as ex:
+        out["error"] = str(ex)[:200]
+        _log(log, "제작 실패 보고 오류: %s" % str(ex)[:200])
+        return out
+
+
+def share_failure_async(folder="", error="", logs=None, settings=None, log=None):
+    """제작을 막지 않게 별도 스레드로 실패 보고를 보낸다."""
+    def _run():
+        try:
+            share_failure(folder=folder, error=error, logs=logs, settings=settings, log=log)
+        except Exception:
+            pass
+    t = threading.Thread(target=_run, name="hm-fail", daemon=True)
+    t.start()
+    return t
 
 
 def summary_line(res):

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """v2.3.0 — 「웹툰·실화 스토리」 모드.
 
-역사 다큐(실사 사극)와 나란히 쓰는 두 번째 제작 모드다.
+역사 다큐(밝은 현대 다큐 일러스트)와 나란히 쓰는 두 번째 제작 모드다.
  · 한국 웹툰(2D 일러스트) 화풍 — 무료 AI(Pollinations FLUX)·유료 AI(Nano Banana) 공용 문구
  · 1인칭 이슈·실화 스토리텔링 대본 규칙 (+ '사업·장부 팩트 분석' 프리셋)
  · 허위사실 방지 설명란(창작 고지) 문구
@@ -17,7 +17,7 @@ MODE_HISTORY = "history"
 MODE_STORY = "story"
 MODE_STICKMAN = "stickman"
 MODES = (MODE_HISTORY, MODE_STORY, MODE_STICKMAN)
-MODE_LABEL = {MODE_HISTORY: "역사 다큐 (실사 사극)",
+MODE_LABEL = {MODE_HISTORY: "역사 다큐 (밝은 현대 다큐 일러스트)",
               MODE_STORY: "웹툰·실화 스토리 (1인칭)",
               MODE_STICKMAN: "스틱맨 비교·설명 (0원 벡터)"}
 MODE_SHORT = {MODE_HISTORY: "역사 다큐", MODE_STORY: "웹툰·실화 스토리",

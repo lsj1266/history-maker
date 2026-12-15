@@ -109,9 +109,9 @@ def make_thumbnail(image_path, out_path, lines, w=1280, h=720,
     else:
         img = _cover(img, w, h)
 
-    # 가독성: 전체 살짝 어둡게 + 아래쪽 그라데이션
+    # 가독성: 아래쪽 그라데이션을 주되, 화면 전체를 어둡게 만들지 않는다 (v2.3.6 — "너무 어둡고 올드")
     dark = Image.new("RGB", (w, h), (0, 0, 0))
-    img = Image.blend(img, dark, 0.22)
+    img = Image.blend(img, dark, 0.10)
     grad = Image.new("L", (1, h), 0)
     for y in range(h):
         t = y / h
