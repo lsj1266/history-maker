@@ -1,9 +1,9 @@
 {
-  "id": "2026-12-15-hm-09",
-  "kind": "clean_previews",
+  "id": "2026-12-15-hm-10",
+  "kind": "auto_batch",
   "approved": true,
-  "confirm": true,
-  "names": [
-    "백제"
-  ]
+  "topics": [
+    "475년 백제 한성 함락, 개로왕과 한강을 건넌 비밀 편지"
+  ],
+  "durationMin": 5
 }
