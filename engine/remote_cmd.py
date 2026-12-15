@@ -8,6 +8,9 @@
   3. `approved: true` 이고 아직 처리하지 않은 id만 골라 기존 자동 제작 큐에 넣는다
   4. 처리한 id는 `.remote_seen.json`에 남겨 다시 실행하지 않는다 (프로그램을 껐다 켜도 유지)
   5. 매 확인마다 `?t=<시각>`과 `Cache-Control: no-cache`를 붙여 GitHub CDN의 5분 캐시를 건너뛴다 (v2.2.3)
+6. v2.3.12 — 오프닝 움직이는 영상(veoOpening)·컷 수(openingClips)도 명령에 실어 보낸다.
+   minVersion 을 적어 두면 그보다 낮은 버전의 PC는 명령을 실행하지도, 처리됨으로 남기지도 않는다
+   (자동 업데이트가 끝난 뒤 새 버전이 이어받는다).
 
 원칙
   · 영상 제작·유튜브 업로드는 전부 이 PC에서 돈다 — 피클 크레딧을 쓰지 않는다.
@@ -36,7 +39,7 @@ MAX_BYTES = 256 * 1024        # 256KB 넘는 파일은 읽지 않는다
 SEEN_MAX = 200                # 기억할 명령 id 수
 MAX_BUSY_POLLS = 1440         # 작업 중이라 기다리는 최대 횟수 (15초 × 1440 = 6시간)
 KINDS = ("auto_batch", "clean_previews")
-UA = "HistoryMaker-Remote/2.2 (python-urllib)"
+UA = "HistoryMaker-Remote/2.3.12 (python-urllib)"
 
 # publishMode → 기존 자동 모드 action
 PUBLISH_ACTIONS = {
@@ -108,6 +111,40 @@ def publish_action(mode):
     return PUBLISH_ACTIONS.get(key, "local")
 
 
+def clamp_opening_clips(v):
+    """오프닝 컷 수 — 3컷이면 3, 그 밖의 값은 1컷(가장 싼 쪽). v2.3.12"""
+    try:
+        return 3 if int(v) == 3 else 1
+    except Exception:
+        return 1
+
+
+# ------------------------------------------------------------------ 버전 비교 (minVersion)
+def app_version():
+    """지금 켜져 있는 프로그램 버전."""
+    try:
+        from . import version as version_mod
+        return str(getattr(version_mod, "VERSION", "") or "")
+    except Exception:
+        return ""
+
+
+def version_tuple(text):
+    try:
+        from . import updater as updater_mod
+        return updater_mod.parse_version(text)
+    except Exception:
+        return (0, 0, 0, 0)
+
+
+def version_ok(min_version, current=None):
+    """minVersion 이 비어 있으면 언제나 True. 지금 버전이 그보다 낮으면 False (v2.3.12)."""
+    need = str(min_version or "").strip()
+    if not need:
+        return True
+    return version_tuple(current or app_version()) >= version_tuple(need)
+
+
 # ------------------------------------------------------------------ 명령 해석
 def normalize(raw):
     """remote_cmd.json의 한 항목 → 실행에 필요한 값만 추린 dict. 형식이 틀리면 None."""
@@ -142,6 +179,12 @@ def normalize(raw):
         "startDate": str(raw.get("startDate") or "")[:20],
         "intervalDays": clamp_interval(raw.get("intervalDays")),
         "hour": clamp_hour(raw.get("hour")),
+        # v2.3.12 — 오프닝 움직이는 영상·컷 수 (없으면 None = 이 PC 설정 그대로 둔다)
+        "veoOpening": (bool(raw.get("veoOpening")) if raw.get("veoOpening") is not None else None),
+        "openingClips": (clamp_opening_clips(raw.get("openingClips"))
+                         if raw.get("openingClips") is not None else None),
+        # v2.3.12 — 이 버전보다 낮은 PC는 실행하지 않고 기다린다 ("2.3.12") 
+        "minVersion": str(raw.get("minVersion") or "").strip()[:20],
     }
 
 
@@ -193,7 +236,7 @@ def parse_payload(payload):
 def build_request(cmd):
     """명령 → /api/auto/start 와 같은 형태의 요청 dict."""
     cmd = cmd or {}
-    return {
+    req = {
         "count": clamp_count(cmd.get("count")),
         "input": str(cmd.get("topic") or "").strip(),
         "source": str(cmd.get("source") or "").strip(),
@@ -206,6 +249,12 @@ def build_request(cmd):
         "intervalDays": clamp_interval(cmd.get("intervalDays")),
         "hour": clamp_hour(cmd.get("hour")),
     }
+    # v2.3.12 — 값이 있을 때만 싣는다 (생략 = PC 설정 유지)
+    if cmd.get("veoOpening") is not None:
+        req["veoOpening"] = bool(cmd.get("veoOpening"))
+    if cmd.get("openingClips") is not None:
+        req["openingClips"] = clamp_opening_clips(cmd.get("openingClips"))
+    return req
 
 
 def command_label(cmd):
@@ -380,6 +429,19 @@ def poll_once(url=None, seen_path_=None, execute=None, log=None, timeout=TIMEOUT
             _REPORTED.add(cmd["id"])
             log("원격 명령 %s 는 approved=true 가 아니라 건너뜁니다" % cmd["id"])
         return {"ok": True, "status": "ignored", "id": cmd["id"]}
+
+    # v2.3.12 — minVersion 보다 낮은 PC는 실행하지도, 처리됨으로 남기지도 않는다.
+    #   자동 업데이트가 끝나면 새 버전이 같은 id를 이어받는다 (옛 버전이 먹어 버리지 않게).
+    if not version_ok(cmd.get("minVersion")):
+        need = str(cmd.get("minVersion") or "").strip()
+        msg = ("이 명령은 v%s 이상에서 실행합니다 (지금 v%s) — 자동 업데이트가 끝나면 이어서 실행합니다"
+               % (need.lstrip("vV"), app_version() or "?"))
+        _set(lastResult="ignored", lastId=cmd["id"], lastTitle=command_label(cmd),
+             lastAt=_now_text(), lastMessage=msg)
+        if cmd["id"] not in _REPORTED:
+            _REPORTED.add(cmd["id"])
+            log("원격 명령 %s — %s" % (cmd["id"], msg))
+        return {"ok": True, "status": "ignored", "id": cmd["id"], "minVersion": need}
 
     if not cmd["supported"]:
         mark_seen(cmd, "ignored", {"reason": "지원하지 않는 kind"}, seen_path_)

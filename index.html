@@ -1021,6 +1021,8 @@ function renderRemote(r){
   else if(st==='ran' && r.lastTitle){ on = true; wait = false; label = '원격 명령 접수: ' + clip(r.lastTitle, 16);
     title = '마지막 명령: ' + r.lastTitle + (r.lastAt ? ' (' + r.lastAt + ')' : ''); }
   else if(st==='busy'){ label = '원격 명령 대기 중 · 작업 중'; title = r.lastMessage || '지금 작업이 끝나면 실행합니다'; }
+  else if(st==='ignored'){ wait = false; label = '원격 명령 보류';
+    title = r.lastMessage || '승인되지 않았거나 이 버전에서는 실행하지 않는 명령입니다'; }
   pill.title = title + (r.lastCheck ? ' · 마지막 확인 ' + r.lastCheck : '');
   dot.className = 'dot' + (on ? ' on' : (wait ? ' wait' : ''));
   txt.textContent = label;
@@ -1444,7 +1446,9 @@ async function startAuto(){
       intervalDays: S.auto.interval, hour: S.auto.hour,
       mode: currentMode(),
       preset: currentPreset(),
-      subs: subsOn()
+      subs: subsOn(),
+      veoOpening: document.getElementById('veoOpt').checked,
+      openingClips: parseInt((document.getElementById('veoClips')||{}).value || 1)
     });
     S.batchId = r.id; S.batchLive = true;
     document.getElementById('batchCard').style.display = 'block';
@@ -1584,6 +1588,8 @@ async function start(){
       mode: currentMode(),
       preset: currentPreset(),
       subs: subsOn(),
+      veoOpening: document.getElementById('veoOpt').checked,
+      openingClips: parseInt((document.getElementById('veoClips')||{}).value || 1),
       refText: ref.refText, refImages: ref.refImages});
     S.jobId = r.id;
     document.getElementById('resultCard').style.display='none';

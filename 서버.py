@@ -580,8 +580,10 @@ def run_pipeline(job, plan_override=None, script_override=None):
                 job.log("무료 AI 움직임 %d장 적용 (나머지는 느린 줌)" % len(motion_clips))
 
         opening = None
-        opening_clips = cost_mod.video_clips(s.get("openingClips"))
-        if s.get("veoOpening") and not stick:
+        # v2.3.12 — 이번 배치/작업이 받은 값(job.base)이 있으면 그것을 먼저 본다 (원격·화면 체크 그대로)
+        veo_on = bool((job.base or {}).get("veoOpening", s.get("veoOpening")))
+        opening_clips = cost_mod.video_clips((job.base or {}).get("openingClips", s.get("openingClips")))
+        if veo_on and not stick:
             job.set_step(3, 78, "오프닝 움직이는 영상 만드는 중… (%d컷)" % opening_clips)
             opening = omni_mod.make_opening(
                 scenes, scene_images, job.folder, s, log=job.log, clips=opening_clips,
@@ -995,6 +997,20 @@ def _engine_error(settings, mode=""):
     return ""
 
 
+def _veo_override(settings, req=None):
+    """v2.3.12 — 이번 실행의 오프닝 설정 (veoOpening · 컷 수).
+
+    원격 명령이나 화면이 값을 보내면 **그 값이 이 설정보다 우선**하고(체크한 대로 돌아간다),
+    보내지 않으면(생략) PC의 저장된 설정을 그대로 쓴다.
+    """
+    s = settings or {}
+    b = req or {}
+    veo = bool(b.get("veoOpening")) if b.get("veoOpening") is not None else bool(s.get("veoOpening"))
+    clips = (cost_mod.video_clips(b.get("openingClips")) if b.get("openingClips") is not None
+             else cost_mod.video_clips(s.get("openingClips")))
+    return veo, clips
+
+
 def start_auto_batch(b):
     """자동 제작 큐에 넣기 — 화면 버튼과 원격 명령이 **같은 큐**를 쓴다.
 
@@ -1014,6 +1030,10 @@ def start_auto_batch(b):
     count = auto_mod.clamp_count(b.get("count"))
     action = auto_mod.clamp_action(b.get("action"))
     s = util.load_settings()
+    # v2.3.12 — 원격 명령·화면에서 오프닝 움직이는 영상·컷 수를 바로 제어 (생략 시 저장된 설정)
+    veo_on, veo_clips = _veo_override(s, b)
+    if b.get("veoOpening") is not None or b.get("openingClips") is not None:
+        s["veoOpening"], s["openingClips"] = veo_on, veo_clips
     # v2.3.0 — 모드별 전용 채널·화풍: 모드를 따라 전부 분기한다
     mode = story_mod.normalize_mode(b.get("mode") or s.get("mode"))
     preset = story_mod.normalize_preset(b.get("preset") or s.get("storyPreset"), mode)
@@ -1036,7 +1056,7 @@ def start_auto_batch(b):
         return 400, {"error": "무료 Gemini API 키를 먼저 넣어 주세요. (⚙ 설정 ①)"}
     if not _engine_ok(s, mode):
         return 400, {"error": _engine_error(s, mode)}
-    if s.get("veoOpening") and not story_mod.is_stickman(mode) and not s.get("paidGeminiKey"):
+    if veo_on and not story_mod.is_stickman(mode) and not s.get("paidGeminiKey"):
         return 400, {"error": "오프닝 영상을 쓰려면 유료 Gemini 키가 필요합니다."}
     try:
         sc = int(b.get("sceneSec") or s.get("sceneSec", 12))
@@ -1107,13 +1127,19 @@ def start_auto_batch(b):
                      {"shorts": bool(b.get("shorts", True)), "sceneSec": sc,
                       "category": category, "mode": mode, "preset": preset, "yt": yt_info,
                       "subs": bool(b.get("subs", s.get("storySubs", True))),
-                      "autoComment": bool(b.get("autoComment", s.get("autoComment", True)))}, plan)
+                      "autoComment": bool(b.get("autoComment", s.get("autoComment", True))),
+                      "veoOpening": veo_on, "openingClips": veo_clips}, plan)
     batch.log("자동 설계: %d편 · %s%s" % (
         count, plan["label"],
         (" · %s %s부터" % (plan["intervalLabel"], plan["slots"][0][:10]))
         if action in ("scheduled", "golden") and plan["slots"] else ""))
     batch.log("제작 모드: %s%s" % (story_mod.MODE_LABEL[mode],
                                   (" · " + story_mod.preset_label(preset, mode)) if story_mod.is_story(mode) else ""))
+    if b.get("veoOpening") is not None or b.get("openingClips") is not None:
+        # v2.3.12 — 원격·화면에서 넘어온 오프닝 설정을 로그에 그대로 남긴다
+        batch.log("오프닝 움직이는 영상: %s" % (
+            "켜짐 · %d컷 (약 %s원)" % (veo_clips, format(cost_mod.video_won(veo_clips), ","))
+            if (veo_on and not story_mod.is_stickman(mode)) else ("꺼짐 (스틱맨 모드는 오프닝 없음)" if veo_on else "꺼짐")))
     if category:
         batch.log("분야: %s" % topics_mod.CATEGORY_LABEL.get(category, category))
     for line in yt_logs:
@@ -1129,6 +1155,7 @@ def start_auto_batch(b):
     s["autoInterval"], s["autoHour"], s["sceneSec"] = interval, hour, sc
     s["autoCategory"] = category
     s["mode"], s["storyPreset"] = mode, preset
+    s["veoOpening"], s["openingClips"] = veo_on, veo_clips
     util.save_settings(s)
     # 이번에 고른 주제는 기억해 둔다 — 다음 회차에 또 나오지 않게
     try:
@@ -2278,7 +2305,11 @@ class Handler(BaseHTTPRequestHandler):
                 _mode_in = story_mod.normalize_mode(b.get("mode") or s.get("mode"))
                 if not _engine_ok(s, _mode_in):
                     return self._json({"error": _engine_error(s, _mode_in)}, 400)
-                if s.get("veoOpening") and not story_mod.is_stickman(_mode_in) and not s.get("paidGeminiKey"):
+                # v2.3.12 — 화면 체크박스를 켠 그대로 돌아가게 (보내지 않으면 저장된 설정)
+                veo_on, veo_clips = _veo_override(s, b)
+                if b.get("veoOpening") is not None or b.get("openingClips") is not None:
+                    s["veoOpening"], s["openingClips"] = veo_on, veo_clips
+                if veo_on and not story_mod.is_stickman(_mode_in) and not s.get("paidGeminiKey"):
                     return self._json({"error": "오프닝 영상을 쓰려면 유료 Gemini 키가 필요합니다."}, 400)
                 job = Job(text, minutes)
                 try:
@@ -2291,6 +2322,7 @@ class Handler(BaseHTTPRequestHandler):
                 util.save_settings(s)
                 job.base = {"shorts": bool(b.get("shorts", True)), "sceneSec": sc,
                             "keywords": b.get("keywords") or [], "ref": ref,
+                            "veoOpening": veo_on, "openingClips": veo_clips,
                             "mode": story_mod.normalize_mode(b.get("mode") or s.get("mode")),
                             "storyPreset": story_mod.normalize_preset(
                                 b.get("preset") or s.get("storyPreset"),
