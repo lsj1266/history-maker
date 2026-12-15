@@ -177,7 +177,7 @@ FREE_COLOR = ("vibrant balanced colors, clear crisp detail, natural realistic sk
               "full-frame edge-to-edge composition, no frame, no border, no letterbox")
 # FLUX 는 부정어(no ...)를 거의 듣지 않고, 프롬프트가 길수록 주인공·시대 고증을 흘린다.
 # 그래서 무료 모드 전용으로 "짧고 초점 맞는" 화풍 문구를 따로 둔다(2026-12 실제 확인).
-# v2.2.9 — 유화(oil painting)를 빼고 '실사 대하사극 사진'으로 바꾼다.
+# v2.2.9 — 유화(oil painting)를 뺐고, v2.3.6에서 '밝은 현대 다큐 일러스트'로 갈았다.
 #   ※ 'film still'(영화 스틸)은 FLUX 가 영화 필름 두 칸으로 그려 버려 쓰지 않는다 — 'photograph' 로 쓴다.
 FREE_STYLE = ("modern Korean historical documentary illustration, clear detailed realism, "
               "clean uncluttered composition, soft natural shadows")

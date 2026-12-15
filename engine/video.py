@@ -2,7 +2,7 @@
 """5단계 — 영상 조립 (1920×1080 역사 다큐).
 
 · 아주 느리고 묵직한 켄번즈 줌·패닝
-· 영화 톤 색보정 (contrast 1.06 · saturation 0.86 · vignette)
+· v2.3.6 밝은 색보정 (contrast 1.035 · saturation 1.10 · brightness +0.025 · 미세 선명도)
 · 0.8초 부드러운 디졸브
 · 오프닝 움직이는 영상(Gemini Omni Flash) 클립을 첫 장면에 사용
 
