@@ -1,1 +1,18 @@
-{"commands": [{"id": "2026-12-14-hm-06", "kind": "auto_batch", "count": 1, "topic": "폼페이 최후의 날, 도시가 멈춘 열여덟 시간", "category": "world", "minutes": 5, "sceneSec": 12, "publishMode": "unlisted", "shorts": true, "approved": true, "created": "2026-12-14 17:40", "note": "v2.3.3 실전 검증 — 대본 잘림/지역 고증(로마) 확인용"}]}
+{
+  "commands": [
+    {
+      "id": "2026-12-15-hm-07",
+      "kind": "auto_batch",
+      "count": 1,
+      "topic": "1900년대 경주, 무너진 불국사와 첨성대의 백 년 전",
+      "category": "korean",
+      "minutes": 5,
+      "sceneSec": 12,
+      "publishMode": "local",
+      "shorts": false,
+      "approved": true,
+      "created": "2026-12-15 11:53",
+      "note": "v2.3.7 실전 검증 — 밝은 다큐/고사진 타임슬립 1편"
+    }
+  ]
+}
