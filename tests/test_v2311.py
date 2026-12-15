@@ -46,11 +46,11 @@ class SpeechRateTest(unittest.TestCase):
     """③ 성우 속도·분량 계산 — 실측 5.6자/초(문장 쉼 포함)."""
 
     def test_rate_is_measured_value(self):
-        self.assertAlmostEqual(cost.CHARS_PER_SEC, 5.6, places=1)
+        self.assertAlmostEqual(cost.CHARS_PER_SEC, 5.3, places=1)
 
     def test_chars_for_5min_matches_measured_rate(self):
         chars = cost.chars_for(5, 25)
-        self.assertTrue(1450 <= chars <= 1650, chars)          # 5분 ≈ 1,560자
+        self.assertTrue(1400 <= chars <= 1600, chars)          # 5분 ≈ 1,475자
         self.assertAlmostEqual(cost.seconds_for(chars, 25) / 60.0, 5.0, delta=0.15)
 
     def test_seconds_for_scales_with_minutes(self):

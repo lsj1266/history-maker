@@ -181,8 +181,8 @@ class BudgetTest(unittest.TestCase):
         self.assertTrue(20 <= n5 <= 30, n5)
         self.assertTrue(130 <= n30 <= 170, n30)
         self.assertTrue(35 <= per5 <= 80, per5)
-        # v2.3.11 — 성우 속도는 실측 초당 5.6자(ko-KR-InJoonNeural -6% · 0.34초 쉼)
-        est5 = n5 * per5 / 5.6
+        # v2.3.11 — 성우 속도는 실측 초당 5.3자(ko-KR-InJoonNeural -6% · 0.34초 쉼)
+        est5 = n5 * per5 / 5.3
         self.assertLess(abs(est5 - 300) / 300, 0.12, est5)
         # 장면 전환 속도(18/12/8초) 유지
         self.assertEqual(srv._budget(5, 18)[0], 17)
