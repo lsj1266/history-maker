@@ -319,7 +319,7 @@ class ImageEraTest(unittest.TestCase):
         sc = {"imagePromptEn": "a king walking in the palace garden",
               "keyword_ko": "수강궁", "heading": "1418년 수강궁", "shot": "wide"}
         p = img_mod.free_ai_prompt(sc, 0, "korea_history")
-        self.assertIn("the year 1418,", p)
+        self.assertIn("the year 1418.", p)
         self.assertIn("no wristwatch", p)
 
     def test_modern_era_uses_20th_century_guard(self):

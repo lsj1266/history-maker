@@ -100,22 +100,24 @@ class PromptTest(unittest.TestCase):
         self.assertIn("full-frame", p)
 
     def test_person_scene_gets_face_closeup(self):
+        # v2.3.6 — 정면 증명사진 대신 사건·건축·풍경이 보이는 넓은 그림이 기본.
         p = img_mod.free_ai_prompt(self._general(), 0)
         self.assertIn("wide documentary illustration of this historical scene", p)
-        self.assertIn("determined eyes", p)
-        self.assertIn("face fully visible", p)
+        self.assertIn("full scene visible", p)
+        self.assertIn("not staring at the viewer", p)
         # v2.3.3 — 시대·지역에 맞는 얼굴(한국사면 Korean). 세계사에 East Asian을 붙이지 않는다.
         self.assertIn("detailed realistic Korean facial features", p)
-        self.assertNotIn("East Asian", p)
+        self.assertNotIn("East Asian", p.replace("no East Asian armor", ""))
         self.assertIn("an ancient Korean general", p)      # 이름만으로는 FLUX 가 역할을 모른다
         self.assertIn("adult Korean man", p)
-        self.assertNotIn("wide establishing shot", p)      # 원거리 구도는 지운다
+        self.assertNotIn("close-up portrait", p)
         self.assertLessEqual(len(p), 700)
 
-    def test_person_scene_alternates_waist_up(self):
-        p1 = img_mod.free_ai_prompt(self._general(), 1)
+    def test_close_scene_is_rare_and_stays_in_the_scene(self):
+        p1 = img_mod.free_ai_prompt(self._general(), 4)     # 5장면에 1번만 조금 가까이
         self.assertIn("medium-shot documentary illustration", p1)
-        self.assertIn("waist-up three-quarter angle", p1)
+        self.assertIn("waist-up figure", p1)
+        self.assertIn("looking toward the scene", p1)
 
     def test_queen_is_woman(self):
         p = img_mod.free_ai_prompt({"heading": "선덕여왕", "keyword_ko": "선덕여왕",
@@ -390,7 +392,7 @@ class LabelTest(unittest.TestCase):
     def test_screen_label_says_free_ai(self):
         with open(os.path.join(ROOT, "index.html"), encoding="utf-8") as f:
             html = f.read()
-        self.assertIn("무료 — 0원 AI 시네마틱 그림", html)
+        self.assertIn("무료 — 0원 AI 다큐 일러스트 그림", html)
         self.assertNotIn("무료 — 위키백과·커먼즈 사진", html)
         self.assertIn("(사진 아님)", html)
         self.assertIn("밝은 다큐 일러스트", html)

@@ -512,8 +512,8 @@ class VersionTest(unittest.TestCase):
         nums = tuple(int(x) for x in version_mod.VERSION.split(".")[:3])
         self.assertGreaterEqual(nums, (2, 3, 5))
         data = json.loads(read_text(os.path.join(ROOT, "version.json")))
-        self.assertEqual(data["version"], "2.3.5")
-        self.assertIn("2.3.5", data["zip"])
+        self.assertEqual(data["version"], version_mod.VERSION)   # 두 값은 항상 같아야 한다
+        self.assertIn(data["version"], data["zip"])
 
 
 if __name__ == "__main__":
