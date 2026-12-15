@@ -1,0 +1,4 @@
+18:46:49  나무위키 접속 실패(HTTP Error 404: Not Found) — 위키백과로 자동 전환합니다
+18:55:31  무료 AI 움직임 1장 실패 (Hugging Face Space 오류: null) — 정지 이미지로 계속합니다
+18:55:33  무료 AI 움직임 2장 실패 (Hugging Face Space 오류: null) — 정지 이미지로 계속합니다
+18:55:36  무료 AI 움직임 3장 실패 (Hugging Face Space 오류: null) — 정지 이미지로 계속합니다
