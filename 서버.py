@@ -680,7 +680,7 @@ def run_pipeline(job, plan_override=None, script_override=None):
         job.set_step(5, 97, "유튜브 제목·썸네일 만드는 중…")
         dur = util.probe_duration(video_path, narration["ffprobe"])
         meta = _make_meta(s, plan, scenes, data, job.minutes, mode=mode, preset=preset)
-        thumb_img = _pick_thumb_source(scene_images, scenes)
+        thumb_img = _pick_thumb_source(scene_images, scenes, settings=s, log=job.log)
         thumbs = thumb_mod.make_variants(thumb_img, job.folder,
                                          meta.get("thumbnail_lines") or [],
                                          meta.get("thumbnail_alt_lines") or [],
@@ -1108,8 +1108,18 @@ def start_auto_batch(b):
 
 
 def _remote_execute(cmd):
-    """원격 명령 1건 → 자동 제작 큐. 실패 이유를 상태에 그대로 남긴다."""
+    """원격 명령 1건 → 자동 제작 큐 또는 불량 영상 정리. 실패 이유를 상태에 그대로 남긴다."""
     kind = str((cmd or {}).get("kind") or "auto_batch")
+    if kind == "clean_previews":
+        # v2.3.9 — confirm=true 일 때만 실제로 옮긴다(기본은 미리보기). 지우지 않고 백업으로.
+        try:
+            from engine import cleanup as cleanup_mod
+            res = cleanup_mod.clear_failed_previews(
+                apply=bool((cmd or {}).get("confirm")), names=(cmd or {}).get("names") or [],
+                log=print)
+            return {"ok": True, "batchId": "clean_previews", "topics": [res.get("message") or ""]}
+        except Exception as ex:
+            return {"ok": False, "error": "영상 정리를 하지 못했습니다: %s" % str(ex)[:160]}
     if kind != "auto_batch":
         return {"ok": False, "error": "지원하지 않는 명령 종류: %s" % kind}
     req = remote_mod.build_request(cmd)
@@ -1295,8 +1305,28 @@ def _make_meta(s, plan, scenes, data, minutes, mode="", preset=""):
                 "pinned_comment": "여러분의 생각은 어떠신가요?"}
 
 
-def _pick_thumb_source(scene_images, scenes):
-    """가장 강렬한(큰·가로형) 사진 1장."""
+def _pick_thumb_source(scene_images, scenes, settings=None, log=None):
+    """썸네일 배경 1장 — v2.3.9부터는 '사람 얼굴 없는 깔끔한 대표 장면'을 고른다.
+
+    썸네일은 1280×720으로 크게 보여서, 그림 속 작은 AI 얼굴이 확대되면 뭉개짐이 그대로 드러난다.
+    engine/thumbnail.pick_background 가 ①넓은 풍경·건축·유적·유물·군중 원경 ②가로형·선명도
+    ③무료 Gemini 검수(얼굴 뭉개짐 컷 제외) 순으로 고른다. 실패하면 예전 방식(큰 가로 사진).
+    """
+    try:
+        reviewer = None
+        st = settings or {}
+        if st.get("imageReview") is not False:
+            from engine import review as review_mod
+            reviewer = review_mod.make_reviewer(st, log=log or (lambda *_: None))
+        path = thumb_mod.pick_background(scene_images, scenes, settings=st,
+                                         reviewer=reviewer, log=log)
+        if path:
+            if log:
+                log("썸네일 배경: 얼굴 클로즈업을 뺀 넓은 장면으로 골랐습니다")
+            return path
+    except Exception as ex:
+        if log:
+            log("썸네일 배경을 새 방식으로 고르지 못해 예전 방식으로: %s" % str(ex)[:80])
     best, best_score = None, -1
     for i, im in enumerate(scene_images[:18]):
         try:
@@ -1308,7 +1338,7 @@ def _pick_thumb_source(scene_images, scenes):
                 best, best_score = im["path"], score
         except Exception:
             continue
-    return best or scene_images[0]["path"]
+    return best or (scene_images[0]["path"] if scene_images else "")
 
 
 def _chapters(scene_plan, plan, scenes, every=None, target=8):
@@ -1816,6 +1846,16 @@ class Handler(BaseHTTPRequestHandler):
             res["handle"] = ytstory_mod.JALDEUTSE_HANDLE
             res["name"] = res.get("name") or ytstory_mod.JALDEUTSE_NAME
             return self._json(res)
+        if p == "/api/cleanup/previews":
+            # v2.3.9 — 불량·미리보기 영상 정리. 기본은 목록만, ?apply=1 이면 백업으로 옮긴다.
+            try:
+                from engine import cleanup as cleanup_mod
+                q = urllib.parse.parse_qs(u.query or "")
+                apply_ = str((q.get("apply") or ["0"])[0]).lower() in ("1", "true", "yes")
+                res = cleanup_mod.clear_failed_previews(apply=apply_, log=lambda *_: None)
+                return self._json(res)
+            except Exception as ex:
+                return self._json({"ok": False, "error": str(ex)[:160]})
         if p == "/api/update":
             s = util.load_settings()
             return self._json({"ok": True, "update": updater_mod.status(enabled=bool(s.get("autoUpdate", True)))})
@@ -1890,6 +1930,8 @@ class Handler(BaseHTTPRequestHandler):
                     s["hfMotion"] = bool(b.get("hfMotion"))
                 if "imageFallback" in b:
                     s["imageFallback"] = bool(b["imageFallback"])
+                if "imageReview" in b:                 # v2.3.9 — 그림 자동 검수(0원 Gemini Vision)
+                    s["imageReview"] = bool(b.get("imageReview"))
                 if "veoOpening" in b:
                     s["veoOpening"] = bool(b["veoOpening"])
                 if "voiceEngine" in b and b["voiceEngine"] in cost_mod.VOICE_MODELS:

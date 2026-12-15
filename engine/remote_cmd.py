@@ -35,7 +35,7 @@ TIMEOUT = 12                  # 요청 제한 시간
 MAX_BYTES = 256 * 1024        # 256KB 넘는 파일은 읽지 않는다
 SEEN_MAX = 200                # 기억할 명령 id 수
 MAX_BUSY_POLLS = 1440         # 작업 중이라 기다리는 최대 횟수 (15초 × 1440 = 6시간)
-KINDS = ("auto_batch",)
+KINDS = ("auto_batch", "clean_previews")
 UA = "HistoryMaker-Remote/2.2 (python-urllib)"
 
 # publishMode → 기존 자동 모드 action
@@ -126,6 +126,10 @@ def normalize(raw):
         "approved": bool(raw.get("approved", False)),
         "created": str(raw.get("created") or raw.get("at") or "")[:40],
         "note": str(raw.get("note") or raw.get("message") or "").strip()[:200],
+        # v2.3.9 — 불량·미리보기 영상 정리(clean_previews)는 confirm=true 일 때만 실제로 옮긴다
+        "confirm": bool(raw.get("confirm", False)),
+        "names": [str(x).strip()[:80] for x in (raw.get("names") or []) if str(x or "").strip()][:20]
+                 if isinstance(raw.get("names") or [], list) else [],
         "topic": str(raw.get("topic") or raw.get("input") or "").strip()[:200],
         "category": str(raw.get("category") or raw.get("field") or "").strip()[:40],
         # v2.3.8 — source: "jaldeutse" 면 잘듣세 채널에서 아직 안 만든 영상을 골라 제작
@@ -207,6 +211,8 @@ def build_request(cmd):
 def command_label(cmd):
     """헤더에 짧게 보여 줄 이름."""
     cmd = cmd or {}
+    if str(cmd.get("kind") or "") == "clean_previews":
+        return "미리보기·불량 영상 정리" + (" (실행)" if cmd.get("confirm") else " (미리보기)")
     topic = str(cmd.get("topic") or "").strip()
     n = clamp_count(cmd.get("count"))
     if not topic and str(cmd.get("source") or "").strip():

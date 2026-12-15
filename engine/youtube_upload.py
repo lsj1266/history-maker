@@ -46,6 +46,77 @@ UA = "HistoryMaker/2.1 (personal offline history documentary tool; python-urllib
 CATEGORY_EDUCATION = "27"
 CATEGORY_ENTERTAINMENT = "24"
 
+# ------------------------------------------------------------------ v2.3.9 유튜브 가이드
+# 성재님 2026-12-15 — "유튜브 가이드 기준에 따라 만들어야 돼".
+# ① AI 그림·합성 영상은 유튜브가 요구하는 '변형/합성 콘텐츠' 표시를 자동으로 켠다.
+#    (YouTube Data API v3 videos.insert status.containsSyntheticMedia)
+# ② 제목·설명·태그가 정책(노란딱지)·자극적 오인으로 이어지지 않는지 올리기 전에 검사한다.
+SYNTHETIC_MEDIA_DEFAULT = True
+AI_DISCLOSURE_WORDS = ("ai", "인공지능", "합성", "재현", "일러스트", "그림")
+SENSATIONAL = ("충격", "경악", "소름", "섬뜩", "피바다", "잔혹", "참혹", "잔인", "엽기",
+               "유혈", "시신", "사체", "살인마", "괴물", "악마", "미치광이", "처참", "끔찍",
+               "피투성이", "100% 사실", "절대 사실", "유일한 진실")
+# 단정·과장 문구는 중립 표현으로 (노란딱지·오인 방지)
+OVERRIDE_REPLACE = {"100% 사실": "확인된 기록", "절대 사실": "확인된 기록",
+                    "유일한 진실": "기록", "충격": "", "경악": ""}
+TITLE_MAX = 100
+DESC_MAX = 4900
+TAGS_MAX = 40
+TAG_TOTAL = 460
+
+
+def validate_metadata(title, description, tags=None, thumbnail_lines=None):
+    """올리기 전 메타데이터 검사 → {ok, warnings, title, description, tags}.
+
+    · 제목 100자·설명 4900자·태그 40개(합 460자) — 유튜브 한도를 넘으면 잘라 낸다.
+    · '충격·경악·피바다' 같은 자극 표현과 '100% 사실' 같은 단정은 중립 표현으로 바꾼다(노란딱지·오인 방지).
+    · AI 그림·합성 사실을 설명란에 밝혔는지 확인한다(가이드: 변형/합성 콘텐츠 표시).
+    · 경고는 지우지 않고 목록으로 돌려준다 — 화면·로그에 그대로 남긴다.
+    """
+    from . import topics as topics_mod
+    warns = []
+    t = " ".join(str(title or "").split()).strip()
+    d = str(description or "")
+    if isinstance(tags, str):
+        tags = [x for x in tags.replace("\n", ",").replace(";", ",").split(",") if x.strip()]
+    tag_list = [str(x or "").strip().lstrip("#") for x in (tags or []) if str(x or "").strip()]
+    if not t:
+        warns.append("제목이 비어 있습니다")
+    if len(t) > TITLE_MAX:
+        warns.append("제목이 %d자 — 유튜브 한도 100자로 줄였습니다" % len(t))
+    low = (t + " " + d + " " + " ".join(str(x or "") for x in (thumbnail_lines or []))).lower()
+    hits = [w for w in SENSATIONAL if w and w.lower() in low]
+    if hits:
+        warns.append("자극적·오인 표현(%s)을 중립 표현으로 바꿨습니다" % ", ".join(hits[:4]))
+        for w in sorted(OVERRIDE_REPLACE, key=len, reverse=True):
+            t = t.replace(w, OVERRIDE_REPLACE[w])
+            d = d.replace(w, OVERRIDE_REPLACE[w])
+        t = topics_mod.guard_title(t, TITLE_MAX, fallback="역사 다큐")
+    if len(d) > DESC_MAX:
+        warns.append("설명란이 %d자 — 4900자로 줄였습니다" % len(d))
+    if not d.strip():
+        warns.append("설명란이 비어 있습니다")
+    if not any(w in low for w in AI_DISCLOSURE_WORDS):
+        warns.append("설명란에 AI 그림·합성 사실 표시가 없습니다(유튜브 가이드)")
+    if len(tag_list) > TAGS_MAX:
+        warns.append("태그가 %d개 — 40개로 줄였습니다" % len(tag_list))
+        tag_list = tag_list[:TAGS_MAX]
+    if sum(len(x) + 1 for x in tag_list) > TAG_TOTAL:
+        tag_list = _clip(tag_list, TAG_TOTAL)
+        warns.append("태그 글자 수가 많아 줄였습니다")
+    return {"ok": not warns, "warnings": warns, "title": t[:TITLE_MAX].strip(),
+            "description": d[:DESC_MAX], "tags": tag_list}
+
+
+def _clip(tags, limit):
+    out, used = [], 0
+    for x in tags:
+        if used + len(x) + 1 > limit:
+            break
+        out.append(x)
+        used += len(x) + 1
+    return out
+
 _FLOWS = {}                       # state → LoopbackFlow
 LAST_ERROR = ""
 
@@ -782,9 +853,16 @@ def post_comment(video_id, text, token=None, log=print, mode=None):
 
 # ------------------------------------------------------------------ 업로드
 def build_video_body(title, description, tags=None, privacy="private", publish_at=None,
-                     category_id=CATEGORY_EDUCATION, made_for_kids=False, language="ko"):
+                     category_id=CATEGORY_EDUCATION, made_for_kids=False, language="ko",
+                     synthetic_media=SYNTHETIC_MEDIA_DEFAULT):
+    """videos.insert 요청 본문.
+
+    v2.3.9 — status.containsSyntheticMedia: AI 그림·합성 영상을 유튜브 가이드대로 표시한다.
+      (사용자가 유튜브 스튜디오에서 '변형/합성 콘텐츠'를 다시 끄더라도, 올릴 때마다 켜진다.)
+    """
     status = {"privacyStatus": privacy if privacy in ("public", "unlisted", "private") else "private",
               "selfDeclaredMadeForKids": bool(made_for_kids),
+              "containsSyntheticMedia": bool(synthetic_media),
               "embeddable": True, "license": "youtube"}
     if publish_at:
         status["privacyStatus"] = "private"
@@ -800,16 +878,27 @@ def build_video_body(title, description, tags=None, privacy="private", publish_a
 
 def upload_video(file_path, title, description, tags=None, privacy="unlisted",
                  publish_at=None, thumbnail_path=None, category_id=CATEGORY_EDUCATION,
-                 made_for_kids=False, log=print, token=None, mode=None):
-    """리줌어블 업로드 → (선택) 썸네일 등록. {videoId, url, privacy, publishAt, thumbnail}"""
+                 made_for_kids=False, log=print, token=None, mode=None,
+                 synthetic_media=SYNTHETIC_MEDIA_DEFAULT):
+    """리줌어블 업로드 → (선택) 썸네일 등록. {videoId, url, privacy, publishAt, thumbnail}
+
+    v2.3.9 — 올리기 전에 제목·설명·태그를 검사하고(validate_metadata),
+      AI 그림·합성 영상 표시(containsSyntheticMedia)를 켠다.
+    """
     if not os.path.isfile(file_path):
         raise YouTubeError("업로드할 영상 파일이 없습니다: %s" % file_path)
     size = os.path.getsize(file_path)
     if size <= 0:
         raise YouTubeError("영상 파일이 비어 있습니다: %s" % file_path)
     tok = token or _bearer(mode)
+    meta = validate_metadata(title, description, tags)
+    for w in meta["warnings"]:
+        if log:
+            log("메타데이터 확인: " + w)
+    title, description, tags = meta["title"], meta["description"], meta["tags"]
     body = build_video_body(title, description, tags, privacy, publish_at,
-                            category_id=category_id, made_for_kids=made_for_kids)
+                            category_id=category_id, made_for_kids=made_for_kids,
+                            synthetic_media=synthetic_media)
     init_url = (UPLOAD + "/videos?uploadType=resumable&part=snippet,status"
                 "&notifySubscribers=true")
     status, headers, resp = _http(
@@ -834,6 +923,7 @@ def upload_video(file_path, title, description, tags=None, privacy="unlisted",
         raise YouTubeError("업로드 응답에 영상 ID가 없습니다.")
     out = {"videoId": vid, "url": "https://youtu.be/" + vid,
            "privacy": (video.get("status") or {}).get("privacyStatus") or body["status"]["privacyStatus"],
+           "syntheticMedia": bool(body["status"].get("containsSyntheticMedia")),
            "publishAt": (video.get("status") or {}).get("publishAt") or (publish_at or ""),
            "thumbnail": False, "title": (video.get("snippet") or {}).get("title") or title}
     if thumbnail_path and os.path.isfile(thumbnail_path):

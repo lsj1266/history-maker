@@ -549,6 +549,12 @@ code{background:#10151f;border:1px solid #414d66;border-radius:5px;padding:2px 6
         <span>유료 그림이 실패하면 위키백과 사진으로 자동 대체 <span class="small">(무료 AI 그림 모드에는 쓰지 않음)</span></span>
       </label>
 
+      <!-- v2.3.9 — 0원 그림 자동 검수 (무료 Gemini Vision) -->
+      <label class="row" style="gap:8px;font-size:15px;color:#e6ecf7;margin-top:6px;cursor:pointer">
+        <input type="checkbox" id="imgReviewOpt" checked style="width:18px;height:18px;accent-color:#f5b700" onchange="saveImgReview()">
+        <span><b>그림 자동 검수</b> <span class="small">(0원 · 무료 Gemini 키로 얼굴 뭉개짐·기모노·유럽 성·현대 원룸을 확인하고 다시 그림)</span></span>
+      </label>
+
       <label class="row" style="gap:8px;font-size:15px;color:#f8fafc;margin-top:14px;cursor:pointer">
         <input type="checkbox" id="veoOpt" style="width:18px;height:18px;accent-color:#f5b700">
         <span><b>오프닝 움직이는 영상</b> <span class="small">(첫 장면 3컷 약 20초 · 추가 약 3,100원)</span></span>
@@ -891,6 +897,16 @@ async function saveSubsOpt(){
   try{ const r = await api('/api/settings', {storySubs:v}); if(r.state) S.st = Object.assign(S.st||{}, r.state); }
   catch(e){ toast(e.message); }
 }
+async function saveImgReview(){
+  const el = document.getElementById('imgReviewOpt');
+  const v = el ? el.checked : true;
+  try{
+    const r = await api('/api/settings', {imageReview:v});
+    if(r.state) S.st = Object.assign(S.st||{}, r.state);
+    toast(v ? '그림 자동 검수를 켰습니다 — 얼굴 뭉개짐·기모노·유럽 성이 보이면 다시 그립니다.'
+            : '그림 자동 검수를 껐습니다.');
+  }catch(e){ toast(e.message); }
+}
 async function saveAutoComment(){
   const v = document.getElementById('autoCommentOpt').checked;
   try{
@@ -1098,6 +1114,9 @@ function fillSettings(s){
   document.getElementById('bgmVal').textContent = '약 ' + Math.round((s.bgmVolume||0.11)*100) + '%';
   const ac = document.getElementById('autoCommentOpt');
   if(ac) ac.checked = !(s.autoComment === false);
+  // v2.3.9 — 그림 자동 검수(0원 Gemini Vision) 상태
+  const ir = document.getElementById('imgReviewOpt');
+  if(ir) ir.checked = !(s.imageReview === false);
   // v2.3.2 — 로이 검수 배달 상태
   if(s.share) renderShare(s.share);
   if(s.sceneSec){
@@ -1108,7 +1127,7 @@ function fillSettings(s){
   const box = document.getElementById('imgOpts');
   box.innerHTML = '';
   const opts = [
-    ['free','무료 — 0원 AI 다큐 일러스트 그림 (사진 아님)','0원 · AI가 그리는 밝고 선명한 현대 다큐 일러스트 · 장당 약 45초 · 25장이면 약 20분'],
+    ['free','무료 — 0원 AI 다큐 일러스트 그림 (사진 아님)','0원 · 글로비TV·그날의 사진첩 결의 깔끔한 다큐 일러스트(얼굴 뭉개짐 자동 검수) · 장당 약 45초 · 25장이면 약 20분'],
     ['photo','🖼️ 고사진 타임슬립 — 실제 옛 사진 + 컬러 복원','0원 · Wikimedia Commons의 진짜 옛 사진을 찾아 흑백을 컬러로 복원(무료 AI) · 사진이 없는 장면은 밝은 다큐 일러스트 · 옛 사진 검색에 3~5분'],
 
     ['hf','🤗 무료 고화질 — Hugging Face FLUX.1-schnell','0원 · 무료 토큰 필요 · 웹툰 선화가 가장 또렷 · 장당 3~8초'],

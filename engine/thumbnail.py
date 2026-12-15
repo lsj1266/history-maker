@@ -101,13 +101,9 @@ def make_thumbnail(image_path, out_path, lines, w=1280, h=720,
     if not lines:
         lines = fallback_lines(default_text)
     img = Image.open(image_path)
-    if str(variant).lower() == "b":
-        # 조금 더 당겨 자르고(인물을 크게) 아래쪽을 살짝 밝게
-        img = _cover(img, w, h)
-        img = img.crop((int(w * 0.06), int(h * 0.04), int(w * 0.06) + int(w * 0.9),
-                        int(h * 0.04) + int(h * 0.9))).resize((w, h), Image.LANCZOS)
-    else:
-        img = _cover(img, w, h)
+    # v2.3.9 — b안도 더 당겨 자르지 않는다. 전에는 90%로 잘라 인물 얼굴이 커졌고,
+    #   그 확대가 무료 AI 얼굴 뭉개짐을 그대로 드러냈다. 이제 구도는 같고 글자만 바뀐다.
+    img = _cover(img, w, h)
 
     # 가독성: 아래쪽 그라데이션을 주되, 화면 전체를 어둡게 만들지 않는다 (v2.3.6 — "너무 어둡고 올드")
     dark = Image.new("RGB", (w, h), (0, 0, 0))
@@ -158,6 +154,92 @@ def make_thumbnail(image_path, out_path, lines, w=1280, h=720,
         draw.rectangle([0, 0, w, max(6, int(w * 0.007))], fill=accent)
     img.save(out_path, "PNG")
     return out_path
+
+
+# ------------------------------------------------------------------ v2.3.9 배경 고르기
+# 성재님 2026-12-15 — "썸네일 얼굴 뭉개짐" · "썸네일 후보는 인물 얼굴 없는 깔끔한 대표 장면만"
+#   썸네일은 1280×720으로 크게 보이므로, 장면 그림 속 작은 얼굴이 확대되면 뭉개짐이 그대로 드러난다.
+#   그래서 배경은 ①넓은 풍경·건축·유적·유물·군중 원경 ②초점이 살아 있는 가로 컷을 먼저 고르고,
+#   사람 클로즈업(5장면마다 오는 가까운 컷)·증명사진 컷은 뒤로 미룬다.
+WIDE_WORDS = ("landscape", "countryside", "panorama", "aerial", "skyline", "fortress", "castle",
+              "palace", "temple", "pagoda", "shrine", "wall", "gate", "bridge", "street", "market",
+              "harbor", "river", "mountain", "field", "ruin", "tomb", "statue", "artifact",
+              "armor", "sword", "crown", "pottery", "crowd", "army", "battle", "procession",
+              "village", "courtyard", "hall", "roof", "성벽", "궁", "사찰", "탑", "유적", "시장")
+FACE_WORDS = ("close-up", "closeup", "portrait", "headshot", "face", "medium shot", "waist-up",
+              "looking at the camera", "정면", "얼굴", "초상", "클로즈업")
+
+
+def image_stats(path):
+    """(가로, 세로, 초점) — 썸네일 후보의 해상도·선명도. 읽지 못하면 (0,0,0)."""
+    try:
+        from PIL import Image, ImageFilter, ImageStat
+        with Image.open(path) as im:
+            w, h = im.size
+            gray = im.convert("L")
+            small = gray.resize((240, max(60, int(240.0 * h / max(1, w)))))
+        sharp = float(ImageStat.Stat(small.filter(ImageFilter.FIND_EDGES)).stddev[0])
+        return w, h, sharp
+    except Exception:
+        return 0, 0, 0.0
+
+
+def scene_thumb_score(record, scene, index=0):
+    """장면 1개 → 썸네일 배경 점수(높을수록 좋다). 얼굴 클로즈업은 깎는다."""
+    scene = scene or {}
+    record = record or {}
+    text = " ".join(str(x or "") for x in (scene.get("imagePromptEn"), scene.get("keyword_en"),
+                                           scene.get("heading"), record.get("title")))
+    low = text.lower()
+    score = 1.0
+    score += 0.35 * sum(1 for w in WIDE_WORDS if w.lower() in low)
+    score -= 0.55 * sum(1 for w in FACE_WORDS if w.lower() in low)
+    if index % 5 == 4:              # images.py 가 '가까운 컷'을 넣는 자리 — 얼굴이 크다
+        score -= 0.7
+    if str(record.get("source") or "") == "placeholder":
+        score -= 3.0
+    return score
+
+
+def pick_background(scene_images, scenes=None, settings=None, reviewer=None, log=None):
+    """썸네일 배경 1장 — 사람 얼굴 클로즈업·뭉개진 컷을 빼고 넓은 장면을 고른다.
+
+    · 해상도·가로형·초점을 점수에 넣는다(작고 흐린 컷은 뒤로).
+    · 무료 Gemini 검수(reviewer)가 있으면 상위 3장을 보고 얼굴 뭉개짐이 있는 컷만 건너뛴다(0원).
+    · 고를 게 없으면 빈 문자열.
+    """
+    scenes = list(scenes or [])
+    cands = []
+    for i, rec in enumerate(list(scene_images or [])[:24]):
+        rec = rec or {}
+        path = str(rec.get("path") or "")
+        if not path or not os.path.isfile(path):
+            continue
+        sc = scenes[i] if i < len(scenes) else {}
+        w, h, sharp = image_stats(path)
+        if w and w < 800:
+            continue                     # 썸네일 크기로 늘리면 뭉개진다
+        score = scene_thumb_score(rec, sc, i)
+        if w and h:
+            score *= 1.6 if w > h else 0.7
+            score *= 1.0 + min(0.45, sharp / 60.0)
+        score -= i * 0.05                # 앞 장면을 조금 더 선호(도입부 대표 컷)
+        cands.append((score, i, path, sc))
+    if not cands:
+        return ""
+    cands.sort(key=lambda x: -x[0])
+    if reviewer is not None:
+        for score, i, path, sc in cands[:3]:
+            try:
+                j = reviewer.judge(path, sc)
+            except Exception:
+                j = {}
+            if "face" in (j.get("problems") or []):
+                if log:
+                    log("썸네일 후보 %d번은 얼굴이 뭉개져 다음 후보로 넘깁니다" % (i + 1))
+                continue
+            return path
+    return cands[0][2]
 
 
 def make_variants(image_path, folder, lines, alt_lines=None, name_a="썸네일",

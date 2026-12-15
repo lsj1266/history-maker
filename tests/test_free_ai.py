@@ -72,7 +72,9 @@ class PromptTest(unittest.TestCase):
     def test_prompt_is_one_line_with_style_and_shot(self):
         p = img_mod.free_ai_prompt(self._landscape(), 0)
         self.assertNotIn("\n", p)
-        self.assertIn("Goguryeo stone fortress wall", p)
+        # v2.3.9 — 'fortress'는 한국 산성으로 바뀌어 쓰인다(FLUX 가 유럽 성을 그리는 문제)
+        self.assertIn("Goguryeo stone", p)
+        self.assertIn("mountain fortress", p)
         self.assertIn("modern Korean historical documentary illustration", p)
         self.assertIn("wide establishing shot", p)
         self.assertLessEqual(len(p), 1400)
@@ -105,13 +107,20 @@ class PromptTest(unittest.TestCase):
         self.assertIn("wide documentary illustration of this historical scene", p)
         self.assertIn("full scene visible", p)
         self.assertIn("not staring at the viewer", p)
-        # v2.3.3 — 시대·지역에 맞는 얼굴(한국사면 Korean). 세계사에 East Asian을 붙이지 않는다.
-        self.assertIn("detailed realistic Korean facial features", p)
+        # v2.3.9 — 넓은 그림 속 작은 실사 얼굴은 무료 모델이 100% 뭉갠다(성재님 지적).
+        #   원경 인물은 뒷모습·측면 실루엣으로 두고 얼굴을 묘사하지 않는다.
+        self.assertIn("figure seen from behind or in side profile", p)
+        self.assertIn("no face detail", p)
+        self.assertNotIn("detailed realistic Korean facial features", p)
         self.assertNotIn("East Asian", p.replace("no East Asian armor", ""))
         self.assertIn("an ancient Korean general", p)      # 이름만으로는 FLUX 가 역할을 모른다
         self.assertIn("adult Korean man", p)
-        self.assertNotIn("close-up portrait", p)
-        self.assertLessEqual(len(p), 700)
+        self.assertNotIn("close-up portrait", p.replace("no close-up portraits", ""))
+        self.assertLessEqual(len(p), img_mod.PERSON_PROMPT_LIMIT)
+        # 5장면에 1번 오는 가까운 컷에서만 얼굴을 그린다(3/4 각도 · 자연스러운 표정)
+        close = img_mod.free_ai_prompt(self._general(), 4)
+        self.assertIn("detailed realistic Korean facial features", close)
+        self.assertIn("natural three-quarter view", close)
 
     def test_close_scene_is_rare_and_stays_in_the_scene(self):
         p1 = img_mod.free_ai_prompt(self._general(), 4)     # 5장면에 1번만 조금 가까이

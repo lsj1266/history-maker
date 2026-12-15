@@ -108,8 +108,21 @@ REGION_KO = {
     "egypt": "이집트", "persia": "페르시아", "europe": "유럽", "islam": "이슬람권",
     "india": "인도", "americas": "아메리카", "world": "세계",
 }
+# v2.3.9 — 얼굴 뭉개짐 금지(모든 장면). 'close-up portrait' 라는 말 자체는 쓰지 않는다
+#   (증명사진 판정·교체가 그 문구를 지우는 규칙과 부딪히지 않게).
+FACE_GUARD_EN = ("no distorted or melted faces, no deformed faces, no extra fingers, "
+                 "no headshot framing")
+# v2.3.9 — 그 지역에 절대 섞이면 안 되는 화풍 (성재님: 일본 기모노·유럽 성·현대 원룸이 섞임)
+FORBIDDEN_STYLE = {
+    "korea": ("kimono", "yukata", "samurai", "tatami", "gothic fortress", "gothic cathedral",
+              "european castle", "european fortress", "medieval castle", "european palace",
+              "modern apartment", "modern window", "modern windows", "glass curtain wall"),
+    "world": ("modern apartment", "modern window", "modern windows", "glass curtain wall",
+              "power line", "street sign"),
+}
 WRONG_GUARD_EN = {
-    "korea": "no Japanese or Western costume, no present-day objects",
+    "korea": ("no Japanese or Western costume, no kimono, no tatami, no samurai, "
+              "no European castle, no Gothic fortress, no modern apartment, no present-day objects"),
     "china": "no Korean hanbok, no Japanese kimono, no present-day objects",
     "japan": "no Korean hanbok, no Chinese hanfu, no present-day objects",
     "rome": "no hanbok, no Korean or East Asian costume, no oriental armor, no present-day objects",
@@ -260,9 +273,9 @@ def look_en(region, era=""):
 
 
 def guard_en(region, era=""):
-    if is_modern(era):
-        return MODERN_GUARD_EN
-    return WRONG_GUARD_EN.get(region, WRONG_GUARD_EN["world"])
+    base = MODERN_GUARD_EN if is_modern(era) else WRONG_GUARD_EN.get(
+        region, WRONG_GUARD_EN["world"])
+    return base + ", " + FACE_GUARD_EN
 
 
 def year_anchor(year=0, bc=False, region="world", bc_year=0, era=""):
@@ -314,9 +327,20 @@ def scene_facts(*texts):
     }
 
 
+def _positive_clauses(text):
+    """'no …' 금지 토막을 뺀 긍정 토막만 — 금지 문구가 지역·화풍 판정을 오염시키지 않게 (v2.3.9)."""
+    out = []
+    for part in str(text or "").split(","):
+        p = part.strip()
+        if p.lower().startswith("no "):
+            continue
+        out.append(p)
+    return ", ".join(out)
+
+
 def _prompt_regions(prompt):
     """프롬프트에 박혀 있는 지역 표시 → 집합."""
-    low = str(prompt or "").lower()
+    low = _positive_clauses(prompt).lower()
     found = set()
     for name, words in PROMPT_REGION_WORDS.items():
         for w in words:
@@ -440,15 +464,20 @@ def check_scene(scene):
             issues.append("year")
         elif (facts["year"] or facts["bc"]) and not pyears:
             issues.append("year_missing")
-        if any(w in low for w in ABSTRACT_WORDS):
+        # 금지 문구('no kimono…')는 세지 않는다 — 그림에 그리라는 긍정 토막만 본다 (v2.3.9)
+        positive = _positive_clauses(prompt).lower()
+        style_words = FORBIDDEN_STYLE.get(target) or FORBIDDEN_STYLE["world"]
+        if any(w in positive for w in style_words):
+            issues.append("cross_style")
+        if any(w in positive for w in ABSTRACT_WORDS):
             concrete = sum(1 for w in CONCRETE_WORDS if w in low)
             if concrete < 2:
                 issues.append("abstract")
-        if any(w in low for w in PORTRAIT_WORDS) and (facts["places"] or facts["objects"]
-                                                    or facts["battle"] or facts["crowd"]):
+        if any(w in positive for w in PORTRAIT_WORDS) and (facts["places"] or facts["objects"]
+                                                         or facts["battle"] or facts["crowd"]):
             issues.append("portrait")
         wanted = [OBJECT_KO_EN[o] for o in (facts["objects"] or [])[:3]]
-        if wanted and not any(w.split(" ")[-1].lower() in low for w in wanted):
+        if wanted and not any(w.split(" ")[-1].lower() in positive for w in wanted):
             issues.append("object")
     if _keyword_issue(scene, facts):
         issues.append("keyword")
@@ -458,7 +487,9 @@ def check_scene(scene):
 def _keyword_issue(scene, facts):
     """검색어가 대사의 시대·지역·사물과 어긋나는가."""
     ko = str((scene or {}).get("keyword_ko") or "").strip()
-    en = str((scene or {}).get("keyword_en") or "").strip()
+    en = _positive_clauses(str((scene or {}).get("keyword_en") or "").strip())
+    if not en:
+        en = str((scene or {}).get("keyword_en") or "").strip()
     if not ko and not en:
         return True
     target = facts["region"]
@@ -518,6 +549,16 @@ def fix_scene(scene, check=None, index=0):
         for r in others:
             prompt = _scrub(prompt, PROMPT_REGION_WORDS.get(r, ()))
         prompt = _prefix_anchor(prompt, look_en(region, facts["era"]))
+    if "cross_style" in issues:
+        # 한국사에 기모노·유럽 성·현대 원룸이 섞였다 → 그 토막을 지우고 고증 가드를 다시 붙인다
+        for wrong in (FORBIDDEN_STYLE.get(region) or FORBIDDEN_STYLE["world"]):
+            prompt = re.sub(r"\b(?:in|with|wearing|at|of)\s+(?:a\s+|an\s+|the\s+)?%s"
+                            % re.escape(wrong), "", prompt, flags=re.I)
+            prompt = re.sub(r"(?<![a-z])%s(?![a-z])" % re.escape(wrong), "", prompt, flags=re.I)
+        prompt = re.sub(r"\b(?:in front|in|with|wearing|at|of)\s*(?=,|$)", "", prompt, flags=re.I)
+        prompt = re.sub(r",\s*,+", ", ", prompt)
+        prompt = re.sub(r"\s{2,}", " ", prompt).strip(" ,.")
+        prompt = _ensure_guard(prompt, guard_en(region, facts["era"]))
     if "abstract" in issues:
         base = ", ".join(x for x in (look_en(region, facts["era"]), *subjects) if x)
         prompt = _prefix_anchor(base, anchor)
@@ -699,7 +740,7 @@ def map_text(stats):
         return "장면 매핑 점검: 장면이 없습니다"
     if not fixed:
         return "장면 매핑 점검: %d장면 모두 대사와 그림 프롬프트·검색어가 맞습니다" % n
-    label = {"region": "지역", "region_missing": "지역", "year": "시대",
+    label = {"region": "지역", "region_missing": "지역", "year": "시대", "cross_style": "화풍",
              "year_missing": "시대", "abstract": "추상배경", "portrait": "증명사진",
              "object": "사물누락", "keyword": "검색어", "no_prompt": "프롬프트없음"}
     merged = {}

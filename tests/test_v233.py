@@ -332,8 +332,12 @@ class RegionPromptTest(unittest.TestCase):
         p = self._p(sc)
         self.assertIn("wide documentary illustration", p)
         self.assertIn("Egyptian", p)
-        self.assertIn("Egyptian facial features", p)
         self.assertNotIn("Korean", p)
+        # v2.3.9 — 넓은 그림의 원경 인물은 얼굴을 그리지 않는다(무료 모델이 뭉갠다).
+        #   얼굴 생김새는 5장면에 1번 오는 가까운 컷에서만 요구한다.
+        self.assertIn("no face detail", p)
+        close = self._p(dict(sc, no=5), 4)
+        self.assertIn("Egyptian facial features", close)
         self.assertNotIn("East Asian facial features", p)
 
     def test_rome_and_china_get_their_own_setting(self):
@@ -356,8 +360,10 @@ class RegionPromptTest(unittest.TestCase):
               "category": "korea_history"}
         p = self._p(sc)
         self.assertIn("ancient Korean general", p)
-        self.assertIn("Korean facial features", p)
         self.assertIn("hanbok", p)
+        # v2.3.9 — 원경은 뒷모습·측면 실루엣, 가까운 컷에서만 한국 얼굴을 그린다
+        self.assertIn("no face detail", p)
+        self.assertIn("Korean facial features", self._p(dict(sc, no=5), 4))
 
 
 # ------------------------------------------------------------------ 7. 웹툰 그림

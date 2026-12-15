@@ -9,6 +9,17 @@
 v2.2.9 — 유화풍을 버리고 실사 사극 화풍으로 바꿨다.
   · 인물이 나오는 장면은 원거리 전신 대신 '얼굴이 또렷한 클로즈업/3-4 각도 반신'을 먼저 박는다.
     (뒷모습·뭉개진 얼굴·서부 모자·현대 건물이 섞이던 문제)
+
+v2.3.9 — 유튜브 가이드 · 얼굴 뭉개짐 · 고증 강화 (성재님 2026-12-15 검수)
+  "왜 사람 얼굴이 뭉개져 있어. 네가 제대로 좀 해 보라고." · "유튜브 가이드 기준에 따라 만들어야 돼"
+  · 실사(photorealistic)를 뺀 '깔끔한 편집 다큐 일러스트'(글로비TV·그날의 사진첩 결)로 화풍을 고정했다.
+    무료 확산 모델은 넓은 풍경 속 작은 실사 얼굴을 100% 뭉개므로, 얼굴을 그리는 대신
+    원경 인물은 뒷모습·측면 실루엣으로, 사건·건축·유물·풍경이 그림을 채우게 한다.
+  · 한국사 장면에는 일본 기모노·유카타·사무라이·다다미, 유럽 성·고딕 요새, 현대 아파트·창문을
+    금지하는 문구(KOREA_NEGATIVE)를 강제로 붙이고, 모든 장면에 얼굴 뭉개짐 금지(FACE_NEGATIVE)를 붙인다.
+  · 0원 자동 검수(engine/review.py): 무료 Gemini Vision 이 그림을 보고 얼굴 뭉개짐·기모노·유럽 성·
+    현대 원룸·글자 워터마크를 찾으면 프롬프트를 보완해 최대 2번 다시 그린다(키 없으면 규칙 기반으로 통과).
+  · 해상도·흐림·빈 화면도 로컬에서 먼저 거른다(image_quality) — 불량이면 다른 구도로 한 번 더.
 """
 import io
 import json
@@ -57,19 +68,83 @@ def is_night_scene(*texts):
 
 BRIGHT = ("bright natural daylight, crisp clean lighting, vibrant balanced colors, "
           "clear focal subject, light airy atmosphere, clean detailed realism")
+# v2.3.9 — 사진 같은 실사가 아니라 '깔끔한 편집 다큐 일러스트'(글로비TV·그날의 사진첩 결).
+#   실사 얼굴은 무료 모델에서 뭉개지고, 유료 모델에서도 기괴한 얼굴이 나왔다.
+EDITORIAL = ("clean editorial documentary illustration, digital painting look, "
+             "natural human proportions, expressive warm lighting, coherent historical attire, "
+             "not photorealistic")
 STYLE = ("modern high-definition historical documentary illustration, " + BRIGHT + ", "
+         + EDITORIAL + ", "
          "soft natural shadows, clean uncluttered composition, "
          "full-frame edge-to-edge composition, no text, no modern objects")
 SHOTS = ["wide establishing shot", "medium shot", "over-the-shoulder shot",
          "wide historical landscape shot", "low angle shot", "high wide shot"]
 NEGATIVE = ("no lettering, no captions, no watermark, no logo, no signage, no subtitles, "
-            "no passport photo, no headshot portrait, no posing at the camera, "
+            "no passport photo, no headshot portrait, no close-up portrait, no posing at the camera, "
+            "no deformed face, no distorted face, no uncanny valley, no melted features, "
+            "no extra fingers, "
             "no modern clothing or objects, no modern buildings, no photorealistic modern scene, "
             "no cartoon, no anime, no plastic 3D look, no game render, no illustration outline, "
             "historically accurate period detail, "
             # v2.2.6 — 노란 딱지 회피: 유혈·시신만 빼고 긴장감·서스펜스는 살린다
             "no blood, no gore, no corpses, no mutilated bodies, no visible graphic injury, "
             "no weapon pointed at the viewer, no sensational gore")
+
+# ------------------------------------------------------------------ v2.3.9 금지어(네거티브)
+# 성재님 지시 그대로 — 한국사 장면에 섞이면 안 되는 것들(일본 기모노·유럽 성·현대 원룸).
+KOREA_NEGATIVE_WORDS = ("kimono", "yukata", "samurai", "tatami",
+                        "european medieval castle", "gothic fortress",
+                        "modern apartment", "modern window",
+                        # v2.3.9 — 백제 성벽이 유럽 돔·로마 기둥으로 나오던 것도 막는다
+                        "european dome", "roman columns", "marble rotunda")
+# 모든 장면 — AI 얼굴 뭉개짐·기괴한 손가락·증명사진 구도·글자/워터마크
+FACE_NEGATIVE_WORDS = ("distorted face", "ugly face", "deformed face", "uncanny valley",
+                       "melted features", "extra fingers", "close-up portrait",
+                       "watermark", "text")
+NEGATIVE_WORDS = KOREA_NEGATIVE_WORDS + FACE_NEGATIVE_WORDS
+# 한 번만 "no" 를 붙여 길이를 줄인다("no kimono, yukata, samurai, …") — 장면 설명이 잘리지 않게.
+KOREA_NEGATIVE = "no " + ", ".join(KOREA_NEGATIVE_WORDS)
+FACE_NEGATIVE = "no " + ", ".join(w for w in FACE_NEGATIVE_WORDS
+                                  if w not in ("watermark", "text"))
+# 프롬프트가 짧아야 하는 무료 인물 장면용(700~800자) — 꼭 필요한 것만
+KOREA_NEGATIVE_SHORT = KOREA_NEGATIVE          # 같은 낱말을 쓴다(프롬프트마다 표현이 달라지지 않게)
+FACE_NEGATIVE_SHORT = ("no distorted or melted faces, no extra fingers, "
+                       "no close-up portraits")
+
+
+# v2.3.9 — 'fortress'/'castle' 만 던지면 FLUX 가 유럽 성을 그린다(백제 성벽이 유럽 석조 성으로 나옴).
+#   한국사 장면에서는 그 낱말을 '한국 산성(사성)의 돌성벽·기와 성문'으로 바꿔 쓴다.
+KOREA_FORTRESS_WORDS = (
+    ("castle walls", "mountain fortress ramparts"),
+    ("fortress gate", "mountain fortress gate"),
+    ("fortress walls", "mountain fortress ramparts"),
+    ("fortress wall", "mountain fortress rampart"),
+    ("fortress", "mountain fortress (sanseong)"),
+    ("castle", "mountain fortress (sanseong) with a tiled gate tower"),
+)
+
+
+_KOREA_LANDMARK_RE = re.compile(
+    r"\b(" + "|".join(re.escape(a) for a, _b in
+                      sorted(KOREA_FORTRESS_WORDS, key=lambda x: -len(x[0]))) + r")\b", re.I)
+_KOREA_LANDMARK_MAP = {a.lower(): b for a, b in KOREA_FORTRESS_WORDS}
+
+
+def korea_landmarks(text):
+    """한국사 장면 설명의 'fortress/castle' → 한국 산성·기와 성문 (유럽 성 방지).
+
+    한 번에(긴 낱말 먼저) 바꾼다 — 두 번 바뀌어 'Korean mountain Korean mountain…' 이 되지 않게.
+    """
+    return _KOREA_LANDMARK_RE.sub(lambda m: _KOREA_LANDMARK_MAP[m.group(0).lower()],
+                                  str(text or ""))
+
+
+def korea_negative(era="", region="", category=""):
+    """한국사(고대·근현대·korea_* 주제) 장면이면 일본·유럽·현대 요소 금지 문구."""
+    cat = str(category or "").strip().lower()
+    if era in ("ancient", "modern") or cat.startswith("korea"):
+        return KOREA_NEGATIVE
+    return ""
 
 
 def scene_prompt(scene, i=0, category="", mode="", preset="", engine="free"):
@@ -88,6 +163,11 @@ def scene_prompt(scene, i=0, category="", mode="", preset="", engine="free"):
         neg = story_mod.WEBTOON_NEGATIVE
         return "%s. %s. %s. %s" % (p, style, shot, neg)
     neg = NEGATIVE
+    # v2.3.9 — 한국사 장면에는 일본 기모노·유럽 성·현대 원룸 금지 문구를 강제로 붙인다
+    era = _era(p, " ".join([str(scene.get("heading") or ""), str(scene.get("keyword_ko") or "")]), cat)
+    kor = korea_negative(era, "", cat)
+    if kor:
+        neg = kor + ", " + neg
     extra = topics_mod.image_guard(cat)
     if extra:
         neg = neg + ", " + extra
@@ -174,26 +254,31 @@ def _ai_sleep(secs, should_stop=None):
     return True
 
 
-FREE_COLOR = ("vibrant balanced colors, clear crisp detail, natural realistic skin tones, "
-              "epic scale, clean airy atmosphere, "
-              "full-frame edge-to-edge composition, no frame, no border, no letterbox")
+FREE_COLOR = ("vibrant balanced colors, crisp detail, natural skin tones, epic scale, "
+              "full-frame edge-to-edge composition, no frame or border")
 # FLUX 는 부정어(no ...)를 거의 듣지 않고, 프롬프트가 길수록 주인공·시대 고증을 흘린다.
 # 그래서 무료 모드 전용으로 "짧고 초점 맞는" 화풍 문구를 따로 둔다(2026-12 실제 확인).
 # v2.2.9 — 유화(oil painting)를 뺐고, v2.3.6에서 '밝은 현대 다큐 일러스트'로 갈았다.
 #   ※ 'film still'(영화 스틸)은 FLUX 가 영화 필름 두 칸으로 그려 버려 쓰지 않는다 — 'photograph' 로 쓴다.
 FREE_STYLE = ("modern Korean historical documentary illustration, clear detailed realism, "
-              "clean uncluttered composition, soft natural shadows")
+              "clean editorial digital painting, natural human proportions, expressive warm lighting, "
+              "not photorealistic, clean uncluttered composition")
 FREE_STYLE_WORLD = ("modern historical documentary illustration, clear detailed realism, "
-                    "clean uncluttered composition, period-accurate costumes")
+                    "clean editorial digital painting, natural human proportions, "
+                    "coherent period costumes, not photorealistic, "
+                    "clean uncluttered composition")
+# v2.3.9 — 한국사 장면에는 일본·유럽·현대 요소 금지(KOREA_NEGATIVE), 모든 장면에 얼굴 뭉개짐 금지(FACE_NEGATIVE).
+#   문구 순서는 그대로 두고 중간에 끼워 넣어 마지막 'no cartoon' 자리를 지킨다(화면·시험이 기대는 자리).
 FREE_GUARD = ("authentic ancient Korean armor, traditional hanbok, "
-              "period-accurate weapons: bows, spears, swords, halberds; "
-              "no western hats, no eyeglasses, no modern buildings, no cars, no firearms, "
-              "no modern objects, no text, no lettering, no watermark, no CGI, no cartoon")
+              "period-accurate weapons: bows, swords, spears; "
+              "no western hats, no eyeglasses, no modern objects or buildings, "
+              + KOREA_NEGATIVE + ", " + FACE_NEGATIVE + ", "
+              "no text, no watermark, no cartoon")
 FREE_GUARD_WORLD = ("authentic ancient armor and period costumes, "
                     "period-accurate weapons: bows, spears, swords, halberds; "
                     "no western hats of later eras, no eyeglasses, no modern buildings, "
-                    "no cars, no firearms, no modern objects, no text, no watermark, "
-                    "no CGI, no cartoon")
+                    "no cars, no firearms, no modern objects, " + FACE_NEGATIVE + ", "
+                    "no text, no watermark, no CGI, no cartoon")
 KOREA_HINTS = ("korea", "korean", "joseon", "goguryeo", "goryeo", "silla", "baekje",
                "balhae", "gaya", "hanseong", "hanyang", "seoul", "gyeongju", "pyongyang")
 KOREA_LOOK = ("authentic pre-modern Korean setting "
@@ -295,7 +380,11 @@ WRONG_REGION_GUARD = {
 MODERN_LOOK = ("authentic 20th century Korean setting, period-accurate clothing "
                "and streets of that decade, East Asian Korean faces, real locations, "
                "bright overcast daylight, clean clear view")
+# 인물 장면용 짧은 문구 (v2.3.9 — 900자 안에 금지 문구까지 들어가게)
+MODERN_LOOK_SHORT = ("authentic 20th century Korean setting, period-accurate clothing, "
+                     "East Asian Korean faces, real locations")
 FREE_GUARD_MODERN = ("period-accurate 20th century detail, no fantasy armor, no anachronistic props, "
+                     + KOREA_NEGATIVE + ", " + FACE_NEGATIVE + ", "
                      "no text, no lettering, no watermark, no CGI, no cartoon")
 MODERN_HINTS = ("japanese occupation", "korean war", "colonial", "steam locomotive", "tram",
                 "19th century", "20th century", "modern seoul", "modern city",
@@ -323,12 +412,17 @@ def era_year(*texts):
 # 주인공 → 얼굴 → 시대·지역 → 화풍 → 금지 순서로 짧게 쓴다(길면 주인공을 잊고 '예쁜 얼굴'만 그린다).
 # v2.3.6 — 인물 장면도 '정면 증명사진 클로즈업'이 아니라 사건·건축·풍경이 보이는 넓은 그림으로.
 #   (콘택트시트 12칸 중 5칸이 맥락 없는 인물 정면 클로즈업이던 지적)
-PERSON_FRAMING = ("full scene visible, the person about one third of the frame, "
-                  "environment, architecture and landscape fill the picture, "
-                  "face turned toward the scene, not staring at the viewer")
-PERSON_FRAMING_WIDE = ("medium shot within the scene, waist-up figure, "
-                       "clear expressive face in three-quarter view, looking toward the scene "
-                       "rather than at the viewer, surroundings still visible")
+# v2.3.9 — 무료 확산 모델은 넓은 그림 속 작은 실사 얼굴을 100% 뭉개다(성재님 "왜 사람 얼굴이 뭉개져 있어").
+#   그래서 원경 인물은 얼굴을 묘사하지 않고 뒷모습·측면 실루엣으로 두고, 사건·건축·유물·풍경이 그림을 채운다.
+PERSON_FRAMING = ("full scene visible, the person small in the frame, architecture and landscape "
+                  "fill the picture, figure seen from behind or in side profile, "
+                  "no face detail, not staring at the viewer")
+PERSON_FRAMING_WIDE = ("medium shot within the scene, waist-up figure, natural three-quarter view, "
+                       "calm natural expression, looking toward the scene rather than at the viewer")
+# 인물을 아예 빼는 대체 구도 — 얼굴이 두 번 뭉개지면 이쪽으로 넘어간다(유물·건축·풍경).
+NO_PERSON_FRAMING = ("wide view of the place itself, architecture, landscape and period objects "
+                     "fill the picture, distant anonymous figures at most, no faces, "
+                     "no portraits, clean editorial documentary composition")
 PERSON_LEAD = "wide documentary illustration of this historical scene: %s"
 PERSON_LEAD_MEDIUM = "medium-shot documentary illustration of this historical scene: %s"
 KOREA_LOOK_SHORT = "authentic ancient Korean armor and hanbok, traditional Korean setting"
@@ -336,11 +430,19 @@ WORLD_LOOK_SHORT = "authentic ancient armor and period costumes"
 FREE_STYLE_SHORT = ("clear detailed documentary illustration, soft natural shadows, "
                     "clean readable composition")
 FREE_STYLE_SHORT_WORLD = FREE_STYLE_SHORT
-FREE_GUARD_SHORT = ("no western hats, no eyeglasses, no modern objects, no text, "
-                    "no watermark, no cartoon")
-# 세계사 인물 장면용 짧은 가드 (700자 안에 지역 고증이 살아남게)
-FREE_GUARD_SHORT_WORLD = ("period-accurate costume, no modern objects, no text, "
-                          "no watermark, no cartoon")
+# v2.3.9 — 인물 장면용 짧은 가드. 한국사면 기모노·유럽 성·현대 원룸, 모든 장면에 얼굴 뭉개짐 금지.
+FREE_GUARD_SHORT = ("no western hats, no eyeglasses, no modern objects, "
+                    + KOREA_NEGATIVE_SHORT + ", " + FACE_NEGATIVE_SHORT + ", "
+                    "no text, no watermark, no cartoon")
+# 세계사 인물 장면용 짧은 가드 (780자 안에 지역 고증이 살아남게)
+FREE_GUARD_SHORT_WORLD = ("period-accurate costume, no modern objects, "
+                          + FACE_NEGATIVE_SHORT + ", no text, no watermark, no cartoon")
+FREE_GUARD_MODERN_SHORT = ("period-accurate 20th century detail, no fantasy armor, "
+                           + KOREA_NEGATIVE_SHORT + ", " + FACE_NEGATIVE_SHORT + ", "
+                           "no text, no watermark, no cartoon")
+FREE_STYLE_SHORT_KOREA = ("clean editorial Korean documentary illustration, natural proportions")
+FREE_STYLE_SHORT_EDITORIAL = ("clean editorial documentary illustration, natural proportions")
+PERSON_PROMPT_LIMIT = 900      # v2.3.9 — 금지 문구를 넣느라 700 → 900(얼굴·시대 고증은 끝까지 보존)
 # 인물 성별 — 주인공 이름만으로는 FLUX 가 여성 얼굴을 자주 그린다(장수·왕이 여성으로 나옴)
 FEMALE_WORDS = ("queen", "princess", "empress", "woman", "women", "girl", "lady", "mother",
                 "wife", "daughter", "sister")
@@ -521,34 +623,47 @@ def _split_subject(base):
 
 
 def _fit_prompt(head, base, style, color, guard, limit=1400):
-    """한 줄 프롬프트 조립 — 길면 장면 설명→색→화풍 순으로 줄이고 시대 가드(마지막)는 남긴다."""
-    def build(b, c, s):
-        return ". ".join(x for x in (head, b, s, c, guard) if x)
+    """한 줄 프롬프트 조립 — 길면 장면 설명→색→화풍 순으로 줄이고 시대·얼굴 가드(마지막)는 남긴다.
 
-    p = build(base, color, style)
+    v2.3.9 — 전에는 길면 `p[:limit]` 로 잘라 **맨 뒤 금지 문구가 잘려 나갔다**.
+      이제 금지 문구는 무조건 끝에 남기고, 모자라면 주어(head)와 배경 설명을 줄인다.
+    """
+    def build(b, c, s, h=None):
+        return ". ".join(x for x in (head if h is None else h, b, s, c, guard) if x)
+
+    parts = [x.strip() for x in str(base or "").split(",") if x.strip()]
+    cparts = [x.strip() for x in str(color or "").split(",") if x.strip()]
+    sparts = [x.strip() for x in str(style or "").split(",") if x.strip()]
+    p = build(", ".join(parts), ", ".join(cparts), ", ".join(sparts))
     if len(p) <= limit:
-        return p
-    parts = [x.strip() for x in base.split(",") if x.strip()]
-    while parts and len(p) > limit:
-        parts.pop()
-        p = build(", ".join(parts), color, style)
-    cparts = [x.strip() for x in color.split(",") if x.strip()]
+        return p.rstrip(" .,")
+    # v2.3.9 — 줄이는 순서: 색 → 화풍 → 배경 설명(뒤에서부터). **장면 설명 첫 토막은 마지막까지 지킨다.**
+    #   (금지 문구가 길어지면서 정작 '무엇을 그릴지'가 통째로 잘리던 문제)
     while cparts and len(p) > limit:
         cparts.pop()
-        p = build(", ".join(parts), ", ".join(cparts), style)
-    sparts = [x.strip() for x in style.split(",") if x.strip()]
+        p = build(", ".join(parts), ", ".join(cparts), ", ".join(sparts))
     while sparts and len(p) > limit:
         sparts.pop()
         p = build(", ".join(parts), ", ".join(cparts), ", ".join(sparts))
-    return p[:limit].rstrip(" .,")
+    while len(parts) > 1 and len(p) > limit:
+        parts.pop()
+        p = build(", ".join(parts), ", ".join(cparts), ", ".join(sparts))
+    if len(p) > limit and guard:
+        over = len(p) - limit + 2
+        head2 = head[:max(0, len(head) - over)].rsplit(" ", 1)[0] if over < len(head) else ""
+        p = build(", ".join(parts), ", ".join(cparts), ", ".join(sparts), h=head2)
+    return p.rstrip(" .,")
 
 
-def free_ai_prompt(scene, i=0, category="", mode="", preset=""):
+def free_ai_prompt(scene, i=0, category="", mode="", preset="", strict=False, no_people=False):
     """장면 → 무료 AI 그림 프롬프트(한 줄 영문). 사진 검색이 아니라 '그림'을 그린다.
 
     FLUX 는 앞쪽 단어를 더 세게 듣기 때문에 ①화풍·구도 ②시대·지역 ③장면 ④색 순으로 쓴다.
-    인물 장면은 맨 앞에 얼굴 클로즈업을 박아 뒷모습·뭉개진 얼굴을 막는다.
-    'no ...' 부정어는 거의 무시되므로 길게 늘어놓지 않고 꼭 필요한 것만 뒤에 붙인다.
+    'no ...' 부정어는 약하게 듣지만, 한국사 장면에 일본 기모노·유럽 성·현대 원룸이 섞이는 것을
+    막는 데는 효과가 있어 v2.3.9부터 한국사 장면에 강제로 붙인다.
+
+    strict=True   — 자동 검수에서 불량 판정을 받았을 때: 더 단순한 구도 + 금지 문구 강화.
+    no_people=True — 얼굴이 두 번 뭉개졌을 때: 사람을 빼고 건축·유물·풍경으로.
     """
     if story_mod.is_story(mode):
         return story_mod.webtoon_prompt(scene, i, preset)
@@ -566,21 +681,29 @@ def free_ai_prompt(scene, i=0, category="", mode="", preset=""):
     light = NIGHT_LOOK if night else BRIGHT
     if era == "modern":
         look, style, guard = MODERN_LOOK, FREE_STYLE, FREE_GUARD_MODERN
-        look_short, style_short, guard_short = MODERN_LOOK, FREE_STYLE_SHORT, FREE_GUARD_MODERN
+        look_short, style_short = MODERN_LOOK_SHORT, FREE_STYLE_SHORT_KOREA
+        guard_short = FREE_GUARD_MODERN_SHORT
         faces = REGION_FACES[REGION_KOREA]
     elif era == "ancient":
         look, style, guard = KOREA_LOOK, FREE_STYLE, FREE_GUARD
-        look_short, style_short, guard_short = KOREA_LOOK_SHORT, FREE_STYLE_SHORT, FREE_GUARD_SHORT
+        look_short, style_short = KOREA_LOOK_SHORT, FREE_STYLE_SHORT_KOREA
+        guard_short = FREE_GUARD_SHORT
         faces = REGION_FACES[REGION_KOREA]
     else:
         # v2.3.3 — 세계사는 지역 고증을 따른다(이집트·로마·중국·유럽…)
         look = REGION_LOOK.get(region) or REGION_LOOK["world"]
         look_short = REGION_LOOK_SHORT.get(region) or REGION_LOOK["world"]
-        style, style_short = FREE_STYLE_WORLD, FREE_STYLE_SHORT_WORLD
+        style, style_short = FREE_STYLE_WORLD, FREE_STYLE_SHORT_EDITORIAL
         wrong = WRONG_REGION_GUARD.get(region) or ""
         guard = FREE_GUARD_WORLD + (", " + wrong if wrong else "")
         guard_short = FREE_GUARD_SHORT_WORLD + (", " + wrong if wrong else "")
         faces = REGION_FACES.get(region) or REGION_FACES["world"]
+    if strict:
+        # 검수 불량 → 단순한 구도로 다시, 금지 문구는 더 세게
+        style_short = ("clean simple editorial illustration, one clear subject, "
+                       "natural proportions, not photorealistic")
+        guard = guard + ", " + FACE_NEGATIVE
+        guard_short = guard_short + ", " + FACE_NEGATIVE_SHORT
     # v2.3.4 — 연도가 있으면 맨 앞에 못 박고, 그 시대에 없던 물건을 금지한다
     year = era_year(ko_text, base, scene.get("heading") or "")
     if year:
@@ -590,8 +713,15 @@ def free_ai_prompt(scene, i=0, category="", mode="", preset=""):
         anti = ", " + (ANACHRONISM_MODERN if era == "modern" else ANACHRONISM_ANCIENT)
         guard = guard + anti
         guard_short = guard_short + anti
+    # v2.3.9 — 한국사 장면의 '성/성벽'은 한국 산성으로 바꿔 쓴다(FLUX 가 유럽 성을 그리는 문제)
+    if region == REGION_KOREA and era != "world":
+        fixed_base = korea_landmarks(base)
+        if fixed_base != base:
+            base = fixed_base
     # 인물 판정: 영문 장면 설명을 우선하고, 한국어 제목만 걸린 경우엔 유물·건축 장면을 뺀다
-    person = has_person(base) or (has_person(ko_text) and not _is_object_scene(base, ko_text))
+    person = (has_person(base) or (has_person(ko_text) and not _is_object_scene(base, ko_text)))
+    if person and no_people:
+        person = False
 
     if person:
         subject, rest = _split_subject(_person_base(_strip_year_anchor(base)))
@@ -603,17 +733,29 @@ def free_ai_prompt(scene, i=0, category="", mode="", preset=""):
         if role and role.lower() not in who.lower():
             who = "%s %s, %s" % ("an" if role[:1].lower() in "aeiou" else "a", role, who)
         # 5장면에 1번만 조금 가까이 — 나머지는 사건·건축·풍경이 보이는 넓은 그림
-        close = (i % 5 == 4)
+        close = (i % 5 == 4) and not no_people
         head = (PERSON_LEAD_MEDIUM if close else PERSON_LEAD) % who
-        # 700자 제한에서 얼굴·시대 고증이 잘리지 않게: 짧은 빛 문구 → 얼굴 → 시대 순서
         light_p = "warm firelight and moonlight" if night else "bright natural daylight"
-        face = ((PERSON_FRAMING_WIDE if close else PERSON_FRAMING) + ". " + light_p + ". "
-                + faces + ". " + look_short)
-        rest = rest[:90].rstrip(" ,.;")        # 배경 설명은 한 토막만(구도가 넓어지지 않게)
+        # v2.3.9 — 원경 인물은 얼굴을 묘사하지 않는다(무료 모델이 뭉갠다).
+        #   얼굴은 뒤·4분의3 각도로 두고, 얼굴 묘사 문구는 가까운 컷에만 넣는다.
+        framing = PERSON_FRAMING_WIDE if close else PERSON_FRAMING
+        bits = [framing, light_p, look_short]
+        if close:
+            bits.append(faces)
+        face = ". ".join(x for x in bits if x)
+        rest = rest[:80].rstrip(" ,.;")        # 배경 설명은 한 토막만(구도가 넓어지지 않게)
         body = "%s. %s" % (face, rest) if rest else face
-        return _fit_prompt(head, body, style_short, "", guard_short, limit=700)
+        return _fit_prompt(head, body, style_short, "", guard_short,
+                           limit=PERSON_PROMPT_LIMIT)
 
     shot = str(scene.get("shot") or SHOTS[i % len(SHOTS)]).strip()
+    if no_people:
+        # 얼굴이 두 번 뭉개졌을 때: 사람 빼고 건축·유물·풍경으로
+        return _fit_prompt(light + ", " + look, NO_PERSON_FRAMING + ". " + base,
+                           "%s, %s" % (style_short, shot),
+                           "no people, no faces, no portraits",
+                           guard_short + ", no people, no faces, no portraits",
+                           limit=PERSON_PROMPT_LIMIT)
     return _fit_prompt(light + ", " + look, base, "%s, %s" % (style, shot), FREE_COLOR, guard)
 
 
@@ -1063,8 +1205,93 @@ def generate_free_ai_image(prompt, path, seed=None, log=None, should_stop=None,
     return None
 
 
+def image_quality(path, min_w=900, min_h=500, min_sharp=1.0):
+    """로컬 불량 검사 — 너무 작음 · 흐림 · 빈 화면. {ok, reason, width, height, sharp}
+
+    v2.3.9 — 무료 모델이 가끔 1024px 아래의 흐린 그림이나 거의 단색인 그림을 준다.
+      Gemini 검수를 부르기 전에 여기서 먼저 거른다(0원·즉시).
+    """
+    try:
+        from PIL import Image, ImageFilter, ImageChops, ImageStat
+        with Image.open(path) as im:
+            w, h = im.size
+            gray = im.convert("L")
+            small = gray.resize((480, max(60, int(480.0 * h / max(1, w)))))
+        # '얼마나 선명한가' = 스스로를 살짝 흐리게 한 것과의 차이(라플라시안 근사).
+        #   흐린 그림은 이 값이 거의 0 이 된다(FIND_EDGES 는 흐린 그림에도 큰 값이 나와 못 걸렀다).
+        diff = ImageChops.difference(small, small.filter(ImageFilter.GaussianBlur(2.0)))
+        sharp = float(ImageStat.Stat(diff).mean[0])
+        spread = float(ImageStat.Stat(small).stddev[0])
+        out = {"ok": True, "reason": "", "width": w, "height": h, "sharp": round(sharp, 2)}
+        if w < int(min_w) or h < int(min_h):
+            out.update(ok=False, reason="lowres")
+        elif spread < 8.0:
+            out.update(ok=False, reason="lowres")       # 거의 단색
+        elif sharp < float(min_sharp):
+            out.update(ok=False, reason="lowres")       # 초점이 안 맞은 흐린 그림
+        return out
+    except Exception as ex:
+        return {"ok": True, "reason": "", "error": str(ex)[:80], "sharp": 0.0}
+
+
+def _image_problems(path, scene=None, reviewer=None):
+    """로컬 품질 + 무료 Gemini 검수 → 문제 이름 목록(없으면 빈 목록)."""
+    probs = []
+    q = image_quality(path)
+    if not q.get("ok"):
+        probs.append(q.get("reason") or "lowres")
+    if reviewer is not None:
+        try:
+            j = reviewer.judge(path, scene)
+        except Exception:
+            j = {}
+        for name in (j.get("problems") or []):
+            if name not in probs:
+                probs.append(name)
+    return probs
+
+
+def _problem_names(probs):
+    try:
+        from . import review as review_mod
+        return " · ".join(review_mod.PROBLEM_KO.get(p, p) for p in (probs or []))
+    except Exception:
+        return " · ".join(str(p) for p in (probs or []))
+
+
+def _review_scene_image(scene, gi, path, log, should_stop, gap, mode, preset, reviewer):
+    """그린 그림 1장을 검수하고, 불량이면 최대 2번 다시 그린다 → (경로, 남은 문제들).
+
+    · 1차 다시 그리기 : 같은 장면을 더 단순한 구도 + 강한 금지 문구로
+    · 2차 다시 그리기 : 사람을 빼고 건축·유물·풍경으로 (얼굴이 두 번 뭉개졌을 때)
+    """
+    probs = _image_problems(path, scene, reviewer)
+    if not probs:
+        return path, []
+    cat = str((scene or {}).get("category") or "")
+    log("그림 %d 검수 불량(%s) — 보완해 다시 그립니다" % (gi + 1, _problem_names(probs)))
+    for attempt, (strict, no_people) in enumerate(((True, False), (False, True)), start=1):
+        if should_stop and should_stop():
+            break
+        prompt = free_ai_prompt(scene, gi, cat, mode=mode, preset=preset,
+                                strict=strict, no_people=no_people)
+        got = generate_free_ai_image(prompt, path, seed=5000 + gi * 71 + attempt * 13,
+                                     log=log, should_stop=should_stop, gap=gap)
+        if not got:
+            continue
+        again = _image_problems(path, scene, reviewer)
+        if not again:
+            log("그림 %d 다시 그려 통과했습니다" % (gi + 1))
+            return path, probs
+        probs = again
+    log("그림 %d 은 다시 그려도 %s 이 남습니다 — 이 그림으로 진행합니다"
+        % (gi + 1, _problem_names(probs)))
+    return path, probs
+
+
 def _free_ai_images(scenes, data, img_dir, log=print, progress=None, should_stop=None,
-                    indices=None, span=(0, 100), gap=None, mode="", preset=""):
+                    indices=None, span=(0, 100), gap=None, mode="", preset="",
+                    reviewer=None):
     """장면마다 0원 AI 시네마틱 그림을 그린다. {전체 인덱스: record} 반환."""
     indices = list(indices if indices is not None else range(len(scenes)))
     base, width = span
@@ -1099,9 +1326,14 @@ def _free_ai_images(scenes, data, img_dir, log=print, progress=None, should_stop
             p = generate_free_ai_image(prompt, path, seed=seed, log=log,
                                        should_stop=should_stop, gap=gap)
             if p:
+                # v2.3.9 — 0원 자동 검수(얼굴 뭉개짐·기모노·유럽 성·현대 원룸·글자)
+                p, probs = _review_scene_image(scene, gi, p, log, should_stop, gap,
+                                               mode, preset, reviewer)
                 result[gi] = {"path": p, "credit": "AI 생성 (Pollinations FLUX · 무료 0원)",
                               "license": "AI generated", "title": "무료 AI 그림 %d" % (gi + 1),
                               "page": "", "source": "ai"}
+                if probs:
+                    result[gi]["review"] = probs
             else:
                 failed.append(gi)
                 log("무료 AI 그림 %d번 장면이 지금은 안 되어 다음에 다시 시도합니다" % (gi + 1))
@@ -1616,6 +1848,20 @@ def build_image_plan(scenes, data, workdir, log=print, progress=None, should_sto
     img_dir = ensure_dir(os.path.join(workdir, "images"))
     n = len(scenes)
     result = {}
+    # v2.3.9 — 0원 자동 검수(무료 Gemini Vision). 키가 없으면 None → 규칙 기반만 돈다.
+    reviewer = None
+    judged = fixed = 0
+    if engine in ("free", "hf") and not story_mod.is_story(mode):
+        try:
+            from . import review as review_mod
+            reviewer = review_mod.make_reviewer(settings, log=log)
+            if reviewer:
+                log("그림 자동 검수 켜짐 — 무료 Gemini Vision 이 얼굴·기모노·유럽 성·현대 원룸을 확인합니다 (0원)")
+            else:
+                log("그림 자동 검수는 무료 Gemini 키가 없어 건너뜁니다 (규칙 기반 필터는 그대로 켜져 있습니다)")
+        except Exception as ex:
+            log("그림 자동 검수를 켜지 못했습니다(그림은 그대로 그립니다): %s" % str(ex)[:100])
+            reviewer = None
 
     if engine == "hf":
         try:
@@ -1634,7 +1880,8 @@ def build_image_plan(scenes, data, workdir, log=print, progress=None, should_sto
                 result.update(_free_ai_images([scenes[i] for i in missing], data, img_dir, log,
                                               progress, should_stop, indices=missing,
                                               span=(60, 40), gap=settings.get("freeAiGap"),
-                                              mode=mode, preset=preset))
+                                              mode=mode, preset=preset,
+                                              **({"reviewer": reviewer} if reviewer else {})))
             except Exception as ex2:
                 log("무료 AI 보충 실패: %s" % str(ex2)[:100])
     elif engine == "photo":
@@ -1643,7 +1890,8 @@ def build_image_plan(scenes, data, workdir, log=print, progress=None, should_sto
                                  settings=settings, stats=stats, mode=mode, preset=preset)
     elif engine == "free":
         result = _free_ai_images(scenes, data, img_dir, log, progress, should_stop,
-                                 gap=settings.get("freeAiGap"), mode=mode, preset=preset)
+                                 gap=settings.get("freeAiGap"), mode=mode, preset=preset,
+                                 **({"reviewer": reviewer} if reviewer else {}))
         missing = [i for i in range(n) if i not in result]
         if missing and str(settings.get("freeImageFallback") or "").lower() == "wiki":
             log("무료 AI 그림 %d장을 위키백과 사진으로 보충합니다" % len(missing))
@@ -1691,6 +1939,18 @@ def build_image_plan(scenes, data, workdir, log=print, progress=None, should_sto
 
     out = [result[i] for i in range(n)]
     ai = sum(1 for r in out if r.get("source") == "ai")
+    # v2.3.9 — 검수 결과 요약(로그·검수보고·화면)
+    fixed = sum(1 for r in out if r.get("review"))
+    if reviewer is not None:
+        try:
+            from . import review as review_mod
+            judged = int(getattr(reviewer, "calls", 0) or 0)
+            stats["image_review"] = review_mod.review_stats(judged, fixed, reviewer)
+            line = review_mod.summary_text(stats["image_review"])
+            if line:
+                log(line)
+        except Exception:
+            pass
     wo = sum(1 for r in out if r.get("source") == "wikimedia")
     if engine == "photo":
         arch = sum(1 for r in out if r.get("source") == "archive")
