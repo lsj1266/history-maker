@@ -1637,6 +1637,48 @@ def _output_payload():
             "openUrl": "/api/open-output"}
 
 
+def _running_job_summary():
+    """v2.3.10 — 현재 진행 중인 단편/자동 제작 작업 요약 (화면 상단 배너용)."""
+    rid = RUNNING.get("id")
+    b = BATCHES.get(rid) if rid else None
+    if b is None or b.status != "running":
+        b = next((x for x in list(BATCHES.values()) if x.status == "running"), None)
+    if b is not None:
+        cur = b.current
+        ep0 = b.episodes[0] if b.episodes else {}
+        title = (cur.input if cur and cur.input else "") or ep0.get("title") or ep0.get("topic") or "자동 제작"
+        step_name = cur.state()["stepName"] if cur is not None else "준비"
+        msg = (cur.message if cur is not None and cur.message else b.message) or "진행 중…"
+        return {
+            "kind": "batch",
+            "id": b.id,
+            "status": b.status,
+            "title": str(title),
+            "stepName": str(step_name),
+            "message": str(msg),
+            "overall": b.overall(),
+            "elapsed": int(time.time() - b.started),
+            "count": len(b.episodes),
+        }
+    j = JOBS.get(rid) if rid else None
+    if j is None or j.status != "running":
+        j = next((x for x in list(JOBS.values()) if x.status == "running"), None)
+    if j is not None:
+        st = j.state()
+        return {
+            "kind": "job",
+            "id": j.id,
+            "status": j.status,
+            "title": str(j.input or "단편 제작"),
+            "stepName": str(st.get("stepName") or "진행"),
+            "message": str(j.message or "진행 중…"),
+            "overall": st.get("overall", 0),
+            "elapsed": int(time.time() - j.started),
+            "count": 1,
+        }
+    return None
+
+
 def state_payload():
     s = util.load_settings()
     mode = story_mod.normalize_mode(s.get("mode"))
@@ -1692,6 +1734,7 @@ def state_payload():
         "estimates": estimates_now(s),
         "usdKrw": cost_mod.USD_KRW,
         "running": RUNNING.get("id"),
+        "runningJob": _running_job_summary(),
         "output": _output_payload(),
         "youtube": yt_mod.status(mode),
         "youtubeByMode": {m: yt_mod.status(m) for m in story_mod.MODES},
@@ -1829,7 +1872,9 @@ class Handler(BaseHTTPRequestHandler):
                                                  for m in story_mod.MODES}})
         if p == "/api/remote":
             s = util.load_settings()
-            return self._json({"ok": True, "remote": remote_mod.status(enabled=bool(s.get("remoteCmd", True)))})
+            return self._json({"ok": True,
+                               "remote": remote_mod.status(enabled=bool(s.get("remoteCmd", True))),
+                               "runningJob": _running_job_summary()})
         if p == "/api/jaldeutse/videos":
             # v2.3.8 — 🎙️ 잘듣세 채널의 최신 영상 + '이미 만듦' 표시 (유료 API 0원)
             q = urllib.parse.parse_qs(u.query)
