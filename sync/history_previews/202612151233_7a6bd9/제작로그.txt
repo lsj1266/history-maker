@@ -1,0 +1,5 @@
+12:33:39  나무위키 접속 실패(HTTP Error 404: Not Found) — 위키백과로 자동 전환합니다
+12:34:12  제목: 1881년 비밀 보고서와 13조목의 경고 · 장면 25개
+12:59:32  무료 AI 움직임 1장 실패 (Hugging Face Space 오류: null) — 정지 이미지로 계속합니다
+12:59:34  무료 AI 움직임 2장 실패 (Hugging Face Space 오류: null) — 정지 이미지로 계속합니다
+12:59:37  무료 AI 움직임 3장 실패 (Hugging Face Space 오류: null) — 정지 이미지로 계속합니다
