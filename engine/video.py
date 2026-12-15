@@ -70,18 +70,31 @@ def _motion(i, n_frames):
     return z, x, y
 
 
-def _image_filter(k, frames, dur, w, h, sw, sh, grade, motion=True):
+def _image_filter(k, frames, dur, w, h, sw, sh, grade, motion=True, sweep=0.0):
+    """sweep(초) > 0 이면 그 시간 동안 흑백에서 색이 살아난다 — 옛 사진 '컬러 복원' 연출.
+
+    v2.3.7 — 복원한 옛 사진을 그냥 보여 주면 '색이 있는 사진' 으로만 보인다.
+    장면이 시작할 때 채도를 0 에서 원래대로 올려, **흑백 원본이 컬러로 살아나는** 것을
+    한 번에 보여 준다(eq 의 saturation 식 + eval=frame — ffmpeg 2.x 부터 있는 기능).
+    """
     if not motion:
         # 스틱맨처럼 글씨·선이 중요한 그림은 확대·이동 없이 1:1로 굽는다(재표본 blur 0)
         return ("[%d:v]scale=%d:%d:force_original_aspect_ratio=increase:flags=lanczos,"
                 "crop=%d:%d,setsar=1,fps=%d,%s,trim=duration=%.3f,setpts=PTS-STARTPTS,"
                 "format=yuv420p[v%d]" % (k, w, h, w, h, FPS, grade, dur, k))
     z, x, y = _motion(k, frames)
+    rev = ""
+    try:
+        sw_sec = float(sweep or 0)
+    except Exception:
+        sw_sec = 0.0
+    if sw_sec > 0.05:
+        rev = ",eq=saturation='min(1,t/%.2f)':eval=frame" % sw_sec
     return ("[%d:v]scale=%d:%d:force_original_aspect_ratio=increase:flags=lanczos,"
             "crop=%d:%d,setsar=1,"
             "zoompan=z='%s':x='%s':y='%s':d=%d:s=%dx%d:fps=%d,"
-            "%s,trim=duration=%.3f,setpts=PTS-STARTPTS,format=yuv420p[v%d]"
-            % (k, sw, sh, sw, sh, z, x, y, frames, w, h, FPS, grade, dur, k))
+            "%s%s,trim=duration=%.3f,setpts=PTS-STARTPTS,format=yuv420p[v%d]"
+            % (k, sw, sh, sw, sh, z, x, y, frames, w, h, FPS, grade, rev, dur, k))
 
 
 def _video_filter(k, dur, w, h, sw, sh, grade):
@@ -138,15 +151,21 @@ def _xfade_chain(n, durations, start_label=0, xfade=XFADE):
 
 
 # ---------------------------------------------------------------- 필터 그래프 (인라인)
-def _scene_graph(inputs, durs, idxs, w=W, h=H, sw=SW, sh=SH, grade=GRADE, motion=True):
-    """묶음 하나의 필터 그래프 문자열(한 줄) + 마지막 라벨 + 길이."""
+def _scene_graph(inputs, durs, idxs, w=W, h=H, sw=SW, sh=SH, grade=GRADE, motion=True,
+                 sweeps=None):
+    """묶음 하나의 필터 그래프 문자열(한 줄) + 마지막 라벨 + 길이.
+
+    sweeps: {전체 장면 번호: 흑백→컬러 살아나는 시간(초)} — v2.3.7 옛 사진 복원 연출.
+    """
+    sweeps = sweeps or {}
     parts = []
     for k, gi in enumerate(idxs):
         if inputs[gi][0] == "video":
             parts.append(_video_filter(k, durs[gi], w, h, sw, sh, grade) + ";")
         else:
             frames = max(2, int(round(durs[gi] * FPS)))
-            parts.append(_image_filter(k, frames, durs[gi], w, h, sw, sh, grade, motion) + ";")
+            parts.append(_image_filter(k, frames, durs[gi], w, h, sw, sh, grade, motion,
+                                       sweep=sweeps.get(gi, 0.0)) + ";")
     chain, last, total = _xfade_chain(len(idxs), [durs[i] for i in idxs])
     text = "".join(parts + chain).rstrip(";")
     return text, last, total
@@ -244,7 +263,7 @@ def _split2(idxs):
 def _encode_group(ffmpeg, ffprobe, work, inputs, durs, idxs, tag, log, progress,
                   should_stop, base_pct, span_pct,
                   crf="20", maxrate="6M", bufsize="12M", depth=0,
-                  w=W, h=H, sw=SW, sh=SH, grade=GRADE, motion=True):
+                  w=W, h=H, sw=SW, sh=SH, grade=GRADE, motion=True, sweeps=None):
     """장면 묶음 하나를 mp4로 굽는다.
 
     · 필터는 인라인 -filter_complex (모든 ffmpeg 빌드에 있음)
@@ -254,7 +273,7 @@ def _encode_group(ffmpeg, ffprobe, work, inputs, durs, idxs, tag, log, progress,
     """
     out = tag + ".mp4"
     text, last, total = _scene_graph(inputs, durs, idxs, w=w, h=h, sw=sw, sh=sh,
-                                     grade=grade, motion=motion)
+                                     grade=grade, motion=motion, sweeps=sweeps)
     cmd = _encode_cmd(ffmpeg, inputs, idxs, text, last, total, out,
                       crf=crf, maxrate=maxrate, bufsize=bufsize)
     if len(idxs) > 1 and cmd_length(cmd) > MAX_CMD:
@@ -262,7 +281,7 @@ def _encode_group(ffmpeg, ffprobe, work, inputs, durs, idxs, tag, log, progress,
             % (len(idxs), cmd_length(cmd)))
         return _encode_split(ffmpeg, ffprobe, work, inputs, durs, idxs, tag, log, progress,
                              should_stop, base_pct, span_pct, crf, maxrate, bufsize, depth,
-                             w=w, h=h, sw=sw, sh=sh, grade=grade, motion=motion)
+                             w=w, h=h, sw=sw, sh=sh, grade=grade, motion=motion, sweeps=sweeps)
     try:
         _run_ffmpeg(cmd, work, total, log, progress, should_stop, base_pct, span_pct, ffmpeg)
         return out
@@ -272,19 +291,19 @@ def _encode_group(ffmpeg, ffprobe, work, inputs, durs, idxs, tag, log, progress,
         log("묶음 렌더 실패 — 더 작게 나눠 다시 시도합니다: %s" % str(ex)[:200])
         return _encode_split(ffmpeg, ffprobe, work, inputs, durs, idxs, tag, log, progress,
                              should_stop, base_pct, span_pct, crf, maxrate, bufsize, depth,
-                             w=w, h=h, sw=sw, sh=sh, grade=grade, motion=motion)
+                             w=w, h=h, sw=sw, sh=sh, grade=grade, motion=motion, sweeps=sweeps)
 
 
 def _encode_split(ffmpeg, ffprobe, work, inputs, durs, idxs, tag, log, progress,
                   should_stop, base_pct, span_pct, crf, maxrate, bufsize, depth=0,
-                  w=W, h=H, sw=SW, sh=SH, grade=GRADE, motion=True):
+                  w=W, h=H, sw=SW, sh=SH, grade=GRADE, motion=True, sweeps=None):
     a, b = _split2(idxs)
     fa = _encode_group(ffmpeg, ffprobe, work, inputs, durs, a, tag + "a", log, progress,
                        should_stop, base_pct, span_pct, crf, maxrate, bufsize, depth + 1,
-                       w=w, h=h, sw=sw, sh=sh, grade=grade, motion=motion)
+                       w=w, h=h, sw=sw, sh=sh, grade=grade, motion=motion, sweeps=sweeps)
     fb = _encode_group(ffmpeg, ffprobe, work, inputs, durs, b, tag + "b", log, progress,
                        should_stop, base_pct, span_pct, crf, maxrate, bufsize, depth + 1,
-                       w=w, h=h, sw=sw, sh=sh, grade=grade, motion=motion)
+                       w=w, h=h, sw=sw, sh=sh, grade=grade, motion=motion, sweeps=sweeps)
     return _xfade_merge(ffmpeg, ffprobe, work, [fa, fb], tag + ".mp4", log, progress,
                         should_stop, base_pct, span_pct * 0.2)
 
@@ -535,6 +554,17 @@ def _render_main(scene_plan, workdir, audio_wav, log=print, progress=None, shoul
         else:
             inputs.append(("image", os.path.relpath(s["image"], work).replace("\\", "/")))
     durs = [round(float(s["duration"]), 3) for s in scene_plan]
+    # v2.3.7 — 옛 사진 '컬러 복원' 연출: 장면마다 흑백→컬러로 살아나는 시간(초)
+    sweeps = {}
+    for i, sc in enumerate(scene_plan):
+        try:
+            v = float(sc.get("sweep") or 0.0)
+        except Exception:
+            v = 0.0
+        if v > 0.05:
+            sweeps[i] = min(v, max(0.6, float(sc.get("duration") or v) * 0.5))
+    if sweeps:
+        log("옛 사진 %d장면에 '흑백 → 컬러' 전환을 넣습니다" % len(sweeps))
     n = len(scene_plan)
     if n == 0:
         raise RuntimeError("장면이 없습니다")
@@ -553,7 +583,7 @@ def _render_main(scene_plan, workdir, audio_wav, log=print, progress=None, shoul
         span = 80 * (btotal / max(1, total_all))
         out = _encode_group(ffmpeg, ffprobe, work, inputs, durs, idxs, "batch_%02d" % bi,
                             log, progress, should_stop, base, span,
-                            w=w, h=h, sw=sw, sh=sh, grade=grade, motion=motion)
+                            w=w, h=h, sw=sw, sh=sh, grade=grade, motion=motion, sweeps=sweeps)
         # 이 묶음에 속한 자막을 묶음 시작 기준 시간으로 옮겨 얹는다
         cue_rows, acc = [], 0.0
         for gi in idxs:

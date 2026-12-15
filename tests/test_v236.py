@@ -319,8 +319,11 @@ class ServerWiringTest(unittest.TestCase):
         src = io.open(os.path.join(ROOT, "서버.py"), encoding="utf-8").read()
         self.assertIn("share_mod.share_failure_async", src)
 
-    def test_version_is_236(self):
-        self.assertEqual(version_mod.VERSION, "2.3.6")
+    def test_version_is_at_least_236(self):
+        # 현재 버전의 정확한 값은 그 판의 시험 파일(tests/test_v237.py)이 확인한다.
+        # 여기서는 v2.3.6 기능이 이 빌드에 들어 있는지만 본다(다음 판에서도 안 깨지게).
+        nums = tuple(int(x) for x in version_mod.VERSION.split(".")[:3])
+        self.assertGreaterEqual(nums, (2, 3, 6))
 
 
 if __name__ == "__main__":

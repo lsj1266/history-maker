@@ -21,7 +21,9 @@ import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
+from . import archive_photos
 from . import media
+from . import restore as restore_mod
 from . import story as story_mod
 from . import topics as topics_mod
 from .cost import IMAGE_MODELS
@@ -1449,6 +1451,83 @@ def _wiki_images(scenes, data, img_dir, log=print, progress=None, should_stop=No
 
 
 # ------------------------------------------------------------------ 유료: 시네마틱 생성
+def _archive_images(scenes, data, img_dir, log=print, progress=None, should_stop=None,
+                    settings=None, stats=None, mode="", preset=""):
+    """v2.3.7 — 실제 옛 사진(+"컬러 복원")으로 장면을 채운다.
+
+    ① 커먼즈에서 장면·시대에 맞는 옛 사진을 찾는다(engine/archive_photos.py)
+    ② 내려받아 흑백·세피아면 컬러 복원, 1920×1080 액자, 업스케일·샤픈(engine/restore.py)
+    ③ 사진이 없는 장면만 v2.3.6 의 밝은 다큐 일러스트로 채운다(빈 칸 0)
+    돌려주는 기록에는 저작자·라이선스·연도·'컬러 복원' 표시가 들어간다.
+    """
+    settings = settings or {}
+    stats = stats if stats is not None else {}
+    n = len(scenes)
+    SWEEP = 1.8                     # 흑백 → 컬러 디졸브 시간(초)
+    picked = {}
+    try:
+        picked = archive_photos.collect(
+            scenes, data, log=log,
+            progress=(lambda p, m: progress(p * 0.6, m)) if progress else None,
+            should_stop=should_stop)
+    except Exception as ex:
+        log("옛 사진 검색을 건너뜁니다: %s" % str(ex)[:120])
+        picked = {}
+    result = {}
+    if picked:
+        if progress:
+            progress(62, "옛 사진 %d장을 복원하는 중…" % len(picked))
+        raw_dir = ensure_dir(os.path.join(img_dir, "원본사진"))
+        ai_flag = bool(settings.get("colorizeAI", True))
+        restore_mod.ai_enabled(ai_flag)
+        done = 0
+        for gi in sorted(picked):
+            if should_stop and should_stop():
+                break
+            rec = picked[gi]
+            raw = archive_photos.download(rec, os.path.join(raw_dir, "old_%03d.jpg" % (gi + 1)),
+                                          log=log)
+            if not raw:
+                continue
+            dest = os.path.join(img_dir, "scene_%03d.jpg" % (gi + 1))
+            info = restore_mod.restore_photo(raw, dest, log=log, ai=ai_flag)
+            if not os.path.isfile(dest):
+                continue
+            done += 1
+            colorized = bool(info.get("colorized"))
+            result[gi] = {
+                "path": dest, "credit": rec.get("credit", ""), "license": rec.get("license", ""),
+                "title": rec.get("title", ""), "page": rec.get("page", ""),
+                "source": "archive", "year": rec.get("year") or 0,
+                "colorized": colorized, "method": info.get("method", ""),
+                "period": bool(rec.get("period")),
+                "sweep": SWEEP if colorized else 0.0,
+            }
+            if progress:
+                progress(62 + 26.0 * done / max(1, len(picked)),
+                         "옛 사진 복원 중… (%d/%d)" % (done, len(picked)))
+    stats["old_photos"] = len(result)
+    stats["colorized_photos"] = sum(1 for r in result.values() if r.get("colorized"))
+    log("옛 사진 %d장 준비 (컬러 복원 %d장 · 0원)"
+        % (stats["old_photos"], stats["colorized_photos"]))
+
+    missing = [i for i in range(n) if i not in result]
+    if missing:
+        log("옛 사진이 없는 %d장면은 밝은 다큐 AI 일러스트로 채웁니다" % len(missing))
+        if progress:
+            progress(90, "남은 장면을 무료 AI 일러스트로 채우는 중…")
+        try:
+            got = _free_ai_images([scenes[i] for i in missing], data, img_dir, log,
+                                  None, should_stop, indices=missing, span=(88, 12),
+                                  gap=settings.get("freeAiGap"), mode=mode, preset=preset)
+            for k, v in got.items():
+                v["sweep"] = 0.0
+                result[k] = v
+        except Exception as ex:
+            log("무료 AI 보충 실패: %s" % str(ex)[:120])
+    return result
+
+
 def _generate_paid(scenes, img_dir, model, key, indices, log, progress, stats, should_stop,
                    span=(0, 100), aspect="16:9", mode="", preset=""):
     base, width = span
@@ -1509,7 +1588,7 @@ def build_image_plan(scenes, data, workdir, log=print, progress=None, should_sto
                      settings=None, stats=None):
     """장면마다 쓸 그림/사진을 준비한다.
 
-    settings["imageEngine"]: free | nano3 | flash
+    settings["imageEngine"]: free | photo | hf | nano3 | flash
     settings["imageFallback"]: 유료 실패 시 위키백과 사진으로 대체
     settings["freeImageFallback"]: "wiki" 면 무료 AI 그림이 실패한 칸을 위키백과 사진으로
         (기본은 양피지 대체 카드 — 무료 모드에 엉뚱한 현대 사진이 섞이지 않게)
@@ -1557,6 +1636,10 @@ def build_image_plan(scenes, data, workdir, log=print, progress=None, should_sto
                                               mode=mode, preset=preset))
             except Exception as ex2:
                 log("무료 AI 보충 실패: %s" % str(ex2)[:100])
+    elif engine == "photo":
+        # v2.3.7 — 실제 옛 사진 + 컬러 복원 (0원). 사진이 없는 장면만 무료 AI 일러스트로 채운다.
+        result = _archive_images(scenes, data, img_dir, log, progress, should_stop,
+                                 settings=settings, stats=stats, mode=mode, preset=preset)
     elif engine == "free":
         result = _free_ai_images(scenes, data, img_dir, log, progress, should_stop,
                                  gap=settings.get("freeAiGap"), mode=mode, preset=preset)
@@ -1608,7 +1691,12 @@ def build_image_plan(scenes, data, workdir, log=print, progress=None, should_sto
     out = [result[i] for i in range(n)]
     ai = sum(1 for r in out if r.get("source") == "ai")
     wo = sum(1 for r in out if r.get("source") == "wikimedia")
-    if engine == "hf":
+    if engine == "photo":
+        arch = sum(1 for r in out if r.get("source") == "archive")
+        col = sum(1 for r in out if r.get("source") == "archive" and r.get("colorized"))
+        log("그림 준비 완료: 실제 옛 사진 %d장(컬러 복원 %d장) · 무료 AI 일러스트 %d장 (0원)"
+            % (arch, col, ai))
+    elif engine == "hf":
         log("그림 준비 완료: Hugging Face 무료 고화질 %d장 · 위키백과 사진 %d장 (0원)" % (ai, wo))
     elif engine == "free":
         log("그림 준비 완료: 무료 AI 그림 %d장 · 위키백과 사진 %d장 (0원)" % (ai, wo))
@@ -1623,7 +1711,10 @@ def build_image_plan(scenes, data, workdir, log=print, progress=None, should_sto
         write_json(os.path.join(img_dir, "출처.json"),
                    [{"file": r.get("title", ""), "credit": r.get("credit", ""),
                      "license": r.get("license", ""), "page": r.get("page", ""),
-                     "source": r.get("source", "")} for r in out])
+                     "source": r.get("source", ""), "year": r.get("year") or 0,
+                     "colorized": bool(r.get("colorized")),
+                     "method": r.get("method", ""), "period": bool(r.get("period")),
+                     "sweep": float(r.get("sweep") or 0)} for r in out])
     except Exception:
         pass
     return out

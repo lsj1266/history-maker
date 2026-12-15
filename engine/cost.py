@@ -10,6 +10,9 @@ USD_KRW = 1400
 # 그림 엔진: 16:9 · 2K 1장 기준 단가
 IMAGE_MODELS = {
     "free": {"label": "무료 (0원 AI 다큐 일러스트 그림·FLUX)", "model": "", "per_image_usd": 0.0},
+    # v2.3.7 — 실제 옛 사진(Wikimedia Commons) + 무료 AI 컬러 복원. 키·결제 없이 0원.
+    "photo": {"label": "고사진 타임슬립 (실제 옛 사진 + 컬러 복원 · 0원)", "model": "",
+              "per_image_usd": 0.0},
     "hf": {"label": "무료 고화질 (Hugging Face FLUX.1-schnell · 0원)",
            "model": "black-forest-labs/FLUX.1-schnell", "per_image_usd": 0.0},
     "nano3": {"label": "Nano Banana 3 (Imagen 후속)", "model": "gemini-nano-banana-3",
@@ -67,6 +70,9 @@ def estimate(minutes=5, image_engine="free", veo_opening=False, voice_engine="fr
     elif str(mode) == "story":
         kind = "웹툰 그림"
         label = label.replace("다큐 일러스트", "웹툰").replace("실사 사극", "웹툰")
+    elif image_engine == "photo":
+        kind = "옛 사진(실제 사진 + 컬러 복원)"
+        label = "0원 · Wikimedia Commons · DeOldify"
     parts.append({"key": "image", "label": "%s %d장 (%s)" % (kind, n, label),
                   "won": won(img_usd), "usd": round(img_usd, 4)})
 

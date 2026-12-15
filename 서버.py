@@ -93,10 +93,12 @@ from engine import cost as cost_mod            # noqa: E402
 from engine import ebook as ebook_mod          # noqa: E402
 from engine import eleven as eleven_mod        # noqa: E402
 from engine import hfvideo as hfvideo_mod      # noqa: E402
+from engine import archive_photos as archive_mod  # noqa: E402
 from engine import images as img_mod           # noqa: E402
 from engine import icon as icon_mod            # noqa: E402
 from engine import media as media_mod          # noqa: E402
 from engine import music as music_mod          # noqa: E402
+from engine import places as places_mod        # noqa: E402
 from engine import omni as omni_mod            # noqa: E402
 from engine import remote_cmd as remote_mod    # noqa: E402
 from engine import script as script_mod        # noqa: E402
@@ -615,8 +617,10 @@ def run_pipeline(job, plan_override=None, script_override=None):
             if clip:
                 scene_plan.append({"video": clip, "duration": dur, "cues": cues})
             else:
+                # v2.3.7 — 옛 사진이 컬러 복원된 장면은 '흑백 → 컬러' 전환 시간을 넘긴다
                 scene_plan.append({"image": scene_images[i]["path"], "duration": dur,
-                                   "cues": cues})
+                                   "cues": cues,
+                                   "sweep": float(scene_images[i].get("sweep") or 0)})
         if opening:
             scene_plan[0] = {"video": opening["path"], "duration": scene_plan[0]["duration"],
                              "cues": scene_plan[0].get("cues") or []}
@@ -630,6 +634,13 @@ def run_pipeline(job, plan_override=None, script_override=None):
                     scene_plan[idx]["cues"] = list(scene_plan[idx].get("cues") or []) + rows
             except Exception as ex:
                 job.log("챕터 자막을 얹지 못해 계속합니다: %s" % str(ex)[:120])
+        # v2.3.7 — 실제 옛 사진을 쓴 장면은 우하단에 사진 출처(라이선스)를 남긴다
+        try:
+            cr_cues = _credit_cues(scene_images, scene_plan, job.folder, log=job.log)
+            for idx, rows_ in cr_cues.items():
+                scene_plan[idx]["cues"] = list(scene_plan[idx].get("cues") or []) + rows_
+        except Exception as ex:
+            job.log("사진 출처 크레딧을 얹지 못해 계속합니다: %s" % str(ex)[:120])
         final = video_mod.render(scene_plan, job.folder, mixed, log=job.log,
                                  progress=_progress(job, 5, 0, 100),
                                  should_stop=job.stop.is_set, bgm_volume=s.get("bgmVolume", 0.11),
@@ -910,7 +921,7 @@ def _engine_ok(settings, mode=""):
     if story_mod.is_stickman(mode or settings.get("mode")):
         return True
     eng = settings.get("imageEngine", "free")
-    if eng == "free":
+    if eng in ("free", "photo"):        # v2.3.7 — 옛 사진은 커먼즈 공개 자료 + 무료 컬러화
         return True
     if eng == "hf":
         return bool(settings.get("hfToken"))
@@ -924,7 +935,7 @@ def _engine_error(settings, mode=""):
     if eng == "hf":
         return ("무료 고화질(Hugging Face) 그림을 쓰려면 설정 ④에 Hugging Face 토큰(hf_...)이 필요합니다. "
                 "(또는 그림 엔진을 '무료'로 바꿔 주세요)")
-    if eng != "free":
+    if eng not in ("free", "photo"):
         return ("유료 그림 엔진을 쓰려면 설정 ②에 유료 Gemini 키가 필요합니다. "
                 "(또는 그림 엔진을 '무료'로 바꿔 주세요)")
     return ""
@@ -1154,7 +1165,10 @@ def _reuse_images(folder, n):
         m = meta[i] if i < len(meta) else {}
         out.append({"path": os.path.join(d, f), "credit": m.get("credit", ""),
                     "license": m.get("license", ""), "title": m.get("file", f),
-                    "page": m.get("page", ""), "source": m.get("source", "")})
+                    "page": m.get("page", ""), "source": m.get("source", ""),
+                    "year": m.get("year") or 0, "colorized": bool(m.get("colorized")),
+                    "method": m.get("method", ""), "period": bool(m.get("period")),
+                    "sweep": float(m.get("sweep") or 0)})
     return out
 
 
@@ -1271,7 +1285,8 @@ def _chapters(scene_plan, plan, scenes, every=None, target=8):
     total = sum(max(0.0, sc["duration"] - video_mod.XFADE) for sc in scene_plan)
     first = heads[0] if heads and heads[0] else "오프닝"
     first_label = script_mod.chapter_label(first, (scenes[0] if scenes else {}).get("text") or "")
-    out = [{"t": 0, "label": first_label, "scene": 0}]
+    out = [{"t": 0, "label": first_label, "scene": 0,
+            "sub": places_mod.modern_note(first_label, first)}]
     if every is None:
         every = max(30.0, min(120.0, (total / float(max(1, target))) if total else 120.0))
     acc, last = 0.0, 0.0
@@ -1282,7 +1297,8 @@ def _chapters(scene_plan, plan, scenes, every=None, target=8):
         bounds.append((acc, head, i))
         if acc - last >= every and head and acc - last >= 25:
             label = script_mod.chapter_label(head, (scenes[i] if i < len(scenes) else {}).get("text") or "")
-            out.append({"t": int(acc), "label": label, "scene": i})
+            out.append({"t": int(acc), "label": label, "scene": i,
+                        "sub": places_mod.modern_note(label, head)})
             last = acc
     # 유튜브 목차는 3개 이상이어야 한다 — 모자라면 균등 간격으로 채운다
     if total >= 240 and len(out) < 3:
@@ -1292,7 +1308,8 @@ def _chapters(scene_plan, plan, scenes, every=None, target=8):
             if best[1] and all(abs(int(best[0]) - c["t"]) >= 30 for c in out):
                 out.append({"t": int(best[0]),
                             "label": script_mod.chapter_label(best[1], ""),
-                            "scene": best[2]})
+                            "scene": best[2],
+                            "sub": places_mod.modern_note(best[1])})
     out = sorted({c["t"]: c for c in out}.values(), key=lambda c: c["t"])
     return out
 
@@ -1308,6 +1325,7 @@ def _chapter_cues(chapters, scene_plan, folder, log=print, w=1920, h=1080):
         if idx < 0 or idx >= len(scene_plan):
             continue
         rows.append({"label": c.get("label") or "", "scene": idx,
+                     "sub": c.get("sub") or "",
                      "duration": float(scene_plan[idx].get("duration") or 0.0)})
     if not rows:
         return {}
@@ -1315,6 +1333,28 @@ def _chapter_cues(chapters, scene_plan, folder, log=print, w=1920, h=1080):
     if out:
         log("챕터 자막 %d개를 화면에 얹습니다 (%s)" % (len(out),
                                                " · ".join(str(c.get("label")) for c in chapters[:3]) + (" …" if len(chapters) > 3 else "")))
+    return out
+
+
+def _credit_cues(scene_images, scene_plan, folder, log=print, w=1920, h=1080):
+    """실제 옛 사진을 쓴 장면의 우하단 사진 출처 크레딧 — {장면 번호: [{png,start,end,fade,x,y}]}."""
+    rows = []
+    for i, im in enumerate(scene_images or []):
+        if (im or {}).get("source") != "archive":
+            continue
+        if i >= len(scene_plan):
+            break
+        text = archive_mod.credit_line(im)
+        if not text:
+            continue
+        rows.append({"text": text, "scene": i,
+                     "duration": float(scene_plan[i].get("duration") or 0.0)})
+    if not rows:
+        return {}
+    out = sub_mod.render_credit_cards(rows, os.path.join(folder, "사진출처"), w=w, h=h)
+    if out:
+        log("사진 출처 크레딧 %d개를 화면 오른쪽 아래에 얹습니다 (%s%s)"
+            % (len(rows), rows[0]["text"], " …" if len(rows) > 1 else ""))
     return out
 
 
@@ -1343,14 +1383,15 @@ def _ad_breaks(scene_plan, dur):
 def _credits(scene_images):
     seen, out = set(), []
     for im in scene_images:
-        if im.get("source") in ("ai", "stickman"):
+        if im.get("source") in ("ai", "stickman", "placeholder"):
             continue
         t = (im.get("title") or "").replace("File:", "").strip()
         if not t or t in seen:
             continue
         seen.add(t)
         out.append({"file": t, "artist": im.get("credit") or "", "license": im.get("license") or "",
-                    "page": im.get("page") or ""})
+                    "page": im.get("page") or "", "year": im.get("year") or 0,
+                    "colorized": bool(im.get("colorized")), "period": bool(im.get("period"))})
     return out
 
 
@@ -1389,16 +1430,25 @@ def _description_text(meta, chapters, data, credits=None, mode=""):
         desc.append("")
         desc.append(" ".join(meta["hashtags"][:5]))
     if credits:
+        # v2.3.7 — 실제 옛 사진은 저작자·라이선스·촬영 연도를 그대로 밝힌다('■ 사진 출처').
         desc.append("")
-        desc.append("── 이미지 출처 ──")
-        for c in credits[:24]:
-            line = "· " + c["file"]
+        desc.append("■ 사진 출처")
+        for c in credits[:28]:
+            bits = [c["file"]]
             if c.get("artist"):
-                line += " / " + c["artist"]
+                bits.append(c["artist"])
             if c.get("license"):
-                line += " / " + c["license"]
+                bits.append(c["license"])
+            if c.get("year"):
+                bits.append("%d년" % int(c["year"]))
+            line = "· " + " / ".join(bits)
+            if c.get("page"):
+                line += "\n   " + str(c["page"])
             desc.append(line)
-        desc.append("이미지: Wikimedia Commons (퍼블릭 도메인·CC)")
+        desc.append("사진: Wikimedia Commons (퍼블릭 도메인 · CC BY · CC BY-SA)")
+        if any(c.get("colorized") for c in credits):
+            desc.append("흑백 사진은 무료 AI 컬러 복원(DeOldify)으로 색을 재현했습니다 — "
+                        "원본의 실제 색이 아닙니다.")
     return "\n".join(desc).strip()
 
 

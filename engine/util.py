@@ -59,7 +59,8 @@ DEFAULT_SETTINGS = {
     "geminiKeys": [],
     # 유료 키: 그림(Nano Banana)·오프닝 영상(Omni Flash) 전용. 무료 키와 절대 섞지 않는다.
     "paidGeminiKey": "",
-    "imageEngine": "free",        # free(0원 AI 그림) | nano3 | flash
+    "imageEngine": "free",        # free(0원 AI 그림) | photo(옛 사진+컬러 복원) | hf | nano3 | flash
+    "colorizeAI": True,           # 옛 사진 흑백 → 무료 AI 컬러화(DeOldify 공개 Space) 먼저 시도
     "imageFallback": True,        # 유료 그림 실패 → 위키백과 사진
     "freeImageFallback": "",      # ""=대체 카드(기본) | "wiki"=무료 AI 실패 시 위키백과 사진
     "veoOpening": False,          # 오프닝 움직이는 영상 (유료)
@@ -105,7 +106,7 @@ DEFAULT_SETTINGS = {
     "shareKeep": 10,             # 동기화 폴더에 남길 최근 편수
 }
 
-ENGINES = ("free", "nano3", "flash")
+ENGINES = ("free", "photo", "nano3", "flash")
 VOICES = ("free", "elevenlabs")
 PACES = (18, 12, 8)
 

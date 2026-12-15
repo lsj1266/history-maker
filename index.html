@@ -522,8 +522,9 @@ code{background:#10151f;border:1px solid #414d66;border-radius:5px;padding:2px 6
     </section>
 
     <section>
-      <h4>② 유료 Gemini 키 <span class="small">— 그림·오프닝 영상 (과금)</span></h4>
-      <p style="margin:0 0 10px">무료 키와 <b>절대 같은 칸에 넣지 마세요.</b> 결제가 켜진 키만 여기에. (없으면 그림 엔진은 ‘무료’로)</p>
+      <h4>② 유료 Gemini 키 <span class="small">— 그림 엔진(무료·옛 사진·과금)</span></h4>
+      <p style="margin:0 0 10px">아래 <b>그림 엔진</b>에서 화풍을 고릅니다. <b>🖼️ 고사진 타임슬립</b>은 실제 옛 사진 + 컬러 복원으로 <b>0원</b>입니다.
+        유료 엔진을 쓰려면 결제가 켜진 키를 아래 칸에 넣으세요 — 무료 키와 <b>절대 같은 칸에 넣지 마세요.</b></p>
       <input type="password" id="paidKey" placeholder="결제 켜진 API 키 (AIza...)">
       <div class="small" id="paidStatus" style="margin-top:8px"></div>
 
@@ -1028,6 +1029,8 @@ function fillSettings(s){
   box.innerHTML = '';
   const opts = [
     ['free','무료 — 0원 AI 다큐 일러스트 그림 (사진 아님)','0원 · AI가 그리는 밝고 선명한 현대 다큐 일러스트 · 장당 약 45초 · 25장이면 약 20분'],
+    ['photo','🖼️ 고사진 타임슬립 — 실제 옛 사진 + 컬러 복원','0원 · Wikimedia Commons의 진짜 옛 사진을 찾아 흑백을 컬러로 복원(무료 AI) · 사진이 없는 장면은 밝은 다큐 일러스트 · 옛 사진 검색에 3~5분'],
+
     ['hf','🤗 무료 고화질 — Hugging Face FLUX.1-schnell','0원 · 무료 토큰 필요 · 웹툰 선화가 가장 또렷 · 장당 3~8초'],
     ['nano3', s.models.images.nano3,'장당 약 71원(2K) · 시네마틱 사극 화풍 · 16:9 · 구 Imagen 후속'],
     ['flash', s.models.images.flash,'장당 약 141원(2K) · 빠르지만 조금 더 비쌈']
@@ -1082,11 +1085,22 @@ function updateTimeHint(){
   const ai   = S.minutes===5?'25~35':S.minutes===15?'55~70':'110~130';
   const stick = isStickman();
   const fast = eng === 'hf' || stick;
-  document.getElementById('bigHint').textContent = stick
-    ? '자료 수집 → 대본 → 스틱맨 직접 렌더링(0원·장당 1초 미만) → 성우·BGM → 영상 조립까지 한 번에. (5분 영상 약 8~12분)'
-    : `자료 수집 → 대본 → ${eng==='hf'?'Hugging Face 웹툰 그림':(eng==='free'?'무료 AI 그림':'시네마틱 그림')} → 성우·BGM → 영상 조립까지 한 번에. `
-      + `(약 ${fast ? (S.minutes===5?'8~12':(S.minutes===15?'15~22':'25~35')) : (eng==='free'?ai:paid)}분`
-      + `${eng==='free'?' · 무료 AI 그림은 장당 약 45초':(eng==='hf'?' · HF는 장당 3~8초':'')})`;
+  const photo = eng === 'photo';
+  const photoMin = S.minutes===5?'10~18':(S.minutes===15?'22~32':'40~55');
+  const bh = document.getElementById('bigHint');
+  if(!bh) return;
+  if(stick){
+    bh.textContent = '자료 수집 → 대본 → 스틱맨 직접 렌더링(0원·장당 1초 미만) → 성우·BGM → 영상 조립까지 한 번에. (5분 영상 약 8~12분)';
+    return;
+  }
+  if(photo){
+    bh.textContent = `자료 수집 → 대본 → 실제 옛 사진 검색·컬러 복원 → 성우·BGM → 영상 조립까지 한 번에. (약 ${photoMin}분 · 옛 사진 검색 3~5분 + 컬러 복원 + 남은 장면은 무료 AI 일러스트)`;
+    return;
+  }
+  const name = eng==='hf' ? 'Hugging Face 웹툰 그림' : (eng==='free' ? '무료 AI 그림' : '시네마틱 그림');
+  bh.textContent = `자료 수집 → 대본 → ${name} → 성우·BGM → 영상 조립까지 한 번에. `
+    + `(약 ${fast ? (S.minutes===5?'8~12':(S.minutes===15?'15~22':'25~35')) : (eng==='free'?ai:paid)}분`
+    + `${eng==='free'?' · 무료 AI 그림은 장당 약 45초':(eng==='hf'?' · HF는 장당 3~8초':'')})`;
 }
 async function previewCost(){
   try{

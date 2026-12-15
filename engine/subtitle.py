@@ -313,6 +313,8 @@ WHITE_A = (255, 255, 255, 255)
 CH_CARD_SEC = 4.4          # 챕터 제목이 화면에 머무는 시간(초)
 CH_FADE = 0.55             # 나타났다 사라지는 시간(초)
 CH_CARD_W, CH_CARD_H = 1100, 210     # 전면 1920×1080 대신 카드 크기만(메모리 1/8)
+CH_CARD_H2 = 262                    # v2.3.7 — 2줄 카드('동궁과 월지' / '지금의 안압지')
+CREDIT_W, CREDIT_H = 720, 58        # v2.3.7 — 우하단 사진 출처 크레딧
 
 
 def _split_chapter(label):
@@ -327,7 +329,7 @@ def _split_chapter(label):
     return "", t
 
 
-def chapter_card(label, path, w=CAP_W, h=CAP_H, font_path=None, kicker="CHAPTER"):
+def chapter_card(label, path, w=CAP_W, h=CAP_H, font_path=None, kicker="CHAPTER", sub=""):
     """챕터 제목 → 작은 투명 PNG(기본 1100×300) + 화면에 놓일 위치.
 
     v2.3.4 — 1920×1080 전면 PNG 를 6~8장 겹치면 4GB PC 에서 ffmpeg 가 메모리 부족으로 죽었다.
@@ -339,6 +341,8 @@ def chapter_card(label, path, w=CAP_W, h=CAP_H, font_path=None, kicker="CHAPTER"
     ensure_dir(os.path.dirname(os.path.abspath(path)))
     fp = font_path or caption_font()
     cw, ch = CH_CARD_W, CH_CARD_H
+    if sub:
+        ch = CH_CARD_H2
     im = Image.new("RGBA", (cw, ch), (0, 0, 0, 0))
     if not fp:
         im.save(path)
@@ -366,6 +370,13 @@ def chapter_card(label, path, w=CAP_W, h=CAP_H, font_path=None, kicker="CHAPTER"
         d.text((x, ty), year, font=f_year, fill=GOLD)
         ty += 50
     d.text((x, ty), title, font=f_title, fill=WHITE_A)
+    # v2.3.7 — 둘째 줄: '지금의 안압지' 처럼 지금의 이름을 작게 (성재님이 보낸 「그날의 사진첩」 방식)
+    if sub:
+        f_sub = ImageFont.truetype(fp, 30)
+        st = _clean(sub)
+        while d.textlength(st, font=f_sub) > cw - 70 and f_sub.size > 20:
+            f_sub = ImageFont.truetype(fp, f_sub.size - 2)
+        d.text((x, ty + size + 10), st, font=f_sub, fill=(226, 226, 226, 235))
     im.save(path, "PNG")
     ox = max(0, int(w * 0.065) - 26)
     oy = max(0, int(h - 150) - ch)
@@ -387,8 +398,62 @@ def render_chapter_cards(rows, subs_dir, w=CAP_W, h=CAP_H, limit=CH_CARD_SEC,
         dur = float(r.get("duration") or limit)
         end = max(0.8, min(float(limit), dur - 0.15))
         p = os.path.join(subs_dir, "chapter_%03d.png" % (i + 1))
-        _p, pos = chapter_card(r.get("label") or "", p, w=w, h=h, font_path=fp)
+        _p, pos = chapter_card(r.get("label") or "", p, w=w, h=h, font_path=fp,
+                               sub=r.get("sub") or "")
         cue = {"png": p, "start": 0.0, "end": round(end, 3), "fade": float(fade)}
+        cue.update(pos)
+        out.setdefault(scene, []).append(cue)
+    return out
+
+
+# ------------------------------------------------------------------ 사진 출처 크레딧 (v2.3.7)
+# 실제 옛 사진(Wikimedia Commons 등)을 쓸 때 화면 우하단에 작게 남긴다 — 라이선스 표기 의무.
+#   '사진 출처 · CC BY-SA 4.0' / '1915년 사진 · 사진 출처 · 퍼블릭 도메인'
+def credit_card(text, path, w=CAP_W, h=CAP_H, font_path=None):
+    """크레딧 한 줄 → 작은 투명 PNG + 화면 오른쪽 아래 위치."""
+    from PIL import Image, ImageDraw, ImageFont
+    ensure_dir(os.path.dirname(os.path.abspath(path)))
+    fp = font_path or caption_font()
+    cw, ch = CREDIT_W, CREDIT_H
+    im = Image.new("RGBA", (cw, ch), (0, 0, 0, 0))
+    if not fp:
+        im.save(path)
+        return path, {"x": 0, "y": 0, "w": cw, "h": ch}
+    d = ImageDraw.Draw(im)
+    t = _clean(text)
+    size = 26
+    f = ImageFont.truetype(fp, size)
+    while size > 16 and d.textlength(t, font=f) > cw - 44:
+        size -= 1
+        f = ImageFont.truetype(fp, size)
+    tw = d.textlength(t, font=f)
+    box_w = int(min(cw, tw + 36))
+    # 박스를 카드 오른쪽 끝에 붙여 그린다 — 화면 오른쪽 여백에 딱 맞게 놓기 위해서
+    bx = cw - box_w
+    d.rounded_rectangle([bx, 0, cw - 1, ch - 1], radius=5, fill=(0, 0, 0, 108))
+    d.text((bx + 18, (ch - size) / 2 - 3), t, font=f, fill=(240, 240, 240, 215))
+    im.save(path, "PNG")
+    ox = max(0, int(w) - cw - 46)
+    oy = max(0, int(h) - ch - 34)
+    return path, {"x": ox, "y": oy, "w": cw, "h": ch}
+
+
+def render_credit_cards(rows, subs_dir, w=CAP_W, h=CAP_H, fade=0.5):
+    """[{text, scene, duration}] → {장면 번호: [{png,start,end,fade,x,y}]}.
+
+    크레딧은 장면이 바뀔 때까지 계속 떠 있는다(옛 사진마다 출처를 밝혀야 한다).
+    """
+    ensure_dir(subs_dir)
+    fp = caption_font()
+    out = {}
+    for i, r in enumerate(rows or []):
+        scene = int(r.get("scene") or 0)
+        dur = float(r.get("duration") or 0.0)
+        if dur <= 0.6:
+            continue
+        p = os.path.join(subs_dir, "credit_%03d.png" % (i + 1))
+        _p, pos = credit_card(r.get("text") or "", p, w=w, h=h, font_path=fp)
+        cue = {"png": p, "start": 0.15, "end": round(max(0.5, dur - 0.15), 3), "fade": float(fade)}
         cue.update(pos)
         out.setdefault(scene, []).append(cue)
     return out
