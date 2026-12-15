@@ -342,9 +342,20 @@ def upload_episode(result, action="unlisted", publish_at=None, log=print, upload
     at = publish_at if action in ("scheduled", "golden") else None
     if action == "golden" and not at:
         at = golden_slots(1)[0]
-    main = uploader(p["video_path"], p["title"], p["description"], tags=p["tags"],
-                    privacy=privacy, publish_at=at, thumbnail_path=p["thumbnail_path"],
-                    log=log, token=token)
+    try:
+        main = uploader(p["video_path"], p["title"], p["description"], tags=p["tags"],
+                        privacy=privacy, publish_at=at, thumbnail_path=p["thumbnail_path"],
+                        log=log, token=token)
+    except Exception as ex:
+        # v2.3.8 — 업로드가 '로그인 만료'로 실패하면 그 사실을 상태에 남긴다.
+        #  그러면 화면 배지도 바로 빨간색 '유튜브 재연결 필요'로 바뀌어 세 곳이 같은 말을 한다.
+        try:
+            from . import youtube_upload as _yt
+            if _yt.looks_expired(str(ex)):
+                _yt.note_status(mode, False, str(ex))
+        except Exception:
+            pass
+        raise
     out = {"status": "done", "action": action, "videoId": main.get("videoId", ""),
            "url": main.get("url", ""), "privacy": main.get("privacy", privacy),
            "publishAt": main.get("publishAt") or (at or ""),

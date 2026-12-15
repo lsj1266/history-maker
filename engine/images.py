@@ -1313,7 +1313,8 @@ def _wiki_images(scenes, data, img_dir, log=print, progress=None, should_stop=No
     base, width = span
     queries = []
     for s in scenes:
-        for q in (s.get("keyword_en"), s.get("keyword_ko")):
+        # v2.3.8 — scenemap 이 대사에 맞춰 만든 검색어(searchQuery)를 먼저 쓴다
+        for q in (s.get("searchQuery"), s.get("keyword_en"), s.get("keyword_ko")):
             q = (q or "").strip()
             if q and q not in queries:
                 queries.append(q)
@@ -1370,7 +1371,7 @@ def _wiki_images(scenes, data, img_dir, log=print, progress=None, should_stop=No
     plan = {}
     for pos, gi in enumerate(indices):
         s = scenes[pos]
-        keys = [q for q in (s.get("keyword_en"), s.get("keyword_ko")) if q]
+        keys = [q for q in (s.get("searchQuery"), s.get("keyword_en"), s.get("keyword_ko")) if q]
         best = None
         for cand in pool:
             if cand["title"] in used:

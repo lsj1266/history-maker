@@ -541,7 +541,9 @@ class BuildPlanPhotoTest(unittest.TestCase):
 
 class VersionTest(unittest.TestCase):
     def test_version_is_237(self):
-        self.assertEqual(version_mod.VERSION, "2.3.7")
+        # 현재 버전의 정확한 값은 그 판의 시험 파일(tests/test_v238_jaldeutse_mapping.py)이 확인한다.
+        nums = tuple(int(x) for x in version_mod.VERSION.split(".")[:3])
+        self.assertGreaterEqual(nums, (2, 3, 7))
 
 
 if __name__ == "__main__":

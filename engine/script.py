@@ -690,6 +690,9 @@ def _plan_prompt(facts, keyword, minutes, n_scenes, cat, extra_rules, mode, pres
 - 장면 제목(heading)은 14자 이내에 **자료에 있는 연도를 앞세운다**. (예: "1418년 수강궁", "1909년 창경원", "1983년 복원 공사") 자료에 연도가 없는 장면만 연도 없이 쓴다.
 - 장면은 연도·장소가 바뀌는 지점에서 새로 시작한다. 그래야 설명란 챕터가 7~9개로 자연스럽게 나뉜다.
 - imagePromptEn 맨 앞에 그 장면의 시대를 못 박는다: "the year 1418 in Joseon Korea" / "the year 1909 in Gyeongseong"처럼 **연도 + 지역**을 먼저 쓰고 장면을 이어 쓴다. 연도를 모르면 왕조·세기(예: "18th century Joseon")로 쓴다.
+- [장면 매핑] imagePromptEn 은 그 장면 제목이 실제로 다루는 **사건 하나**를 그림으로 보여 줘야 한다. 사건·장소·사물이 하나도 없는 인물 증명사진 같은 프롬프트를 쓰지 않는다. 구체적 장소나 사물을 최소 하나 넣는다.
+- [장면 매핑] keyword_en 은 **시대·지역 + 그 장면의 사물/장소**로 쓰고(사진 검색에 그대로 쓰인다), keyword_ko 에도 사건의 핵심 명사(편지·장부·지도·성벽·배…)를 넣는다.
+- [장면 매핑] 지역을 섞지 않는다 — 로마·이집트·중국·일본·유럽 장면에 한국 사극·한복·동양 갑옷을 넣지 않고, 한국사 장면에 서양·일본 복식을 넣지 않는다.
 - imagePromptEn은 반드시 영어. 16:9 와이드 시네마틱 구도(wide cinematic composition)로 쓴다. 그림에 글자·간판·자막·워터마크가 들어가지 않도록 'no text, no lettering, no watermark, no signage'를 전제로 시각 요소만 쓴다.
 - imagePromptEn에는 **밝고 선명한 빛**을 반드시 넣는다: 자연광·대낮 햇빛(bright natural daylight, crisp clean lighting), 맑은 공기, 선명한 색(vibrant balanced colors). 밤·화재·촛불 장면만 그 순간의 빛(횃불·달빛)을 쓰고, 어둡고 칙칙한 톤·과한 그림자·세피아는 쓰지 않는다.
 - 질감과 구도를 지정한다: clean detailed realism, clear focal subject, soft natural shadows, clean uncluttered composition. 싸구려 만화·애니·플라스틱 3D·게임 그래픽 느낌 금지.

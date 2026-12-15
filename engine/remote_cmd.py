@@ -128,6 +128,8 @@ def normalize(raw):
         "note": str(raw.get("note") or raw.get("message") or "").strip()[:200],
         "topic": str(raw.get("topic") or raw.get("input") or "").strip()[:200],
         "category": str(raw.get("category") or raw.get("field") or "").strip()[:40],
+        # v2.3.8 — source: "jaldeutse" 면 잘듣세 채널에서 아직 안 만든 영상을 골라 제작
+        "source": str(raw.get("source") or raw.get("channel") or "").strip()[:60],
         "count": clamp_count(raw.get("count")),
         "minutes": clamp_minutes(raw.get("minutes")),
         "sceneSec": clamp_scene_sec(raw.get("sceneSec")),
@@ -190,6 +192,7 @@ def build_request(cmd):
     return {
         "count": clamp_count(cmd.get("count")),
         "input": str(cmd.get("topic") or "").strip(),
+        "source": str(cmd.get("source") or "").strip(),
         "category": str(cmd.get("category") or "").strip(),
         "minutes": clamp_minutes(cmd.get("minutes")),
         "action": publish_action(cmd.get("action") or cmd.get("publishMode")),
@@ -206,6 +209,8 @@ def command_label(cmd):
     cmd = cmd or {}
     topic = str(cmd.get("topic") or "").strip()
     n = clamp_count(cmd.get("count"))
+    if not topic and str(cmd.get("source") or "").strip():
+        topic = "%s 채널" % str(cmd.get("source")).strip()[:20]
     if topic:
         return "%s · %d편" % (topic[:24], n) if n > 1 else topic[:34]
     return "주제 자동 선정 · %d편" % n

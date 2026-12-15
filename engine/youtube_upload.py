@@ -225,6 +225,11 @@ def save_token(tok, mode=None):
         os.chmod(p, 0o600)
     except Exception:
         pass
+    # v2.3.8 — 새 토큰을 저장했으면 지난번 판정(만료/정상)은 버린다. 다음 화면 확인 때 다시 본다.
+    try:
+        _VERIFY.pop(story_mod.normalize_mode(mode or active_mode()), None)
+    except Exception:
+        pass
 
 
 def clear_token(mode=None):
@@ -234,6 +239,10 @@ def clear_token(mode=None):
             os.remove(p)
         except Exception:
             pass
+    try:
+        _VERIFY.pop(story_mod.normalize_mode(mode or active_mode()), None)
+    except Exception:
+        pass
 
 
 # ------------------------------------------------------------------ OAuth
@@ -247,17 +256,20 @@ def auth_url(client, redirect_uri, state, challenge, login_hint=""):
     return AUTH_ENDPOINT + "?" + urllib.parse.urlencode(q)
 
 
-def _token_request(payload):
+def _token_request(payload, timeout=120):
     data = urllib.parse.urlencode(payload).encode("utf-8")
     status, _h, body = _http("POST", TOKEN_ENDPOINT, data=data,
                              headers={"Content-Type": "application/x-www-form-urlencoded",
-                                      "User-Agent": UA})
+                                      "User-Agent": UA}, timeout=timeout)
     d = _json_body(body)
     if status != 200 or not d.get("access_token"):
         msg = str(d.get("error_description") or d.get("error") or "")
-        if "invalid_grant" in msg.lower():
+        low = (str(d.get("error") or "") + " " + msg).lower()
+        # v2.3.8 — 구글은 error=invalid_grant + error_description="Token has been expired or revoked." 로 준다.
+        #   전에는 설명문만 보고 있어 '만료'를 알아보지 못하고 일반 오류로 흘렸다.
+        if "invalid_grant" in low or "expired or revoked" in low or "token has been expired" in low:
             raise YouTubeError("유튜브 연결이 만료되었습니다. 설정에서 계정을 다시 연결해 주세요.")
-        if "invalid_client" in msg.lower():
+        if "invalid_client" in low:
             raise YouTubeError("클라이언트 ID/보안 비밀이 올바르지 않습니다. "
                                "client_secrets.json을 다시 등록해 주세요.")
         raise YouTubeError("구글 로그인 토큰을 받지 못했습니다. (%s)" % (msg[:160] or status))
@@ -274,9 +286,10 @@ def exchange_code(client, code, redirect_uri, verifier):
     return tok
 
 
-def refresh(client, refresh_token):
+def refresh(client, refresh_token, timeout=120):
     return _token_request({"refresh_token": refresh_token, "client_id": client["client_id"],
-                           "client_secret": client["client_secret"], "grant_type": "refresh_token"})
+                           "client_secret": client["client_secret"], "grant_type": "refresh_token"},
+                          timeout=timeout)
 
 
 def active_mode():
@@ -287,7 +300,7 @@ def active_mode():
         return story_mod.MODE_HISTORY
 
 
-def access_token(force=False, mode=None):
+def access_token(force=False, mode=None, timeout=120):
     mode = story_mod.normalize_mode(mode or active_mode())
     client = load_client()
     if not client:
@@ -302,10 +315,17 @@ def access_token(force=False, mode=None):
         if tok.get("access_token"):
             return tok["access_token"]
         raise YouTubeError("유튜브 연결 정보가 비어 있습니다. 설정에서 다시 연결해 주세요.")
-    fresh = refresh(client, tok["refresh_token"])
+    try:
+        fresh = refresh(client, tok["refresh_token"], timeout=timeout)
+    except YouTubeError as ex:
+        # v2.3.8 — 갱신이 거부되면(만료·취소) 그 사실을 상태에 남긴다 → 배지가 빨간색 '재연결 필요'로 바뀐다
+        if looks_expired(str(ex)):
+            note_status(mode, False, str(ex))
+        raise
     tok.update({"access_token": fresh["access_token"], "expires_at": fresh["expires_at"],
                 "scope": fresh.get("scope") or tok.get("scope", "")})
     save_token(tok, mode)
+    note_status(mode, True, "")
     return tok["access_token"]
 
 
@@ -314,10 +334,10 @@ def _auth_headers(token=None, ctype="application/json; charset=UTF-8"):
             "Content-Type": ctype, "User-Agent": UA}
 
 
-def channel_info(token=None):
+def channel_info(token=None, timeout=120):
     tok = token or access_token()
     status, _h, body = _http("GET", API + "/channels?part=snippet,statistics&mine=true",
-                             headers=_auth_headers(tok, "application/json"))
+                             headers=_auth_headers(tok, "application/json"), timeout=timeout)
     if status != 200:
         raise YouTubeError(_api_error(status, body))
     items = _json_body(body).get("items") or []
@@ -548,7 +568,108 @@ def disconnect(log=print, mode=None):
     log("유튜브 연결을 해제했습니다.")
 
 
-def status(mode=None):
+# ---------------------------------------------------------------- 상태 한 곳에서 판정 (v2.3.8)
+# 성재님 2026-12-15: "유튜브 연결이 왜 둘 다 틀려?"
+#   화면 위 알약은 '🟢 역사 · 유튜브 연결됨', 그 아래 줄은 '댓글 권한 없음',
+#   실제 작업은 '업로드 실패 · 유튜브 로그인이 만료되었습니다' — 세 곳이 서로 달랐다.
+#   → 토큰 파일이 '있다'는 것만으로 연결됨이라 하지 않는다.
+#     실제로 갱신(refresh)과 채널 조회를 해 보고, 만료됐거나 댓글 권한(force-ssl)이 없으면
+#     한 가지 상태('재연결 필요')로 묶어 화면 전체가 같은 말을 하게 한다.
+VERIFY_TTL = 300            # 확인 결과를 기억하는 시간(초) — 화면이 자주 물어도 구글을 때리지 않는다
+VERIFY_TIMEOUT = 15         # 상태 확인은 짧게 (인터넷이 죽어도 화면이 멈추지 않게)
+_VERIFY = {}                # mode -> {"at": 시각, "ok": bool, "error": str, "channel": {...}}
+
+
+def looks_expired(message):
+    """'만료·재연결 필요'로 봐야 하는 오류인가 — 인터넷 오류와 구분한다."""
+    low = str(message or "").lower()
+    return any(w in low for w in ("만료", "재연결", "다시 연결", "invalid_grant",
+                                  "invalid token", "unauthorized", "401",
+                                  "expired or revoked", "token has been expired"))
+
+
+def note_status(mode=None, ok=None, error="", channel=None):
+    """토큰이 살아 있는지 확인한 결과를 기억한다(ok=None 이면 읽기만)."""
+    m = story_mod.normalize_mode(mode or active_mode())
+    cur = dict(_VALID_OR_EMPTY(m))
+    if ok is None:
+        return cur
+    cur.update({"at": time.time(), "ok": bool(ok), "error": str(error or "")[:240]})
+    if channel:
+        cur["channel"] = channel
+    _VERIFY[m] = cur
+    return cur
+
+
+def _VALID_OR_EMPTY(mode):
+    v = _VERIFY.get(mode)
+    return v if isinstance(v, dict) else {}
+
+
+def verified(mode=None, ttl=VERIFY_TTL):
+    """최근에 확인한 결과(ttl 안) — 없으면 None."""
+    m = story_mod.normalize_mode(mode or active_mode())
+    v = _VALID_OR_EMPTY(m)
+    if not v:
+        return None
+    try:
+        if time.time() - float(v.get("at") or 0) > float(ttl or VERIFY_TTL):
+            return None
+    except Exception:
+        return None
+    return v
+
+
+def verify(mode=None, ttl=VERIFY_TTL, timeout=VERIFY_TIMEOUT, log=None):
+    """저장된 토큰으로 구글에 한 번 물어 실제 유효성·채널을 확인한다.
+
+    · 성공하면 채널 이름까지 새로 받아 토큰 파일에 남긴다.
+    · 갱신 거부(invalid_grant)·401 은 '만료'로 확정한다.
+    · 인터넷·서버 오류는 만료로 단정하지 않는다(마지막 확인 결과를 그대로 둔다).
+    """
+    m = story_mod.normalize_mode(mode or active_mode())
+    tok = load_token(m)
+    if not (tok.get("refresh_token") or tok.get("access_token")):
+        return None                      # 토큰이 없는 것은 '만료'가 아니다 — 판정하지 않는다
+    cached = verified(m, ttl=ttl)
+    if cached:
+        return cached
+    try:
+        token = access_token(force=bool(tok.get("refresh_token")), mode=m, timeout=timeout)
+        info = channel_info(token, timeout=timeout)
+    except YouTubeError as ex:
+        msg = str(ex)
+        if looks_expired(msg):
+            note_status(m, False, msg)
+            return verified(m, ttl=ttl)
+        if log:
+            log("유튜브 상태 확인을 보류합니다(인터넷·서버 문제): %s" % msg[:120])
+        return verified(m, ttl=ttl)
+    except Exception as ex:
+        if log:
+            log("유튜브 상태 확인을 보류합니다: %s" % str(ex)[:120])
+        return verified(m, ttl=ttl)
+    ch = (info or {}).get("channel") or {}
+    if ch:
+        cur = load_token(m)
+        cur["channel"] = ch
+        try:
+            save_token(cur, m)
+        except Exception:
+            pass
+    return note_status(m, True, "", channel=ch)
+
+
+def _reset_status_for_tests():
+    _VERIFY.clear()
+
+
+def status(mode=None, verify_net=False):
+    """화면·서버가 함께 쓰는 유튜브 상태 — 한 곳에서만 판정한다.
+
+    state: none(연결 없음) · expired(토큰 만료) · comment(댓글 권한 없음) · ok(정상)
+    needsReconnect: 만료됐거나 댓글 권한이 없어 설정 ④에서 다시 연결해야 하는 상태
+    """
     mode = story_mod.normalize_mode(mode or active_mode())
     client = None
     client_err = ""
@@ -558,22 +679,51 @@ def status(mode=None):
         client_err = str(ex)
     tok = load_token(mode)
     ch = tok.get("channel") or {}
+    token_present = bool(tok.get("refresh_token") or tok.get("access_token"))
+    v = None
+    if token_present:
+        v = verify(mode, log=None) if verify_net else verified(mode)
+    token_valid = None if v is None else bool(v.get("ok"))
+    expired = bool(token_present and token_valid is False)
+    can_cmt = can_comment(mode)
+    connected = bool(token_present and not expired)
+    if not token_present:
+        state = "none"
+    elif expired:
+        state = "expired"
+    elif not can_cmt:
+        state = "comment"
+    else:
+        state = "ok"
+    reason = ""
+    if state == "expired":
+        reason = ((v or {}).get("error")
+                  or "유튜브 로그인이 만료되었습니다. 설정 ④에서 다시 연결해 주세요.")
+    elif state == "comment":
+        reason = ("댓글 자동 작성 권한(youtube.force-ssl)이 없습니다. "
+                  "설정 ④에서 다시 연결하면 첫 댓글까지 자동으로 답니다.")
     return {"clientReady": bool(client), "clientType": (client or {}).get("type", ""),
             "clientIdMasked": util.mask_key((client or {}).get("client_id", "")) if client else "",
             "clientError": client_err,
             "mode": mode,
             "tokenFile": story_mod.MODE_TOKEN[mode],
-            "connected": bool(tok.get("refresh_token") or tok.get("access_token")),
-            "canComment": can_comment(mode),
+            "connected": connected,
+            "tokenPresent": token_present,
+            "tokenValid": token_valid,
+            "needsReconnect": bool(token_present and (expired or not can_cmt)),
+            "state": state,
+            "reason": reason,
+            "canComment": can_cmt,
             "channel": {"title": ch.get("title", ""), "id": ch.get("id", ""),
                         "url": ch.get("url", ""), "subscribers": ch.get("subscribers", "")} if ch else {},
             "connectedAt": tok.get("connected_at", ""),
-            "tokenExpiresAt": int(tok.get("expires_at") or 0)}
+            "tokenExpiresAt": int(tok.get("expires_at") or 0),
+            "checkedAt": (v or {}).get("at", 0)}
 
 
 def is_connected(mode=None):
-    t = load_token(mode)
-    return bool(t.get("refresh_token") or t.get("access_token"))
+    """업로드해도 되는 상태인가 — 토큰이 있고, 만료로 확인되지 않았을 때."""
+    return bool(status(mode).get("connected"))
 
 
 def scopes_of(tok=None, mode=None):

@@ -101,6 +101,7 @@ from engine import music as music_mod          # noqa: E402
 from engine import places as places_mod        # noqa: E402
 from engine import omni as omni_mod            # noqa: E402
 from engine import remote_cmd as remote_mod    # noqa: E402
+from engine import scenemap as scenemap_mod    # noqa: E402
 from engine import script as script_mod        # noqa: E402
 from engine import share as share_mod          # noqa: E402
 from engine import shorts as shorts_mod        # noqa: E402
@@ -413,6 +414,8 @@ def run_pipeline(job, plan_override=None, script_override=None):
                                    " · 자막 %d자" % yt_part["chars"] if yt_part.get("chars") else ""))
                     if yt_prep.get("source") == "description":
                         job.log("자막 없이 제목·설명·목차만으로 재창작합니다 — 공공 사료로 사실을 보강합니다")
+                    # v2.3.8 — 잘듣세 영상을 쓴 것이면 '만든 영상'으로 남긴다(다음 자동 선정에서 빠짐)
+                    ytstory_mod.mark_if_channel(yt_prep, yt_part, log=job.log)
                     ref_block = ((ref_block + "\n\n") if ref_block else "") + \
                         ytstory_mod.facts_block(yt_prep, yt_part)
                     job.input = ytstory_mod.part_topic(yt_prep, yt_part) or job.input
@@ -499,6 +502,16 @@ def run_pipeline(job, plan_override=None, script_override=None):
                     "대본이 완성되지 않아 그림·렌더로 넘어가지 않고 멈췄습니다 — %s. "
                     "무료 AI가 응답을 중간에 끊었을 때 생기는 일입니다. 다시 시작하면 이어서 새로 씁니다."
                     % " · ".join(health["reasons"]))
+            # v2.3.8 — 장면 ↔ 그림 프롬프트·검색어·카메라 매핑 점검 (대사가 바뀌었으니 그림도 맞춘다)
+            if not story_mod.is_stickman(mode) and not story_mod.is_story(mode):
+                job.set_step(2, 92, "장면마다 대사·시대·지역을 그림과 맞추는 중…")
+                try:
+                    map_stats = scenemap_mod.enforce(scenes, log=job.log, category=cat)
+                    job.log(scenemap_mod.map_text(map_stats))
+                    for no, why in (map_stats.get("examples") or []):
+                        job.log("  장면 %s — %s → 대사에 맞게 다시 씀" % (no, why))
+                except Exception as ex:
+                    job.log("장면 매핑 점검을 건너뜁니다: %s" % str(ex)[:120])
             script_text = script_mod.script_to_text(plan, scenes)
             with open(os.path.join(job.folder, "대본.md"), "w", encoding="utf-8") as f:
                 f.write(script_text)
@@ -512,7 +525,8 @@ def run_pipeline(job, plan_override=None, script_override=None):
                          "sources": [p for p in (data.get("pages") or []) if p.get("url")],
                          "scenes": [{"heading": s.get("heading"), "text": s["text"],
                                      "keyword_ko": s.get("keyword_ko"), "keyword_en": s.get("keyword_en"),
-                                     "imagePromptEn": s.get("imagePromptEn"), "shot": s.get("shot")}
+                                     "imagePromptEn": s.get("imagePromptEn"), "shot": s.get("shot"),
+                                     "camera": s.get("camera"), "map": s.get("map")}
                                     for s in scenes]})
         _check_stop(job)
 
@@ -620,7 +634,8 @@ def run_pipeline(job, plan_override=None, script_override=None):
                 # v2.3.7 — 옛 사진이 컬러 복원된 장면은 '흑백 → 컬러' 전환 시간을 넘긴다
                 scene_plan.append({"image": scene_images[i]["path"], "duration": dur,
                                    "cues": cues,
-                                   "sweep": float(scene_images[i].get("sweep") or 0)})
+                                   "sweep": float(scene_images[i].get("sweep") or 0),
+                                   "camera": (scenes[i].get("camera") if i < len(scenes) else "")})
         if opening:
             scene_plan[0] = {"video": opening["path"], "duration": scene_plan[0]["duration"],
                              "cues": scene_plan[0].get("cues") or []}
@@ -814,8 +829,14 @@ def run_batch(batch):
                 batch.log("유튜브 연결 확인 ✓ (%s 전용 채널) — 편마다 자동 업로드합니다"
                           % story_mod.MODE_SHORT[mode])
             else:
-                batch.log("%s 전용 유튜브 채널이 연결되어 있지 않아 업로드를 건너뛰고 내 PC에만 저장합니다"
-                          % story_mod.MODE_SHORT[mode])
+                st = yt_mod.status(mode)
+                if st.get("needsReconnect"):
+                    batch.log("%s 유튜브 연결이 만료되었거나 댓글 권한이 없어 재연결이 필요합니다 — "
+                              "업로드를 건너뛰고 내 PC에만 저장합니다. (%s)"
+                              % (story_mod.MODE_SHORT[mode], st.get("reason") or ""))
+                else:
+                    batch.log("%s 전용 유튜브 채널이 연결되어 있지 않아 업로드를 건너뛰고 내 PC에만 저장합니다"
+                              % story_mod.MODE_SHORT[mode])
         for i, ep in enumerate(batch.episodes):
             if batch.stop_ev.is_set():
                 batch.status = "cancelled"
@@ -967,8 +988,14 @@ def start_auto_batch(b):
     # 화면 안내문("지금 누르면 업로드만 건너뛰고 내 PC에 저장합니다")과 실제 동작을 맞춘다.
     yt_warn = ""
     if action != "local" and not _yt_connected(mode):
-        yt_warn = ("%s 전용 유튜브 채널이 연결되어 있지 않아 업로드를 건너뛰고 내 PC에만 저장합니다."
-                   % story_mod.MODE_SHORT[mode])
+        yt_st = yt_mod.status(mode)
+        if yt_st.get("needsReconnect"):
+            yt_warn = ("%s 유튜브 연결이 만료되어(또는 댓글 권한이 없어) 재연결이 필요합니다 — "
+                       "업로드를 건너뛰고 내 PC에만 저장합니다. 설정 ④에서 다시 연결해 주세요. (%s)"
+                       % (story_mod.MODE_SHORT[mode], yt_st.get("reason") or ""))
+        else:
+            yt_warn = ("%s 전용 유튜브 채널이 연결되어 있지 않아 업로드를 건너뛰고 내 PC에만 저장합니다."
+                       % story_mod.MODE_SHORT[mode])
         action = "local"
     interval = auto_mod.clamp_interval(b.get("intervalDays"))
     hour = auto_mod.clamp_hour(b.get("hour"))
@@ -991,8 +1018,22 @@ def start_auto_batch(b):
     exclude = auto_mod.history_titles() + [str(x) for x in (b.get("exclude") or [])]
     if given:
         exclude.append(given)
+    # v2.3.8 — 🎙️ 잘듣세 채널 요청("잘듣세" · source="jaldeutse")이면 아직 안 만든 영상을 골라 쓴다
+    jdt_logs = []
+    try:
+        ch_req = ytstory_mod.channel_request(given, b.get("source") or "")
+    except Exception:
+        ch_req = {"channel": False, "keyword": ""}
+    if ch_req.get("channel") and not ytstory_mod.video_id(given):
+        pick = ytstory_mod.request_url(given, b.get("source") or "",
+                                       log=lambda m: jdt_logs.append(str(m)))
+        if not pick.get("ok"):
+            return 400, {"error": pick.get("error") or "잘듣세 영상을 고르지 못했습니다."}
+        given = pick.get("url") or given
+        exclude.append(given)
+        jdt_logs.append("잘듣세에서 아직 안 만든 영상을 골랐습니다: %s" % (pick.get("title") or "")[:70])
     # v2.3.5 — 유튜브 역사 낭독 영상 주소면, 그 영상의 스토리 마디를 편수만큼 나눠 시리즈로 만든다
-    yt_topics, yt_info, yt_logs = None, {}, []
+    yt_topics, yt_info, yt_logs = None, {}, list(jdt_logs)
     if given and ytstory_mod.is_youtube_url(given) and not story_mod.has_presets(mode):
         yt_prep = ytstory_mod.prepare(given, count=count, log=lambda m: yt_logs.append(str(m)))
         if yt_prep.get("ok") and yt_prep.get("parts"):
@@ -1073,6 +1114,10 @@ def _remote_execute(cmd):
         return {"ok": False, "error": "지원하지 않는 명령 종류: %s" % kind}
     req = remote_mod.build_request(cmd)
     if req.get("action") != "local" and not yt_mod.is_connected():
+        st = yt_mod.status()
+        if st.get("needsReconnect"):
+            return {"ok": False, "error": "유튜브 재연결이 필요합니다 — "
+                                          + (st.get("reason") or "설정 ④에서 다시 연결해 주세요.")}
         return {"ok": False,
                 "error": "유튜브가 연결되어 있지 않습니다. 설정 ④에서 연결한 뒤 로이에게 다시 명령해 주세요."}
     code, out = start_auto_batch(req)
@@ -1743,12 +1788,34 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(b.state())
         if p == "/api/youtube/status":
             s = util.load_settings()
-            mode = story_mod.normalize_mode(urllib.parse.parse_qs(u.query).get("mode", [s.get("mode")])[0])
-            return self._json({"ok": True, "youtube": yt_mod.status(mode),
-                               "youtubeByMode": {m: yt_mod.status(m) for m in story_mod.MODES}})
+            q = urllib.parse.parse_qs(u.query)
+            mode = story_mod.normalize_mode((q.get("mode") or [s.get("mode")])[0])
+            # v2.3.8 — 화면이 물을 때는 실제 토큰 갱신·채널 조회까지 해 본다(5분 캐시)
+            check = str((q.get("verify") or ["1"])[0]).lower() not in ("0", "", "false")
+            first = yt_mod.status(mode, verify_net=check)
+            return self._json({"ok": True, "youtube": first,
+                               "youtubeByMode": {m: (first if m == mode
+                                                      else yt_mod.status(m, verify_net=check))
+                                                 for m in story_mod.MODES}})
         if p == "/api/remote":
             s = util.load_settings()
             return self._json({"ok": True, "remote": remote_mod.status(enabled=bool(s.get("remoteCmd", True)))})
+        if p == "/api/jaldeutse/videos":
+            # v2.3.8 — 🎙️ 잘듣세 채널의 최신 영상 + '이미 만듦' 표시 (유료 API 0원)
+            q = urllib.parse.parse_qs(u.query)
+            refresh = str((q.get("refresh") or ["0"])[0]).lower() not in ("0", "", "false")
+            try:
+                lim = int((q.get("limit") or ["15"])[0])
+            except Exception:
+                lim = 15
+            try:
+                res = ytstory_mod.videos_with_state(limit=max(3, min(30, lim)), refresh=refresh)
+            except Exception as ex:
+                return self._json({"ok": False, "videos": [],
+                                   "error": "잘듣세 영상 목록을 읽지 못했습니다: %s" % str(ex)[:160]})
+            res["handle"] = ytstory_mod.JALDEUTSE_HANDLE
+            res["name"] = res.get("name") or ytstory_mod.JALDEUTSE_NAME
+            return self._json(res)
         if p == "/api/update":
             s = util.load_settings()
             return self._json({"ok": True, "update": updater_mod.status(enabled=bool(s.get("autoUpdate", True)))})
@@ -1985,10 +2052,12 @@ class Handler(BaseHTTPRequestHandler):
                         state=b.get("state") or "")
                 except yt_mod.YouTubeError as ex:
                     return self._json({"error": str(ex)}, 400)
-                return self._json({"ok": True, "youtube": yt_mod.status(b.get("mode"))})
+                return self._json({"ok": True,
+                                   "youtube": yt_mod.status(b.get("mode"), verify_net=True)})
             if p == "/api/youtube/disconnect":
                 mode = story_mod.normalize_mode(b.get("mode") or util.load_settings().get("mode"))
                 yt_mod.disconnect(log=lambda m: print("[유튜브] " + str(m), flush=True), mode=mode)
+                yt_mod._reset_status_for_tests()
                 return self._json({"ok": True, "youtube": yt_mod.status(mode)})
             # ---------------------------------------------- v2.1 완전 자동 모드
             if p == "/api/auto/start":

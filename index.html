@@ -83,6 +83,7 @@ input[type=date],input[type=datetime-local]{font-size:15px;font-weight:600;paddi
 textarea:focus,input[type=text]:focus,input[type=password]:focus,input[type=date]:focus,input[type=datetime-local]:focus,select:focus{border-color:#6f97e8;box-shadow:0 0 0 3px rgba(111,151,232,.25)}
 .hint{font-size:14.5px;color:var(--dim2);font-weight:600;margin-top:8px;line-height:1.7}
 .chips{display:flex;flex-wrap:wrap;gap:9px;margin-top:12px;max-height:150px;overflow:auto;padding-right:4px}
+.jdtline{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px}
 .chip{background:#151b27;border:1.5px solid #414d66;border-radius:999px;padding:10px 16px;font-size:14.5px;
   font-weight:700;color:#e6ecf7;cursor:pointer;transition:.13s;white-space:nowrap}
 .chip:hover{background:#1d2636;border-color:#5b7099;color:#fff;transform:translateY(-1px)}
@@ -219,6 +220,12 @@ code{background:#10151f;border:1px solid #414d66;border-radius:5px;padding:2px 6
     <div class="hero-topic">
       <input type="text" id="oneClickTopic" placeholder="주제 한 줄 또는 기사·유튜브 URL — 비우면 AI가 새 주제를 고릅니다">
     </div>
+    <!-- v2.3.8 — 🎙️ 잘듣세(이지선 성우 낭독) 채널에서 골라 바로 한 번에 끝내기 -->
+    <div class="jdtline">
+      <button class="btn small" id="jdtBtn" onclick="loadJaldeutse(true)" title="잘듣세 - 잘 때 듣는 세계사 채널의 최신 영상을 0원으로 불러옵니다">🎙️ 잘듣세 스토리</button>
+      <span class="small" id="jdtNote">이지선 성우 낭독을 사건별 마디로 잘라 새 다큐로 — 누르면 영상 목록이 펼쳐집니다</span>
+    </div>
+    <div class="chips" id="jdtChips" style="display:none;max-height:196px"></div>
     <div class="modeonly" id="storyOpts" style="display:none">
       <label class="blk" style="margin-top:0" id="presetLabel">스토리 프리셋</label>
       <select id="storyPresetSel" onchange="saveStoryPreset(true)"></select>
@@ -339,6 +346,12 @@ code{background:#10151f;border:1px solid #414d66;border-radius:5px;padding:2px 6
     </div>
     <div class="chips" id="chips"></div>
     <div class="chips" id="newChips" style="max-height:96px"></div>
+    <!-- v2.3.8 — 🎙️ 잘듣세 채널 영상 고르기 (주소가 자동으로 채워집니다) -->
+    <div class="jdtline">
+      <button class="btn small" onclick="loadJaldeutse(true)" title="잘듣세 - 잘 때 듣는 세계사 채널의 최신 영상을 불러옵니다">🎙️ 잘듣세 스토리</button>
+      <span class="small" id="jdtNote2">이미 만든 영상은 ✅ 로 표시됩니다</span>
+    </div>
+    <div class="chips" id="jdtChips2" style="display:none;max-height:160px"></div>
 
     <!-- v2.2.6 — e북 텍스트·캡처 참고 자료로 대본 재창작 -->
     <details id="refDetails" style="margin-top:18px;border:2px solid rgba(255,210,74,.5);border-radius:14px;background:rgba(255,210,74,.07);padding:12px 16px">
@@ -735,6 +748,7 @@ async function boot(){
     fillAuto(s);
     renderModeUI();
     renderYt((s.youtubeByMode||{})[S.mode] || s.youtube);
+    refreshYtStatus();          // v2.3.8 — 토큰이 실제로 살아 있는지 한 번 확인해 배지를 맞춘다
     renderUpdate(s.update);
     renderRemote(s.remote);
     renderOutput(s.output);
@@ -845,9 +859,12 @@ function renderChannel(){
   const el = document.getElementById('modeChannel'); if(!el) return;
   const m = currentMode(); const yt = channelOf(m);
   const ch = (yt.channel && yt.channel.title) || '';
-  if(yt.connected){
-    el.innerHTML = `<span class="ch">${modeLabel(m)} 전용 채널 · ${escapeHtml(ch||'연결됨')}</span>`
-      + (yt.canComment ? '' : `<span class="small" style="color:#ffd9a0">· 댓글 권한 없음 — 설정 ④에서 다시 연결</span>`);
+  if(yt.needsReconnect){
+    el.innerHTML = `<span class="off">🔴 ${modeLabel(m)} · 유튜브 재연결 필요</span>`
+      + `<span class="small" style="color:#ffd9a0">${escapeHtml(yt.reason || '설정 ④에서 다시 연결해 주세요')}</span>`
+      + `<a class="btn small" onclick="openSettings()">설정 ④에서 다시 연결</a>`;
+  } else if(yt.connected){
+    el.innerHTML = `<span class="ch">${modeLabel(m)} 전용 채널 · ${escapeHtml(ch||'연결됨')}</span>`;
   } else {
     el.innerHTML = `<span class="off">⚠ ${modeLabel(m)} 전용 채널 연결 안 됨</span>`
       + `<a class="btn small" onclick="openSettings()">설정 ④에서 연결</a>`;
@@ -895,7 +912,9 @@ function renderHeroStatus(){
   renderChannel();
   if(!s.hasKey){ el.textContent = '⚠ 먼저 ⚙ 설정에서 무료 Gemini 키를 넣어 주세요. (0원)'; return; }
   if(S.batchLive){ el.textContent = '▶ 지금 제작이 돌고 있습니다. 끝난 뒤 다시 누르면 새로 시작합니다.'; return; }
-  if(yt.connected){
+  if(yt.needsReconnect){
+    el.textContent = '🔴 유튜브 재연결이 필요합니다 — 지금 누르면 업로드 없이 내 PC(영상 폴더)에만 저장합니다. (설정 ④에서 다시 연결)';
+  } else if(yt.connected){
     el.textContent = `✅ ${(yt.channel&&yt.channel.title)||'전용 채널'} — 누르면 ${modeLabel()} 1편을 만들어 올리고 첫 댓글까지 답니다.`;
   } else {
     el.textContent = '전용 채널이 연결되지 않았습니다 — 지금 누르면 업로드 없이 내 PC(영상 폴더)에만 저장합니다.';
@@ -917,7 +936,8 @@ function oneClickStart(){
   }
   S.auto.count = 1;
   // 유튜브가 연결되지 않았으면 처음부터 '내 PC에만 저장'으로 실제 제작한다 (v2.2.3)
-  const ytOk = !!channelOf(currentMode()).connected;
+  const ytSt = channelOf(currentMode());
+  const ytOk = !!ytSt.connected;
   S.auto.action = ytOk ? 'golden' : 'local'; S.auto.interval = 1;
   markSeg('cntSeg','1'); markSeg('actSeg', S.auto.action); markSeg('intSeg','1');
   const schedEl = document.getElementById('schedFields');
@@ -928,12 +948,15 @@ function oneClickStart(){
   updateSlotPreview();
   const note = document.getElementById('heroStatus');
   const ytSource = isYtUrl(input) && !isStory() && !isStickman();
+  const noUpload = ytSt.needsReconnect
+    ? '🔴 유튜브 재연결 필요 — 업로드 없이 내 PC(영상 폴더)에만 저장합니다.'
+    : '채널 미연결 — 업로드 없이 영상만 만들어 내 PC(영상 폴더)에 저장합니다.';
   note.textContent = ytSource
     ? (ytOk ? '유튜브 낭독 영상을 스토리 자료로 읽습니다 — 스토리 마디로 잘라 새 다큐로 만들고 황금 시간대 예약으로 올립니다. 이 창을 닫지 마세요.'
-            : '유튜브 낭독 영상을 스토리 자료로 읽습니다 — 스토리 마디로 잘라 새 다큐로 만들고, 업로드 없이 내 PC(영상 폴더)에 저장합니다.')
+            : '유튜브 낭독 영상을 스토리 자료로 읽습니다 — 스토리 마디로 잘라 새 다큐로 만들고, ' + noUpload)
     : (ytOk
       ? '시작합니다 — 다음 황금 시간대 예약으로 올리고 첫 댓글까지 답니다. 이 창을 닫지 마세요.'
-      : '채널 미연결 — 업로드 없이 영상만 만들어 내 PC(영상 폴더)에 저장합니다.');
+      : noUpload);
   startAuto();
 }
 
@@ -976,6 +999,63 @@ async function heartbeat(){
     renderHeroStatus();
   }catch(e){ /* 다시 시작하는 중 — 다음 차례에 다시 확인 */ }
   setTimeout(heartbeat, 60000);
+}
+
+/* ---------------- v2.3.8 🎙️ 잘듣세 스토리 (이지선 성우 낭독 → 마디별 재창작) ---------------- */
+const JDT = {videos:[], name:'', at:0, loading:false};
+function jdtChipLabel(v){
+  const t = String(v.title||'').replace(/\s+/g,' ').trim();
+  const short = t.length>44 ? t.slice(0,44)+'…' : t;
+  const bits = [];
+  if(v.lengthText) bits.push(v.lengthText);
+  if(v.published) bits.push(String(v.published).slice(5).replace('-','.'));
+  return (v.made?'✅ ':'') + short + (bits.length ? ' · ' + bits.join(' · ') : '');
+}
+async function loadJaldeutse(refresh){
+  if(JDT.loading) return;
+  JDT.loading = true;
+  const boxes = ['jdtChips','jdtChips2'].map(id=>document.getElementById(id)).filter(Boolean);
+  const notes = ['jdtNote','jdtNote2'].map(id=>document.getElementById(id)).filter(Boolean);
+  notes.forEach(n=>n.textContent='잘듣세 채널에서 최신 영상을 불러오는 중… (0원)');
+  boxes.forEach(b=>{ b.style.display='flex'; b.innerHTML='<span class="small">불러오는 중…</span>'; });
+  try{
+    const r = await api('/api/jaldeutse/videos' + (refresh?'?refresh=1':''));
+    if(!r || r.ok===false) throw new Error((r&&r.error)||'잘듣세 목록을 읽지 못했습니다');
+    JDT.videos = r.videos||[]; JDT.name = r.name||''; JDT.at = Date.now();
+    const made = JDT.videos.filter(v=>v.made).length;
+    notes.forEach(n=>{ n.textContent = `${r.name||'잘듣세'} 최신 ${JDT.videos.length}편` + (made?` · 이미 만든 영상 ${made}편 ✅`:'') + ' — 누르면 주소가 채워집니다'; });
+    boxes.forEach(box=>{
+      box.innerHTML='';
+      JDT.videos.forEach(v=>{
+        const b=document.createElement('button');
+        b.className='chip' + (v.made?'':' gold');
+        b.textContent=jdtChipLabel(v);
+        b.title=(v.title||'') + (v.made?' — 이미 만든 영상(다시 눌러도 새로 만듭니다)':'');
+        b.onclick=()=>jdtPick(v);
+        box.appendChild(b);
+      });
+      const re=document.createElement('button');
+      re.className='chip'; re.textContent='🔄 새로고침';
+      re.onclick=()=>loadJaldeutse(true);
+      box.appendChild(re);
+    });
+    if(r.error) notes.forEach(n=>{ n.textContent += ' (' + r.error + ')'; });
+  }catch(e){
+    notes.forEach(n=>n.textContent='⚠ '+e.message);
+    boxes.forEach(b=>{ b.innerHTML=''; });
+  }finally{ JDT.loading=false; }
+}
+function jdtPick(v){
+  const url = v && (v.url || ('https://www.youtube.com/watch?v='+v.videoId));
+  if(!url) return;
+  ['oneClickTopic','topic','autoTopic'].forEach(id=>{
+    const el=document.getElementById(id); if(el) el.value=url;
+  });
+  const note=document.getElementById('heroStatus');
+  if(note) note.innerHTML = `🎙️ <b>${escapeHtml(String(v.title||'').slice(0,52))}</b> — ⚡ 한 번에 끝내기를 누르면 이 낭독을 사건별 마디로 잘라 새 다큐로 만듭니다.`;
+  toast('🎙️ 잘듣세 영상 주소를 넣었습니다 — ⚡ 한 번에 끝내기를 누르세요', 4200);
+  const go=document.getElementById('oneClick');
+  if(go) go.scrollIntoView({behavior:'smooth', block:'center'});
 }
 
 function renderChips(){
@@ -1604,13 +1684,22 @@ function renderYt(yt){
     const dot = document.getElementById('ytDot'), txt = document.getElementById('ytTxt');
     if(dot && txt){
       const short = isStickman() ? '스틱맨' : (isStory() ? '웹툰' : '역사');
-      if(yt.connected){ dot.className = 'dot on'; txt.textContent = short + ' · ' + (ch || '유튜브 연결됨'); }
-      else { dot.className = 'dot'; txt.textContent = short + ' 채널 연결 필요'; }
+      // v2.3.8 — 세 곳(알약·채널줄·작업결과)이 같은 판정을 쓴다: 만료·댓글권한없음 = 재연결 필요(빨강)
+      const st = yt.state || (yt.connected ? 'ok' : 'none');
+      if(st === 'ok'){ dot.className = 'dot on'; txt.textContent = short + ' · ' + (ch || '유튜브 연결됨'); }
+      else if(yt.needsReconnect || st === 'expired' || st === 'comment'){
+        dot.className = 'dot'; txt.textContent = short + ' · 유튜브 재연결 필요';
+      }
+      else { dot.className = 'dot wait'; txt.textContent = short + ' 채널 연결 필요'; }
+      const pill = document.getElementById('ytPill');
+      if(pill) pill.title = yt.reason || (st === 'ok'
+        ? ('유튜브 연결 정상' + (yt.tokenValid === null ? ' (아직 확인 전)' : ''))
+        : '설정 ④에서 유튜브를 다시 연결해 주세요');
     }
   }
   const badge = document.getElementById('ytBadge');
   if(badge){
-    badge.style.display = yt.connected ? 'inline-block' : 'none';
+    badge.style.display = (yt.connected && !yt.needsReconnect) ? 'inline-block' : 'none';
     badge.textContent = ((yt.mode||currentMode())==='stickman' ? '스틱맨 채널 · '
       : ((yt.mode||currentMode())==='story' ? '웹툰 채널 · ' : '역사 채널 · '))
       + ((yt.channel && yt.channel.title) || '연결됨');
@@ -1623,18 +1712,22 @@ function renderYt(yt){
   }
   const cc = document.getElementById('ytChannel');
   if(cc){
-    if(yt.connected && ch) cc.innerHTML = `연결 채널 <b>${escapeHtml(ch)}</b>` + ((yt.channel||{}).url ? ` · <a href="${yt.channel.url}" target="_blank">채널 열기</a>` : '');
+    if(yt.needsReconnect) cc.innerHTML = `🔴 <b>유튜브 재연결 필요</b> — ${escapeHtml(yt.reason || '설정 ④에서 다시 연결해 주세요.')}`
+      + (ch ? ` <span class="small">(저장된 채널: ${escapeHtml(ch)})</span>` : '');
+    else if(yt.connected && ch) cc.innerHTML = `연결 채널 <b>${escapeHtml(ch)}</b>` + ((yt.channel||{}).url ? ` · <a href="${yt.channel.url}" target="_blank">채널 열기</a>` : '');
     else if(yt.connected) cc.textContent = '연결됨 (채널 정보 없음)';
     else cc.textContent = '';
   }
   const cb = document.getElementById('ytConnectBtn');
   if(cb){ cb.disabled = !yt.clientReady; if(!yt.clientReady) cb.title = '먼저 클라이언트 키를 저장해 주세요'; }
-  const db = document.getElementById('ytDisconnectBtn'); if(db) db.disabled = !yt.connected;
+  const db = document.getElementById('ytDisconnectBtn'); if(db) db.disabled = !yt.tokenPresent && !yt.connected;
   const cm = document.getElementById('ytCommentStatus');
   if(cm){
-    if(!yt.connected) cm.textContent = '이 모드의 채널이 아직 연결되지 않았습니다.';
-    else if(yt.canComment) cm.innerHTML = '✅ 첫 댓글 자동 작성 권한 있음 — 업로드 뒤 따뜻한 첫 댓글이 자동으로 올라갑니다. (상단 고정은 유튜브 API에 없어 스튜디오에서 1클릭)';
-    else cm.innerHTML = '⚠ 댓글 권한(youtube.force-ssl)이 없는 예전 연결입니다 — 아래 <b>전용 채널 다시 연결</b>을 누르면 댓글 자동 작성이 켜집니다.';
+    const st = yt.state || (yt.connected ? 'ok' : 'none');
+    if(st === 'none') cm.textContent = '이 모드의 채널이 아직 연결되지 않았습니다.';
+    else if(st === 'expired') cm.innerHTML = '🔴 <b>유튜브 재연결 필요</b> — ' + escapeHtml(yt.reason || '로그인이 만료되었습니다.') + ' 아래 <b>전용 채널 다시 연결</b>을 눌러 주세요.';
+    else if(st === 'comment' || !yt.canComment) cm.innerHTML = '🔴 <b>유튜브 재연결 필요</b> — ' + escapeHtml(yt.reason || '댓글 권한이 없습니다.') + ' 아래 <b>전용 채널 다시 연결</b>을 누르면 첫 댓글까지 자동으로 답니다.';
+    else cm.innerHTML = '✅ 유튜브 연결 정상 · 첫 댓글 자동 작성 권한 있음 — 업로드 뒤 따뜻한 첫 댓글이 자동으로 올라갑니다. (상단 고정은 유튜브 API에 없어 스튜디오에서 1클릭)';
   }
   renderChannel();
   refreshAutoCost();
@@ -1672,6 +1765,17 @@ async function connectYoutube(){
     st.innerHTML = `브라우저가 열리지 않으면 <a href="${r.authUrl}" target="_blank">여기를 눌러 로그인</a>하세요. 로그인 후 이 화면이 자동으로 바뀝니다.`;
     pollYt(0);
   }catch(e){ st.innerHTML = '❌ ' + escapeHtml(e.message); }
+}
+async function refreshYtStatus(){
+  try{
+    const r = await api('/api/youtube/status?mode=' + encodeURIComponent(currentMode()) + '&verify=1');
+    if(r && r.youtube){
+      renderYt(r.youtube);
+      if(r.youtubeByMode && S.st) S.st.youtubeByMode = Object.assign({}, S.st.youtubeByMode, r.youtubeByMode);
+      renderChannel();
+      renderHeroStatus();
+    }
+  }catch(e){ /* 인터넷이 없으면 지난 판정을 그대로 둔다 */ }
 }
 function pollYt(n){
   if(n > 150) return;

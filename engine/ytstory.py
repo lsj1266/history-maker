@@ -23,6 +23,12 @@
 저작권 원칙 (engine/ebook.py 와 같다)
   참고 자료에서 가져오는 것은 사실과 사건의 흐름뿐이다. 문장·비유·문단 구성은 새로 만든다.
   출처는 설명란 '참고 자료'에 채널명·영상 제목·주소로 남긴다.
+
+v2.3.8 — 🎙️ 잘듣세(`@잘듣세` · `UCgMppGtIOm5KrXqTHcWwjvA`, '잘듣세 - 잘 때 듣는 세계사') 연결
+  성재님 2026-12-15 12:03 "이지선성우가읽어주는 거 기반으로 스토리를 가공해줬으면좋겠어" · "기능에 넣어".
+  · 유료 API 없이 채널의 최신 영상 목록을 0원으로 읽는다(RSS → 채널 페이지 → 마지막 목록 캐시).
+  · 이미 만든 영상은 `.yt_story/잘듣세_사용.json` 에 남겨 '만듦'으로 표시하고 자동 선정에서 뺀다.
+  · 자막이 없어도 설명란 타임라인(목차)으로 마디를 만든다 — 잘듣세는 설명란에 15~20개 목차를 둔다.
 """
 import gzip
 import json
@@ -44,6 +50,24 @@ CACHE_DAYS = 7
 WATCH = "https://www.youtube.com/watch?v=%s&hl=ko&bpctr=9999999999&has_verified=1"
 OEMBED = "https://www.youtube.com/oembed?format=json&url=%s"
 TRANSCRIPT_API = "https://www.youtube.com/youtubei/v1/get_transcript?prettyPrint=false"
+PLAYER_API = "https://www.youtube.com/youtubei/v1/player?prettyPrint=false"
+
+# ---------------------------------------------------------------- 🎙️ 잘듣세 채널 (v2.3.8)
+# 성재님이 보낸 주소는 `https://www.youtube.com/@jaldeutse` 였지만 실제 핸들은 한글 `@잘듣세` 다
+# (@jaldeutse 는 404 — 2026-12-15 확인). 채널 이름으로 찾아 ID 를 확인했다.
+JALDEUTSE_NAME = "잘듣세 - 잘 때 듣는 세계사"
+JALDEUTSE_ID = "UCgMppGtIOm5KrXqTHcWwjvA"
+JALDEUTSE_HANDLE = "@잘듣세"
+JALDEUTSE_HANDLE_URL = "https://www.youtube.com/@" + urllib.parse.quote("잘듣세")
+# 사람이 부르는 이름들 — 명령·입력칸에서 이 말이 보이면 채널 요청으로 본다
+JALDEUTSE_ALIASES = ("잘듣세", "잘 듣세", "@잘듣세", "jaldeutse", "@jaldeutse", "jaldetse",
+                     "잘때듣는세계사", "잘 때 듣는 세계사", "이지선")
+RSS_URL = "https://www.youtube.com/feeds/videos.xml?channel_id=%s"
+CHANNEL_VIDEOS_URL = "https://www.youtube.com/channel/%s/videos"
+CHANNEL_SEARCH_URL = "https://www.youtube.com/results?search_query=%s&sp=EgIQAg%253D%253D"
+LIST_CACHE = "잘듣세_목록.json"       # util.BASE/.yt_story 아래
+USED_FILE = "잘듣세_사용.json"        # 이미 만든 영상 기록
+LIST_CACHE_MIN = 30                   # 목록을 다시 읽는 간격(분)
 
 # 스토리 마디 기본값 — 5분 다큐 한 편에 쓸 만한 원문 길이
 TARGET_SEC = 300.0
@@ -250,7 +274,7 @@ def _norm_chapters(chapters, total=0):
 
 def info_from_html(html, vid=""):
     """시청 페이지 HTML → 제목·채널·설명·길이·목차·자막 트랙."""
-    out = {"videoId": vid, "title": "", "channel": "", "description": "",
+    out = {"videoId": vid, "title": "", "channel": "", "channelId": "", "description": "",
            "lengthSec": 0, "chapters": [], "tracks": [], "playable": False}
     html = str(html or "")
     pr = _json_after(html, "ytInitialPlayerResponse") or {}
@@ -260,6 +284,7 @@ def info_from_html(html, vid=""):
     if vd.get("title"):
         out["title"] = _unescape(str(vd.get("title"))).strip()
         out["channel"] = _unescape(str(vd.get("author") or "")).strip()
+        out["channelId"] = str(vd.get("channelId") or "").strip()
         out["description"] = _unescape(str(vd.get("shortDescription") or ""))
         try:
             out["lengthSec"] = int(vd.get("lengthSeconds") or 0)
@@ -291,6 +316,361 @@ def info_from_html(html, vid=""):
         ch = chapters_from_description(out["description"])
     out["chapters"] = ch
     return out
+
+
+# ------------------------------------------------------------------ 🎙️ 잘듣세 (v2.3.8)
+def _alias_norm(text):
+    """이름 비교용 — 공백·@·-·_ 를 지우고 소문자로."""
+    return (str(text or "").strip().lower().replace("@", "").replace(" ", "")
+            .replace("-", "").replace("_", ""))
+
+
+JALDEUTSE_ALIAS_NORM = tuple(a for a in (_alias_norm(x) for x in JALDEUTSE_ALIASES) if a)
+
+
+def channel_request(text, source=""):
+    """이 입력·명령이 '잘듣세 채널' 요청인가 → {'channel': bool, 'keyword': str}.
+
+    "잘듣세" · "@잘듣세" · "jaldeutse" · "이지선" 처럼 채널을 부르는 말이면 채널 요청이고,
+    뒤에 붙은 말("잘듣세 로마")은 그 영상을 고르는 검색어(keyword)로 쓴다.
+    유튜브 영상 주소가 들어오면 채널 요청이 아니다(그 영상을 그대로 쓴다).
+    """
+    out = {"channel": False, "keyword": ""}
+    t = str(text or "").strip()
+    if t and video_id(t):        # 영상 주소면 채널 요청이 아니다
+        return out
+    src = _alias_norm(source)
+    if src and any(src == a or src.startswith(a) for a in JALDEUTSE_ALIAS_NORM):
+        out["channel"] = True
+    if not t:
+        return out
+    low = t.lower()
+    for raw in JALDEUTSE_ALIASES:
+        if low.startswith(raw.lower()):
+            out["channel"] = True
+            rest = re.sub(r"^[\s\-·:：,]+|\s+$", "", t[len(raw):])
+            out["keyword"] = rest[:40]
+            break
+    if not out["channel"] and _alias_norm(t) in JALDEUTSE_ALIAS_NORM:
+        out["channel"] = True
+    if out["keyword"] in ("최신", "새", "새로", "아무거나", "아무", "랜덤", "추천"):
+        out["keyword"] = ""
+    return out
+
+
+def resolve_channel_id(handle="", opener=None):
+    """핸들·이름 → 채널 ID. 잘듣세면 바로 알려진 ID, 다른 이름이면 페이지·검색에서 찾는다."""
+    h = str(handle or "").strip().lstrip("@")
+    if not h or _alias_norm(h) in JALDEUTSE_ALIAS_NORM:
+        return JALDEUTSE_ID
+    for url in ("https://www.youtube.com/@" + urllib.parse.quote(h),
+                CHANNEL_SEARCH_URL % urllib.parse.quote(h)):
+        try:
+            raw = _http(url, opener=opener)
+            html = raw.decode("utf-8", "replace") if isinstance(raw, bytes) else str(raw)
+        except Exception:
+            continue
+        m = (re.search(r'"channelId":"(UC[\w-]{22})"', html)
+             or re.search(r'"externalId":"(UC[\w-]{22})"', html)
+             or re.search(r'"browseId":"(UC[\w-]{22})"', html))
+        if m:
+            return m.group(1)
+    return ""
+
+
+def _rss_ns():
+    return {"a": "http://www.w3.org/2005/Atom",
+            "yt": "http://www.youtube.com/xml/schemas/2015",
+            "media": "http://search.yahoo.com/mrss/"}
+
+
+def parse_feed(text, limit=15):
+    """채널 RSS → {'name','channelId','videos':[{'videoId','url','title','published','summary','views'}]}.
+
+    RSS 는 채널의 최근 15편을 내려 준다(키·로그인·크레딧 없음). 설명(media:description)에
+    잘듣세의 '🎬 타임라인' 목차가 들어 있어 자막 없이도 스토리 마디를 만들 수 있다.
+    """
+    out = {"name": "", "channelId": "", "videos": []}
+    s = str(text or "").strip()
+    if not s.startswith("<"):
+        return out
+    try:
+        root = ET.fromstring(s)
+    except Exception:
+        return out
+    ns = _rss_ns()
+    out["name"] = re.sub(r"\s+", " ", root.findtext("a:title", default="", namespaces=ns) or "").strip()
+    cid = root.findtext("yt:channelId", default="", namespaces=ns) or ""
+    if cid and not cid.startswith("UC"):
+        cid = "UC" + cid            # RSS 는 앞의 'UC' 를 떼고 준다
+    out["channelId"] = cid
+    for e in root.findall("a:entry", ns):
+        vid = (e.findtext("yt:videoId", default="", namespaces=ns) or "").strip()
+        if not vid:
+            continue
+        title = (e.findtext("media:title", default="", namespaces=ns)
+                 or e.findtext("a:title", default="", namespaces=ns) or "").strip()
+        summary = (e.findtext("media:group/media:description", default="", namespaces=ns) or "").strip()
+        published = (e.findtext("a:published", default="", namespaces=ns) or "")[:10]
+        views = 0
+        grp = e.find("media:group", ns)
+        if grp is not None:
+            st = grp.find("media:community/media:statistics", ns)
+            if st is not None:
+                try:
+                    views = int(st.get("views") or 0)
+                except Exception:
+                    views = 0
+        out["videos"].append({"videoId": vid, "url": canonical_url(vid),
+                              "title": _unescape(title), "published": published,
+                              "summary": summary[:1200], "views": views,
+                              "lengthText": "", "lengthSec": 0})
+        if len(out["videos"]) >= max(1, int(limit or 15)):
+            break
+    return out
+
+
+def parse_channel_page(text, limit=15):
+    """채널 /videos 페이지 → 목록(차선책). RSS 가 막혔을 때만 쓴다.
+
+    요즘 채널 페이지는 `lockupViewModel` 로 그린다 — 영상 번호·제목·길이(배지)·게시글이
+    한 덩어리씩 들어 있어, 덩어리 단위로 잘라 읽는다.
+    """
+    html = str(text or "")
+    out = []
+    if '"lockupViewModel"' not in html:
+        return out
+    chunks = html.split('"lockupViewModel":{"contentImage"')[1:]
+    seen = set()
+    for ch in chunks:
+        meta = ch[:16000]
+        m = re.search(r'"contentId":"([\w-]{11})"', meta)
+        if not m:
+            continue
+        vid = m.group(1)
+        if vid in seen:
+            continue
+        title = ""
+        mt = re.search(r'"lockupMetadataViewModel".*?"title":\{"content":"((?:[^"\\]|\\.)*)"',
+                       meta, re.S)
+        if mt:
+            try:
+                title = json.loads('"%s"' % mt.group(1))
+            except Exception:
+                title = mt.group(1)
+        length = ""
+        mb = re.search(r'"thumbnailBadgeViewModel":\{"text":"([\d:]{3,8})"', meta)
+        if mb:
+            length = mb.group(1)
+        pub = ""
+        mp = re.search(r'"accessibilityLabel":"((?:\d+|\d+\s*\w+)\s*(?:초|분|시간|일|주|개월|년)\s*전)"', meta)
+        if mp:
+            pub = mp.group(1)
+        seen.add(vid)
+        out.append({"videoId": vid, "url": canonical_url(vid),
+                    "title": _unescape(title).strip(), "published": pub, "publishedText": pub,
+                    "summary": "", "views": 0, "lengthText": length,
+                    "lengthSec": ts_seconds(length) if length else 0})
+        if len(out) >= max(1, int(limit or 15)):
+            break
+    return out
+
+
+def list_cache_path():
+    return os.path.join(util.BASE, CACHE_DIR, LIST_CACHE)
+
+
+def load_list_cache(max_minutes=0):
+    """마지막으로 읽어 둔 채널 목록 — max_minutes=0 이면 나이를 따지지 않는다."""
+    p = list_cache_path()
+    d = util.read_json(p, None)
+    if not isinstance(d, dict) or not isinstance(d.get("videos"), list):
+        return None
+    try:
+        age = (time.time() - float(d.get("at") or 0)) / 60.0
+    except Exception:
+        age = 1e9
+    if max_minutes and age > max_minutes:
+        return None
+    return d
+
+
+def save_list_cache(data):
+    try:
+        util.write_json(list_cache_path(), data)
+    except Exception:
+        pass
+
+
+def channel_videos(handle="", limit=15, opener=None, want_duration=True,
+                   use_cache=True, cache_minutes=LIST_CACHE_MIN, log=None):
+    """잘듣세(또는 지정 핸들) 최신 영상 목록 — 0원.
+
+    순서: ① 최근에 읽어 둔 목록(30분) ② 채널 RSS ③ 채널 /videos 페이지 ④ 오래된 목록.
+    실패해도 예외를 올리지 않고 '왜 안 되는지'를 error 에 담아 돌려준다.
+    """
+    limit = max(1, int(limit or 15))
+    if use_cache:
+        cached = load_list_cache(cache_minutes)
+        if cached and len(cached.get("videos") or []) >= limit:
+            out = dict(cached)
+            out.update({"ok": True, "source": "cache", "error": ""})
+            out["videos"] = out["videos"][:limit]
+            return out
+    cid = resolve_channel_id(handle, opener=opener) or JALDEUTSE_ID
+    errors = []
+    feed = {}
+    try:
+        raw = _http(RSS_URL % cid, opener=opener)
+        text = raw.decode("utf-8", "replace") if isinstance(raw, bytes) else str(raw)
+        feed = parse_feed(text, limit=limit)
+    except Exception as ex:
+        errors.append("RSS %s" % str(ex)[:60])
+    videos = list(feed.get("videos") or [])
+    source = "rss" if videos else ""
+    if not videos:
+        try:
+            raw = _http(CHANNEL_VIDEOS_URL % cid, opener=opener)
+            text = raw.decode("utf-8", "replace") if isinstance(raw, bytes) else str(raw)
+            videos = parse_channel_page(text, limit=limit)
+            source = "page" if videos else ""
+        except Exception as ex:
+            errors.append("채널 페이지 %s" % str(ex)[:60])
+    if videos and want_duration and any(not v.get("lengthSec") for v in videos):
+        # RSS 에는 길이가 없다 — 채널 페이지에서 같은 영상 번호의 길이만 받아 붙인다(실패해도 그만)
+        try:
+            raw = _http(CHANNEL_VIDEOS_URL % cid, opener=opener)
+            text = raw.decode("utf-8", "replace") if isinstance(raw, bytes) else str(raw)
+            have = {v["videoId"]: v for v in videos}
+            for p in parse_channel_page(text, limit=max(limit, 30) * 2):
+                v = have.get(p.get("videoId"))
+                if v and p.get("lengthText") and not v.get("lengthSec"):
+                    v["lengthText"] = p["lengthText"]
+                    v["lengthSec"] = p.get("lengthSec") or 0
+        except Exception:
+            pass
+    name = feed.get("name") or JALDEUTSE_NAME
+    if not videos:
+        cached = load_list_cache(0)
+        if cached:
+            out = dict(cached)
+            out.update({"ok": True, "source": "cache", "error": "; ".join(errors)[:200],
+                        "stale": True})
+            out["videos"] = (out.get("videos") or [])[:limit]
+            return out
+        return {"ok": False, "name": name, "channelId": cid, "videos": [],
+                "source": "none", "error": "; ".join(errors)[:200] or "영상 목록을 읽지 못했습니다"}
+    data = {"at": time.time(), "name": name, "channelId": cid, "videos": videos}
+    save_list_cache(data)
+    if log:
+        log("잘듣세 최신 영상 %d편을 읽었습니다 (%s)" % (len(videos), source))
+    return {"ok": True, "name": name, "channelId": cid, "handle": JALDEUTSE_HANDLE,
+            "videos": videos, "source": source, "error": "; ".join(errors)[:200]}
+
+
+# ---- 이미 만든 영상 기록 -------------------------------------------------
+def used_path(path=None):
+    return path or os.path.join(util.BASE, CACHE_DIR, USED_FILE)
+
+
+def load_used(path=None):
+    d = util.read_json(used_path(path), {})
+    used = d.get("used") if isinstance(d, dict) else None
+    return used if isinstance(used, dict) else {}
+
+
+def mark_used(video_id_, title="", part="", path=None):
+    """이미 만든 영상으로 기록한다 — 목록에서 '만듦'으로 보이고 자동 선정에서 빠진다."""
+    vid = str(video_id_ or "").strip()
+    if not _ID_RE.match(vid):
+        return load_used(path)
+    used = load_used(path)
+    used[vid] = {"at": time.strftime("%Y-%m-%d %H:%M:%S"),
+                 "title": str(title or "")[:120], "part": str(part or "")[:80]}
+    try:
+        util.write_json(used_path(path), {"used": used,
+                                         "updated": time.strftime("%Y-%m-%d %H:%M:%S")})
+    except Exception:
+        pass
+    return used
+
+
+def is_used(video_id_, path=None):
+    return str(video_id_ or "") in load_used(path)
+
+
+def videos_with_state(limit=15, opener=None, use_cache=True, refresh=False, path=None):
+    """목록 + '만듦' 표시 → 화면·자동 선정이 함께 쓴다."""
+    res = channel_videos(limit=limit, opener=opener,
+                         use_cache=(not refresh), cache_minutes=(0 if refresh else LIST_CACHE_MIN))
+    used = load_used(path)
+    out = dict(res)
+    out["videos"] = [dict(v, made=(v["videoId"] in used),
+                          madeAt=(used.get(v["videoId"]) or {}).get("at", ""),
+                          madePart=(used.get(v["videoId"]) or {}).get("part", ""))
+                     for v in (res.get("videos") or [])]
+    out["usedCount"] = len(used)
+    return out
+
+
+def _pick_keyword_match(videos, keyword):
+    kws = [k for k in re.split(r"[\s,·/]+", str(keyword or "")) if len(k) >= 2]
+    if not kws:
+        return list(videos)
+    hit = []
+    for v in videos:
+        blob = (str(v.get("title") or "") + " " + str(v.get("summary") or "")).lower()
+        if any(k.lower() in blob for k in kws):
+            hit.append(v)
+    return hit
+
+
+def pick_unused(keyword="", limit=1, handle="", opener=None, path=None, videos=None,
+                log=None):
+    """아직 안 만든 잘듣세 영상 고르기 — 최신 것부터. 없으면 빈 목록."""
+    if videos is None:
+        videos = channel_videos(limit=15, handle=handle, opener=opener, log=log).get("videos") or []
+    used = load_used(path)
+    pool = [v for v in videos if v.get("videoId") and v["videoId"] not in used]
+    pool = _pick_keyword_match(pool, keyword)
+    if not pool:
+        return []
+    return pool[:max(1, int(limit or 1))]
+
+
+def request_url(text="", source="", opener=None, path=None, log=None, videos=None):
+    """채널 요청("잘듣세" · source=jaldeutse) → 그 영상 주소. 채널 요청이 아니면 url 없음."""
+    req = channel_request(text, source)
+    if not req.get("channel"):
+        return {"ok": False, "channel": False, "url": "", "error": ""}
+    picked = pick_unused(req.get("keyword") or "", limit=1, opener=opener, path=path,
+                         log=log, videos=videos)
+    if not picked:
+        return {"ok": False, "channel": True, "url": "",
+                "error": ("잘듣세 영상을 모두 만들어 두었습니다 — 새 영상이 올라오면 다시 시도해 주세요."
+                          if not (req.get("keyword")) else
+                          "'%s' 가 들어간 잘듣세 영상이 남아 있지 않습니다." % req.get("keyword"))}
+    v = picked[0]
+    if log:
+        log("잘듣세에서 아직 안 만든 영상을 골랐습니다: %s" % str(v.get("title") or "")[:70])
+    return {"ok": True, "channel": True, "url": v.get("url") or canonical_url(v["videoId"]),
+            "videoId": v["videoId"], "title": v.get("title") or "",
+            "keyword": req.get("keyword") or "", "error": ""}
+
+
+def mark_if_channel(prep, part=None, path=None, log=None):
+    """이번 제작이 잘듣세 영상을 썼으면 '만듦'으로 남긴다(설명란 출처와 별개)."""
+    prep = prep or {}
+    vid = str(prep.get("videoId") or "")
+    if not vid or not _ID_RE.match(vid):
+        return None
+    ch = str(prep.get("channel") or "")
+    if JALDEUTSE_ID not in str(prep.get("channelId") or "") and "잘듣세" not in ch and "잘 때 듣는" not in ch:
+        return None
+    used = mark_used(vid, prep.get("title") or "", (part or {}).get("title") or "", path=path)
+    if log:
+        log("잘듣세 영상 %s 을(를) '만든 영상'으로 기록했습니다 — 다음 자동 선정에서는 빠집니다" % vid)
+    return used
 
 
 def read_title(text, opener=None):
@@ -464,6 +844,49 @@ def fetch_track(track, log=print, opener=None):
                 log("자막 %s %d문장 확보 (%s)" % (track.get("lang") or "?", len(segs),
                                                  "자동 생성" if track.get("kind") == "asr" else "직접 입력"))
             return segs
+    return []
+
+
+def fetch_via_innertube(vid, log=print, opener=None):
+    """v2.3.8 — 앱(ANDROID/iOS) 접속으로 자막을 받아 온다.
+
+    웹 시청 페이지는 데이터센터 IP를 봇으로 보고 플레이어를 막을 때가 있는데,
+    앱 클라이언트는 그 관문을 덜 탄다(집 PC의 국내 회선에서는 웹 경로도 대개 통한다).
+    어느 쪽도 안 되면 빈 목록 — 실패해도 예외를 올리지 않는다.
+    """
+    vid = str(vid or "").strip()
+    if not _ID_RE.match(vid):
+        return []
+    clients = (("ANDROID", "19.09.37", {"androidSdkVersion": 30}),
+               ("IOS", "19.09.3", {"deviceModel": "iPhone14,3"}))
+    for name, ver, extra in clients:
+        ctx = {"clientName": name, "clientVersion": ver, "hl": "ko", "gl": "KR"}
+        ctx.update(extra)
+        body = json.dumps({"context": {"client": ctx}, "videoId": vid,
+                           "contentCheckOk": True, "racyCheckOk": True}).encode("utf-8")
+        try:
+            raw = _http(PLAYER_API, data=body,
+                        headers={"Content-Type": "application/json",
+                                 "User-Agent": "com.google.android.youtube/19.09.37 (Linux; U; Android 11) gzip"},
+                        opener=opener)
+            txt = raw.decode("utf-8", "replace") if isinstance(raw, bytes) else str(raw)
+            d = json.loads(txt)
+        except Exception as ex:
+            if log:
+                log("앱 접속 자막 호출 실패(%s): %s" % (name, str(ex)[:50]))
+            continue
+        tracks = (((d.get("captions") or {}).get("playerCaptionsTracklistRenderer") or {})
+                  .get("captionTracks") or [])
+        for t in order_tracks([{"lang": str((x or {}).get("languageCode") or ""),
+                                "kind": str((x or {}).get("kind") or ""),
+                                "name": _runs_text((x or {}).get("name")),
+                                "url": _unescape(str((x or {}).get("baseUrl") or ""))}
+                               for x in tracks]):
+            segs = fetch_track(t, log=None, opener=opener)
+            if segs:
+                if log:
+                    log("앱(%s) 접속으로 자막 %d문장 확보" % (name, len(segs)))
+                return segs
     return []
 
 
@@ -984,18 +1407,37 @@ def rewrite_rules(info=None, part=None):
 def description_only_units(info, max_units=MAX_UNITS):
     """자막이 없을 때 — 설명·목차만으로 스토리 마디를 만든다."""
     info = info or {}
-    chapters = _norm_chapters(info.get("chapters") or [])
     desc = str(info.get("description") or "")
+    chapters = _norm_chapters(info.get("chapters") or [])
+    if not chapters:
+        # 설명란 타임라인만 있는 정보(캐시·외부 호출)도 목차로 살린다 (v2.3.8)
+        chapters = _norm_chapters(chapters_from_description(desc))
     body = " ".join(l.strip() for l in desc.splitlines()
                     if l.strip() and not re.match(r"^\d{1,3}:\d{1,2}", l.strip())
                     and not l.strip().startswith(("http", "#", "☑", "👇", "🚀", "🙇")))
     units = []
     if chapters:
-        share = max(160, len(body) // max(1, len(chapters))) if body else 0
+        n_ch = max(1, len(chapters))
+        # v2.3.8 — 잘듣세처럼 설명란이 '요약 몇 줄 + 목차 20개'인 영상: 목차마다 글을 나누면
+        #   마디마다 20~40자밖에 안 남아 AI가 무슨 사건인지 몰랐다. 이때는 그 마디 이름과
+        #   앞뒤 마디, 영상 요약을 함께 넣어 마디의 맥락을 보존한다(자막 없이도 스토리가 서게).
+        thin = len(body) < max(400, n_ch * 120)
+        share = max(160, len(body) // n_ch) if body else 0
         for i, c in enumerate(chapters):
             nxt = chapters[i + 1]["t"] if i + 1 < len(chapters) else None
             piece = body[i * share:(i + 1) * share] if share else ""
-            text = piece or c["label"]
+            if thin:
+                brief = [c["label"]]
+                topic = video_topic(info.get("title") or "")
+                if topic and topic not in c["label"]:
+                    brief.append(topic)
+                if body:
+                    brief.append("요약: " + re.sub(r"\s+", " ", body)[:300])
+                if i + 1 < len(chapters):
+                    brief.append("다음 마디: " + chapters[i + 1]["label"])
+                text = " · ".join(x for x in brief if x)
+            else:
+                text = piece or c["label"]
             units.append({"no": i + 1, "start": int(c["t"]),
                           "end": int(nxt if nxt is not None else c["t"] + 300),
                           "sec": int((nxt if nxt is not None else c["t"] + 300) - c["t"]),
@@ -1059,7 +1501,7 @@ def fetch(text, log=print, opener=None, want_transcript=True):
                 "lengthSec": 0, "chapters": [], "segments": [], "text": "",
                 "source": "none", "error": "유튜브 주소가 아닙니다"}
     out = {"videoId": vid, "url": canonical_url(vid), "title": "", "channel": "",
-           "description": "", "lengthSec": 0, "chapters": [], "tracks": [],
+           "channelId": "", "description": "", "lengthSec": 0, "chapters": [], "tracks": [],
            "segments": [], "text": "", "source": "none", "error": ""}
     html = ""
     try:
@@ -1068,7 +1510,7 @@ def fetch(text, log=print, opener=None, want_transcript=True):
     except Exception as ex:
         out["error"] = "시청 페이지를 읽지 못했습니다(%s)" % str(ex)[:80]
     info = info_from_html(html, vid) if html else {}
-    for k in ("title", "channel", "description", "lengthSec", "chapters", "tracks"):
+    for k in ("title", "channel", "channelId", "description", "lengthSec", "chapters", "tracks"):
         if info.get(k):
             out[k] = info[k]
     if not out["title"]:
@@ -1091,6 +1533,8 @@ def fetch(text, log=print, opener=None, want_transcript=True):
                 break
     if not segs and want_transcript and html:
         segs = fetch_via_transcript_api(html, log=log, opener=opener)
+    if not segs and want_transcript:
+        segs = fetch_via_innertube(vid, log=log, opener=opener)
     if segs:
         out["segments"] = segs
         out["text"] = join_segments(segs)
@@ -1125,7 +1569,8 @@ def prepare(text, count=1, log=print, opener=None, use_cache=True):
     parts = plan_parts(units, count)
     return {"ok": bool(parts) or bool(info.get("title")), "videoId": vid,
             "url": info.get("url") or canonical_url(vid), "title": info.get("title") or "",
-            "channel": info.get("channel") or "", "description": info.get("description") or "",
+            "channel": info.get("channel") or "",
+            "channelId": info.get("channelId") or "", "description": info.get("description") or "",
             "lengthSec": info.get("lengthSec") or 0, "chapters": info.get("chapters") or [],
             "segments": info.get("segments") or [], "units": units, "parts": parts,
             "source": info.get("source") or "none", "error": info.get("error") or ""}

@@ -341,7 +341,8 @@ def scene_queries(scene, data=None):
     """장면 → 옛 사진 검색어 (영문 우선 — 커먼즈는 한국어 색인이 약하다)."""
     data = data or {}
     qs = []
-    for k in ("keyword_en", "keyword_ko"):
+    # v2.3.8 — scenemap 이 대사·시대·지역으로 만든 검색어를 먼저 쓴다
+    for k in ("searchQuery", "keyword_en", "keyword_ko"):
         v = clean((scene or {}).get(k))
         if v and v not in qs:
             qs.append(v)
