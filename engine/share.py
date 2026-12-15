@@ -40,6 +40,7 @@ import urllib.parse
 import urllib.request
 
 from . import util
+from . import story as story_mod
 
 MARK_DIR = "히스토리메이커_완성영상"          # 배달 폴더 이름 (동기화 폴더 안)
 STATE_FILE = ".remote_state.json"             # 최근 편 기록 (이 PC 에만 · 배포 ZIP 제외)
@@ -331,6 +332,43 @@ def _narration_text(rep_script):
         return ""
 
 
+def _motion_info(result, meta=None, logs=None):
+    """검수보고용 '움직이는 장면' 정보 (v2.3.11).
+
+    성재님: "ai로만든그림이 움직여야지". 그런데 완성 보고에는 움직임이 0초였는지
+    아무 데도 적혀 있지 않았다(백제 편: 정지 그림만 9분). 이제 초·클립 수·안내를 같이 보낸다.
+    """
+    result = result or {}
+    meta = meta or {}
+    known = ("motionSeconds" in result) or ("motionSeconds" in meta)
+    sec = result.get("motionSeconds", meta.get("motionSeconds"))
+    try:
+        sec = round(float(sec or 0.0), 1)
+    except Exception:
+        sec = 0.0
+    if not known:
+        # 이 필드가 없던 판(v2.3.10 이전)의 영상 — 짐작해서 경고하지 않는다
+        return {"seconds": 0.0, "freeClips": 0, "freeErrors": [], "openingSeconds": 0.0,
+                "note": "움직임 기록 없음(이전 판 영상)", "known": False, "ok": True}
+    try:
+        free_clips = int(result.get("motionFreeClips") or 0)
+    except Exception:
+        free_clips = 0
+    opening_sec = 0.0
+    if result.get("opening"):
+        opening_sec = round(sec - free_clips * 5.0, 1) if sec > free_clips * 5.0 else 7.0
+    if sec <= 0:
+        note = ("움직이는 장면 0초 — 정지 그림 + 느린 줌만 들어갔습니다. "
+                "설정 ②의 '오프닝 움직이는 영상'(1컷)을 켜면 첫 장면이 AI로 움직입니다.")
+    else:
+        note = "움직이는 장면 약 %.0f초 (무료 AI 클립 %d장%s)" % (
+            sec, free_clips, (" + 오프닝" if opening_sec else ""))
+    return {"seconds": sec, "freeClips": free_clips,
+            "freeErrors": [str(x)[:120] for x in (result.get("motionFreeErrors") or [])][:3],
+            "openingSeconds": opening_sec, "note": note,
+            "known": True, "ok": sec > 0}
+
+
 def _warnings(lines):
     out = []
     for ln in lines or []:
@@ -350,9 +388,9 @@ def _warnings(lines):
 def _settings_snapshot(settings):
     """키는 절대 담지 않는다 — 화질 판단에 필요한 값만."""
     s = settings or {}
-    keep = ("mode", "storyPreset", "imageEngine", "imageFallback", "veoOpening", "voiceEngine",
-            "voice", "rate", "pitch", "bgmVolume", "sceneSec", "storySubs", "autoComment",
-            "hfMotion", "hfPreferred")
+    keep = ("mode", "storyPreset", "imageEngine", "imageFallback", "veoOpening", "openingClips",
+            "voiceEngine", "voice", "rate", "pitch", "bgmVolume", "sceneSec", "storySubs",
+            "autoComment", "hfMotion", "hfPreferred")
     snap = {k: s.get(k) for k in keep if k in s}
     snap["hf"] = bool(s.get("hfToken"))
     snap["paidImage"] = bool(s.get("paidGeminiKey"))
@@ -451,6 +489,23 @@ def build_report(result=None, folder=None, upload=None, logs=None, settings=None
                 sub_rel = cand.replace(os.sep, "/")
                 break
     subs_on = bool(result.get("subsOn")) or bool(sub_rel)
+    # v2.3.11 — 왜 '자막이 없다'고 보이는지 검수보고에 바로 읽히게 적는다.
+    #   역사 다큐는 무자막 모드이고 화면에는 챕터 카드만 얹힌다(로그가 그걸 '하단 자막'이라 불러 혼동).
+    card_n = result.get("chapterCards")
+    if card_n is None:
+        card_n = len(result.get("chapters") or meta.get("chapters") or [])
+    try:
+        card_n = int(card_n or 0)
+    except Exception:
+        card_n = 0
+    if subs_on:
+        subs_note = "하단 자막 %s · 챕터 카드 %d장" % (sub_rel or "자막.srt", card_n)
+    elif story_mod.is_text_mode(mode):
+        subs_note = "하단 자막 없음(자막 파일을 만들지 못함) · 챕터 카드 %d장" % card_n
+    else:
+        subs_note = "무자막 모드(%s) — 화면 왼쪽 아래 챕터 카드 %d장만 얹었습니다" % (
+            _mode_label(mode) or "역사 다큐", card_n)
+    motion = _motion_info(result, meta, logs)
     narration = result.get("narrationCheck") or {}
     up = upload or result.get("upload") or {}
     if not isinstance(up, dict):
@@ -498,6 +553,9 @@ def build_report(result=None, folder=None, upload=None, logs=None, settings=None
                       _first_existing(folder, ("썸네일.png", "썸네일_A.png", "썸네일.jpg"))),
         "subtitle": sub_rel,
         "subsOn": subs_on,
+        "subsNote": subs_note,
+        "chapterCards": card_n,
+        "motion": motion,
         "hashtags": result.get("hashtags") or meta.get("hashtags") or [],
         "chapters": result.get("chapters") or meta.get("chapters") or [],
         "upload": {k: up.get(k) for k in ("status", "action", "videoId", "url", "privacy",
@@ -516,6 +574,9 @@ def build_report(result=None, folder=None, upload=None, logs=None, settings=None
     }
     if extra:
         rep.update({k: v for k, v in extra.items() if v not in (None, "")})
+    # v2.3.11 — 움직임 0초는 '사람이 봐야 할 것'으로 맨 위에 남긴다
+    if motion.get("known") and not motion.get("ok"):
+        rep["warnings"] = (["[검수] " + str(motion.get("note"))] + list(rep.get("warnings") or []))[:30]
     return rep
 
 

@@ -423,6 +423,7 @@ code{background:#10151f;border:1px solid #414d66;border-radius:5px;padding:2px 6
     </div>
 
     <button class="big" id="go" onclick="start()">🎬 다큐 영상 만들기</button>
+    <div class="hint" id="motionWarn" style="font-size:14px;font-weight:700"></div>
     <div class="hint" id="bigHint">자료 수집 → 대본 → 시네마틱 그림 → 성우·BGM → 영상 조립까지 한 번에 진행됩니다. (5분 영상 · 무료 AI 그림 포함 약 25~35분)</div>
   </details>
 
@@ -440,7 +441,7 @@ code{background:#10151f;border:1px solid #414d66;border-radius:5px;padding:2px 6
   </div>
 
   <div class="card" id="resultCard" style="display:none">
-    <h2><span class="num">3</span> 완성 <span class="badge" id="durBadge"></span> <span class="badge gold" id="costBadge"></span></h2>
+    <h2><span class="num">3</span> 완성 <span class="badge" id="durBadge"></span> <span class="badge gold" id="costBadge"></span> <span class="badge" id="motionBadge"></span></h2>
     <div class="result-grid">
       <div>
         <video id="player" controls playsinline></video>
@@ -573,9 +574,18 @@ code{background:#10151f;border:1px solid #414d66;border-radius:5px;padding:2px 6
 
       <label class="row" style="gap:8px;font-size:15px;color:#f8fafc;margin-top:14px;cursor:pointer">
         <input type="checkbox" id="veoOpt" style="width:18px;height:18px;accent-color:#f5b700">
-        <span><b>오프닝 움직이는 영상</b> <span class="small">(첫 장면 3컷 약 20초 · 추가 약 3,100원)</span></span>
+        <span><b>오프닝 움직이는 영상</b> <span class="small">(첫 장면을 AI로 움직임 · 컷 수는 아래에서 고름)</span></span>
       </label>
-      <div class="hint">Gemini Omni Flash(Veo 후속)로 첫 3장면을 움직이는 영상으로 만듭니다. 1컷 1~2분 걸립니다.</div>
+      <div class="row" style="margin-top:6px;gap:10px;align-items:center">
+        <label class="small" style="flex:1;min-width:220px">컷 수
+          <select id="veoClips" onchange="saveOpeningClips()" style="width:100%">
+            <option value="1">1컷 · 약 7초 · 약 1,000원 (권장 · 첫 장면만)</option>
+            <option value="3">3컷 · 약 20초 · 약 3,100원</option>
+          </select>
+        </label>
+      </div>
+      <div class="hint">Gemini Omni Flash(Veo 후속)로 첫 장면을 움직이는 영상으로 만듭니다. 1컷 1~2분 걸립니다.
+        <b>안전 가드</b> — 컷 수를 1컷으로 두면 한 편에 약 1,000원만 씁니다.</div>
 
       <label class="blk" style="margin-top:16px">🤗 Hugging Face 무료 고화질 토큰 <span class="small">(선택 · 웹툰 그림을 더 선명하게)</span></label>
       <input type="password" id="hfToken" placeholder="hf_... (비우면 기존 무료 AI 그림 그대로)">
@@ -591,7 +601,8 @@ code{background:#10151f;border:1px solid #414d66;border-radius:5px;padding:2px 6
       </label>
       <div class="hint">토큰이 있으면 웹툰·실화 스토리 모드의 무료 그림을 <b>FLUX.1-schnell</b>로 그리고,
         처음 3장은 <b>Wan 2.2</b>로 살짝 움직입니다(0원). 실패·한도 초과·시간 초과면 조용히 정지 이미지 + 느린 줌으로 돌아가며,
-        제작은 멈추지 않습니다. 토큰이 없으면 예전 무료(Pollinations) 그대로입니다. 역사 다큐·스틱맨은 영향이 없습니다.</div>
+        제작은 멈추지 않습니다. <b>역사 다큐도 앞 3장이 움직입니다</b>(0원). 무료 GPU 대기열이 차면 몇 번 다시 시도하고,
+        그래도 안 되면 검수보고에 '움직이는 장면 0초'로 적힙니다.</div>
     </section>
 
     <section>
@@ -821,6 +832,7 @@ async function setMode(m){
   renderModeUI();
   renderYt((((S.st||{}).youtubeByMode)||{})[m] || (S.st||{}).youtube);
   renderHeroStatus();
+  renderMotionWarn();
   refreshEstimate();
 }
 function fillPresetSelect(sel, list, value, keepFirst){
@@ -1174,6 +1186,9 @@ function fillSettings(s){
     : '⚪ 토큰 없음 — 무료 AI 그림은 기존 Pollinations 로 그립니다';
   document.getElementById('fallbackOpt').checked = !!s.imageFallback;
   document.getElementById('veoOpt').checked = !!s.veoOpening;
+  const vcSel = document.getElementById('veoClips');
+  if(vcSel) vcSel.value = String(s.openingClips || 1);
+  renderMotionWarn();
   document.querySelectorAll('input[name=voice]').forEach(r=>{ r.checked = (r.value === s.voiceEngine); });
   renderVoiceProfiles(s);
   document.getElementById('elFields').style.display = s.voiceEngine==='elevenlabs' ? 'block' : 'none';
@@ -1240,6 +1255,7 @@ async function refreshEstimate(){
       mode: currentMode(),
       imageEngine: chosen('img', S.st ? S.st.imageEngine : 'free'),
       veoOpening: document.getElementById('veoOpt').checked,
+      openingClips: parseInt((document.getElementById('veoClips')||{}).value || 1),
       voiceEngine: chosen('voice', S.st ? S.st.voiceEngine : 'free')
     });
     S.estimate = r.estimate; costLine(r.estimate); refreshAutoCost();
@@ -1276,6 +1292,7 @@ async function previewCost(){
       minutes:5,
       imageEngine: chosen('img','free'),
       veoOpening: document.getElementById('veoOpt').checked,
+      openingClips: parseInt((document.getElementById('veoClips')||{}).value || 1),
       voiceEngine: chosen('voice','free')
     });
     const e = r.estimate;
@@ -1634,6 +1651,14 @@ function renderResult(j){
   v.src = `/video/${j.id}.mp4?t=${Date.now()}`;
   const mm = Math.floor((r.duration||0)/60), ss=(r.duration||0)%60;
   document.getElementById('durBadge').textContent = `${mm}분 ${String(ss).padStart(2,'0')}초 · ${r.scenes}장면`;
+  // v2.3.11 — 완성 화면에도 '움직이는 장면 몇 초'를 적는다 (정지 그림만이면 바로 보이게)
+  const mw = document.getElementById('motionBadge');
+  if(mw){
+    const ms = Number(r.motionSeconds || 0);
+    mw.textContent = ms > 0 ? `🎞 움직이는 장면 ${Math.round(ms)}초` : '⚠ 움직이는 장면 0초 (정지 그림 + 느린 줌)';
+    mw.style.color = ms > 0 ? '#a7f3d0' : '#fca5a5';
+    mw.title = ms > 0 ? '' : "설정 ②의 '오프닝 움직이는 영상'(1컷 약 1,000원)을 켜면 다음 편은 첫 장면이 움직입니다";
+  }
   const c = j.cost || {};
   document.getElementById('costBadge').textContent = c.total ? `실사용 약 ${won(c.total)}원` : '0원';
   if(r.thumbnail){
@@ -2009,7 +2034,7 @@ document.querySelectorAll('input[name=voice]').forEach(r=>{
     previewCost();
   });
 });
-document.getElementById('veoOpt').addEventListener('change', previewCost);
+document.getElementById('veoOpt').addEventListener('change', ()=>{ previewCost(); renderMotionWarn(); });
 document.getElementById('bgmRange').addEventListener('input', e=>{
   document.getElementById('bgmVal').textContent = '약 ' + e.target.value + '%';
 });
@@ -2161,6 +2186,7 @@ async function saveSettings(){
     imageEngine: chosen('img','free'),
     imageFallback: document.getElementById('fallbackOpt').checked,
     veoOpening: document.getElementById('veoOpt').checked,
+    openingClips: parseInt((document.getElementById('veoClips')||{}).value || 1),
     voiceEngine: chosen('voice','free'),
     voiceProfile: (document.getElementById('voiceProfile')||{}).value || 'doc_male_calm',
     sentencePause: parseFloat((document.getElementById('sentencePause')||{}).value||0.34),
@@ -2222,6 +2248,45 @@ async function saveHfToken(){
     refreshEstimate();
   }catch(e){ if(st) st.textContent = e.message; }
 }
+/* v2.3.11 — 'AI 그림이 움직이는가'를 시작 전에 한 줄로 보여 준다 (백제 편: 움직임 0초) */
+function motionPlanNow(){
+  const st = S.st || {};
+  const stick = currentMode() === 'stickman';
+  const free = (!stick && st.hasHfToken && st.hfMotion !== false) ? 3 : 0;
+  const veo = document.getElementById('veoOpt') ? document.getElementById('veoOpt').checked : false;
+  const clips = parseInt((document.getElementById('veoClips')||{}).value || 1);
+  const paid = (veo && !stick) ? clips : 0;
+  const freeSec = free * 5, paidSec = paid * 7;
+  const paidWon = paid * 1019;
+  return {free, paid, freeSec, paidSec, paidWon, total: Math.max(freeSec, paidSec)};
+}
+function renderMotionWarn(){
+  const el = document.getElementById('motionWarn');
+  if(!el) return;
+  const p = motionPlanNow();
+  if(!p.free && !p.paid){
+    el.style.color = '#fca5a5';
+    el.innerHTML = '⚠ 움직이는 장면 0초 — 지금 설정이면 AI 그림이 정지 화면으로만 나갑니다. '
+      + '무료 AI 움직임(0원)은 🤗 HF 토큰이 있어야 돌고, 확실히 움직이려면 설정 ②의 '
+      + '<b>오프닝 움직이는 영상 1컷(약 1,000원)</b>을 켜세요.';
+    return;
+  }
+  el.style.color = '#a7f3d0';
+  const bits = [];
+  if(p.free) bits.push(`무료 AI ${p.free}장(약 ${p.freeSec}초 · 0원)`);
+  if(p.paid) bits.push(`오프닝 ${p.paid}컷(약 ${p.paidSec}초 · 약 ${won(p.paidWon)}원)`);
+  el.innerHTML = '🎞 움직이는 장면 ' + bits.join(' + ') + ` — 합계 약 ${p.total}초`;
+}
+async function saveOpeningClips(){
+  const v = parseInt((document.getElementById('veoClips')||{}).value || 1);
+  try{
+    const r = await api('/api/settings', {openingClips:v, validate:false});
+    if(r.state) S.st = Object.assign(S.st||{}, r.state);
+    toast(v === 1 ? '오프닝 1컷(약 1,000원)으로 맞췄습니다.' : '오프닝 3컷(약 3,100원)으로 맞췄습니다.');
+  }catch(e){ toast(e.message); }
+  renderMotionWarn(); refreshEstimate();
+}
+
 async function saveHfMotion(){
   const v = document.getElementById('hfMotionOpt').checked;
   try{
@@ -2229,6 +2294,7 @@ async function saveHfMotion(){
     if(r.state) S.st = Object.assign(S.st||{}, r.state);
     toast(v ? '앞 3장을 무료 AI 로 살짝 움직입니다.' : '무료 AI 움직임을 껐습니다 (정지 이미지 + 느린 줌).');
   }catch(e){ toast(e.message); }
+  renderMotionWarn();
 }
 async function clearHfToken(){
   if(!confirm('Hugging Face 토큰을 지울까요? (무료 그림은 기존 Pollinations 로 돌아갑니다)')) return;

@@ -416,9 +416,38 @@ def _mux_audio(ffmpeg, work, merged, audio_wav, final, log=print, banner="", ffp
 
 
 
+def _cue_kinds(rows):
+    """얹는 것의 정체 — 자막(하단 글)과 챕터 카드(작은 PNG)를 나눈다 (v2.3.11)."""
+    subs, cards = [], []
+    for c in rows or []:
+        if c.get("x") is not None or c.get("y") is not None:
+            cards.append(c)
+        else:
+            subs.append(c)
+    return subs, cards
+
+
+def _burn_log(rows, done=None):
+    """'하단 자막 2줄'처럼 카드까지 자막으로 부르던 로그를 정확하게 (v2.3.11).
+
+    제작로그에 '하단 자막 2줄을 영상에 태웁니다'가 찍혔는데 실제로는 챕터 카드였고,
+    검수보고에는 subsOn:false 로 적혔다 — 로그만 보고 자막이 빠졌다고 오해하게 만들었다.
+    """
+    subs, cards = _cue_kinds(rows)
+    bits = []
+    if subs:
+        bits.append("하단 자막 %d줄" % len(subs))
+    if cards:
+        bits.append("챕터 카드 %d장" % len(cards))
+    what = " + ".join(bits) or "화면 자막 0개"
+    if done is None:
+        return "%s을 영상에 얹습니다" % what
+    return "%s을 영상에 얹었습니다 (구간 %d개)" % (what, int(done))
+
+
 def burn_cues(ffmpeg, work, src, cues, out, log=print, crf="20", fps=FPS, ffprobe=None,
               w=W, h=H):
-    """이미 구운 영상 위에 하단 자막 PNG 를 시간대별로 얹는다.
+    """이미 구운 영상 위에 하단 자막·챕터 카드 PNG 를 시간대별로 얹는다.
 
     자막을 장면 필터그래프 안에서 섞으면 디졸브(xfade) 뒤가 검게 죽어서(2026-12 실제 확인)
     묶음을 다 구운 뒤 한 번만 얹는다.
@@ -436,7 +465,7 @@ def burn_cues(ffmpeg, work, src, cues, out, log=print, crf="20", fps=FPS, ffprob
     if len(chunks) == 1 or total <= 0:
         _burn_rows(ffmpeg, work, src, rows, out, crf=crf, fps=fps, w=w, h=h, offset=0.0,
                    dur=(total or None), ffprobe=ffprobe)
-        log("하단 자막 %d줄을 영상에 태웁니다" % len(rows))
+        log(_burn_log(rows))
         return out
     parts, starts = [], []
     for k, chunk in enumerate(chunks):
@@ -449,8 +478,7 @@ def burn_cues(ffmpeg, work, src, cues, out, log=print, crf="20", fps=FPS, ffprob
                    offset=st, ss=st, dur=en - st, ffprobe=ffprobe)
         parts.append(name)
         starts.append(st)
-        log("하단 자막 %d/%d줄 태움 (%.0f~%.0f초)" % (min(len(rows), (k + 1) * BURN_CHUNK),
-                                                 len(rows), st, en))
+        log(_burn_log(chunk) + " (%.0f~%.0f초)" % (st, en))
     lst = os.path.join(work, "burn_list.txt")
     with open(lst, "w", encoding="utf-8") as f:
         for name in parts:
@@ -458,7 +486,7 @@ def burn_cues(ffmpeg, work, src, cues, out, log=print, crf="20", fps=FPS, ffprob
     run([ffmpeg, "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", "burn_list.txt",
          "-c", "copy", "-movflags", "+faststart", out],
         cwd=work, check=True, banner=ffmpeg_banner(ffmpeg))
-    log("하단 자막 %d줄을 영상에 태웠습니다 (구간 %d개)" % (len(rows), len(parts)))
+    log(_burn_log(rows, done=len(parts)))
     return out
 
 

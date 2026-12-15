@@ -692,8 +692,12 @@ class WiringTest(unittest.TestCase):
         self.assertIn("thumb_mod.pick_background", SERVER)
 
     def test_version_is_239(self):
-        self.assertEqual(version_mod.VERSION, "2.3.9")
-        self.assertEqual(VERSION_JSON["version"], "2.3.9")
+        # v2.3.11 — 판이 올라가도 이 시험은 '2.3.9 이후 기능이 남아 있는지'만 본다
+        self.assertGreaterEqual(tuple(int(x) for x in version_mod.VERSION.split(".")),
+                                (2, 3, 9))
+        self.assertGreaterEqual(tuple(int(x) for x in VERSION_JSON["version"].split(".")),
+                                (2, 3, 9))
+        self.assertEqual(VERSION_JSON["version"], version_mod.VERSION)   # 두 곳이 항상 같다
 
     def test_readme_mentions_guideline(self):
         self.assertIn("2.3.9", README)

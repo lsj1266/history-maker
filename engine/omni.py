@@ -64,8 +64,11 @@ def _merge(clips, out_path, log):
 
 
 def make_opening(scenes, images, workdir, settings, log=print, progress=None, should_stop=None,
-                 stats=None):
-    """오프닝 클립 시퀀스를 만든다. 실패하면 None (본편은 그림으로 계속)."""
+                 stats=None, clips=None):
+    """오프닝 클립 시퀀스를 만든다. 실패하면 None (본편은 그림으로 계속).
+
+    로 v2.3.11 — 컷 수를 고를 수 있다(기본 3컷 · 안전 가드로 1컷). 1컷은 약 7초 · 약 1,000원.
+    """
     stats = stats if stats is not None else {}
     key = settings.get("paidGeminiKey") or ""
     if not key:
@@ -73,6 +76,11 @@ def make_opening(scenes, images, workdir, settings, log=print, progress=None, sh
         return None
     out_dir = ensure_dir(os.path.join(workdir, "opening"))
     n = min(VIDEO["clips"], len(scenes), len(images))
+    try:
+        want = int(clips if clips is not None else VIDEO["clips"])
+    except Exception:
+        want = VIDEO["clips"]
+    n = min(n, max(1, want))
     if n <= 0:
         return None
     clips = []

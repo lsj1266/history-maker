@@ -31,10 +31,26 @@
 import re
 
 # ------------------------------------------------------------------ 어휘
-YEAR_RE = re.compile(r"(?<!\d)(1[0-9]{3}|20[0-9]{2})(?!\d)\s*년?")
+# v2.3.11 — 3자리 연도(삼국시대 427·472·660년)도 잡는다. '만에/동안/째'는 기간이라 뺀다.
+YEAR_RE = re.compile(r"(?<!\d)(1[0-9]{3}|20[0-9]{2})(?!\d)\s*년?"
+                     r"|(?<!\d)([1-9]\d{2})(?!\d)\s*년(?!\s*(?:만|동안|째|전|후|간))")
 BC_RE = re.compile(r"기원전\s*(\d{1,4})\s*년?")
 CENTURY_RE = re.compile(r"(?<!\d)(\d{1,2})\s*세기")
-PROMPT_YEAR_RE = re.compile(r"(?<!\d)(1[0-9]{3}|20[0-9]{2})(?!\d)")
+# 그림 프롬프트의 연도 — 4자리, 또는 'the year 472'처럼 year 뒤에 오는 3자리
+PROMPT_YEAR_RE = re.compile(r"(?<!\d)(1[0-9]{3}|20[0-9]{2})(?!\d)"
+                            r"|(?:the year\s+)([1-9]\d{2})(?!\d)", re.I)
+
+
+def prompt_years(text):
+    """영문 프롬프트에 박힌 연도들 → [472, ...]."""
+    out = []
+    for m in PROMPT_YEAR_RE.finditer(str(text or "")):
+        v = m.group(1) or m.group(2)
+        try:
+            out.append(int(v))
+        except Exception:
+            pass
+    return out
 PROMPT_ANCHOR_RE = re.compile(r"the year\s+\d{3,4}\s+in\s+[^,]{1,40},?\s*", re.I)
 
 REGIONS = ("korea", "china", "japan", "rome", "greece", "egypt", "persia",
@@ -47,9 +63,13 @@ REGION_HINTS = {
               "불국사", "석굴암", "수강궁", "창경궁", "경복궁", "창덕궁", "한강", "대한제국",
               "한복", "한옥", "판소리", "임진왜란", "동학", "갑오", "6·25", "분단"),
     "china": ("중국", "한나라", "당나라", "명나라", "청나라", "송나라", "진시황", "장안", "북경",
-              "한푸", "삼국지", "위촉오", "만리장성", "춘추전국", "한무제", "당태종", "실크로드"),
+              "한푸", "삼국지", "위촉오", "만리장성", "춘추전국", "한무제", "당태종", "실크로드",
+              # v2.3.11 — 삼국시대에 자주 나오는 중국 왕조. 이게 없어서 북위·양나라 조정 장면이
+              #   '한국 궁궐'로 판정돼 백제 궁궐처럼 그려졌다(백제 편 검수 지적).
+              "북위", "남조", "북조", "양나라", "수나라", "진나라", "낙랑", "한사군", "요동",
+              "북위 조정", "황제", "효문제"),
     "japan": ("일본", "에도", "도쿄", "사무라이", "천황", "메이지", "오다 노부나가", "도쿠가와",
-              "가마쿠라", "무라마사"),
+              "가마쿠라", "무라마사", "왜국", "야마토", "왜군"),
     "rome": ("로마", "카이사르", "아우구스투스", "콜로세움", "포룸", "원로원", "레기온", "토가",
              "로마인", "판테온", "폼페이", "네로", "트라야누스", "비잔티움"),
     "greece": ("그리스", "아테네", "스파르타", "호플리테스", "아크로폴리스", "플라톤", "소크라테스",
@@ -136,6 +156,25 @@ WRONG_GUARD_EN = {
     "world": "no present-day objects",
 }
 MODERN_GUARD_EN = "no smartphones, no present-day cars, no modern signage of later decades"
+
+# v2.3.11 — 성곽 고증 (백제 편 '526년 웅진성 수축' 장면이 만리장성처럼 나온 지적)
+GREAT_WALL_WORDS = ("great wall of china", "great wall", "beacon tower", "watchtower",
+                    "endless brick wall", "chinese brick wall", "chinese city wall",
+                    "chinese fortress", "japanese castle", "tenshu")
+FORTRESS_LOOK = {
+    "korea": ("a Korean stone-and-earth fortress wall with a wooden palisade on a Korean "
+              "mountain ridge, Korean fortress gate"),
+    "china": "a Chinese rammed-earth and brick city wall of that era, wooden gate tower",
+    "japan": "a Japanese stone-walled castle base and wooden gate of that era",
+    "world": "period-accurate fortification of that country and era",
+}
+FORTRESS_WORDS = ("성벽", "성곽", "성을 쌓", "성 쌓", "수축", "보루", "성문", "웅진성", "한성",
+                  "북성", "산성", "토성", "방어선", "요새", "아차성", "독산성")
+
+
+def _fortress_scene(text):
+    """성곽·축성 이야기인가 (그림에 만리장성이 나오면 안 되는 장면)."""
+    return bool(_hits(str(text or ""), FORTRESS_WORDS))
 
 # 대사에 자주 나오는 사물 — 그림에 반드시 보여야 하는 것 (한 글자 말은 낱말 단위로만 센다)
 OBJECT_KO_EN = {
@@ -238,6 +277,36 @@ def region_of(*texts):
     return best
 
 
+# v2.3.11 — 장면마다 그 화면에 보이는 나라·정권 (설계도의 scene['polity']).
+#   백제 사신이 북위 조정에 간 장면은 그림도 북위(중국) 조정이어야 한다.
+POLITY_REGION = {
+    "고구려": "korea", "백제": "korea", "신라": "korea", "가야": "korea", "고려": "korea",
+    "조선": "korea", "발해": "korea", "부여": "korea", "삼한": "korea", "한국": "korea",
+    "북위": "china", "남조": "china", "북조": "china", "양": "china", "진": "china",
+    "수": "china", "당": "china", "한": "china", "송": "china", "명": "china",
+    "청": "china", "중국": "china", "낙랑": "china",
+    "왜": "japan", "왜국": "japan", "야마토": "japan", "일본": "japan",
+    "로마": "rome", "이집트": "egypt", "페르시아": "persia", "그리스": "greece",
+}
+
+
+def polity_region(polity):
+    """'북위' · '백제' → 지역 이름(korea/china/…). 모르면 빈 문자열."""
+    p = re.sub(r"[^가-힣A-Za-z]", "", str(polity or ""))
+    if not p:
+        return ""
+    if p in POLITY_REGION:
+        return POLITY_REGION[p]
+    for name, region in POLITY_REGION.items():
+        if name and name in p:
+            return region
+    low = p.lower()
+    for region, words in PROMPT_REGION_WORDS.items():
+        if any(w in low for w in words):
+            return region
+    return ""
+
+
 def era_label(year=0, century=0, bc=False):
     """연도 → 시대 이름."""
     if bc:
@@ -298,13 +367,16 @@ def year_anchor(year=0, bc=False, region="world", bc_year=0, era=""):
     return "the year %d in %s" % (y, look)
 
 
-def scene_facts(*texts):
-    """대사(들) → {year, bc, bc_year, century, era, region, objects, places, people, ...}."""
+def scene_facts(*texts, polity=""):
+    """대사(들) → {year, bc, bc_year, century, era, region, objects, places, people, ...}.
+
+    v2.3.11 — polity(그 화면에 보이는 나라)를 주면 대사에서 짐작한 지역보다 그쪽을 믿는다.
+    """
     blob = " ".join(str(t or "") for t in texts)
     year, bc, bc_year, century = 0, False, 0, 0
     m = YEAR_RE.search(blob)
     if m:
-        year = int(m.group(1))
+        year = int(m.group(1) or m.group(2))
     mb = BC_RE.search(blob)
     if mb:
         bc = True
@@ -314,9 +386,14 @@ def scene_facts(*texts):
     if mc:
         century = int(mc.group(1))
     era = era_label(year, century, bc)
+    region = region_of(blob)
+    p_region = polity_region(polity)
+    if p_region:
+        region = p_region
     return {
         "year": year, "bc": bc, "bc_year": bc_year, "century": century, "era": era,
-        "region": region_of(blob),
+        "region": region, "polity": str(polity or ""),
+        "polityRegion": p_region,
         "objects": _hits(blob, tuple(OBJECT_KO_EN.keys())),
         "places": _hits(blob, tuple(PLACE_KO_EN.keys())),
         "people": _hits(blob, PERSON_WORDS),
@@ -445,7 +522,8 @@ def check_scene(scene):
     scene = scene or {}
     narration = str(scene.get("text") or "")
     prompt = str(scene.get("imagePromptEn") or "")
-    facts = scene_facts(narration, scene.get("heading") or "", scene.get("keyword_ko") or "")
+    facts = scene_facts(narration, scene.get("heading") or "", scene.get("keyword_ko") or "",
+                        polity=scene.get("polity") or "")
     issues = []
     if not prompt.strip():
         issues.append("no_prompt")
@@ -458,7 +536,7 @@ def check_scene(scene):
             issues.append("region")
         elif target != "world" and not p_regions and len(prompt) > 20:
             issues.append("region_missing")
-        pyears = [int(x) for x in PROMPT_YEAR_RE.findall(prompt)]
+        pyears = prompt_years(prompt)
         v = -facts["bc_year"] if facts["bc"] else facts["year"]
         if v and pyears and all(abs(y - v) > 60 for y in pyears):
             issues.append("year")
@@ -473,6 +551,9 @@ def check_scene(scene):
             concrete = sum(1 for w in CONCRETE_WORDS if w in low)
             if concrete < 2:
                 issues.append("abstract")
+        # v2.3.11 — 성곽 장면에 만리장성·중국식 벽돌 성벽이 들어갔는가 (백제 웅진성 수축 장면 지적)
+        if _fortress_scene(narration) and any(w in positive for w in GREAT_WALL_WORDS):
+            issues.append("fortress")
         if any(w in positive for w in PORTRAIT_WORDS) and (facts["places"] or facts["objects"]
                                                          or facts["battle"] or facts["crowd"]):
             issues.append("portrait")
@@ -525,12 +606,16 @@ def fix_scene(scene, check=None, index=0):
     """어긋난 장면 1개를 대사에 맞게 다시 쓴다 → (장면, 바뀐 issues)."""
     scene = dict(scene or {})
     chk = check or check_scene(scene)
-    facts = chk.get("facts") or scene_facts(scene.get("text") or "")
+    facts = chk.get("facts") or scene_facts(scene.get("text") or "",
+                                            polity=scene.get("polity") or "")
     issues = list(chk.get("issues") or [])
     prompt = str(scene.get("imagePromptEn") or "").strip()
     region = facts["region"] if facts["region"] in REGION_LOOK_EN else "world"
     anchor = year_anchor(facts["year"], facts["bc"], region, facts["bc_year"]) \
         if (facts["year"] or facts["bc"]) else ""
+    place = str(scene.get("placeEn") or "").strip()
+    if place and anchor:
+        anchor = anchor + ", " + place
     subjects = _en_subjects(facts, 3)
 
     if "no_prompt" in issues:
@@ -562,6 +647,11 @@ def fix_scene(scene, check=None, index=0):
     if "abstract" in issues:
         base = ", ".join(x for x in (look_en(region, facts["era"]), *subjects) if x)
         prompt = _prefix_anchor(base, anchor)
+    if "fortress" in issues:
+        # 만리장성 같은 성벽을 지우고 그 나라 축성 양식으로 다시 세운다 (v2.3.11)
+        prompt = _drop_clauses(prompt, GREAT_WALL_WORDS)
+        prompt = _add_positive(prompt, FORTRESS_LOOK.get(region, FORTRESS_LOOK["world"]))
+        prompt = _ensure_guard(prompt, "no Great Wall of China, no endless brick wall, no beacon towers")
     if "portrait" in issues:
         prompt = _drop_clauses(prompt, PORTRAIT_WORDS)
         low = prompt.lower()

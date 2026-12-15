@@ -9,6 +9,7 @@ import urllib.parse
 import urllib.request
 
 from . import jsonfix
+from . import cost as cost_mod
 from . import sources as sources_mod
 from . import stickman as stick_mod
 from . import story as story_mod
@@ -414,7 +415,7 @@ DOC_RULES = """
 - 연도·장소·숫자의 못: 장면마다 그 장면이 언제인지 알 수 있게 연도를 앞세운다. 단, [자료]에 있는 연도만 쓴다. "1418년, 수강궁."처럼 짧게 끊고 장면으로 들어간다. 시간 순서를 뒤섞지 않는다(예: 1418 → 1909 → 1983 → 2022).
 - 사료의 말투: "기록에 따르면", "당시 신문에는 이렇게 적혔습니다"처럼 근거를 밝힌다. 확인되지 않은 이야기는 "~라는 이야기가 전합니다"로 구분하고, 단정하지 않는다.
 - 감정 과잉 금지: "충격", "경악", "놀랍게도", "믿기 힘들겠지만" 같은 감탄·과장을 쓰지 않는다. 사실과 장면만으로 담담하게 긴장을 만든다.
-- 호흡: 한 장면은 짧은 문장 3~5개. 문장 사이는 "그런데", "그로부터", "그때"로 잇고, 같은 어미가 세 문장 넘게 이어지지 않게 한다.
+- 호흡: 문장 수는 [임무]의 '장면당 글자수' 지시를 따른다 (짧은 장면 2문장 · 긴 장면 3~4문장). 그 글자수를 넘기지 않는다 — 영상 길이는 대본 글자수로 정해진다. 문장 사이는 "그런데", "그로부터", "그때"로 잇고, 같은 어미가 세 문장 넘게 이어지지 않게 한다.
 - 챕터: 연도나 장소가 바뀌는 지점에서 새 챕터가 시작되게 쓴다. 4분 이상 영상이면 7~9개 챕터가 되도록 장면을 묶는다.
 - 에필로그(마지막 20~25초): 지금과 이어지는 한두 문장 + 시청자에게 묻는 질문 한 문장("여러분은 ~에 대해 어떤 기억을 갖고 계신가요?"). 구독·좋아요·감사 인사는 절대 쓰지 않는다.
 """
@@ -428,22 +429,45 @@ PROLOGUE_RULES = """
 
 EPILOGUE_RULES = """
 [이번 장면은 영상의 마지막 — 에필로그]
-- 마지막 20~25초: 그때의 일이 오늘 어디에 남아 있는지(현장·기록·사람들의 기억) 한두 문장으로 이어 붙인다.
-- 끝은 시청자에게 묻는 질문 한 문장으로 닫는다. (예: '여러분은 그 자리에 서 보신 적이 있나요? 어떤 기억이 남아 있나요?')
+- 마지막 20~25초: 그때의 일이 오늘 어디에 남아 있는지(현장·기록·유물·사람들의 기억) 한두 문장으로 이어 붙인다. 이 대본에 이미 나온 장소·사물·사람만 쓴다.
+- 끝은 이 편의 구체적인 대상(인물·유물·지명·기록)을 이름으로 짚는 질문 한 문장으로 닫는다. (예: '무령왕릉에서 나온 그 무덤의 주인은, 끝내 누구였을까요?')
+- 금지: '여러분은 ~에 가 본 적/올라가 본 적/와 본 적이 있나요', '~을 떠올려 보신 적 있나요', '어떤 기억이 남아 있나요'처럼 여행 안내문·감상 유도로 끝내는 질문. 이 대본에 없던 새 장소를 끌어오지 않는다(예: 475년 한성 이야기에 '해 질 녘 아차산에 올라'를 붙이면 안 된다).
 - '시청해 주셔서 감사합니다', '구독과 좋아요', '다음 영상에서 만나요' 같은 종료 인사는 절대 쓰지 않는다.
 - 영상의 마지막 문장도 완결된 문장(마침표·물음표)으로 끝낸다.
 """
 
-# 연도 — 4자리(1000~2099). '1418년'만 장면 라벨로 쓴다.
-_YEAR_RE = re.compile(r"(?<!\d)(1[0-9]{3}|20[0-9]{2})(?!\d)\s*년?")
+# v2.3.11 — 에필로그 '여행 안내문' 질문 금지 목록 (마지막 장면 검사에 쓴다)
+#   실제로 나온 문장: "여러분은 해 질 녘 아차산에 올라 굽이쳐 흐르는 강물을 바라본 적이 있으신가요."
+EPILOGUE_BAN = ("본 적", "본적", "떠올려", "기억이 남아", "기억나시", "기억이 나시",
+                "가 보신", "가보신", "와 보신", "와보신", "올라가 보", "올라가보")
+
+
+def epilogue_issue(text):
+    """마지막 장면이 '여행 안내문'식 상투 질문으로 끝나는가 (v2.3.11)."""
+    t = str(text or "")
+    return any(w in t for w in EPILOGUE_BAN)
+
+# 연도 — 4자리(1000~2099) 또는 3자리(삼국시대 427·472·660년처럼 '년'이 붙은 것).
+#   v2.3.11 — 전에는 4자리만 잡아서 백제·고구려 편(427년·475년)은 연도가 아예 인식되지 않았다.
+#   3자리는 반드시 '년'이 붙고, '475년 만에/동안/째'처럼 기간을 뜻하는 말은 연도로 보지 않는다.
+_YEAR_RE = re.compile(r"(?<!\d)(1[0-9]{3}|20[0-9]{2})(?!\d)\s*년?"
+                      r"|(?<!\d)([1-9]\d{2})(?!\d)\s*년(?!\s*(?:만|동안|째|전|후|간))")
+
+
+def year_in(text):
+    """글에서 첫 연도(3~4자리)를 꺼낸다 → '472'. 없으면 ''."""
+    m = _YEAR_RE.search(str(text or ""))
+    if not m:
+        return ""
+    return m.group(1) or m.group(2) or ""
 
 
 def doc_year(*texts):
     """글에서 첫 연도를 '1418년' 형태로 꺼낸다. 없으면 빈 문자열."""
     for t in texts or []:
-        m = _YEAR_RE.search(str(t or ""))
-        if m:
-            return m.group(1) + "년"
+        y = year_in(t)
+        if y:
+            return y + "년"
     return ""
 
 
@@ -455,7 +479,7 @@ def chapter_label(heading, *texts):
     head = re.sub(r"\s+", " ", str(heading or "")).strip(" .·-")
     if not head:
         head = "장면"
-    if _YEAR_RE.search(head):
+    if year_in(head):
         return head
     year = doc_year(*texts)
     return (year + " · " + head) if year else head
@@ -620,6 +644,9 @@ def plan_scenes(g: Gemini, facts, keyword, minutes, n_scenes, log=print, categor
             "imagePromptEn": ip,
             "shot": str(s.get("shot") or "").strip(),
             "category": cat,
+            # v2.3.11 — 그 화면에 보이는 나라·장소 (다른 나라 조정을 한국 궁궐로 그리는 것을 막는다)
+            "polity": str(s.get("polity") or "").strip()[:20],
+            "placeEn": str(s.get("placeEn") or "").strip()[:80],
         }
         if stick:
             item.update(stick_mod.plan_extra(s))
@@ -631,6 +658,10 @@ def plan_scenes(g: Gemini, facts, keyword, minutes, n_scenes, log=print, categor
     title = topics_mod.guard_title(d.get("title") or keyword, 60, fallback=keyword)
     plan = {"title": title, "hook": (d.get("hook") or "").strip(),
             "category": cat, "scenes": out, "mode": mode, "preset": preset}
+    chars = [c for c in (d.get("characters") or []) if isinstance(c, dict) and c.get("name")]
+    if chars:
+        plan["characters"] = [{"name": str(c.get("name") or "").strip()[:20],
+                               "look": str(c.get("look") or "").strip()[:200]} for c in chars[:6]]
     if stick:
         plan.update(stick_mod.plan_labels(dict(d, preset=preset)))
     return plan
@@ -678,8 +709,13 @@ def _plan_prompt(facts, keyword, minutes, n_scenes, cat, extra_rules, mode, pres
 {{
  "title": "클릭하고 싶은 한국어 제목 (28자 이내, 스포일러 없이 궁금증 유발)",
  "hook": "역설·미스터리·그날의 장면으로 시작하는 한 문장 (질문이면 더 좋다. 연도·정의 나열 금지)",
+ "characters": [
+   {{"name": "개로왕", "look": "middle-aged Korean king, thin black beard, black-and-gold Baekje crown, dark red silk robe"}}
+ ],
  "scenes": [
    {{"heading": "장면 제목 (한국어 14자 이내)",
+     "polity": "그 장면 그림에 보이는 나라·정권 (백제·고구려·신라·가야·북위·양·수·당·왜·조선 등)",
+     "placeEn": "그림에 보이는 장소의 영어 이름 (예: Northern Wei court hall)",
      "keyword_ko": "이미지 검색용 한국어 명사 2~3개",
      "keyword_en": "English image search terms 2-4 words",
      "shot": "wide establishing / medium / over-the-shoulder / close-up / low angle 중 하나",
@@ -687,6 +723,11 @@ def _plan_prompt(facts, keyword, minutes, n_scenes, cat, extra_rules, mode, pres
  ]
 }}
 - scenes는 정확히 {n_scenes}개. 사건의 시간 순서나 인과 순서를 따라 자연스럽게 이어지게 구성한다.
+- [나라·장소 — v2.3.11] 장면마다 **polity**에 그 그림에 실제로 보이는 나라·정권을 적는다. 백제 사신이 북위 조정에 간 장면은 '북위', 양나라 궁궐 장면은 '양'이다 — 이야기의 주인공 나라가 아니라 **그 화면에 보이는 나라**를 적는다.
+- [나라·장소 — v2.3.11] **placeEn**에 그 화면의 장소를 영어로 적는다 (예: "Northern Wei court hall", "Hanseong northern wall", "Woongjin fortress construction site").
+- [나라·장소 — v2.3.11] imagePromptEn은 반드시 `the year <연도> in <polity의 영어 지역>, <placeEn>,`로 시작한다 — 예: "the year 472 in Northern Wei China, Northern Wei court hall, hanfu robes and Chinese timber-frame architecture". **다른 나라 조정을 한국 궁궐·한복으로 그리지 않는다.**
+- [인물 — v2.3.11] characters에 이 편에 두 번 이상 나오는 인물 2~4명의 외형을 영어로 **한 번만** 정해 두고, 그 인물이 나오는 모든 imagePromptEn에 그 문장을 **그대로 복사**한다(나이·수염·머리·관모·옷 색). 장면마다 왕관이나 옷 색이 바뀌면 안 된다.
+- [성곽 — v2.3.11] 성을 쌓거나 성벽을 지키는 장면은 그 나라 축성 양식으로 쓴다: 한국사는 "a Korean stone-and-earth fortress wall with a wooden palisade on a Korean mountain ridge" 처럼. **만리장성(끝없이 이어지는 벽돌 성벽·봉수대)·중국식 벽돌 성벽·일본 성(天守)을 한국 성곽으로 그리지 않는다.**
 - 장면 제목(heading)은 14자 이내에 **자료에 있는 연도를 앞세운다**. (예: "1418년 수강궁", "1909년 창경원", "1983년 복원 공사") 자료에 연도가 없는 장면만 연도 없이 쓴다.
 - 장면은 연도·장소가 바뀌는 지점에서 새로 시작한다. 그래야 설명란 챕터가 7~9개로 자연스럽게 나뉜다.
 - imagePromptEn 맨 앞에 그 장면의 시대를 못 박는다: "the year 1418 in Joseon Korea" / "the year 1909 in Gyeongseong"처럼 **연도 + 지역**을 먼저 쓰고 장면을 이어 쓴다. 연도를 모르면 왕조·세기(예: "18th century Joseon")로 쓴다.
@@ -771,8 +812,11 @@ def write_scenes(g: Gemini, plan, facts, minutes, chars_per_scene, log=print, pr
     tone = ("\n" + topics_mod.case_tone() + "\n") if topics_mod.is_case(cat) else ""
     chunks = [scenes[i:i + 6] for i in range(0, len(scenes), 6)]
     heads = " / ".join("%d. %s" % (s["no"], s["heading"]) for s in scenes)
-    lo = 2 if chars_per_scene <= 75 else 3
-    hi = 3 if chars_per_scene <= 75 else 5
+    # v2.3.11 — 문장 수를 장면당 목표 글자수에서 직접 계산한다 (전판: per<=75면 2~3문장,
+    #   아니면 3~5문장 — 다큐 규칙의 '3~5문장'과 부딪히면 목표의 2배가 나왔다)
+    est_sent = max(1, int(round(float(chars_per_scene or 60) / 32.0)))
+    lo = max(2, est_sent - 1)
+    hi = max(lo, est_sent + 1)
 
     def scene_line(s):
         return "%d. %s (검색어: %s | %s)%s" % (
@@ -813,7 +857,10 @@ def write_scenes(g: Gemini, plan, facts, minutes, chars_per_scene, log=print, pr
             voice = "\n" + stick_mod.narration_hint(preset)
         per = per_scene or chars_per_scene
         want = len(ch) if not per_scene else 1
-        return head + ALGO_RULES + doc + f"""
+        budget = ("\n[분량 — 이번 묶음] 장면 %d개 · 합계 약 %d자. 묶음 합계가 %d자를 넘으면 "
+                  "너무 긴 대본이다(영상이 요청한 분량보다 길어진다).\n"
+                  % (want, int(per) * want, int(int(per) * want * 1.15)))
+        return head + ALGO_RULES + doc + budget + f"""
 [영상 제목] {plan["title"]}
 [첫 30초 후킹] {plan["hook"]}
 [전체 장면 목록] {heads}
@@ -847,7 +894,7 @@ def write_scenes(g: Gemini, plan, facts, minutes, chars_per_scene, log=print, pr
     def ask_chunk(ch, ci, prev_tail):
         prompt = build_prompt(ch, ci, prev_tail)
         try:
-            txt = _ask(g, prompt, max_tokens=int(chars_per_scene * len(ch) * 2.4) + 900,
+            txt = _ask(g, prompt, max_tokens=int(chars_per_scene * len(ch) * 2.6) + 700,
                        temperature=0.92, want_complete=True)
         except TruncatedOutput as ex:
             log("응답이 길이 한도에서 끊겼습니다(%s) — 이 묶음을 다시 씁니다" % (ex.finish or "길이"))
@@ -931,12 +978,19 @@ def write_scenes(g: Gemini, plan, facts, minutes, chars_per_scene, log=print, pr
     full = repair_cut_scenes(g, plan, full, facts, chars_per_scene, log=log,
                              should_stop=should_stop, mode=mode, preset=preset,
                              extra_rules=extra_rules, ask_one=ask_one)
+    # v2.3.11 — 목표 분량(5분·15분·30분)을 넘긴 대본은 압축한다.
+    #   전에는 상한을 보는 곳이 없어 5분 요청에 9분짜리가 그대로 나갔다.
+    full = fit_length(g, plan, full, chars_per_scene, facts=facts, log=log,
+                      should_stop=should_stop, mode=mode, preset=preset,
+                      ask_one=ask_one, extra_rules=extra_rules)
+    # v2.3.11 — 마지막 장면이 '여러분은 ~에 가 본 적 있나요' 같은 여행 안내문 질문이면 다시 쓴다
+    full = fix_epilogue(g, plan, full, facts, chars_per_scene, log=log,
+                        should_stop=should_stop, mode=mode, preset=preset)
     return full
 
 
 MIN_SCENE_CHARS = 15          # 이보다 짧은 장면은 '빠진 장면'으로 본다 (v2.3.3)
 _END_OK = ".?!…。！？\"'”’)」』»~"     # 문장이 이 글자로 끝나야 '다 쓴 문장'
-
 
 def is_cut_sentence(text):
     """문장이 중간에서 끊겼는가 — 마지막 글자가 문장부호가 아니면 잘린 것으로 본다.
@@ -956,19 +1010,195 @@ def is_cut_sentence(text):
     return True
 
 
-def script_health(scenes, minutes=5, n_scenes=None, check_chars=True):
-    """대본이 '완성된 5분 분량'인지 점검한다 (v2.3.3 — 렌더 전 관문).
+def shorten_prompt(items, prev_tail, facts, per, mode="", preset=""):
+    """장면 여러 개를 한 번에 '같은 내용·더 짧게' 다시 쓰게 하는 지시 (v2.3.11 분량 압축).
 
-    반환: {ok, scenes, chars, minScenes, minChars, cut[], short[], reasons[]}
+    한 장면씩 부르면 25장면에 25번 호출이라 느리고 무료 한도도 금방 준다 — 6장면씩 묶어 부른다.
+    """
+    if isinstance(items, dict):
+        items = [items]
+    head = story_mod.script_rules(mode, preset) if story_mod.has_presets(mode) else STYLE
+    body = "\n".join("[장면 %s: %s]\n%s" % (s.get("no") or i + 1, s.get("heading") or "",
+                                              s.get("text") or "")
+                     for i, s in enumerate(items or []))
+    want = max(2, min(3, int(round(float(per or 60) / 32.0))))
+    return head + f"""
+[앞 장면 끝부분] {(str(prev_tail or ''))[-160:] or "(없음)"}
+[지금 대본 — 너무 깁니다]
+{body}
+[자료]
+{facts}
+
+[임무] 위 장면들의 내레이션을 **같은 장면·같은 사실**로 다시 쓰되 장면당 **{int(per)}자 이내**(문장 {want}개)로 줄인다.
+- 인물·연도·사건·감각 묘사 중 가장 센 것만 남기고, 설명·반복·수식어를 버린다.
+- 새 사실을 더하지 않는다. 장면 제목·번호를 읽지 않는다. 모든 문장을 마침표·물음표로 끝낸다.
+- 장면 수와 순서를 바꾸지 않는다.
+
+[출력 형식] 정확히 이 형식만. 다른 말 금지.
+[장면: 검색어 | English keywords]
+(내레이션 문장들)
+"""
+
+
+def _trim_sentences(text, limit):
+    """마지막 수단 — 문장 경계에서 잘라 limit 자 안으로 맞춘다.
+
+    원문의 60% 이상이 남을 때만 잘라 쓴다(너무 많이 잃으면 그냥 둔다).
+    """
+    t = str(text or "").strip()
+    if len(t) <= limit:
+        return t
+    parts = [s for s in re.split(r"(?<=[.!?…])\s+", t) if s.strip()]
+    out, n = [], 0
+    for s in parts:
+        if n + len(s) > limit and out:
+            break
+        out.append(s)
+        n += len(s) + 1
+    cut = " ".join(out).strip()
+    if not cut or len(cut) < len(t) * 0.6 or is_cut_sentence(cut):
+        return t
+    return cut
+
+
+def fit_length(g, plan, scenes, per, facts="", log=print, should_stop=None,
+               mode="", preset="", ask_one=None, extra_rules="", rounds=3):
+    """대본 전체를 목표 분량에 맞춘다 (v2.3.11).
+
+    ① 목표 = 장면당 글자수 × 장면 수. 상한은 +8%.
+    ② 넘으면 긴 장면(목표의 1.2배 초과)을 6장면씩 묶어 같은 내용으로 압축(최대 3회).
+    ③ 그래도 넘으면 문장 단위로 자르는 안전망(원문의 60% 이상이 남을 때만).
+
+    반환: 고쳐진 scenes (원본 목록을 그대로 고친다).
+    """
+    scenes = list(scenes or [])
+    if not scenes:
+        return scenes
+    try:
+        per = float(per or 0)
+    except Exception:
+        per = 0.0
+    if per <= 0:
+        return scenes
+    target = int(per * len(scenes))
+    maxc = int(target * 1.08)
+
+    def total():
+        return sum(len(str(s.get("text") or "")) for s in scenes)
+
+    for _round in range(max(1, int(rounds))):
+        now = total()
+        if now <= maxc:
+            break
+        long_idx = [i for i, s in enumerate(scenes)
+                    if len(str(s.get("text") or "")) > per * 1.2]
+        if not long_idx:
+            break
+        long_idx.sort(key=lambda i: -len(str(scenes[i].get("text") or "")))
+        log("대본이 목표(%d자)보다 %d자 깁니다 — 긴 장면 %d개를 %d자에 맞춰 압축합니다"
+            % (target, now - target, len(long_idx), int(per)))
+        for k in range(0, min(len(long_idx), 18), 6):
+            group = long_idx[k:k + 6]
+            if should_stop and should_stop():
+                raise InterruptedError("사용자가 중지했습니다")
+            items = [scenes[i] for i in group]
+            prev = str(scenes[group[0] - 1].get("text") or "") if group[0] > 0 else ""
+            try:
+                prompt = shorten_prompt(items, prev, facts, int(per), mode=mode, preset=preset)
+                raw = _ask(g, prompt, max_tokens=int(per * len(items) * 3.0) + 500,
+                           temperature=0.55, want_complete=True)
+            except Exception as ex:
+                log("장면 %s 압축을 건너뜁니다: %s"
+                    % (",".join(str(scenes[i].get("no") or i + 1) for i in group), str(ex)[:80]))
+                continue
+            got = parse_script(raw)
+            if not got:
+                continue
+            for i, one in zip(group, got):
+                txt = str(one.get("text") or "").strip()
+                old = str(scenes[i].get("text") or "")
+                if (len(txt) >= MIN_SCENE_CHARS and len(txt) < len(old)
+                        and not is_cut_sentence(txt)):
+                    scenes[i]["text"] = txt
+
+    now = total()
+    if now > int(target * 1.15):
+        log("압축으로도 %d자 남아 마지막으로 문장 단위에서 자릅니다 (목표 %d자)"
+            % (now, target))
+        for s in scenes:
+            t = str(s.get("text") or "")
+            if len(t) > per * 1.35:
+                s["text"] = _trim_sentences(t, int(per * 1.2))
+    return scenes
+
+
+def fix_epilogue(g, plan, scenes, facts, per, log=print, should_stop=None,
+                 mode="", preset=""):
+    """마지막 장면의 '여행 안내문'식 질문을 이 편의 대상으로 바꾼다 (v2.3.11).
+
+    백제 편 마지막: "여러분은 해 질 녘 아차산에 올라 굽이친 강물을 바라본 적이 있으신가요."
+    475년 한성 함락을 다룬 영상에 갑자기 등산 권유가 붙었다 —모델이 예시 문장을 그대로 배껴 쓴 것이다.
+    """
+    scenes = list(scenes or [])
+    if not scenes or story_mod.is_stickman(mode) or story_mod.is_story(mode):
+        return scenes
+    last = scenes[-1]
+    text = str(last.get("text") or "")
+    if not epilogue_issue(text):
+        return scenes
+    if should_stop and should_stop():
+        raise InterruptedError("사용자가 중지했습니다")
+    prev = str(scenes[-2].get("text") or "") if len(scenes) > 1 else ""
+    log("마지막 장면이 '여행 안내문'식 질문으로 끝나 다시 씁니다")
+    prompt = _repair_prompt(last, prev, facts, per, mode, preset) + """
+[마지막 장면 — 에필로그 다시 쓰기] 위 지시보다 이 규칙이 우선한다.
+- 이 편에 나온 인물·유물·지명·기록 하나를 이름으로 집어 그 자체에 대해 묻는 질문으로 끝낸다.
+- '여러분은 ~에 가 본 적/올라가 본 적이 있나요', '~을 떠올려 보신 적 있나요', '어떤 기억이 남아 있나요'는 절대 쓰지 않는다.
+- 이 대본에 없던 새 장소·풍경을 끌어오지 않는다.
+"""
+    try:
+        raw = _ask(g, prompt, max_tokens=int(per * 2.6) + 600, temperature=0.7,
+                   want_complete=True)
+    except Exception as ex:
+        log("마지막 장면을 다시 쓰지 못했습니다: %s" % str(ex)[:80])
+        return scenes
+    got = parse_script(raw)
+    txt = ""
+    if got:
+        txt = max(got, key=lambda x: len(str(x.get("text") or ""))).get("text") or ""
+    if not txt:
+        txt = _clean_narration(raw)
+    txt = str(txt or "").strip()
+    if (len(txt) >= MIN_SCENE_CHARS and not is_cut_sentence(txt)
+            and not epilogue_issue(txt)):
+        last["text"] = txt
+        log("마지막 장면을 이 편의 대상에 대한 질문으로 바꿨습니다")
+    elif txt:
+        log("다시 쓴 마지막 장면도 상투적 질문이라 그대로 둡니다")
+    return scenes
+
+
+def script_health(scenes, minutes=5, n_scenes=None, check_chars=True):
+    """대본이 '완성된 요청 분량'인지 점검한다 (v2.3.3 렌더 전 관문 · v2.3.11 상한 추가).
+
+    v2.3.11 — 전에는 '짧은지'만 봤다. 그래서 5분 설정에 9분치 대본이 나가도 통과했고,
+    영상이 두 배 길어졌다. 지금은 실측 성우 속도(초당 5.6자)로 목표 글자수를 잡고
+    상·하한(±15%)을 같이 본다.
+
+    반환: {ok, scenes, chars, minScenes, minChars, targetChars, maxChars, seconds,
+            cut[], short[], long[], over, reasons[]}
     """
     texts = [str(s.get("text") or "") for s in (scenes or [])]
     total = sum(len(t) for t in texts)
     mins = float(minutes or 5)
     want = int(n_scenes or max(8, round(mins * 60 / 12.0)))
     min_scenes = max(3, int(math.floor(want * 0.8)))
-    min_chars = int(mins * 60 * 3.4 * 0.85)      # 성우 실측 초당 3.4자 × 85%
+    target = cost_mod.chars_for(mins, len(texts) or want)
+    min_chars = int(target * 0.72)   # 크게 모자랄 때만 멈춘다(살짝 짧으면 그대로 만든다)
+    max_chars = int(target * 1.15)
     cut = [i + 1 for i, t in enumerate(texts) if is_cut_sentence(t)]
     short = [i + 1 for i, t in enumerate(texts) if len(t.strip()) < MIN_SCENE_CHARS]
+    long = [i + 1 for i, t in enumerate(texts) if len(t.strip()) > max(60, target / max(1, len(texts)) * 1.35)] if texts else []
     reasons = []
     if not texts:
         reasons.append("대본이 비어 있습니다")
@@ -979,18 +1209,24 @@ def script_health(scenes, minutes=5, n_scenes=None, check_chars=True):
     if cut:
         reasons.append("문장이 중간에 끊긴 장면 %d개 (%s)"
                        % (len(cut), ", ".join(str(x) for x in cut[:6])))
+    over = max(0, total - max_chars)
     return {"ok": not reasons, "scenes": len(texts), "chars": total,
             "minScenes": min_scenes, "minChars": min_chars,
-            "cut": cut, "short": short, "reasons": reasons}
+            "targetChars": target, "maxChars": max_chars,
+            "seconds": cost_mod.seconds_for(total, len(texts)),
+            "cut": cut, "short": short, "long": long, "over": over, "reasons": reasons}
 
 
 def health_text(h):
     """점검 결과 한 줄 — 화면·로그에 그대로 쓴다."""
     h = h or {}
+    mins, secs = divmod(int(round(float(h.get("seconds") or 0))), 60)
+    tail = " · 예상 %d분 %02d초" % (mins, secs) if h.get("seconds") else ""
     if h.get("ok"):
-        return "대본 점검 통과: %d장면 · %d자 (최소 %d장면 · %d자)" % (
-            h.get("scenes", 0), h.get("chars", 0), h.get("minScenes", 0), h.get("minChars", 0))
-    return "대본 점검 실패: " + " · ".join(h.get("reasons") or [])
+        return "대본 점검 통과: %d장면 · %d자 (목표 %d자 · 최소 %d자)%s" % (
+            h.get("scenes", 0), h.get("chars", 0), h.get("targetChars", 0),
+            h.get("minChars", 0), tail)
+    return "대본 점검 실패: " + " · ".join(h.get("reasons") or []) + tail
 
 
 def _repair_prompt(src, prev_tail, facts, chars_per_scene, mode, preset):

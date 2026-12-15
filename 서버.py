@@ -294,16 +294,19 @@ def _check_stop(job):
 
 
 def _budget(minutes, scene_sec=12):
-    """장면 수와 장면당 글자 수.
+    """장면 수와 장면당 글자 수 (v2.3.11 — 실측 성우 속도로 다시 계산).
 
-    실측: 다큐 성우(-4%, -2Hz)는 쉼표·마침표 쉼을 포함해 초당 약 3.4자를 읽는다.
-    장면 전환 속도(18/12/8초)에 따라 장면 수 = 목표초 / scene_sec.
+    실측(2026-12-15): 다큐 성우(ko-KR-InJoonNeural · -6% · -2Hz · 문장 사이 0.34초 쉼)는
+    문장 쉼을 포함해 초당 약 5.6자를 읽는다. 전판의 3.4자 가정 때문에 5분 설정에
+    장면당 40자를 시켰고, 다큐 규칙(문장 3~5개)과 부딪혀 실제로는 2배 넘게 나왔다.
+    장면 수 = 목표초 / 장면전환초, 장면당 글자수 = 장면전환초 × 5.6자.
     """
-    target_sec = minutes * 60
+    target_sec = float(minutes or 5) * 60
     sec = float(scene_sec or 12)
     n = max(8, int(round(target_sec / sec)))
-    per = int(target_sec * 3.4 / n)
-    return n, max(25, min(110, per))
+    chars = cost_mod.chars_for(minutes, n)
+    per = int(round(float(chars) / n))
+    return n, max(25, min(160, per))
 
 
 def _progress(job, idx, base, span):
@@ -481,7 +484,10 @@ def run_pipeline(job, plan_override=None, script_override=None):
             job.log("제목: %s · 장면 %d개" % (plan["title"], len(plan["scenes"])))
             # v2.3.3 — 실제 장면 수에 맞춰 장면당 글자 수를 다시 계산한다
             #  (설계도가 모자라 이어 받았다면 장면 수가 달라질 수 있다)
-            per = max(25, min(160, int(job.minutes * 60 * 3.4 / max(1, len(plan["scenes"])))))
+            # v2.3.11 — 3.4자가 아니라 실측 5.6자/초로 계산한다.
+            per = max(25, min(160, int(round(
+                float(cost_mod.chars_for(job.minutes, len(plan["scenes"])))
+                / max(1, len(plan["scenes"]))))))
             job.set_step(2, 10, "대본 집필 중…")
             scenes = script_mod.write_scenes(
                 g, plan, facts, job.minutes, per, log=job.log,
@@ -497,6 +503,10 @@ def run_pipeline(job, plan_override=None, script_override=None):
             health = script_mod.script_health(scenes, job.minutes, len(plan["scenes"]),
                                               check_chars=not story_mod.is_stickman(mode))
             job.log(script_mod.health_text(health))
+            if health.get("over"):
+                secs = int(round(float(health.get("seconds") or 0)))
+                job.log("대본이 목표 분량보다 %d자 깁니다 — 영상은 약 %d분 %02d초가 됩니다"
+                        % (health["over"], secs // 60, secs % 60))
             if not health["ok"]:
                 raise RuntimeError(
                     "대본이 완성되지 않아 그림·렌더로 넘어가지 않고 멈췄습니다 — %s. "
@@ -554,13 +564,15 @@ def run_pipeline(job, plan_override=None, script_override=None):
 
         # v2.3.1 — 🤗 무료 AI 움직임(Wan 2.2): HF 토큰이 있으면 앞 3장만 자동으로 움직인다.
         # 실패·한도 초과는 조용히 정지 이미지(Ken Burns)로 되돌린다 — 제작은 절대 멈추지 않는다.
+        # v2.3.11 — 실패 원인을 검수보고에 남기고, 마지막에 '움직이는 장면 몇 초'를 따로 알린다.
         motion_clips = {}
+        motion_stats = {}
         if (not stick) and str(s.get("hfToken") or "").strip() and s.get("hfMotion", True):
             job.set_step(3, 82, "무료 AI 움직임(앞 3장) 만드는 중…")
             try:
                 motion_clips = hfvideo_mod.make_clips(
                     scene_images, job.folder, s.get("hfToken"), max_scenes=3,
-                    log=job.log, should_stop=job.stop.is_set)
+                    log=job.log, should_stop=job.stop.is_set, stats=motion_stats)
             except Exception as ex:
                 job.log("무료 AI 움직임을 건너뜁니다: %s" % str(ex)[:120])
                 motion_clips = {}
@@ -568,15 +580,30 @@ def run_pipeline(job, plan_override=None, script_override=None):
                 job.log("무료 AI 움직임 %d장 적용 (나머지는 느린 줌)" % len(motion_clips))
 
         opening = None
+        opening_clips = cost_mod.video_clips(s.get("openingClips"))
         if s.get("veoOpening") and not stick:
-            job.set_step(3, 78, "오프닝 움직이는 영상 만드는 중…")
+            job.set_step(3, 78, "오프닝 움직이는 영상 만드는 중… (%d컷)" % opening_clips)
             opening = omni_mod.make_opening(
-                scenes, scene_images, job.folder, s, log=job.log,
+                scenes, scene_images, job.folder, s, log=job.log, clips=opening_clips,
                 progress=_progress(job, 3, 78, 22), should_stop=job.stop.is_set, stats=job.stats)
             if opening:
                 job.log("오프닝 영상 %.1f초를 첫 장면에 넣습니다" % opening["seconds"])
             else:
                 job.log("오프닝 영상을 만들지 못해 그림으로 진행합니다")
+        # v2.3.11 — 'AI 그림이 안 움직인다'를 완성 전에 한 줄로 알린다
+        free_sec = len(motion_clips) * float(hfvideo_mod.DURATION_FRAMES)
+        paid_sec = float((opening or {}).get("seconds") or 0.0)
+        motion_sec = round(free_sec + paid_sec, 1)
+        if opening:
+            motion_sec = max(motion_sec, paid_sec)      # 오프닝이 첫 장면을 덮어쓴다
+        if motion_sec <= 0:
+            job.log("움직이는 장면 0초 — 정지 그림 + 느린 줌으로 만들어집니다. "
+                    "설정 ②의 '오프닝 움직이는 영상'(1컷 약 %s원)을 켜면 첫 장면이 움직입니다"
+                    % format(cost_mod.video_won(1), ","))
+        else:
+            job.log("움직이는 장면 약 %.0f초 (무료 %d장%s)"
+                    % (motion_sec, len(motion_clips),
+                       (" + 오프닝 %.1f초" % paid_sec) if paid_sec else ""))
 
         # 4) 성우 + BGM
         job.set_step(4, 0, "성우 녹음 준비…")
@@ -648,7 +675,7 @@ def run_pipeline(job, plan_override=None, script_override=None):
                 for idx, rows in ch_cues.items():
                     scene_plan[idx]["cues"] = list(scene_plan[idx].get("cues") or []) + rows
             except Exception as ex:
-                job.log("챕터 자막을 얹지 못해 계속합니다: %s" % str(ex)[:120])
+                job.log("챕터 카드를 얹지 못해 계속합니다: %s" % str(ex)[:120])
         # v2.3.7 — 실제 옛 사진을 쓴 장면은 우하단에 사진 출처(라이선스)를 남긴다
         try:
             cr_cues = _credit_cues(scene_images, scene_plan, job.folder, log=job.log)
@@ -762,6 +789,12 @@ def run_pipeline(job, plan_override=None, script_override=None):
             "narrationCheck": script_mod.narration_report(scenes),
             "sources": [p.get("url") for p in (data.get("pages") or [])][:5],
             "opening": bool(opening),
+            # v2.3.11 — 실제로 움직인 장면(초). 0이면 검수보고에 경고로 남긴다.
+            "motionSeconds": motion_sec,
+            "motionFreeClips": len(motion_clips),
+            "motionFreeErrors": [str(e)[:120] for e in (motion_stats.get("errors") or [])][:3],
+            "chapterCards": len(chapters or []),
+            "narrationSubs": bool(scene_subs),
             "aiNotice": AI_NOTICE,
             "refRewrite": bool(ref_block),
             "subsOn": bool(scene_subs),
@@ -1406,7 +1439,7 @@ def _chapter_cues(chapters, scene_plan, folder, log=print, w=1920, h=1080):
         return {}
     out = sub_mod.render_chapter_cards(rows, os.path.join(folder, "챕터"), w=w, h=h)
     if out:
-        log("챕터 자막 %d개를 화면에 얹습니다 (%s)" % (len(out),
+        log("챕터 카드 %d장을 화면 왼쪽 아래에 얹습니다 (%s)" % (len(out),
                                                " · ".join(str(c.get("label")) for c in chapters[:3]) + (" …" if len(chapters) > 3 else "")))
     return out
 
@@ -1621,11 +1654,29 @@ def _cleanup(folder):
 
 
 # ------------------------------------------------------------------ 설정/견적
+def _motion_plan(s, mode=""):
+    """지금 설정으로 '움직이는 장면'이 몇 초 나오는지 (v2.3.11 · 화면 안내용)."""
+    s = s or {}
+    stick = story_mod.is_stickman(mode or s.get("mode"))
+    free = 0
+    if (not stick) and str(s.get("hfToken") or "").strip() and s.get("hfMotion", True):
+        free = 3
+    paid = cost_mod.video_clips(s.get("openingClips")) if (s.get("veoOpening") and not stick) else 0
+    return {"freeClips": free, "paidClips": paid,
+            "freeSeconds": round(free * float(hfvideo_mod.DURATION_FRAMES), 1),
+            "paidSeconds": paid * int(cost_mod.VIDEO["seconds"]),
+            "paidWon": cost_mod.video_won(paid) if paid else 0,
+            "totalSeconds": round(max(free * float(hfvideo_mod.DURATION_FRAMES),
+                                      paid * int(cost_mod.VIDEO["seconds"])), 1),
+            "ok": bool(free or paid)}
+
+
 def estimates_now(s):
     sc = s.get("sceneSec", 12)
     return {str(m): cost_mod.estimate(m, s.get("imageEngine", "free"),
                                       bool(s.get("veoOpening")), s.get("voiceEngine", "free"),
-                                      sec_per_scene=sc, mode=s.get("mode"))
+                                      sec_per_scene=sc, mode=s.get("mode"),
+                                      veo_clips=s.get("openingClips"))
             for m in (5, 15, 30)}
 
 
@@ -1715,6 +1766,9 @@ def state_payload():
         "imageEngine": s.get("imageEngine", "free"),
         "imageFallback": bool(s.get("imageFallback", True)),
         "veoOpening": bool(s.get("veoOpening")),
+        "openingClips": cost_mod.video_clips(s.get("openingClips")),
+        "videoClipWon": {str(k): cost_mod.video_won(k) for k in (1, 2, 3)},
+        "motionPlan": _motion_plan(s, story_mod.normalize_mode(s.get("mode"))),
         "voiceEngine": s.get("voiceEngine", "free"),
         "elevenKeyMasked": util.mask_key(s.get("elevenKey")) if s.get("elevenKey") else "",
         "elevenVoiceId": s.get("elevenVoiceId", ""),
@@ -1979,6 +2033,8 @@ class Handler(BaseHTTPRequestHandler):
                     s["imageReview"] = bool(b.get("imageReview"))
                 if "veoOpening" in b:
                     s["veoOpening"] = bool(b["veoOpening"])
+                if "openingClips" in b:                # v2.3.11 — 1컷(약 1,000원) / 3컷(약 3,100원)
+                    s["openingClips"] = cost_mod.video_clips(b.get("openingClips"))
                 if "voiceEngine" in b and b["voiceEngine"] in cost_mod.VOICE_MODELS:
                     s["voiceEngine"] = b["voiceEngine"]
                 # v2.3.4 — 다큐 목소리 프로파일(차분한 다큐 남성 기본) · 직접 설정
@@ -2068,6 +2124,7 @@ class Handler(BaseHTTPRequestHandler):
                 s = util.load_settings()
                 eng = b.get("imageEngine") or s.get("imageEngine", "free")
                 veo = b.get("veoOpening", s.get("veoOpening"))
+                veo_clips = b.get("openingClips", s.get("openingClips"))
                 vc = b.get("voiceEngine") or s.get("voiceEngine", "free")
                 minutes = int(b.get("minutes") or 5)
                 if minutes not in (5, 15, 30):
@@ -2080,7 +2137,8 @@ class Handler(BaseHTTPRequestHandler):
                     sc = 12
                 mode = story_mod.normalize_mode(b.get("mode") or s.get("mode"))
                 return self._json({"ok": True, "estimate": cost_mod.estimate(
-                    minutes, eng, bool(veo), vc, sec_per_scene=sc, mode=mode)})
+                    minutes, eng, bool(veo), vc, sec_per_scene=sc, mode=mode,
+                    veo_clips=veo_clips)})
             if p == "/api/topics":
                 s = util.load_settings()
                 ex = b.get("exclude") or []

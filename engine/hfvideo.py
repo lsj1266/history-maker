@@ -21,15 +21,21 @@ import uuid
 from .util import ensure_dir
 
 HF_SPACE = "https://upsampler-wan-2-2-14b-image-to-video.hf.space"
+INFO_URL = HF_SPACE + "/gradio_api/info"
 UPLOAD_URL = HF_SPACE + "/gradio_api/upload"
 CALL_URL = HF_SPACE + "/gradio_api/call/generate_video"
-UA = "HistoryMaker/2.3.1"
+UA = "HistoryMaker/2.3.11"
 
 MAX_SCENES = 3                 # 무료 ZeroGPU 보호 — 앞 3장만
 STEPS = 6                      # 6 이상이어야 잔상이 줄어든다(검증값)
-DURATION_FRAMES = 3
+# v2.3.11 — Space 가 받는 상한(0.5~5.0초). 3초씩 넣으면 12초 장면에서 같은 동작이 4번 반복돼
+#   'AI 티'가 났다. 5초로 늘려 반복 횟수를 줄인다.
+DURATION_FRAMES = 5.0
+CLIP_TRIES = 3                 # 한 장면당 시도 횟수 (무료 GPU 대기열이 차면 빈 오류로 떨어진다)
+RETRY_WAIT = 6.0
+BACKOFF = (6.0, 15.0, 30.0)    # 시도 사이 대기(초)
 TIMEOUT = 600                  # 한 장면 최대 10분
-TOTAL_BUDGET = 15 * 60         # 전체 움직임 작업 예산(초)
+TOTAL_BUDGET = 14 * 60         # 전체 움직임 작업 예산(초)
 MOTION_PROMPT = ("static camera, locked background, subtle natural character motion only "
                  "(blinking eyes, slight head nod, breathing), no camera pan")
 NEGATIVE = ("blurry, ghosting, afterimage, camera shake, distorted, deformed, watermark")
@@ -49,7 +55,7 @@ def _headers(token, extra=None):
 
 
 def motion_data(uploaded_path, prompt=MOTION_PROMPT):
-    """generate_video 인자 — 검증된 순서 그대로."""
+    """generate_video 인자 — Space의 /gradio_api/info 서명 순서 그대로(10개)."""
     return [{"path": str(uploaded_path), "meta": {"_type": "gradio.FileData"}},
             prompt, STEPS, NEGATIVE, DURATION_FRAMES, 1.0, 1.0, 0, True, None]
 
@@ -150,7 +156,13 @@ def _find_url(obj):
 
 
 def wait(event_id, token, timeout=TIMEOUT):
-    """3단계 — SSE 에서 완료 이벤트의 mp4 주소."""
+    """3단계 — SSE 에서 완료 이벤트의 mp4 주소.
+
+    v2.3.11 — Space 는 대기 중 `event: heartbeat / data: null` 을 보내고, GPU 를 못 받으면
+    `event: error / data: null`(메시지 없음)을 보낸다. 전판은 이 빈 오류를 그대로 실패로
+    기록해 3장을 연동아 버렸다(제작로그: "Hugging Face Space 오류: null").
+    지금은 원인을 한국어로 남기고, 재시도할 수 있는 오류(transient)와 한도 오류(fatal)를 나뉜다.
+    """
     req = urllib.request.Request(CALL_URL + "/" + str(event_id), headers=_headers(token))
     try:
         resp = urllib.request.urlopen(req, timeout=timeout)
@@ -171,8 +183,12 @@ def wait(event_id, token, timeout=TIMEOUT):
             payload = line.split(":", 1)[1].strip()
             if event == "error":
                 msg = re.sub(r"\s+", " ", payload)[:160]
-                fatal = ("quota" in msg.lower() or "exceeded" in msg.lower()
-                         or "ZeroGPU" in msg)
+                low = msg.lower()
+                if not msg or low in ("null", "none", "undefined"):
+                    raise HFVideoError("무료 AI 움직임 서버가 지금 GPU를 내어주지 않습니다 "
+                                       "(무료 GPU 대기열이 찼을 때 나오는 빈 응답)", status=503)
+                fatal = ("quota" in low or "exceeded" in low or "zerogpu" in low
+                         or "limit" in low or "too many" in low)
                 raise HFVideoError("Hugging Face Space 오류: " + msg, fatal=fatal, status=503)
             if event not in ("complete", "generating", ""):
                 continue
@@ -201,26 +217,69 @@ def download(url, out_path, token, timeout=TIMEOUT):
     return out_path
 
 
-def make_clip(image_path, out_path, token, prompt=MOTION_PROMPT):
-    """그림 1장 → 짧은 mp4 (업로드→호출→SSE→다운로드)."""
-    uploaded = upload_image(image_path, token)
-    if not uploaded:
-        raise HFVideoError("Hugging Face 업로드 경로가 비었습니다")
-    event_id = submit(uploaded, token, prompt)
-    url = wait(event_id, token)
-    return download(url, out_path, token)
+def space_status(token="", timeout=20):
+    """Space 가 살아 있는지 빠르게 본다 → (ok, 설명).
+
+    움직임을 3장 시도하기 전에 한 번만 부른다. Space 가 내려가 있으면 세 번 삽질하지 않고
+    바로 정지 이미지로 되돌리기 위해서다.
+    """
+    req = urllib.request.Request(INFO_URL, headers=_headers(token))
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            d = json.loads(r.read().decode("utf-8", "replace"))
+    except Exception as ex:
+        return False, "연결 실패: %s" % str(ex)[:80]
+    names = list(((d or {}).get("named_endpoints") or {}).keys())
+    if "/generate_video" not in names:
+        return False, "generate_video 엔드포인트가 없습니다 (%s)" % ", ".join(names[:4] or ["없음"])
+    return True, "정상"
+
+
+def make_clip(image_path, out_path, token, prompt=MOTION_PROMPT, tries=None, log=None):
+    """그림 1장 → 짧은 mp4 (업로드→호출→SSE→다운로드).
+
+    v2.3.11 — 빈 오류·대기 시간 초과처럼 다시 해 볼 수 있는 실패는 한 번 더 시도한다.
+    """
+    import time
+    tries = max(1, int(tries or CLIP_TRIES))
+    last = None
+    for k in range(tries):
+        try:
+            uploaded = upload_image(image_path, token)
+            if not uploaded:
+                raise HFVideoError("Hugging Face 업로드 경로가 비었습니다")
+            event_id = submit(uploaded, token, prompt)
+            url = wait(event_id, token)
+            return download(url, out_path, token)
+        except HFVideoError as ex:
+            last = ex
+            if ex.fatal or k >= tries - 1:
+                raise
+            if log:
+                log("무료 AI 움직임 다시 시도합니다 (%d/%d): %s" % (k + 2, tries, str(ex)[:70]))
+            time.sleep(BACKOFF[min(k, len(BACKOFF) - 1)])
+    raise last or HFVideoError("무료 AI 움직임을 만들지 못했습니다")
 
 
 def make_clips(scene_images, folder, token, max_scenes=MAX_SCENES, log=print,
-               should_stop=None, budget=TOTAL_BUDGET):
+               should_stop=None, budget=TOTAL_BUDGET, stats=None):
     """앞 1~max_scenes 장만 움직이는 영상으로 → {장면 인덱스: mp4 경로}.
 
     실패·한도 초과·시간 초과는 조용히 건너뛴다(부르는 쪽은 정지 이미지로 계속).
+    v2.3.11 — stats['errors'] 에 원인을 모아 둔다(검수보고에 '왜 0초다'를 남기기 위해서).
     """
     import time
     out = {}
+    stats = stats if stats is not None else {}
+    stats.setdefault("errors", [])
+    stats.setdefault("tried", 0)
     if not str(token or "").strip():
         return out
+    ok, why = space_status(token)
+    if not ok:
+        # 연결이 잠간 불안정할 수도 있으니 바로 포기하지 않고 한 장은 시도한다
+        log("무료 AI 움직임 서버 상태 확인 실패 (%s) — 그래도 한 번 시도합니다" % why)
+        stats["errors"].append("서버 상태 확인 실패: %s" % why)
     clip_dir = ensure_dir(os.path.join(folder, "images", "움직임"))
     started = time.time()
     for i, im in enumerate((scene_images or [])[:max(0, int(max_scenes))]):
@@ -233,19 +292,22 @@ def make_clips(scene_images, folder, token, max_scenes=MAX_SCENES, log=print,
         if not path or not os.path.isfile(path):
             continue
         dest = os.path.join(clip_dir, "motion_%03d.mp4" % (i + 1))
+        stats["tried"] = stats.get("tried", 0) + 1
         try:
             log("무료 AI 움직임 %d장째 만드는 중… (Wan 2.2 · 0원 · 1~3분)" % (i + 1))
-            make_clip(path, dest, token)
+            make_clip(path, dest, token, log=log)
             if os.path.isfile(dest) and os.path.getsize(dest) > 5000:
                 out[i] = dest
                 log("무료 AI 움직임 %d장 완성" % (i + 1))
         except HFVideoError as ex:
+            stats["errors"].append(str(ex)[:160])
             if ex.fatal:
                 log("무료 AI 움직임을 쓸 수 없습니다 (%s) — 정지 이미지로 계속합니다" % str(ex)[:110])
                 break
             log("무료 AI 움직임 %d장 실패 (%s) — 정지 이미지로 계속합니다"
                 % (i + 1, str(ex)[:90]))
         except Exception as ex:
+            stats["errors"].append(str(ex)[:160])
             log("무료 AI 움직임 %d장 실패 (%s) — 정지 이미지로 계속합니다"
                 % (i + 1, str(ex)[:90]))
     return out

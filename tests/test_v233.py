@@ -84,12 +84,12 @@ class ScriptHealthTest(unittest.TestCase):
         self.assertIn("최소", joined)
 
     def test_full_script_passes(self):
-        h = script_mod.script_health(_scenes(25, 40), 5, 25)
+        h = script_mod.script_health(_scenes(25, 62), 5, 25)
         self.assertTrue(h["ok"], h["reasons"])
         self.assertEqual(h["scenes"], 25)
 
     def test_cut_scene_is_reported(self):
-        sc = _scenes(25, 40)
+        sc = _scenes(25, 62)
         sc[7]["text"] = "아픈 남편을 대신해 차가"
         h = script_mod.script_health(sc, 5, 25)
         self.assertFalse(h["ok"])
@@ -97,9 +97,9 @@ class ScriptHealthTest(unittest.TestCase):
 
     def test_short_video_target_scales(self):
         """1분짜리·15분짜리도 목표에 맞춰 최소선이 달라진다."""
-        h1 = script_mod.script_health(_scenes(5, 40), 1, 5)
+        h1 = script_mod.script_health(_scenes(5, 66), 1, 5)
         self.assertTrue(h1["ok"], h1["reasons"])
-        h15 = script_mod.script_health(_scenes(25, 40), 15, 75)
+        h15 = script_mod.script_health(_scenes(25, 62), 15, 75)
         self.assertFalse(h15["ok"])          # 15분인데 1,000자면 모자란다
 
 

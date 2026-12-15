@@ -463,8 +463,10 @@ class PipelineRefTest(unittest.TestCase):
                 n = _asked_lines(prompt) or 2
                 blocks = []
                 for i in range(n):
+                    # v2.3.11 — 장면당 62자 안팎(실측 5.6자/초 기준 12초 장면)이어야 점검을 통과한다
                     blocks.append("[장면: 장면 %d | coup %d]\n밤이 깊었습니다. 성 안이 조용했습니다. "
-                                  "등불 하나가 바람에 흔들렸습니다." % (i + 1, i + 1))
+                                  "등불 하나가 바람에 흔들렸습니다. 그리고 새벽 세 시, 성문이 열렸습니다."
+                                  % (i + 1, i + 1))
                 return "\n\n".join(blocks)
 
             def generate_with_images(self, prompt, images, **kw):

@@ -792,7 +792,7 @@ class HuggingFaceVideoTest(unittest.TestCase):
         self.assertIn("static camera", d[1])
         self.assertIn("locked background", d[1])
         self.assertIn("no camera pan", d[1])
-        self.assertEqual(d[4], 3)
+        self.assertEqual(d[4], 5.0)        # v2.3.11 — 반복(이음매)을 줄이려고 5초로
 
     def test_space_endpoint_and_paths(self):
         self.assertEqual(self.hv.HF_SPACE, "https://upsampler-wan-2-2-14b-image-to-video.hf.space")
@@ -896,7 +896,7 @@ class HuggingFaceVideoTest(unittest.TestCase):
         calls = []
         old = self.hv.make_clip
 
-        def fake_clip(path, dest, token, prompt=None):
+        def fake_clip(path, dest, token, prompt=None, **kw):
             calls.append(dest)
             if len(calls) == 2:
                 raise self.hv.HFVideoError("space busy")

@@ -36,7 +36,14 @@ VOICE_MODELS = {
     "elevenlabs": {"label": "ElevenLabs (다국어 다큐 성우)", "per_1k_chars_usd": 0.08},
 }
 
-CHARS_PER_SEC = 3.4          # 실측: 다큐 성우 초당 글자 수
+# v2.3.11 — 성우 속도 실측값 정정.
+#   전판은 '초당 3.4자'였는데, 그 값 때문에 5분 요청이 3분짜리로 나오거나(짧게)
+#   반대로 대본이 길어지면 9분짜리로 나오는 원인이 됐다.
+#   2026-12-15 실제 설정(ko-KR-InJoonNeural · -6% · -2Hz · 문장 사이 0.34초 쉼)으로
+#   본편 대본 685자를 합성해 재보니 120.1초 = 초당 5.70자였다. 그래서 5.6으로 잡는다
+#   (장면 사이 0.9초 여백은 아래 scene_gap_sec 로 따로 뺀다).
+CHARS_PER_SEC = 5.6          # 실측: 다큐 성우 초당 글자 수(문장 쉼 포함)
+SCENE_GAP_SEC = 0.9          # 장면 사이 여백(성우 프로파일 gap 기본값)
 SECONDS_PER_SCENE = 12.0
 
 
@@ -44,20 +51,59 @@ def won(usd):
     return int(round(float(usd) * USD_KRW))
 
 
+def video_clips(n=None):
+    """오프닝 움직이는 영상 컷 수 — 1~VIDEO['clips'] 사이. 잘못된 값은 1컷(가장 싼 쪽)."""
+    try:
+        v = int(n if n is not None else VIDEO["clips"])
+    except Exception:
+        v = 1
+    return max(1, min(int(VIDEO["clips"]), v))
+
+
+def video_won(clips=None):
+    """오프닝 움직이는 영상 예상 금액(원)."""
+    return won(VIDEO["per_sec_usd"] * VIDEO["seconds"] * video_clips(clips))
+
+
 def scenes_for(minutes, sec_per_scene=SECONDS_PER_SCENE):
     sec = float(sec_per_scene or SECONDS_PER_SCENE)
     return max(8, int(round(minutes * 60 / sec)))
 
 
-def chars_for(minutes):
-    return max(200, int(minutes * 60 * CHARS_PER_SEC))
+def scene_gap_sec(n_scenes):
+    """장면 사이 여백 합계(초) — 내레이션 트랙에만 들어가고 대본 글자수에는 안 들어간다."""
+    try:
+        n = int(n_scenes or 0)
+    except Exception:
+        n = 0
+    return SCENE_GAP_SEC * max(0, n - 1)
+
+
+def chars_for(minutes, n_scenes=0):
+    """목표 영상 길이에 맞는 대본 글자수.
+
+    영상 길이 = 대본글자/CHARS_PER_SEC(문장 쉼 포함) + 장면 사이 여백.
+    장면 수를 주면 그 여백을 빼고 글자수를 잡는다 (5분·25장면 → 약 1,560자).
+    """
+    sec = float(minutes or 5) * 60.0 - scene_gap_sec(n_scenes)
+    return max(200, int(max(30.0, sec) * CHARS_PER_SEC))
+
+
+def seconds_for(chars, n_scenes=0):
+    """대본 글자수 → 예상 영상 길이(초). 화면·로그에 '예상 5분 04초'로 보여 준다."""
+    try:
+        c = float(chars or 0)
+    except Exception:
+        c = 0.0
+    return round(c / CHARS_PER_SEC + scene_gap_sec(n_scenes), 1)
 
 
 def estimate(minutes=5, image_engine="free", veo_opening=False, voice_engine="free",
-             image_count=None, chars=None, sec_per_scene=SECONDS_PER_SCENE, mode=""):
+             image_count=None, chars=None, sec_per_scene=SECONDS_PER_SCENE, mode="",
+             veo_clips=None):
     """1편 예상 비용. 항목별 내역과 합계(원)를 돌려준다."""
     n = int(image_count if image_count is not None else scenes_for(minutes, sec_per_scene))
-    ch = int(chars if chars is not None else chars_for(minutes))
+    ch = int(chars if chars is not None else chars_for(minutes, n))
     parts = []
 
     img = IMAGE_MODELS.get(image_engine) or IMAGE_MODELS["free"]
@@ -77,10 +123,12 @@ def estimate(minutes=5, image_engine="free", veo_opening=False, voice_engine="fr
                   "won": won(img_usd), "usd": round(img_usd, 4)})
 
     if veo_opening:
-        secs = VIDEO["clips"] * VIDEO["seconds"]
+        # v2.3.11 — 컷 수를 고를 수 있다(1컷 = 약 7초 · 약 1,000원 / 3컷 = 약 20초 · 약 3,100원)
+        n_clips = video_clips(veo_clips)
+        secs = n_clips * VIDEO["seconds"]
         v_usd = VIDEO["per_sec_usd"] * secs
         parts.append({"key": "video", "label": "오프닝 움직이는 영상 %d컷 · %d초 (%s)"
-                      % (VIDEO["clips"], secs, VIDEO["label"]),
+                      % (n_clips, secs, VIDEO["label"]),
                       "won": won(v_usd), "usd": round(v_usd, 4)})
 
     vc = VOICE_MODELS.get(voice_engine) or VOICE_MODELS["free"]
