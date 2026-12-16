@@ -1,0 +1,365 @@
+# -*- coding: utf-8 -*-
+"""v2.3.13 실시간 상태 보고 — 이 PC의 버전·작업 상태를 로이가 바로 읽는 파일로 올린다.
+
+성재님 (2026-12-16 11:34): "그럼 실시간 버전 보고를 파일을 네가 만들면 되잖아."
+
+왜 필요한가
+  지금까지 이 PC는 '완성본 검수 패키지'(sync/history_previews)와 명령(remote_cmd.json)만
+  주고받았다. 그래서 로이는 지금 깔린 버전이 몇인지, 자동 업데이트가 언제 무엇을 했는지,
+  지금 무슨 작업이 몇 %인지 알 길이 없어 어젯밤 영상 기록(v2.3.9)만 보고
+  "아직 v2.3.9 그대로"라고 잘못 말했다(2026-12-16 아침).
+
+무엇을 하나 (0원 · 표준 라이브러리 · 검수 배달과 같은 GitHub 토큰 재사용)
+  1) 켜지면 1회, 그 뒤 10분마다, 그리고 작업·원격 명령이 시작/끝날 때와 업데이트 직전에만
+     `cmd` 브랜치 `sync/history_state.json` 한 파일을 새로 쓴다
+  2) 담는 것: version · updatedAt · device · status · currentTask · lastTask · updater ·
+     veoOpening/openingClips · mode · remote(마지막 명령 확인)
+  3) 로이는
+     https://raw.githubusercontent.com/lsj1266/history-maker/cmd/sync/history_state.json
+     을 인증 없이 그대로 읽는다 (검수보고와 같은 방식)
+
+원칙
+  · 영상 제작·업로드·업데이트를 절대 막지 않는다 — 별도 스레드, 모든 예외는 삼키고 로그만
+  · 남의 파일은 건드리지 않는다 — remote_cmd.json·검수 패키지는 그대로, 이 파일 하나만 덮어쓴다
+  · 두 번 올리는 사이 최소 60초 — 명령 하나에 커밋이 쏟아지지 않게 한다
+  · 토큰이 없거나 상태 보고를 끄면(설정 stateReport) 조용히 아무것도 하지 않는다
+"""
+import json
+import os
+import socket
+import threading
+import time
+
+from . import share as share_mod
+from . import updater as updater_mod
+from . import util
+from . import version as version_mod
+
+GH_PATH = "sync/history_state.json"
+SCHEMA = 1
+INTERVAL = 10 * 60            # 정기 보고 주기 (초)
+START_DELAY = 15              # 프로그램을 켠 뒤 첫 보고까지 (초)
+MIN_GAP = 60                  # 두 보고 사이 최소 간격 (초)
+MAX_BYTES = 16 * 1024         # 올릴 파일 상한 (넘으면 긴 문장을 줄인다)
+WHAT = "히스토리메이커 실시간 상태 — 프로그램이 자동으로 씁니다 (로이가 바로 읽는 파일)"
+
+_LOCK = threading.Lock()
+_WAKE = threading.Event()
+_LAST = {"at": "", "ok": False, "commit": "", "skipped": "", "error": "", "reason": "", "bytes": 0}
+_TRACK = {"task": None, "at": ""}
+_DEVICE = {"name": ""}
+
+
+# ------------------------------------------------------------------ 작은 도우미
+def _now(now=None):
+    return time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(now))
+
+
+def _iso(now=None):
+    """로이가 시간대까지 바로 알아보게 — 2026-12-16T11:40:02+09:00."""
+    t = time.localtime(now)
+    off = -(time.altzone if t.tm_isdst > 0 else time.timezone)
+    sign = "+" if off >= 0 else "-"
+    off = abs(off)
+    return "%s%s%02d:%02d" % (time.strftime("%Y-%m-%dT%H:%M:%S", t), sign, off // 3600, (off % 3600) // 60)
+
+
+def _pct(v):
+    try:
+        return round(max(0.0, min(100.0, float(v))), 1)
+    except Exception:
+        return 0.0
+
+
+def _int(v, default=0):
+    try:
+        return int(v)
+    except Exception:
+        return default
+
+
+def device_name():
+    """이 PC 이름 — 두 대를 함께 써도 로이가 어느 쪽인지 알 수 있게."""
+    with _LOCK:
+        if _DEVICE["name"]:
+            return _DEVICE["name"]
+    name = ""
+    try:
+        name = str(os.environ.get("COMPUTERNAME") or "").strip()
+    except Exception:
+        name = ""
+    if not name:
+        try:
+            name = socket.gethostname()
+        except Exception:
+            name = ""
+    name = str(name or "").strip()[:60] or "이 PC"
+    with _LOCK:
+        _DEVICE["name"] = name
+    return name
+
+
+def _clips(v):
+    """오프닝 컷 수 — 3컷이면 3, 그 밖의 값은 1컷(가장 싼 쪽). remote_cmd.clamp_opening_clips 와 같은 규칙."""
+    try:
+        return 3 if int(v) == 3 else 1
+    except Exception:
+        return 1
+
+
+def github_cfg(settings=None):
+    """검수 배달(share.push_github)과 **같은 토큰·저장소·브랜치**를 그대로 쓴다."""
+    s = settings or {}
+    return {
+        "token": str(s.get("githubToken") or "").strip(),
+        "repo": str(s.get("githubRepo") or share_mod.DEFAULT_REPO).strip() or share_mod.DEFAULT_REPO,
+        "branch": str(s.get("githubBranch") or share_mod.DEFAULT_BRANCH).strip() or share_mod.DEFAULT_BRANCH,
+        "enabled": bool(s.get("stateReport", True)),
+    }
+
+
+def state_url(repo=None, branch=None):
+    """로이가 인증 없이 읽는 주소 — share.RAW_HEAD 와 같은 형식."""
+    return share_mod.RAW_HEAD % (repo or share_mod.DEFAULT_REPO,
+                                 branch or share_mod.DEFAULT_BRANCH, GH_PATH)
+
+
+def _updater_state(settings=None):
+    """자동 업데이트가 마지막으로 언제 무엇을 했는지 (업데이트 직전 보고에도 실린다)."""
+    enabled = bool((settings or {}).get("autoUpdate", True))
+    out = {"enabled": enabled, "lastCheck": "", "lastResult": "", "latest": "",
+           "applied": "", "message": "", "upToDate": False}
+    try:
+        st = updater_mod.status(enabled=enabled) or {}
+    except Exception:
+        return out
+    for k in ("lastCheck", "lastResult", "latest", "applied", "message"):
+        if st.get(k) is not None:
+            out[k] = str(st.get(k))[:120]
+    out["upToDate"] = bool(st.get("upToDate"))
+    return out
+
+
+def status_note(status, task=None, updater=None):
+    """화면·파일 어디서 봐도 한 줄로 뜻이 통하게."""
+    st = str(status or "")
+    if st == "updating":
+        return "업데이트 적용 중 — 곧 새 버전으로 다시 켜집니다"
+    if st == "running" and isinstance(task, dict):
+        bits = [str(task.get("title") or "작업")]
+        if task.get("stepName"):
+            bits.append(str(task["stepName"]))
+        if task.get("overall"):
+            bits.append("%s%%" % _pct(task.get("overall")))
+        return "제작 중 — " + " · ".join(bits)
+    up = updater or {}
+    if up.get("lastResult") == "uptodate":
+        return "쉬는 중 — 최신 버전 확인됨 (%s)" % (up.get("lastCheck") or "")
+    return "쉬는 중"
+
+
+# ------------------------------------------------------------------ 지금 상태
+def _track_task(task, now_text):
+    """방금까지 돌던 작업이 없어졌으면 '마지막 작업'으로 남긴다 — 로이가 끝난 걸 바로 안다."""
+    with _LOCK:
+        if isinstance(task, dict) and task:
+            _TRACK["task"] = {k: task.get(k) for k in ("id", "kind", "title", "stepName", "overall", "count")}
+            _TRACK["at"] = now_text
+            return None
+        prev = _TRACK.get("task")
+        if not prev:
+            return None
+        done = dict(prev)
+        done["endedAt"] = _TRACK.get("at") or ""
+        return done
+
+
+def _current_task(snapshot):
+    job = (snapshot or {}).get("runningJob") or None
+    if not isinstance(job, dict) or not job:
+        return None
+    return {
+        "id": str(job.get("id") or ""),
+        "kind": str(job.get("kind") or ""),
+        "title": str(job.get("title") or "")[:120],
+        "stepName": str(job.get("stepName") or "")[:60],
+        "message": str(job.get("message") or "")[:160],
+        "overall": _pct(job.get("overall")),
+        "elapsed": _int(job.get("elapsed")),
+        "count": _int(job.get("count"), 1) or 1,
+    }
+
+
+def build_state(snapshot=None, settings=None, status=None, updater=None, now=None):
+    """로이가 읽는 한 장의 상태 — snapshot 은 서버가 넘겨 준 지금 화면 상태."""
+    snap = snapshot or {}
+    s = settings or {}
+    now_text = _now(now)
+    task = _current_task(snap)
+    last = _track_task(task, now_text)
+    up = updater if isinstance(updater, dict) else _updater_state(s)
+    st = str(status or "").strip().lower()
+    if st not in ("idle", "running", "updating"):
+        st = "running" if task else "idle"
+    remote = snap.get("remote") if isinstance(snap.get("remote"), dict) else {}
+    cfg = github_cfg(s)
+    state = {
+        "schema": SCHEMA,
+        "what": WHAT,
+        "version": str(version_mod.VERSION),
+        "updatedAt": now_text,
+        "updatedAtIso": _iso(now),
+        "device": device_name(),
+        "status": st,
+        "statusNote": status_note(st, task, up),
+        "currentTask": task,
+        "lastTask": last,
+        "updater": up,
+        "mode": str(snap.get("mode") or s.get("mode") or ""),
+        "veoOpening": bool(s.get("veoOpening") if snap.get("veoOpening") is None else snap.get("veoOpening")),
+        "openingClips": _clips(s.get("openingClips") if snap.get("openingClips") is None else snap.get("openingClips")),
+        "remote": {k: str(remote.get(k) or "")[:120] for k in
+                   ("lastCheck", "lastResult", "lastId", "lastTitle", "current", "lastMessage")},
+        "stateUrl": state_url(cfg["repo"], cfg["branch"]),
+    }
+    return state
+
+
+def payload_bytes(state):
+    """올릴 바이트 — 사람도 로이도 그대로 읽는 UTF-8 JSON."""
+    data = json.dumps(state, ensure_ascii=False, indent=2).encode("utf-8")
+    if len(data) > MAX_BYTES:
+        slim = dict(state)
+        task = slim.get("currentTask")
+        if isinstance(task, dict):
+            slim["currentTask"] = {k: (str(v)[:80] if isinstance(v, str) else v) for k, v in task.items()}
+        data = json.dumps(slim, ensure_ascii=False, indent=2).encode("utf-8")
+    return data
+
+
+def commit_message(status=None, reason="", now=None):
+    tag = {"updating": "업데이트 직전", "running": "제작 중"}.get(str(status or ""))
+    tag = tag or str(reason or "").strip() or "정기"
+    return "상태 보고 %s — v%s · %s" % (_now(now), version_mod.VERSION, tag)
+
+
+# ------------------------------------------------------------------ 올리기
+def _remember(out):
+    with _LOCK:
+        _LAST.update({"at": out.get("at", ""), "ok": bool(out.get("ok")),
+                      "commit": out.get("commit", ""), "skipped": out.get("skipped", ""),
+                      "error": out.get("error", ""), "bytes": out.get("bytes", 0)})
+
+
+def push_once(snapshot=None, settings=None, log=None, http=None, status=None,
+              reason="", now=None):
+    """지금 상태를 계산해 **한 번** 올린다. 실패해도 예외를 던지지 않는다."""
+    out = {"ok": False, "at": _now(now), "skipped": "", "error": "", "commit": "", "bytes": 0, "url": ""}
+    try:
+        s = dict(settings if settings is not None else util.load_settings())
+    except Exception:
+        s = {}
+    cfg = github_cfg(s)
+    out["url"] = state_url(cfg["repo"], cfg["branch"])
+    if not cfg["enabled"]:
+        out["skipped"] = "상태 보고가 꺼져 있습니다"
+        _remember(out)
+        return out
+    if not cfg["token"]:
+        out["skipped"] = "깃허브 토큰이 없습니다"
+        _remember(out)
+        return out
+    try:
+        data = payload_bytes(build_state(snapshot=snapshot() if callable(snapshot) else snapshot,
+                                         settings=s, status=status, now=now))
+    except Exception as ex:
+        out["error"] = "상태를 만들지 못했습니다: %s" % str(ex)[:120]
+        _remember(out)
+        return out
+    out["bytes"] = len(data)
+    try:
+        res = share_mod.push_github([(GH_PATH, data)], cfg,
+                                    message=commit_message(status=status, reason=reason, now=now),
+                                    http=http) or {}
+    except Exception as ex:
+        res = {"ok": False, "error": str(ex)[:160]}
+    out["commit"] = str(res.get("commit") or "")
+    if res.get("ok"):
+        out["ok"] = True
+    else:
+        out["error"] = str(res.get("error") or "올리지 못했습니다")[:160]
+    _remember(out)
+    if log:
+        try:
+            log("상태 보고 %s" % ("올림 (%s)" % out["at"] if out["ok"]
+                                 else "실패 — " + (out["error"] or out["skipped"])))
+        except Exception:
+            pass
+    return out
+
+
+def record_event(reason=""):
+    """작업·명령이 시작/끝난 순간 — 다음 보고를 곧바로 하게 깨운다 (여기서는 통신하지 않는다)."""
+    with _LOCK:
+        _LAST["reason"] = str(reason or "")
+    _WAKE.set()
+
+
+def status():
+    """화면·진단용 — 마지막으로 올린 때와 결과."""
+    with _LOCK:
+        st = dict(_LAST)
+        st["task"] = dict(_TRACK.get("task") or {})
+    st["url"] = state_url()
+    st["interval"] = INTERVAL
+    st["minGap"] = MIN_GAP
+    return st
+
+
+def _reset_for_tests():
+    with _LOCK:
+        _LAST.update({"at": "", "ok": False, "commit": "", "skipped": "", "error": "", "reason": "", "bytes": 0})
+        _TRACK["task"] = None
+        _TRACK["at"] = ""
+    _WAKE.clear()
+
+
+# ------------------------------------------------------------------ 백그라운드
+def start_background(snapshot=None, log=None, interval=INTERVAL, delay=START_DELAY,
+                     enabled_fn=None, http=None, min_gap=MIN_GAP):
+    """서버가 켜질 때 한 번 부르면, 기동 1회 + 주기 보고 + 이벤트 보고를 하는 스레드를 띄운다."""
+    def _loop():
+        if delay:
+            time.sleep(delay)
+        last = 0.0
+        while True:
+            try:
+                enabled = True
+                if enabled_fn:
+                    try:
+                        enabled = bool(enabled_fn())
+                    except Exception:
+                        enabled = True
+                if enabled:
+                    wait = min_gap - (time.time() - last)
+                    if wait > 0:
+                        _WAKE.wait(wait)          # 몰려온 이벤트는 모아서 한 번만
+                    _WAKE.clear()
+                    with _LOCK:
+                        reason = _LAST.get("reason") or ""
+                        _LAST["reason"] = ""
+                    push_once(snapshot=snapshot, log=log, http=http, reason=reason)
+                    last = time.time()
+                else:
+                    _WAKE.clear()
+            except Exception as ex:
+                if log:
+                    try:
+                        log("상태 보고 오류: %s" % str(ex)[:150])
+                    except Exception:
+                        pass
+            _WAKE.wait(interval)
+
+    t = threading.Thread(target=_loop, name="hm-heartbeat", daemon=True)
+    t.start()
+    return t

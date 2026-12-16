@@ -93,6 +93,7 @@ from engine import cost as cost_mod            # noqa: E402
 from engine import ebook as ebook_mod          # noqa: E402
 from engine import eleven as eleven_mod        # noqa: E402
 from engine import hfvideo as hfvideo_mod      # noqa: E402
+from engine import heartbeat as heartbeat_mod  # noqa: E402  v2.3.13 실시간 상태 보고
 from engine import archive_photos as archive_mod  # noqa: E402
 from engine import images as img_mod           # noqa: E402
 from engine import icon as icon_mod            # noqa: E402
@@ -848,6 +849,7 @@ def run_pipeline(job, plan_override=None, script_override=None):
         with LOCK:
             if RUNNING.get("id") == job.id:
                 RUNNING["id"] = None
+        _hb_event("job-end")      # v2.3.13
 
 
 # ------------------------------------------------------------------ 완전 자동(배치)
@@ -970,6 +972,7 @@ def run_batch(batch):
         with LOCK:
             if RUNNING.get("id") == batch.id:
                 RUNNING["id"] = None
+        _hb_event("batch-end")      # v2.3.13
 
 
 def _engine_ok(settings, mode=""):
@@ -1163,6 +1166,7 @@ def start_auto_batch(b):
     except Exception:
         pass
     threading.Thread(target=run_batch, args=(batch,), daemon=True).start()
+    _hb_event("batch-start")      # v2.3.13 — 로이가 '시작했다'를 바로 본다 (통신은 하트비트 스레드)
     return 200, {"ok": True, "id": batch.id, "topics": topics,
                  "slots": plan["slots"], "action": action, "warning": yt_warn}
 
@@ -1757,6 +1761,34 @@ def _running_job_summary():
     return None
 
 
+def _hb_snapshot():
+    """v2.3.13 — 실시간 상태 보고(sync/history_state.json)에 실을 '지금' 상태만 추린다.
+
+    값을 모으기만 하고 통신은 하지 않는다 — 하트비트 스레드가 따로 올린다.
+    """
+    s = util.load_settings()
+    try:
+        rem = remote_mod.status(enabled=bool(s.get("remoteCmd", True))) or {}
+    except Exception:
+        rem = {}
+    return {
+        "runningJob": _running_job_summary(),
+        "mode": story_mod.normalize_mode(s.get("mode")),
+        "veoOpening": bool(s.get("veoOpening")),
+        "openingClips": cost_mod.video_clips(s.get("openingClips")),
+        "remote": {k: rem.get(k) for k in ("lastCheck", "lastResult", "lastId", "lastTitle",
+                                           "current", "lastMessage") if k in rem},
+    }
+
+
+def _hb_event(reason=""):
+    """명령·작업이 시작/끝난 순간 — 다음 상태 보고를 곧바로 하게 깨우기만 한다(통신 없음·즉시 반환)."""
+    try:
+        heartbeat_mod.record_event(reason)
+    except Exception:
+        pass
+
+
 def state_payload():
     s = util.load_settings()
     mode = story_mod.normalize_mode(s.get("mode"))
@@ -1955,7 +1987,8 @@ class Handler(BaseHTTPRequestHandler):
             s = util.load_settings()
             return self._json({"ok": True,
                                "remote": remote_mod.status(enabled=bool(s.get("remoteCmd", True))),
-                               "runningJob": _running_job_summary()})
+                               "runningJob": _running_job_summary(),
+                               "stateReport": heartbeat_mod.status()})
         if p == "/api/jaldeutse/videos":
             # v2.3.8 — 🎙️ 잘듣세 채널의 최신 영상 + '이미 만듦' 표시 (유료 API 0원)
             q = urllib.parse.parse_qs(u.query)
@@ -2640,6 +2673,9 @@ def main():
         print("  * 새 버전 %s 로 업데이트되었습니다." % refreshed["applied"])
     updater_mod.start_background(
         is_idle=_is_idle, log=_upd_log, on_updated=_request_restart,
+        # v2.3.13 — 적용 직전에 '업데이트 중'을 상태 보고에 남긴다 (로이 화면에 보인다)
+        before_apply=lambda _latest=None: heartbeat_mod.push_once(
+            snapshot=_hb_snapshot, status="updating", reason="update"),
         enabled_fn=lambda: bool(util.load_settings().get("autoUpdate", True)))
     # v2.2.1 바탕화면 바로가기 — 없으면 한 번만 조용히 만든다 (C:\히스토리메이커 우선)
     shortcut_mod.ensure_shortcut_async(
@@ -2650,6 +2686,12 @@ def main():
         remote_mod.start_background(
             execute=_remote_execute, log=_remote_log,
             is_enabled=lambda: bool(util.load_settings().get("remoteCmd", True)))
+    # v2.3.13 실시간 상태 보고 — 로이가 '지금 깔린 버전·작업 상태'를 파일로 바로 읽는다
+    if util.load_settings().get("stateReport", True):
+        print("  * 실시간 상태: 10분마다 cmd 브랜치 sync/history_state.json 갱신")
+        heartbeat_mod.start_background(
+            snapshot=_hb_snapshot, log=lambda m: print("  * [상태] " + str(m), flush=True),
+            enabled_fn=lambda: bool(util.load_settings().get("stateReport", True)))
     # v2.3.2 완성 영상 검수 배달 — 첫 실행 때 이미 만들어 둔 최근 2~3편도 한 번 보낸다
     if util.load_settings().get("shareVideo", True):
         print("  * 검수 배달: 완성되면 프레임·대본·보고서를 로이에게 보냅니다 "

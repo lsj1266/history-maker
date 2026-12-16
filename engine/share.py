@@ -81,6 +81,9 @@ LOG_TXT = "제작로그.txt"
 WARN_MARKS = ("실패", "오류", "경고", "건너", "대체", "없습니다", "못했", "못 합", "!", "⚠", "✗")
 
 _LOCK = threading.Lock()
+# v2.3.13 — 같은 브랜치(cmd)에 검수 패키지와 상태 보고가 동시에 올라가면
+#   한쪽 PATCH 가 422(브랜치가 바뀜)로 실패한다. 한 프로세스 안에서는 순서를 지킨다.
+PUSH_LOCK = threading.Lock()
 _LAST = {"at": "", "ok": False, "summary": "", "id": ""}
 _ROOTS = {"at": 0.0, "roots": None}      # sync_roots 60초 기억
 
@@ -890,10 +893,16 @@ def gh_files(rep, files, prefix=None):
 
 
 def push_github(files, cfg, message="", http=None, log=None):
-    """Git Data API 로 한 커밋에 여러 파일을 올린다 (blob → tree → commit → ref).
+    """Git Data API 로 한 커밋에 여러 파일을 올린다 — 동시 호출은 PUSH_LOCK 으로 순서를 지킨다.
 
     파일이 없으면 아무것도 하지 않는다. 실패는 dict 로 돌려주고 예외를 던지지 않는다.
     """
+    with PUSH_LOCK:
+        return _push_github(files, cfg, message=message, http=http, log=log)
+
+
+def _push_github(files, cfg, message="", http=None, log=None):
+    """push_github 본체 (blob → tree → commit → ref)."""
     out = {"ok": False, "commit": "", "error": "", "folder": ""}
     token = (cfg or {}).get("token") or ""
     repo = (cfg or {}).get("repo") or DEFAULT_REPO

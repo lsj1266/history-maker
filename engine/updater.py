@@ -358,8 +358,12 @@ def apply_zip(zip_path, base=None, log=None, expected_version=""):
 
 # ------------------------------------------------------------------ 확인 + 적용
 def check_and_update(version_url=None, base=None, log=None, enabled=True,
-                     dry_run=False, apply=True):
-    """한 번 확인하고, 새 버전이면 적용까지. 결과 dict를 돌려준다."""
+                     dry_run=False, apply=True, before_apply=None):
+    """한 번 확인하고, 새 버전이면 적용까지. 결과 dict를 돌려준다.
+
+    before_apply: v2.3.13 — 적용 **직전**에 한 번 불린다(로이에게 '업데이트 중'을 알리는 용도).
+                  이 안에서 무슨 일이 있어도 업데이트는 그대로 진행한다.
+    """
     base = base or BASE
     if not enabled:
         write_state(lastResult="disabled", message="자동 업데이트가 꺼져 있습니다", lastCheck=_now_text())
@@ -418,6 +422,12 @@ def check_and_update(version_url=None, base=None, log=None, enabled=True,
         return {"ok": False, "status": "error", "error": msg, "current": cur, "latest": latest}
 
     try:
+        # v2.3.13 — 적용 직전 한 번 (상태 보고). 실패해도 업데이트를 막지 않는다.
+        if before_apply:
+            try:
+                before_apply(latest)
+            except Exception:
+                pass
         res = apply_zip(zp, base=base, log=log, expected_version=latest)
     except Exception as ex:
         shutil.rmtree(tmpdir, ignore_errors=True)
@@ -460,7 +470,8 @@ _BUSY = {"checking": False}
 
 
 def start_background(is_idle=None, log=None, on_updated=None, enabled_fn=None,
-                     interval=INTERVAL, delay=START_DELAY, version_url=None, base=None):
+                     interval=INTERVAL, delay=START_DELAY, version_url=None, base=None,
+                     before_apply=None):
     """서버가 켜질 때 한 번 부르면, 이후 주기적으로 확인하는 스레드를 띄운다."""
     def _loop():
         if delay:
@@ -490,7 +501,8 @@ def start_background(is_idle=None, log=None, on_updated=None, enabled_fn=None,
             _BUSY["checking"] = True
             out = {}
             try:
-                out = check_and_update(version_url=version_url, base=base, log=log)
+                out = check_and_update(version_url=version_url, base=base, log=log,
+                                       before_apply=before_apply)
             except Exception as ex:
                 if log:
                     log("업데이트 확인 오류: %s" % str(ex)[:150])

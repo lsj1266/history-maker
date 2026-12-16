@@ -104,6 +104,8 @@ DEFAULT_SETTINGS = {
     "githubRepo": "lsj1266/history-maker",
     "githubBranch": "cmd",
     "shareKeep": 10,             # 동기화 폴더에 남길 최근 편수
+    # v2.3.13 실시간 상태 보고 — cmd 브랜치 sync/history_state.json (로이가 바로 읽는다)
+    "stateReport": True,
 }
 
 ENGINES = ("free", "photo", "nano3", "flash")
@@ -166,6 +168,9 @@ def load_settings():
         s["shareKeep"] = max(1, min(50, int(s.get("shareKeep", 10))))
     except Exception:
         s["shareKeep"] = 10
+
+    # v2.3.13 — 실시간 상태 보고 (기본 켜짐)
+    s["stateReport"] = bool(s.get("stateReport", True))
     s["imageFallback"] = bool(s.get("imageFallback", True))
     try:
         s["bgmVolume"] = float(s.get("bgmVolume", 0.11))

@@ -1,9 +1,9 @@
 {
-  "version": "2.3.12",
-  "released": "2026-12-15",
-  "notes": "v2.3.12 — 성재님이 「원격에서도 오프닝 움직이는 영상·컷 수를 바로 켜고 끌 수 있게 해 달라」(\"체크칸만들면되잖아\")고 하신 것을 넣은 판입니다. ① 원격 명령(remote_cmd.json)에 veoOpening(켜기/끄기)·openingClips(1컷/3컷)를 실으면 이번 배치에 그대로 적용되고, 생략하면 그 PC의 저장된 설정을 건드리지 않습니다. ② minVersion(\"2.3.12\")을 적어 두면 그보다 낮은 버전의 PC는 명령을 실행하지도, 처리됨(.remote_seen.json)으로 남기지도 않고 자동 업데이트가 끝난 새 버전이 이어받습니다 — 옛 PC가 명령을 가로채는 일이 없습니다. ③ 화면의 두 시작 버튼(자동 제작·다큐 영상 만들기)도 설정의 체크칸 상태를 그대로 보내, 체크만 켜고 시작해도 오프닝 영상이 들어갑니다(전에는 저장 버튼을 눌러야만 반영). ④ PC 화면 오른쪽 위 원격 상태에 「원격 명령 보류」로 이유를 보여 줍니다. ⑤ 신규 시험 15개(tests/test_v2312.py) — 정규화·1/3컷 고정·minVersion 대기·설정 우선순위·유료 키 없을 때 거절·화면 전송 확인.",
-  "zip": "https://github.com/lsj1266/history-maker/releases/download/v2.3.12/history-maker-2.3.12.zip",
+  "version": "2.3.13",
+  "released": "2026-12-16",
+  "notes": "v2.3.13 — 성재님이 「그럼 실시간 버전 보고를 파일을 네가 만들면 되잖아」라고 하신 것을 넣은 판입니다. 로이가 어젯밤 영상 기록(v2.3.9)만 보고 '아직 안 올라갔다'고 잘못 판단한 일을 없앱니다. ① 이 PC가 기동 직후 1회, 그 뒤 10분마다, 그리고 작업(원격 명령)이 시작·끝날 때와 업데이트 직전에만 cmd 브랜치 sync/history_state.json 한 파일을 새로 씁니다(인증 없이 https://raw.githubusercontent.com/lsj1266/history-maker/cmd/sync/history_state.json 로 읽힘). ② 담는 것 — version, updatedAt(+ISO), device, status(idle/running/updating), statusNote(한 줄), currentTask(작업 id·주제·단계·진행률·경과), lastTask(방금 끝난 작업과 끝난 때), updater(마지막 확인·결과·최신·적용), veoOpening·openingClips, mode, remote(마지막 명령 확인). ③ 검수 배달과 같은 GitHub 토큰·같은 cmd 브랜치를 쓰고 이 파일 하나만 덮어씁니다(remote_cmd.json·검수 패키지는 그대로). ④ 같은 브랜치에 두 곳이 동시에 올려 422가 나지 않도록 share.PUSH_LOCK으로 순서를 지킵니다. ⑤ 두 보고 사이 최소 60초 — 명령 하나에 커밋이 쏟아지지 않습니다. ⑥ 실패해도 영상 제작·업로드·업데이트에 영향 없습니다(별도 스레드·예외 삼킴, 토큰 없거나 설정 stateReport를 끄면 조용히 건너뜀). ⑦ 신규 시험 29개(tests/test_v2313.py) — 상태 구성·1.1KB 크기·파일 경로·토큰 없음·API 실패·이벤트 보고·동시 업로드 순서·업데이트 직전 보고·서버 연결 지점.",
+  "zip": "https://github.com/lsj1266/history-maker/releases/download/v2.3.13/history-maker-2.3.13.zip",
   "zipFallback": "https://codeload.github.com/lsj1266/history-maker/zip/refs/heads/main",
-  "sha256": "222f50cb2ad39457c04b518f6271e51ed1c4a43fc6974f3154386e37c29015bc",
-  "size": 637331
+  "sha256": "0a6b90a1306d0ac349687678bd8b104d4390c3ac0263ef32a8f1c590b78c4bf9",
+  "size": 650415
 }
