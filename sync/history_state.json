@@ -2,22 +2,21 @@
   "schema": 1,
   "what": "히스토리메이커 실시간 상태 — 프로그램이 자동으로 씁니다 (로이가 바로 읽는 파일)",
   "version": "2.3.13",
-  "updatedAt": "2026-12-16 14:26:14",
-  "updatedAtIso": "2026-12-16T14:26:14+09:00",
+  "updatedAt": "2026-12-16 14:26:17",
+  "updatedAtIso": "2026-12-16T14:26:17+09:00",
   "device": "DESKTOP-JKR3KH6",
-  "status": "running",
-  "statusNote": "제작 중 — 궁궐을 불태운 왕의 장인과 배신 · 대본 작성 · 100.0%",
-  "currentTask": {
+  "status": "idle",
+  "statusNote": "쉬는 중 — 최신 버전 확인됨 (2026-12-16 12:18:03)",
+  "currentTask": null,
+  "lastTask": {
     "id": "auto261216-141912-314",
     "kind": "batch",
     "title": "궁궐을 불태운 왕의 장인과 배신",
     "stepName": "대본 작성",
-    "message": "The read operation timed out",
     "overall": 100.0,
-    "elapsed": 421,
-    "count": 1
+    "count": 1,
+    "endedAt": "2026-12-16 14:26:14"
   },
-  "lastTask": null,
   "updater": {
     "enabled": true,
     "lastCheck": "2026-12-16 12:18:03",
