@@ -1,33 +1,33 @@
 {
   "schema": 1,
   "what": "히스토리메이커 실시간 상태 — 프로그램이 자동으로 씁니다 (로이가 바로 읽는 파일)",
-  "version": "2.3.13",
-  "updatedAt": "2026-12-16 15:45:37",
-  "updatedAtIso": "2026-12-16T15:45:37+09:00",
+  "version": "2.3.14",
+  "updatedAt": "2026-12-16 15:56:01",
+  "updatedAtIso": "2026-12-16T15:56:01+09:00",
   "device": "DESKTOP-JKR3KH6",
   "status": "idle",
-  "statusNote": "쉬는 중 — 최신 버전 확인됨 (2026-12-16 12:18:03)",
+  "statusNote": "쉬는 중",
   "currentTask": null,
   "lastTask": null,
   "updater": {
     "enabled": true,
-    "lastCheck": "2026-12-16 12:18:03",
-    "lastResult": "uptodate",
-    "latest": "2.3.13",
+    "lastCheck": "2026-12-16 15:55:46",
+    "lastResult": "updated",
+    "latest": "2.3.14",
     "applied": "",
-    "message": "최신 버전입니다",
-    "upToDate": true
+    "message": "새 버전 2.3.14로 업데이트되었습니다",
+    "upToDate": false
   },
   "mode": "history",
   "veoOpening": true,
   "openingClips": 1,
   "remote": {
-    "lastCheck": "2026-12-16 15:45:30",
-    "lastResult": "ignored",
+    "lastCheck": "2026-12-16 15:55:54",
+    "lastResult": "running",
     "lastId": "2026-12-16-hm-12",
     "lastTitle": "475년 백제 한성 함락, 개로왕과 한강을 건넌 비밀 편지",
-    "current": "",
-    "lastMessage": "이 명령은 v2.3.14 이상에서 실행합니다 (지금 v2.3.13) — 자동 업데이트가 끝나면 이어서 실행합니다"
+    "current": "475년 백제 한성 함락, 개로왕과 한강을 건넌 비밀 편지",
+    "lastMessage": "실행 중"
   },
   "stateUrl": "https://raw.githubusercontent.com/lsj1266/history-maker/cmd/sync/history_state.json"
 }
