@@ -15,10 +15,12 @@
 ⑦ 대본 — 잘듣세(잘 때 듣는 세계사) 결의 잔잔한 흐름
 """
 import importlib.util
+import json
 import os
 import sys
 import tempfile
 import unittest
+import unittest.mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -493,6 +495,92 @@ class UiTest(unittest.TestCase):
         self.assertIn("/api/preset/free", html)
         self.assertIn("/api/voice-preview", html)
         self.assertIn("geminiVoice", html)
+
+
+class SynthesizeTest(unittest.TestCase):
+    """키가 없어도 호출 흐름을 검증한다 — _post 를 가짜로 바꾸고 429·400·성공을 섞는다."""
+
+    def setUp(self):
+        gemini_tts._COOL.clear()
+        gemini_tts._DEAD.clear()
+
+    def tearDown(self):
+        gemini_tts._COOL.clear()
+        gemini_tts._DEAD.clear()
+
+    def _ok_resp(self):
+        import base64
+        return {"steps": [{"content": [{"type": "audio",
+                                        "data": base64.b64encode(b"RIFF" + b"\x00" * 3000).decode()}]}]}
+
+    def test_rotates_key_on_429(self):
+        seen = []
+
+        def fake_post(path, payload, key, timeout=0):
+            seen.append(key)
+            if key == "k1":
+                raise gemini_tts.GeminiTTSError("한도", status=429, rate_limited=True)
+            return self._ok_resp()
+
+        with unittest.mock.patch.object(gemini_tts, "_post", fake_post), \
+                unittest.mock.patch.object(gemini_tts, "save_audio", lambda raw, p, ff=None: p):
+            with tempfile.TemporaryDirectory() as td:
+                out = gemini_tts.synthesize("문장입니다.", os.path.join(td, "a.wav"),
+                                            {"geminiKeys": ["k1", "k2"]}, log=lambda *_: None)
+                self.assertTrue(out.endswith("a.wav"))
+        self.assertIn("k1", seen)
+        self.assertIn("k2", seen)
+
+    def test_400_moves_to_next_model(self):
+        models = []
+        payloads = []
+
+        def fake_post(path, payload, key, timeout=0):
+            models.append(payload.get("model") or path)
+            payloads.append(json.dumps(payload, sort_keys=True))
+            if len(models) <= 2:      # 3.8 두 형식 모두 400
+                raise gemini_tts.GeminiTTSError("형식", status=400)
+            return self._ok_resp()
+
+        with unittest.mock.patch.object(gemini_tts, "_post", fake_post), \
+                unittest.mock.patch.object(gemini_tts, "save_audio", lambda raw, p, ff=None: p):
+            with tempfile.TemporaryDirectory() as td:
+                out = gemini_tts.synthesize("문장입니다.", os.path.join(td, "b.wav"),
+                                            {"geminiKeys": ["k1"]}, log=lambda *_: None)
+                self.assertTrue(out.endswith("b.wav"))
+        self.assertEqual(models[0], "gemini-3.8-flash-tts")
+        self.assertNotEqual(payloads[1], payloads[0])      # 같은 모델·대안 형식
+        self.assertNotIn("gemini-3.8-flash-tts", str(models[2]))   # 다음 모델
+
+    def test_nothing_works_raises(self):
+        def fake_post(path, payload, key, timeout=0):
+            raise gemini_tts.GeminiTTSError("서버", status=503)
+
+        with unittest.mock.patch.object(gemini_tts, "_post", fake_post), \
+                unittest.mock.patch.object(gemini_tts.time, "sleep", lambda *_: None):
+            with self.assertRaises(gemini_tts.GeminiTTSError):
+                gemini_tts.synthesize("문장입니다.", "/tmp/x.wav", {"geminiKeys": ["k1"]},
+                                      log=lambda *_: None)
+
+    def test_no_keys_is_fatal(self):
+        with self.assertRaises(gemini_tts.GeminiTTSError) as ctx:
+            gemini_tts.synthesize("문장", "/tmp/x.wav", {}, log=lambda *_: None)
+        self.assertTrue(ctx.exception.fatal)
+
+    def test_free_only_never_calls_paid_key(self):
+        seen = []
+
+        def fake_post(path, payload, key, timeout=0):
+            seen.append(key)
+            return self._ok_resp()
+
+        with unittest.mock.patch.object(gemini_tts, "_post", fake_post), \
+                unittest.mock.patch.object(gemini_tts, "save_audio", lambda raw, p, ff=None: p):
+            with tempfile.TemporaryDirectory() as td:
+                gemini_tts.synthesize("문장", os.path.join(td, "c.wav"),
+                                      {"geminiKeys": ["free1"], "paidGeminiKey": "paid"},
+                                      free_only=True, log=lambda *_: None)
+        self.assertEqual(seen, ["free1"])
 
 
 class FfmpegAudioTest(unittest.TestCase):

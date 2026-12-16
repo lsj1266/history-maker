@@ -163,6 +163,16 @@ def interaction_body(text, voice, style, model=PRIMARY_MODEL, mime="audio/wav"):
     }
 
 
+def interaction_body_minimal(text, voice, style, model=PRIMARY_MODEL):
+    """Interactions API 대안 본문 — 위 형식이 400 이면 한 번 더 시도한다(API 판차이 대미)."""
+    return {
+        "model": model,
+        "input": [{"type": "text", "text": str(text or "")}],
+        "response_format": {"type": "audio"},
+        "generation_config": {"speech_config": [{"voice": str(voice)}]},
+    }
+
+
 def speech_body(text, voice, style, model=""):
     """generateContent 본문 (3.1 · 2.5 preview 계열)."""
     part = {"text": str(text or "")}
@@ -367,7 +377,13 @@ def synthesize(text, out_path, settings=None, ffmpeg=None, log=None, free_only=F
             key = ks[attempt % len(ks)]
             try:
                 if model in INTERACTION_MODELS:
-                    resp = _post("/interactions", interaction_body(text, voice, style, model), key)
+                    try:
+                        resp = _post("/interactions", interaction_body(text, voice, style, model), key)
+                    except GeminiTTSError as ex0:
+                        if ex0.status != 400:
+                            raise
+                        # 형식이 다른 판이면 한 번 더 (media.py 와 같은 단순 input)
+                        resp = _post("/interactions", interaction_body_minimal(text, voice, style, model), key)
                 else:
                     path = "/models/%s:generateContent" % urllib.parse.quote(model)
                     resp = _post(path, speech_body(text, voice, style, model), key)
@@ -386,6 +402,10 @@ def synthesize(text, out_path, settings=None, ffmpeg=None, log=None, free_only=F
                     continue
                 if ex.status == 404:
                     log("Gemini TTS 모델 %s 없음 — 다음 모델" % model)
+                    break
+                if ex.status == 400:
+                    # 본문 형식이 이 키/모델과 맞지 않는다 → 다음 모델로 (제작은 edge-tts 폴백)
+                    log("Gemini TTS %s 형식 거부 (400) — 다음 모델로" % model)
                     break
                 if ex.status in (0, 500, 502, 503, 504):
                     time.sleep(1.5 * (attempt + 1))
