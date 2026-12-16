@@ -350,7 +350,11 @@ class PlanTest(unittest.TestCase):
         out = {}
         for i, sc in enumerate(scenes):
             p = os.path.join(img_dir, "scene_%03d.jpg" % (i + 1))
-            _picture().save(p, "JPEG")
+            im = _picture()
+            d = ImageDraw.Draw(im)
+            # v2.3.15 — 장면마다 다른 그림(중복 해시 가드에 걸리지 않게)
+            d.rectangle([40 + i * 90, 60, 220 + i * 90, 260], fill=(30 + i * 60, 90, 200 - i * 40))
+            im.save(p, "JPEG")
             out[i] = {"path": p, "credit": "AI 생성 (Pollinations FLUX · 무료 0원)",
                       "license": "AI generated", "title": "무료 AI 그림 %d" % (i + 1),
                       "page": "", "source": "ai"}
@@ -370,9 +374,14 @@ class PlanTest(unittest.TestCase):
     def test_free_failure_fills_placeholder_not_wikipedia(self):
         img_mod._free_ai_images = lambda *a, **k: {}
         img_mod._wiki_images = lambda *a, **k: self.wiki_called.__setitem__("n", 1) or {}
-        scenes = [{"heading": "장면 %d" % i} for i in range(2)]
-        out = img_mod.build_image_plan(scenes, {"title": "t"}, self.td,
-                                       log=lambda *_: None, settings={"imageEngine": "free"})
+        old_fill = img_mod._unique_fill_one
+        img_mod._unique_fill_one = lambda *a, **k: None      # v2.3.15 — 재시도는 네트워크 없이 시험
+        try:
+            scenes = [{"heading": "장면 %d" % i} for i in range(2)]
+            out = img_mod.build_image_plan(scenes, {"title": "t"}, self.td,
+                                           log=lambda *_: None, settings={"imageEngine": "free"})
+        finally:
+            img_mod._unique_fill_one = old_fill
         self.assertTrue(all(r["source"] == "placeholder" for r in out))
         self.assertEqual(self.wiki_called["n"], 0)
 

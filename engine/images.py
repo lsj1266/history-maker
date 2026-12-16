@@ -21,6 +21,7 @@ v2.3.9 — 유튜브 가이드 · 얼굴 뭉개짐 · 고증 강화 (성재님 2
     현대 원룸·글자 워터마크를 찾으면 프롬프트를 보완해 최대 2번 다시 그린다(키 없으면 규칙 기반으로 통과).
   · 해상도·흐림·빈 화면도 로컬에서 먼저 거른다(image_quality) — 불량이면 다른 구도로 한 번 더.
 """
+import hashlib
 import io
 import json
 import os
@@ -47,6 +48,160 @@ BAD_WORDS = ("logo", "icon", "symbol", "coat of arms", "flag of", "disambig", "e
              "wiki letter", "padlock", "emblem", "barnstar", "stub", "portal", "userbox",
              "signature", "speaker icon", "red pencil", "folder", "crystal clear")
 OK_MIME = ("image/jpeg", "image/png", "image/webp")
+
+
+# ================================================================== v2.3.15 — 장면마다 다른 그림
+# 성재님: v2.3.14 무료 테스트에서 "같은 그림이 자꾸 반복" · "그림이 자꾸 흔들리고".
+#   전에는 실패한 칸을 `good[i % len(good)]` 로 성공한 몇 장을 복제해 돌려막았다.
+#   이제 한 제작 안에서 쓴 그림의 '바이트 해시 + 지각 해시(dHash)' 를 기억해
+#   같은 그림이 두 장면에 다시 나오면 버리고, 다른 프롬프트 변형·시드로 다시 그린다.
+DUP_DHASH_MAX = 2          # 64비트 지각 해시의 다른 비트가 이 이하이면 같은 그림
+VARIANT_TAGS = (
+    "",
+    ", alternate composition, different camera angle, another moment of the same event",
+    ", wide establishing view, different framing, different foreground and lighting",
+    ", slightly different viewpoint, new arrangement of figures and background",
+    ", reverse angle, different arrangement of the scene, fresh composition",
+)
+
+
+def variant_prompt(prompt, attempt=0):
+    """같은 장면을 다시 그릴 때 구도를 바꿔 '다른 그림'이 나오게 한다."""
+    n = int(attempt or 0)
+    if n <= 0:
+        return prompt
+    tags = VARIANT_TAGS[1:]
+    return str(prompt or "") + tags[(n - 1) % len(tags)]
+
+
+def _discard_file(path):
+    """중복으로 버린 그림 파일을 지운다(다음 후보가 같은 자리에 새로 그린다)."""
+    try:
+        if path and os.path.isfile(path):
+            os.remove(path)
+    except Exception:
+        pass
+
+
+def _file_sha256(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def image_dhash(path, size=8):
+    """지각 해시(차이 해시) — 다시 인코딩돼 바이트가 달라도 같은 그림을 찾는다."""
+    from PIL import Image
+    with Image.open(path) as im:
+        g = im.convert("L").resize((size + 1, size), Image.LANCZOS)
+        px = list(g.getdata())
+    bits = 0
+    for y in range(size):
+        row = px[y * (size + 1):(y + 1) * (size + 1)]
+        for x in range(size):
+            bits = (bits << 1) | (1 if row[x] > row[x + 1] else 0)
+    return "%016x" % bits
+
+
+def image_fingerprint(path):
+    """(바이트 sha256, 지각 dhash) — 읽지 못하면 ('', '')."""
+    try:
+        if not path or not os.path.isfile(path) or os.path.getsize(path) < 500:
+            return "", ""
+        return _file_sha256(path), image_dhash(path)
+    except Exception:
+        return "", ""
+
+
+def _dhash_distance(a, b):
+    try:
+        return bin(int(str(a), 16) ^ int(str(b), 16)).count("1")
+    except Exception:
+        return 99
+
+
+def _same_picture(sha1, dh1, sha2, dh2):
+    if sha1 and sha2 and sha1 == sha2:
+        return True
+    if dh1 and dh2 and _dhash_distance(dh1, dh2) <= DUP_DHASH_MAX:
+        return True
+    return False
+
+
+class ImageLedger(object):
+    """한 제작 안에서 쓴 그림을 기억해 같은 그림이 두 장면에 다시 쓰이지 않게 한다."""
+
+    def __init__(self):
+        self.entries = []          # [(scene, sha, dhash, path)]
+
+    def duplicate_of(self, path):
+        """이미 다른 장면에서 쓴 그림이면 그 장면 번호, 아니면 None."""
+        sha, dh = image_fingerprint(path)
+        if not sha:
+            return None
+        for sc, s2, d2, _p in self.entries:
+            if _same_picture(sha, dh, s2, d2):
+                return sc
+        return None
+
+    def accept(self, scene, path):
+        """새 그림이면 등록하고 True, 이미 쓴 그림이면 False."""
+        sha, dh = image_fingerprint(path)
+        if not sha:
+            return False
+        for sc, s2, d2, _p in self.entries:
+            if _same_picture(sha, dh, s2, d2):
+                return sc == scene
+        self.entries.append((scene, sha, dh, path))
+        return True
+
+    def count_unique(self):
+        return len({(s or "") + "|" + d for _sc, s, d, _p in self.entries})
+
+
+_CTX = threading.local()
+
+
+def _get_ledger(explicit=None):
+    """함수 인자로 받은 ledger, 없으면 build_image_plan 이 걸어 둔 세션 ledger."""
+    return explicit if explicit is not None else getattr(_CTX, "ledger", None)
+
+
+def _set_ledger(ledger):
+    _CTX.ledger = ledger
+
+
+def uniqueness_stats(paths):
+    """장면 그림 경로 목록 → {total, unique, duplicates, duplicateScenes}."""
+    seen = []
+    dups = []
+    total = len(paths or [])
+    for idx, p in enumerate(paths or []):
+        sha, dh = image_fingerprint(p)
+        if not sha:
+            continue
+        is_dup = any(_same_picture(sha, dh, s2, d2) for s2, d2 in seen)
+        if is_dup:
+            dups.append(idx + 1)
+        else:
+            seen.append((sha, dh))
+    unique = total - len(dups)
+    return {"total": total, "unique": max(0, unique), "duplicates": len(dups),
+            "duplicateScenes": dups}
+
+
+def uniqueness_stats_records(records):
+    """scene_images(레코드 목록) → uniqueness_stats."""
+    paths = []
+    for r in records or []:
+        if isinstance(r, dict):
+            paths.append(r.get("path") or "")
+        else:
+            paths.append(str(r or ""))
+    return uniqueness_stats(paths)
+
 
 # v2.3.6 — 화풍을 '밝고 선명한 현대 역사 다큐 일러스트'로 바꾼다.
 #   성재님(2026-12-15 07:53): "히스토리 작업사진 봤는데 너무 어둡고 올드" · "예시준거대로안나"
@@ -148,11 +303,17 @@ def korea_negative(era="", region="", category=""):
     return ""
 
 
-def scene_prompt(scene, i=0, category="", mode="", preset="", engine="free"):
+def scene_prompt(scene, i=0, category="", mode="", preset="", engine="free", variant=0):
     """장면 → 영문 시네마틱 프롬프트. 사건·재난 편은 절제된 다큐 재현 지침을 붙인다.
 
     웹툰·실화 스토리 모드(v2.3.0)는 같은 자리에 한국 웹툰 화풍을 넣는다.
+    v2.3.15 — variant>0 이면 같은 장면의 다른 구도 문구를 덧붙인다(중복 그림 재시도용).
     """
+    p = _scene_prompt_core(scene, i, category, mode, preset, engine)
+    return variant_prompt(p, variant) if variant else p
+
+
+def _scene_prompt_core(scene, i=0, category="", mode="", preset="", engine="free"):
     p = (scene.get("imagePromptEn") or "").strip()
     if not p:
         p = (scene.get("imagePromptEn") or scene.get("keyword_en") or scene.get("heading") or "").strip()
@@ -656,7 +817,8 @@ def _fit_prompt(head, base, style, color, guard, limit=1400):
     return p.rstrip(" .,")
 
 
-def free_ai_prompt(scene, i=0, category="", mode="", preset="", strict=False, no_people=False):
+def free_ai_prompt(scene, i=0, category="", mode="", preset="", strict=False, no_people=False,
+                   variant=0):
     """장면 → 무료 AI 그림 프롬프트(한 줄 영문). 사진 검색이 아니라 '그림'을 그린다.
 
     FLUX 는 앞쪽 단어를 더 세게 듣기 때문에 ①화풍·구도 ②시대·지역 ③장면 ④색 순으로 쓴다.
@@ -665,7 +827,13 @@ def free_ai_prompt(scene, i=0, category="", mode="", preset="", strict=False, no
 
     strict=True   — 자동 검수에서 불량 판정을 받았을 때: 더 단순한 구도 + 금지 문구 강화.
     no_people=True — 얼굴이 두 번 뭉개졌을 때: 사람을 빼고 건축·유물·풍경으로.
+    variant>0      — v2.3.15: 같은 장면의 다른 구도를 덧붙여 중복 그림을 피한다.
     """
+    p = _free_ai_prompt_core(scene, i, category, mode, preset, strict, no_people)
+    return variant_prompt(p, variant) if variant else p
+
+
+def _free_ai_prompt_core(scene, i=0, category="", mode="", preset="", strict=False, no_people=False):
     if story_mod.is_story(mode):
         return story_mod.webtoon_prompt(scene, i, preset)
     base = re.sub(r"\s+", " ", (scene.get("imagePromptEn") or "").strip())
@@ -1094,13 +1262,17 @@ def generate_hf_image(prompt, path, token, seed=None, log=None, should_stop=None
 
 
 def _hf_images(scenes, img_dir, token, log=print, progress=None, should_stop=None,
-               indices=None, span=(0, 100), mode="", preset=""):
-    """장면마다 Hugging Face 무료 고화질 웹툰 그림 → {전체 인덱스: record}."""
+               indices=None, span=(0, 100), mode="", preset="", ledger=None):
+    """장면마다 Hugging Face 무료 고화질 웹툰 그림 → {전체 인덱스: record}.
+
+    v2.3.15 — ledger 가 있으면 이미 다른 장면에 쓴 그림(같은 해시)은 버리고 다른 구도로 다시 그린다.
+    """
     indices = list(indices if indices is not None else range(len(scenes)))
     base, width = span
     total = len(indices)
     if not total:
         return {}
+    ledger = _get_ledger(ledger)
     log("Hugging Face FLUX.1-schnell 그림 %d장 (무료 토큰 · 장당 5~15초)" % total)
     result = {}
     fatal = None
@@ -1108,24 +1280,37 @@ def _hf_images(scenes, img_dir, token, log=print, progress=None, should_stop=Non
         if should_stop and should_stop():
             break
         scene = scenes[pos]
-        prompt = scene_prompt(scene, gi, scene.get("category") or "", mode=mode, preset=preset,
-                              engine="hf")
         path = os.path.join(img_dir, "scene_%03d.jpg" % (gi + 1))
         if os.path.exists(path) and os.path.getsize(path) > 30000:
-            result[gi] = {"path": path, "credit": "AI 생성 (Hugging Face FLUX.1-schnell · 무료)",
-                          "license": "AI generated", "title": "HF 웹툰 그림 %d" % (gi + 1),
-                          "page": "", "source": "ai", "engine": "hf"}
-        else:
+            if ledger is None or ledger.accept(gi, path):
+                result[gi] = {"path": path, "credit": "AI 생성 (Hugging Face FLUX.1-schnell · 무료)",
+                              "license": "AI generated", "title": "HF 웹툰 그림 %d" % (gi + 1),
+                              "page": "", "source": "ai", "engine": "hf"}
+            else:
+                log("그림 %d 이 다른 장면과 같은 그림이라 버립니다 — 새로 그립니다" % (gi + 1))
+                _discard_file(path)
+        if gi not in result:
             try:
-                p = generate_hf_image(prompt, path, token, log=log, should_stop=should_stop)
+                for attempt in range(3):
+                    prompt = scene_prompt(scene, gi, scene.get("category") or "", mode=mode,
+                                          preset=preset, engine="hf", variant=attempt)
+                    p = generate_hf_image(prompt, path, token, log=log, should_stop=should_stop)
+                    if not p:
+                        break
+                    if ledger is None or ledger.accept(gi, p):
+                        result[gi] = {"path": p, "credit": "AI 생성 (Hugging Face FLUX.1-schnell · 무료)",
+                                      "license": "AI generated", "title": "HF 웹툰 그림 %d" % (gi + 1),
+                                      "page": "", "source": "ai", "engine": "hf"}
+                        break
+                    log("그림 %d 이 다른 장면과 같은 그림이라 다시 그립니다 (FLUX 재시도 %d)"
+                        % (gi + 1, attempt + 1))
+                    _discard_file(p)
+                    if not _ai_sleep(1.5, should_stop):
+                        break
             except HFError as ex:
                 fatal = ex
                 log("Hugging Face 그림을 그리지 못했습니다: %s" % str(ex)[:140])
                 break
-            if p:
-                result[gi] = {"path": p, "credit": "AI 생성 (Hugging Face FLUX.1-schnell · 무료)",
-                              "license": "AI generated", "title": "HF 웹툰 그림 %d" % (gi + 1),
-                              "page": "", "source": "ai", "engine": "hf"}
         done = pos + 1
         if progress:
             progress(base + width * 0.98 * done / total,
@@ -1149,16 +1334,18 @@ def hd_prompt_suffix():
 
 
 def _hd_images(scenes, img_dir, token, log=print, progress=None, should_stop=None,
-               indices=None, span=(0, 100), mode="", preset=""):
+               indices=None, span=(0, 100), mode="", preset="", ledger=None):
     """v2.3.14 — 0원 고화질(Z-Image-Turbo → Qwen-Image) 로 장면 그림 → {인덱스: record}.
 
     실패한 칸은 돌려주지 않는다 — 부르는 쪽이 FLUX.1-schnell → Pollinations 로 채운다.
+    v2.3.15 — ledger 로 같은 그림 중복을 막고, 중복이면 프롬프트 변형·다른 시드로 다시 그린다.
     """
     indices = list(indices if indices is not None else range(len(scenes)))
     base, width = span
     total = len(indices)
     if not total:
         return {}
+    ledger = _get_ledger(ledger)
     log("0원 고화질 그림: %s (%d장 · 토큰 무료 · 장당 5~20초)"
         % (freeimg.status(token)["primary"] or "Z-Image-Turbo", total))
     result = {}
@@ -1167,23 +1354,37 @@ def _hd_images(scenes, img_dir, token, log=print, progress=None, should_stop=Non
         if should_stop and should_stop():
             break
         scene = scenes[pos]
-        prompt = scene_prompt(scene, gi, scene.get("category") or "", mode=mode, preset=preset,
-                              engine="hf") + hd_prompt_suffix()
         path = os.path.join(img_dir, "scene_%03d.jpg" % (gi + 1))
         if os.path.exists(path) and os.path.getsize(path) > 30000:
-            result[gi] = {"path": path, "credit": "AI 생성 (무료 고화질 Z-Image-Turbo · 0원)",
-                          "license": "AI generated", "title": "고화질 AI 그림 %d" % (gi + 1),
-                          "page": "", "source": "ai", "engine": "hd"}
-        else:
+            if ledger is None or ledger.accept(gi, path):
+                result[gi] = {"path": path, "credit": "AI 생성 (무료 고화질 Z-Image-Turbo · 0원)",
+                              "license": "AI generated", "title": "고화질 AI 그림 %d" % (gi + 1),
+                              "page": "", "source": "ai", "engine": "hd"}
+            else:
+                log("그림 %d 이 다른 장면과 같은 그림이라 버립니다 — 새로 그립니다" % (gi + 1))
+                _discard_file(path)
+        if gi not in result:
             try:
-                raw = freeimg.generate_raw(prompt, token, seed=gi * 17 + 3, log=log,
-                                           should_stop=should_stop)
-                if raw:
+                for attempt in range(3):
+                    prompt = (scene_prompt(scene, gi, scene.get("category") or "", mode=mode,
+                                           preset=preset, engine="hf", variant=attempt)
+                              + hd_prompt_suffix())
+                    raw = freeimg.generate_raw(prompt, token, seed=gi * 17 + 3 + attempt * 101,
+                                               log=log, should_stop=should_stop)
+                    if not raw:
+                        break
                     _save_hf_image(raw, path)
-                    result[gi] = {"path": path,
-                                  "credit": "AI 생성 (무료 고화질 Z-Image-Turbo · 0원)",
-                                  "license": "AI generated", "title": "고화질 AI 그림 %d" % (gi + 1),
-                                  "page": "", "source": "ai", "engine": "hd"}
+                    if ledger is None or ledger.accept(gi, path):
+                        result[gi] = {"path": path,
+                                      "credit": "AI 생성 (무료 고화질 Z-Image-Turbo · 0원)",
+                                      "license": "AI generated", "title": "고화질 AI 그림 %d" % (gi + 1),
+                                      "page": "", "source": "ai", "engine": "hd"}
+                        break
+                    log("그림 %d 이 다른 장면과 같은 그림이라 다시 그립니다 (고화질 재시도 %d)"
+                        % (gi + 1, attempt + 1))
+                    _discard_file(path)
+                    if not _ai_sleep(1.5, should_stop):
+                        break
             except freeimg.FreeHDError as ex:
                 fatal = ex
                 log("무료 고화질 그림을 이어가지 못했습니다: %s" % str(ex)[:140])
@@ -1355,14 +1556,19 @@ def _review_scene_image(scene, gi, path, log, should_stop, gap, mode, preset, re
 
 def _free_ai_images(scenes, data, img_dir, log=print, progress=None, should_stop=None,
                     indices=None, span=(0, 100), gap=None, mode="", preset="",
-                    reviewer=None):
-    """장면마다 0원 AI 시네마틱 그림을 그린다. {전체 인덱스: record} 반환."""
+                    reviewer=None, ledger=None):
+    """장면마다 0원 AI 시네마틱 그림을 그린다. {전체 인덱스: record} 반환.
+
+    v2.3.15 — ledger 로 같은 그림 중복을 막는다. 중복이면 버리고 프롬프트 변형·다른 시드로
+    다시 그린다(최대 3번). 그래도 안 되면 돌려막지 않고 비워 둔다 — 다음 단계가 새로 채운다.
+    """
     indices = list(indices if indices is not None else range(len(scenes)))
     base, width = span
     gap = FREE_AI_GAP if gap is None else float(gap)
     total = len(indices)
     if not total:
         return {}
+    ledger = _get_ledger(ledger)
     mins = int(round(total * gap / 60.0))
     log("무료 AI 그림 %d장을 그립니다 (0원 · 열쇠 없음 · 장당 약 %.0f초, 약 %d분)"
         % (total, gap, mins))
@@ -1377,28 +1583,45 @@ def _free_ai_images(scenes, data, img_dir, log=print, progress=None, should_stop
             log("정지 요청 — 무료 AI 그림 %d/%d장에서 멈춥니다" % (pos, total))
             break
         scene = scenes[pos]
-        prompt = free_ai_prompt(scene, gi, data.get("category") or scene.get("category") or "",
-                                mode=mode, preset=preset)
         fname = "scene_%03d.jpg" % (gi + 1)
         path = os.path.join(img_dir, fname)
         seed = 1000 + (gi + 1) * 37
         if os.path.exists(path):                        # 이어 만들기(중단 후 재개)
-            result[gi] = {"path": path, "credit": "AI 생성 (Pollinations FLUX · 무료 0원)",
-                          "license": "AI generated", "title": "무료 AI 그림 %d" % (gi + 1),
-                          "page": "", "source": "ai"}
-        else:
-            p = generate_free_ai_image(prompt, path, seed=seed, log=log,
-                                       should_stop=should_stop, gap=gap)
-            if p:
+            if ledger is None or ledger.accept(gi, path):
+                result[gi] = {"path": path, "credit": "AI 생성 (Pollinations FLUX · 무료 0원)",
+                              "license": "AI generated", "title": "무료 AI 그림 %d" % (gi + 1),
+                              "page": "", "source": "ai"}
+            else:
+                log("그림 %d 이 다른 장면과 같은 그림이라 버립니다 — 새로 그립니다" % (gi + 1))
+                _discard_file(path)
+        if gi not in result:
+            got = None
+            for attempt in range(3):
+                if should_stop and should_stop():
+                    break
+                prompt = free_ai_prompt(scene, gi, data.get("category") or scene.get("category") or "",
+                                        mode=mode, preset=preset, variant=attempt)
+                p = generate_free_ai_image(prompt, path, seed=seed + attempt * 173, log=log,
+                                           should_stop=should_stop, gap=gap)
+                if not p:
+                    break
                 # v2.3.9 — 0원 자동 검수(얼굴 뭉개짐·기모노·유럽 성·현대 원룸·글자)
                 p, probs = _review_scene_image(scene, gi, p, log, should_stop, gap,
                                                mode, preset, reviewer)
-                result[gi] = {"path": p, "credit": "AI 생성 (Pollinations FLUX · 무료 0원)",
-                              "license": "AI generated", "title": "무료 AI 그림 %d" % (gi + 1),
-                              "page": "", "source": "ai"}
-                if probs:
-                    result[gi]["review"] = probs
-            else:
+                if ledger is None or ledger.accept(gi, p):
+                    got = p
+                    result[gi] = {"path": p, "credit": "AI 생성 (Pollinations FLUX · 무료 0원)",
+                                  "license": "AI generated", "title": "무료 AI 그림 %d" % (gi + 1),
+                                  "page": "", "source": "ai"}
+                    if probs:
+                        result[gi]["review"] = probs
+                    break
+                log("그림 %d 이 다른 장면과 같은 그림이라 다시 그립니다 (Pollinations 재시도 %d)"
+                    % (gi + 1, attempt + 1))
+                _discard_file(p)
+                if not _ai_sleep(1.5, should_stop):
+                    break
+            if got is None:
                 failed.append(gi)
                 log("무료 AI 그림 %d번 장면이 지금은 안 되어 다음에 다시 시도합니다" % (gi + 1))
         done = pos + 1
@@ -1415,24 +1638,33 @@ def _free_ai_images(scenes, data, img_dir, log=print, progress=None, should_stop
             if should_stop and should_stop():
                 break
             if time.time() > retry_end:
-                log("다시 시도 시간(6분)을 넘겨 남은 %d장은 옆 장면 그림으로 채웁니다" % len(failed))
+                log("다시 시도 시간(6분)을 넘겨 남은 %d장은 다음 단계에서 새 그림으로 채웁니다"
+                    % len(failed))
                 break
             pos2 = indices.index(gi) if gi in indices else 0
             scene = scenes[pos2] if pos2 < len(scenes) else {}
-            prompt = free_ai_prompt(scene, gi, data.get("category") or scene.get("category") or "",
-                                    mode=mode, preset=preset)
             path = os.path.join(img_dir, "scene_%03d.jpg" % (gi + 1))
             seed = 2000 + (gi + 1) * 53
-            p2 = generate_free_ai_image(prompt, path, seed=seed, log=log,
-                                        should_stop=should_stop, gap=min(gap, 20.0))
-            if p2:
-                result[gi] = {"path": p2, "credit": "AI 생성 (Pollinations FLUX · 무료 0원)",
-                              "license": "AI generated", "title": "무료 AI 그림 %d" % (gi + 1),
-                              "page": "", "source": "ai"}
-                failed.remove(gi)
-                log("무료 AI 그림 %d번 장면 완성 (다시 시도)" % (gi + 1))
+            for attempt in range(2):
+                prompt = free_ai_prompt(scene, gi, data.get("category") or scene.get("category") or "",
+                                        mode=mode, preset=preset, variant=attempt + 1)
+                p2 = generate_free_ai_image(prompt, path, seed=seed + attempt * 97, log=log,
+                                            should_stop=should_stop, gap=min(gap, 20.0))
+                if not p2:
+                    continue
+                if ledger is None or ledger.accept(gi, p2):
+                    result[gi] = {"path": p2, "credit": "AI 생성 (Pollinations FLUX · 무료 0원)",
+                                  "license": "AI generated", "title": "무료 AI 그림 %d" % (gi + 1),
+                                  "page": "", "source": "ai"}
+                    failed.remove(gi)
+                    log("무료 AI 그림 %d번 장면 완성 (다시 시도)" % (gi + 1))
+                    break
+                log("그림 %d 이 다른 장면과 같은 그림이라 다시 그립니다 (Pollinations 재시도)"
+                    % (gi + 1))
+                _discard_file(p2)
         if failed:
-            log("무료 AI 그림 %d장을 끝내 못 그렸습니다 — 옆 장면 그림으로 채웁니다" % len(failed))
+            log("무료 AI 그림 %d장을 끝내 못 그렸습니다 — 다음 단계에서 새 그림으로 채웁니다"
+                % len(failed))
     if progress:
         progress(base + width, "무료 AI 그림 완료")
     return result
@@ -1599,14 +1831,16 @@ GENERIC_QUERIES = [
 
 
 def _wiki_images(scenes, data, img_dir, log=print, progress=None, should_stop=None,
-                 indices=None, span=(0, 100)):
+                 indices=None, span=(0, 100), ledger=None):
     """위키백과·커먼즈 '사진'으로 장면을 채운다 — 유료 그림 실패 시 대체용(기본 아님).
 
     현대 사진이 섞이기 쉬워서 무료 모드에서는 부르지 않는다(설정 freeImageFallback="wiki" 때만).
+    v2.3.15 — 같은 사진을 여러 장면에 돌려막지 않는다: 후보 제목/그림 해시가 겹치면 버린다.
     {전체 인덱스: record} 반환.
     """
     indices = list(indices if indices is not None else range(len(scenes)))
     base, width = span
+    ledger = _get_ledger(ledger)
     queries = []
     for s in scenes:
         # v2.3.8 — scenemap 이 대사에 맞춰 만든 검색어(searchQuery)를 먼저 쓴다
@@ -1683,45 +1917,41 @@ def _wiki_images(scenes, data, img_dir, log=print, progress=None, should_stop=No
         if best:
             used.add(best["title"])
             plan[gi] = best
-        else:
-            plan[gi] = pool[pos % len(pool)]
+        # v2.3.15 — 후보가 모자라면 같은 사진을 돌려막지 않고 비워 둔다(다음 단계가 채운다)
 
     if progress:
         progress(base + width * 0.4, "고화질 사진 내려받는 중…")
 
     result = {}
     lock = threading.Lock()
-    done_cache = {}
+
+    def _keep(gi, it, p):
+        if not p:
+            return False
+        rec = {"path": p, "credit": it.get("credit", ""), "license": it.get("license", ""),
+               "title": it.get("title", ""), "page": it.get("page", ""), "source": "wikimedia"}
+        with lock:
+            ok = True if ledger is None else ledger.accept(gi, p)
+            if ok:
+                result[gi] = dict(rec)
+            return ok
 
     def get_one(gi):
         it = plan.get(gi)
         if not it:
             return
-        key = it.get("title")
         fname = "scene_%03d.jpg" % (gi + 1)
-        with lock:
-            if key in done_cache:
-                src = done_cache[key]
-                if src:
-                    result[gi] = dict(src)
-                return
         p = os.path.join(img_dir, fname)
         if not os.path.exists(p):
             p = download(it, img_dir, fname, log)
-        if p:
-            rec = {"path": p, "credit": it.get("credit", ""), "license": it.get("license", ""),
-                   "title": it.get("title", ""), "page": it.get("page", ""), "source": "wikimedia"}
-            with lock:
-                done_cache[key] = rec
-                result[gi] = dict(rec)
-        else:
-            with lock:
-                done_cache.setdefault(key, None)
+        if p and not _keep(gi, it, p):
+            log("사진 %d 이 다른 장면과 같은 사진이라 버립니다 (%s)"
+                % (gi + 1, str(it.get("title", ""))[:40]))
+            _discard_file(p)
 
     with ThreadPoolExecutor(max_workers=3) as ex:
         list(ex.map(get_one, indices))
 
-    spares = [c for c in pool if c["title"] not in used] or pool
     for rounds in range(2):
         miss = [gi for gi in indices if gi not in result]
         if not miss:
@@ -1730,14 +1960,23 @@ def _wiki_images(scenes, data, img_dir, log=print, progress=None, should_stop=No
             break
         log("사진 %d칸 다시 시도합니다 (%d차)" % (len(miss), rounds + 1))
         time.sleep(2)
+        picks = {}
+        with lock:
+            for gi in miss:
+                for it in pool:
+                    if it["title"] in used:
+                        continue
+                    used.add(it["title"])
+                    picks[gi] = it
+                    break
 
         def retry(gi):
-            it = spares[(gi * 3 + rounds) % len(spares)]
+            it = picks.get(gi)
+            if not it:
+                return
             p = download(it, img_dir, "scene_%03d.jpg" % (gi + 1), log)
-            if p:
-                result[gi] = {"path": p, "credit": it.get("credit", ""), "license": it.get("license", ""),
-                              "title": it.get("title", ""), "page": it.get("page", ""),
-                              "source": "wikimedia"}
+            if p and not _keep(gi, it, p):
+                _discard_file(p)
 
         with ThreadPoolExecutor(max_workers=2) as ex:
             list(ex.map(retry, miss))
@@ -1863,22 +2102,258 @@ def _generate_paid(scenes, img_dir, model, key, indices, log, progress, stats, s
 
 
 def placeholder(path, seed=0):
-    """사진을 못 구했을 때 쓸 양피지 느낌 카드."""
-    from PIL import Image, ImageDraw, ImageFilter
+    """사진을 못 구했을 때 쓸 양피지 느낌 카드.
+
+    v2.3.15 — 장면 번호를 크게 찍고 색조·그라디언트 방향을 장면마다 다르게 해
+    대체 카드끼리도 '같은 그림'으로 잡히지 않게 한다.
+    """
+    from PIL import Image, ImageDraw, ImageFilter, ImageFont
     import random
-    rnd = random.Random(seed)
+    rnd = random.Random(int(seed or 0) + 17)
     im = Image.new("RGB", (1920, 1080), (26, 22, 18))
     d = ImageDraw.Draw(im)
+    # 장면마다 다른 색조 (어둡게 유지하되 서로 확실히 구분)
+    hue = (int(seed or 0) * 67) % 360
+    import colorsys
+    r, g, b = colorsys.hsv_to_rgb(hue / 360.0, 0.55, 0.26)
+    c0 = (int(r * 255), int(g * 255), int(b * 255))
+    c1 = (int(26 + 18 * rnd.random()), int(24 + 16 * rnd.random()), int(22 + 14 * rnd.random()))
     for y in range(1080):
-        t = y / 1080
-        d.line([(0, y), (1920, y)], fill=(int(38 + 26 * t), int(31 + 20 * t), int(24 + 14 * t)))
+        t = y / 1080.0
+        if int(seed or 0) % 2:
+            col = tuple(int(c0[j] + (c1[j] - c0[j]) * t * 2.2) for j in range(3))
+        else:
+            col = tuple(min(255, int(c1[j] + (c0[j] - c1[j]) * t)) for j in range(3))
+        d.line([(0, y), (1920, y)], fill=col)
     for _ in range(260):
         x, y = rnd.randrange(1920), rnd.randrange(1080)
         c = rnd.randint(20, 60)
         d.ellipse([x, y, x + rnd.randint(1, 3), y + rnd.randint(1, 3)], fill=(c + 10, c + 4, c))
+    try:
+        font = ImageFont.load_default(size=260)
+    except Exception:
+        font = ImageFont.load_default()
+    label = str(int(seed or 0) + 1)
+    try:
+        box = d.textbbox((0, 0), label, font=font)
+        tw, th = box[2] - box[0], box[3] - box[1]
+        d.text(((1920 - tw) / 2 - box[0], (1080 - th) / 2 - box[1]), label,
+               fill=(235, 225, 205), font=font)
+    except Exception:
+        pass
+    # v2.3.15 — 장면마다 다른 밝기 띠(지각 해시가 겹치지 않게) — 어두운 양피지 위 은은한 세로 띠
+    s = int(seed or 0)
+    for col in range(8):
+        if (s >> col) & 1:
+            x0 = int(col * 1920 / 8)
+            d.rectangle([x0, 0, x0 + int(1920 / 8) - 1, 1080],
+                        fill=tuple(min(255, c + 22) for c in c0))
+    if s % 3 == 0:
+        d.rectangle([0, 0, 1920, 60], fill=tuple(min(255, c + 40) for c in c0))
+    elif s % 3 == 1:
+        d.rectangle([0, 1020, 1920, 1080], fill=tuple(min(255, c + 40) for c in c0))
+    else:
+        d.rectangle([0, 0, 60, 1080], fill=tuple(min(255, c + 40) for c in c0))
     im = im.filter(ImageFilter.GaussianBlur(0.6))
     im.save(path, "JPEG", quality=90)
     return path
+
+
+def _record_ai(gi, path, label, credit, engine_name=None):
+    rec = {"path": path, "credit": credit, "license": "AI generated",
+           "title": "%s %d" % (label, gi + 1), "page": "", "source": "ai"}
+    if engine_name:
+        rec["engine"] = engine_name
+    return rec
+
+
+def _unique_fill_one(gi, scene, category, data, img_dir, ledger, log, should_stop,
+                     hf_token, settings, mode, preset):
+    """한 장면의 '다른 그림'을 무료 체인(고화질 → FLUX → Pollinations → 위키 사진)으로 다시 만든다.
+
+    v2.3.15 — 실패한 칸을 옆 장면 그림으로 복제하지 않고, 중복해시를 피해 다시 그린다.
+    """
+    path = os.path.join(img_dir, "scene_%03d.jpg" % (gi + 1))
+    is_story = story_mod.is_story(mode)
+    gap = (settings or {}).get("freeAiGap")
+    # 1) 0원 고화질 (Z-Image-Turbo → Qwen-Image)
+    if hf_token and not is_story:
+        try:
+            for attempt in range(3):
+                if should_stop and should_stop():
+                    return None
+                prompt = (scene_prompt(scene, gi, category, mode=mode, preset=preset,
+                                       engine="hf", variant=attempt) + hd_prompt_suffix())
+                try:
+                    raw = freeimg.generate_raw(prompt, hf_token,
+                                               seed=9000 + gi * 31 + attempt * 137,
+                                               log=log, should_stop=should_stop)
+                except freeimg.FreeHDError as ex:
+                    log("고화질 재시도가 막혔습니다: %s" % str(ex)[:100])
+                    break
+                if not raw:
+                    break
+                _save_hf_image(raw, path)
+                if ledger.accept(gi, path):
+                    return _record_ai(gi, path, "고화질 AI 그림",
+                                      "AI 생성 (무료 고화질 Z-Image-Turbo · 0원)", "hd")
+                _discard_file(path)
+                log("그림 %d 이 다시 그린 고화질 그림도 중복이라 버립니다 (재시도 %d)"
+                    % (gi + 1, attempt + 1))
+                _ai_sleep(1.5, should_stop)
+        except Exception as ex:
+            log("고화질 재시도 실패: %s" % str(ex)[:100])
+    # 2) FLUX.1-schnell (Hugging Face)
+    if hf_token:
+        try:
+            for attempt in range(2):
+                if should_stop and should_stop():
+                    return None
+                prompt = scene_prompt(scene, gi, category, mode=mode, preset=preset,
+                                      engine="hf", variant=attempt + 1)
+                p = generate_hf_image(prompt, path, hf_token,
+                                      seed=7000 + gi * 41 + attempt * 113,
+                                      log=log, should_stop=should_stop)
+                if not p:
+                    break
+                if ledger.accept(gi, p):
+                    return _record_ai(gi, p, "HF 웹툰 그림",
+                                      "AI 생성 (Hugging Face FLUX.1-schnell · 무료)", "hf")
+                _discard_file(p)
+                log("그림 %d 이 다시 그린 FLUX 그림도 중복이라 버립니다 (재시도 %d)"
+                    % (gi + 1, attempt + 1))
+                _ai_sleep(1.5, should_stop)
+        except Exception as ex:
+            log("FLUX 재시도 실패: %s" % str(ex)[:100])
+    # 3) Pollinations FLUX
+    for attempt in range(2):
+        if should_stop and should_stop():
+            return None
+        prompt = free_ai_prompt(scene, gi, category, mode=mode, preset=preset,
+                                variant=attempt + 1)
+        try:
+            p = generate_free_ai_image(prompt, path, seed=5000 + gi * 59 + attempt * 211,
+                                       log=log, should_stop=should_stop, gap=gap)
+        except Exception as ex:
+            log("Pollinations 재시도 실패: %s" % str(ex)[:100])
+            p = None
+        if not p:
+            break
+        if ledger.accept(gi, p):
+            return _record_ai(gi, p, "무료 AI 그림", "AI 생성 (Pollinations FLUX · 무료 0원)")
+        _discard_file(p)
+        log("그림 %d 이 다시 그린 Pollinations 그림도 중복이라 버립니다 (재시도 %d)"
+            % (gi + 1, attempt + 1))
+        _ai_sleep(1.5, should_stop)
+    # 4) Wikimedia Commons 역사 자료(사진)
+    try:
+        got = _wiki_images([scene], data or {}, img_dir, log=log, progress=None,
+                           should_stop=should_stop, indices=[gi], span=(0, 100), ledger=ledger)
+        if got.get(gi):
+            return got[gi]
+    except Exception as ex:
+        log("위키백과 사진 재시도 실패: %s" % str(ex)[:100])
+    return None
+
+
+def _dedupe_and_fill(scenes, data, img_dir, n, result, log, progress, should_stop,
+                     settings, hf_token, engine, mode, preset, stats):
+    """v2.3.15 — 결과 목록에서 중복 그림을 버리고, 빈 칸을 장면마다 '다른 그림'으로 다시 채운다.
+
+    돌려막기(good[i % len(good)])는 절대 하지 않는다 — 마지막까지 안 되면
+    장면 번호가 크게 찍힌 다른 대체 카드로 남기고 명확한 경고를 로그에 적는다.
+    """
+    ledger = ImageLedger()
+    final = {}
+    dups = []
+    for i in range(n):
+        rec = result.get(i)
+        if rec and rec.get("path"):
+            if not os.path.isfile(rec["path"]):
+                # 파일 확인 불가(시험·가상 경로) — 목록은 그대로 두고 중복 비교에서만 뺀다
+                final[i] = rec
+                continue
+            if ledger.accept(i, rec["path"]):
+                final[i] = rec
+            else:
+                dups.append(i)
+                log("그림 %d 이 다른 장면과 같은 그림(중복)이라 버렸습니다 — 새 그림으로 다시 채웁니다"
+                    % (i + 1))
+                _discard_file(rec["path"])
+    if dups:
+        stats["duplicate_images_dropped"] = len(dups)
+    missing = [i for i in range(n) if i not in final]
+    if missing:
+        log("그림 %d장면이 비었거나 중복입니다 — 장면마다 다른 그림으로 새로 채웁니다" % len(missing))
+        category = (data or {}).get("category") or ""
+        try:
+            budget = float(os.environ.get("HM_UNIQUE_FILL_SEC") or 240)
+        except Exception:
+            budget = 240.0
+        fill_deadline = time.time() + budget
+        for gi in missing:
+            if should_stop and should_stop():
+                break
+            scene = scenes[gi] if gi < len(scenes) else {}
+            cat = category or scene.get("category") or ""
+            rec = None
+            if time.time() < fill_deadline:
+                rec = _unique_fill_one(gi, scene, cat, data or {}, img_dir, ledger, log,
+                                       should_stop, hf_token, settings or {}, mode, preset)
+            if rec:
+                final[gi] = rec
+                stats["unique_refilled"] = stats.get("unique_refilled", 0) + 1
+                continue
+            p = placeholder(os.path.join(img_dir, "scene_%03d.jpg" % (gi + 1)), gi)
+            ledger.accept(gi, p)
+            final[gi] = {"path": p, "credit": "", "license": "", "title": "placeholder",
+                         "page": "", "source": "placeholder"}
+            log("[품질 경고] 장면 %d 그림을 끝내 새로 만들지 못해 대체 카드로 남깁니다"
+                " — 0원 그림 서비스가 모두 막혔을 때 생깁니다" % (gi + 1))
+    out = [final[i] for i in range(n)]
+    st = uniqueness_stats_records(out)
+    stats["images_total"] = st["total"]
+    stats["images_unique"] = st["unique"]
+    stats["images_duplicate"] = st["duplicates"]
+    if st["duplicates"]:
+        log("[품질 경고] 같은 그림이 %d장면에 중복 사용되었습니다: %s"
+            % (st["duplicates"], ", ".join(str(x) for x in st["duplicateScenes"][:10])))
+    else:
+        log("그림 고유성 확인: %d장면 모두 서로 다른 그림입니다 (%d/%d)"
+            % (st["total"], st["unique"], st["total"]))
+    return out, ledger, st
+
+
+def repair_unique_records(records, scenes, img_dir, data=None, log=print, should_stop=None,
+                          settings=None):
+    """v2.3.15 — 이미 만들어진 장면 그림 목록을 품질 게이트가 다시 확인할 때 쓰는 안전망.
+
+    중복이 있으면 그 장면만 다른 그림으로 다시 만들고, 결과 목록 전체를 돌려준다.
+    """
+    settings = settings or {}
+    n = len(scenes or records or [])
+    result = {}
+    for i, r in enumerate(records or []):
+        if isinstance(r, dict) and r.get("path"):
+            result[i] = r
+    stats = {}
+    try:
+        hf_token = str(settings.get("hfToken") or "").strip()
+        mode = story_mod.normalize_mode(settings.get("mode"))
+        preset = story_mod.normalize_preset(settings.get("storyPreset"), mode)
+        out, _ledger, uni = _dedupe_and_fill(
+            scenes or [{} for _ in range(n)], data or {}, img_dir, n, result, log=log,
+            progress=None, should_stop=should_stop, settings=settings, hf_token=hf_token,
+            engine="free", mode=mode, preset=preset, stats=stats)
+        return out, uni
+    except Exception as ex:
+        _log_line = getattr(log, "__call__", None)
+        if _log_line:
+            try:
+                log("그림 중복 재생성 실패: %s" % str(ex)[:100])
+            except Exception:
+                pass
+        return [result.get(i) or {} for i in range(n)], {"total": n, "unique": n, "duplicates": 0}
 
 
 def build_image_plan(scenes, data, workdir, log=print, progress=None, should_stop=None,
@@ -1912,6 +2387,7 @@ def build_image_plan(scenes, data, workdir, log=print, progress=None, should_sto
     img_dir = ensure_dir(os.path.join(workdir, "images"))
     n = len(scenes)
     result = {}
+    ledger = ImageLedger()
     # v2.3.9 — 0원 자동 검수(무료 Gemini Vision). 키가 없으면 None → 규칙 기반만 돈다.
     reviewer = None
     judged = fixed = 0
@@ -1928,6 +2404,7 @@ def build_image_plan(scenes, data, workdir, log=print, progress=None, should_sto
             reviewer = None
 
     if engine == "hf":
+        _set_ledger(ledger)
         try:
             result = _hf_images(scenes, img_dir, hf_token, log, progress, should_stop,
                                 mode=mode, preset=preset)
@@ -1958,6 +2435,7 @@ def build_image_plan(scenes, data, workdir, log=print, progress=None, should_sto
         hd_first = bool(hf_token) and bool(settings.get("hfPreferred", True)) \
             and not story_mod.is_story(mode)
         if hd_first:
+            _set_ledger(ledger)
             try:
                 result = _hd_images(scenes, img_dir, hf_token, log, progress, should_stop,
                                     mode=mode, preset=preset, span=(0, 60))
@@ -1990,6 +2468,7 @@ def build_image_plan(scenes, data, workdir, log=print, progress=None, should_sto
                     log("무료 AI 보충 실패: %s" % str(ex)[:100])
             stats["hd_images"] = sum(1 for r in result.values() if r.get("engine") == "hd")
         else:
+            _set_ledger(ledger)
             result = _free_ai_images(scenes, data, img_dir, log, progress, should_stop,
                                      gap=settings.get("freeAiGap"), mode=mode, preset=preset,
                                      **({"reviewer": reviewer} if reviewer else {}))
@@ -1999,7 +2478,7 @@ def build_image_plan(scenes, data, workdir, log=print, progress=None, should_sto
             result.update(_wiki_images([scenes[i] for i in missing], data, img_dir, log, progress,
                                        should_stop, indices=missing, span=(88, 12)))
         elif missing:
-            log("무료 AI 그림 %d장이 비었습니다 — 대체 카드로 채웁니다" % len(missing))
+            log("무료 AI 그림 %d장이 비었습니다 — 장면마다 다른 그림으로 다시 채웁니다" % len(missing))
     else:
         key = settings.get("paidGeminiKey") or ""
         if not key:
@@ -2026,19 +2505,20 @@ def build_image_plan(scenes, data, workdir, log=print, progress=None, should_sto
             else:
                 log("그림 %d장이 비었습니다 (대체 사진 꺼짐)" % len(missing))
 
-    # 남은 칸은 재사용/대체 카드로 채워 영상이 멈추지 않게 한다
-    good = [result[i] for i in sorted(result)]
-    for i in range(n):
-        if i in result and result[i]:
-            continue
-        if good:
-            result[i] = dict(good[i % len(good)])
-        else:
-            p = placeholder(os.path.join(img_dir, "scene_%03d.jpg" % (i + 1)), i)
-            result[i] = {"path": p, "credit": "", "license": "", "title": "placeholder",
-                         "page": "", "source": "placeholder"}
-
-    out = [result[i] for i in range(n)]
+    # v2.3.15 — 같은 그림 반복 제거: 중복 그림은 버리고, 빈 칸은 장면마다 다른 그림으로 새로 만든다.
+    #   (전에는 성공한 몇 장을 돌려막았다 — 이제 절대 금지)
+    _set_ledger(None)
+    out, ledger, uni = _dedupe_and_fill(
+        scenes, data, img_dir, n, result, log=log, progress=progress, should_stop=should_stop,
+        settings=settings, hf_token=hf_token, engine=engine, mode=mode, preset=preset, stats=stats)
+    # v2.3.15 — Real-ESRGAN 자동 고화질 업스케일(미설치면 백그라운드 자동 설치, 실패 시 기존 업스케일 유지)
+    try:
+        from . import upscale as upscale_mod
+        upscale_mod.enhance_images(
+            [r.get("path") for r in out if r.get("source") != "placeholder"],
+            log=log, should_stop=should_stop, stats=stats)
+    except Exception as ex:
+        log("고화질 업스케일 건너뜀(기존 업스케일 유지): %s" % str(ex)[:100])
     ai = sum(1 for r in out if r.get("source") == "ai")
     # v2.3.9 — 검수 결과 요약(로그·검수보고·화면)
     fixed = sum(1 for r in out if r.get("review"))

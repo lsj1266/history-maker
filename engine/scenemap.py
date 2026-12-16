@@ -778,6 +778,58 @@ def camera_for(scene, facts=None, index=0):
 
 
 # ------------------------------------------------------------------ 여러 장면
+CAMERA_CYCLE = ("zoom_in", "pan_left", "zoom_out", "pan_right")
+
+
+def balance_cameras(scenes):
+    """v2.3.15 — 카메라가 한 가지(예: 줌인)로 몰리지 않게 이웃 장면과 부드럽게 교차시킨다.
+
+    성재님: "모든 장면을 똑같은 줌인만 하지 않고 줌인/줌아웃/좌우 패닝을 부드럽게 교차".
+    대사 성격의 힌트(camera_for)는 살리되, 같은 움직임이 연달아 겹치거나
+    한 종류가 절반을 넘으면 다른 움직임으로 바꾼다.
+    """
+    scenes = scenes if isinstance(scenes, list) else []
+    n = len(scenes)
+    cams = []
+    for i, sc in enumerate(scenes):
+        c = str((sc or {}).get("camera") or "").strip().lower()
+        if c not in CAMERA_CYCLE:
+            c = CAMERA_CYCLE[i % len(CAMERA_CYCLE)]
+        cams.append(c)
+    for i in range(1, n):
+        if cams[i] == cams[i - 1]:
+            for k in range(1, len(CAMERA_CYCLE) + 1):
+                cand = CAMERA_CYCLE[(CAMERA_CYCLE.index(cams[i - 1]) + k) % len(CAMERA_CYCLE)]
+                if i + 1 < n and cand == cams[i + 1]:
+                    continue
+                cams[i] = cand
+                break
+    counts = {}
+    for c in cams:
+        counts[c] = counts.get(c, 0) + 1
+    if n >= 4 and counts:
+        top = max(counts, key=counts.get)
+        if counts[top] >= max(2, n * 0.5):
+            alt = [k for k in CAMERA_CYCLE if k != top]
+            ai = 0
+            turn = 0
+            for i in range(n):
+                if cams[i] != top:
+                    continue
+                turn += 1
+                if turn % 2 == 0:
+                    cand = alt[ai % len(alt)]
+                    ai += 1
+                    if (i > 0 and cand == cams[i - 1]) or (i + 1 < n and cand == cams[i + 1]):
+                        cand = alt[ai % len(alt)]
+                        ai += 1
+                    cams[i] = cand
+    for i, sc in enumerate(scenes):
+        if isinstance(sc, dict):
+            sc["camera"] = cams[i]
+    return cams
+
+
 def enforce(scenes, log=None, category="", mode="", preset=""):
     """대본의 모든 장면을 점검·보정한다 (원본 목록을 그대로 고친다).
 
@@ -818,6 +870,15 @@ def enforce(scenes, log=None, category="", mode="", preset=""):
                 sc.setdefault("camera", camera_for(sc, None, i))
         cam = scenes[i].get("camera") or "zoom_in"
         stats["cameras"][cam] = stats["cameras"].get(cam, 0) + 1
+    # v2.3.15 — 같은 카메라만 몰리지 않게 교차(인물 장면이 많으면 줌인만 반복되던 문제)
+    try:
+        balance_cameras(scenes)
+        stats["cameras"] = {}
+        for sc in scenes:
+            c = str((sc or {}).get("camera") or "")
+            stats["cameras"][c] = stats["cameras"].get(c, 0) + 1
+    except Exception:
+        pass
     return stats
 
 

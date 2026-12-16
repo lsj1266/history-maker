@@ -804,7 +804,7 @@ async function boot(){
     renderHeroStatus();
     refreshEstimate();
     setTimeout(heartbeat, 15000);
-    setInterval(pollRemote, 15000);
+    setInterval(pollRemote, 5000);
   }catch(e){ toast(e.message); }
 }
 
@@ -1058,8 +1058,11 @@ function renderRunningJob(rj){
   box.dataset.kind = rj.kind || 'job';
   box.dataset.id = rj.id || '';
   const pct = Math.max(0, Math.min(100, Number(rj.overall)||0));
-  document.getElementById('liveJobKind').textContent = (rj.kind==='batch' ? '▶ 자동 제작 중' : '▶ 영상 제작 중');
+  const kindLabel = rj.kind==='batch' ? '▶ 자동 제작 중' : (rj.kind==='remote' ? '▶ 원격 명령 처리 중' : '▶ 영상 제작 중');
+  document.getElementById('liveJobKind').textContent = kindLabel;
   document.getElementById('liveJobTitle').textContent = rj.title || '제작 중';
+  const stopBtn = document.getElementById('liveJobStop');
+  if(stopBtn) stopBtn.style.display = (rj.kind === 'remote') ? 'none' : '';
   document.getElementById('liveJobElapsed').textContent = fmtElapsed(rj.elapsed);
   document.getElementById('liveJobPct').textContent = pct.toFixed(0) + '%';
   document.getElementById('liveJobBar').style.width = pct + '%';

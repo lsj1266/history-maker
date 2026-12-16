@@ -182,9 +182,12 @@ def _current_task(snapshot):
         "id": str(job.get("id") or ""),
         "kind": str(job.get("kind") or ""),
         "title": str(job.get("title") or "")[:120],
+        "step": _int(job.get("step")),
         "stepName": str(job.get("stepName") or "")[:60],
         "message": str(job.get("message") or "")[:160],
         "overall": _pct(job.get("overall")),
+        "percent": _pct(job.get("overall")),      # v2.3.15 — 진행률(%)
+        "stepPct": _pct(job.get("stepPct")),
         "elapsed": _int(job.get("elapsed")),
         "count": _int(job.get("count"), 1) or 1,
     }

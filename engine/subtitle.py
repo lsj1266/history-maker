@@ -110,14 +110,51 @@ def scene_cues(text, duration, limit=CUE_LIMIT, start=0.0, gap_tail=0.0):
     return out
 
 
+def sentence_cues(sentences, limit=CUE_LIMIT):
+    """v2.3.15 — 실측 문장 목록 [{text,start,end}] → 자막 줄 [{start,end,text}].
+
+    글자 수 짐작이 아니라 실제로 만든 문장 오디오의 길이(start/end)에 맞춘다.
+    """
+    out = []
+    for sen in sentences or []:
+        try:
+            st = max(0.0, float(sen.get("start") or 0.0))
+            en = float(sen.get("end") if sen.get("end") is not None else st + 0.4)
+        except Exception:
+            continue
+        if en <= st:
+            en = st + 0.4
+        lines = split_cues(sen.get("text") or "", limit)
+        if not lines:
+            continue
+        weights = [max(2, len(c)) for c in lines]
+        total = float(sum(weights)) or 1.0
+        acc = st
+        for c, w in zip(lines, weights):
+            d = (en - st) * w / total
+            out.append({"start": round(acc, 3),
+                        "end": round(acc + max(MIN_CUE, d), 3), "text": c})
+            acc += d
+    return out
+
+
 def build_cues(scene_audios, gap=0.8, limit=CUE_LIMIT, tail=0.8):
-    """성우 장면 목록 → 장면별·전체 자막. {scenes: [[cue]], all: [cue]}"""
+    """성우 장면 목록 → 장면별·전체 자막. {scenes: [[cue]], all: [cue]}
+
+    v2.3.15 — 장면에 실측 문장 시각(sentences)이 있으면 그 시간축에 자막을 맞춘다.
+    """
     per_scene, all_cues = [], []
     acc = 0.0
     for sc in scene_audios or []:
         dur = float(sc.get("duration") or 0.0)
-        cues = scene_cues(sc.get("text") or "", dur + float(tail), limit=limit,
-                          start=0.0, gap_tail=float(tail))
+        if sc.get("sentences"):
+            cues = sentence_cues(sc.get("sentences"), limit=limit)
+            cap = max(0.4, dur + float(tail))
+            for c in cues:
+                c["end"] = round(min(cap, max(c["start"] + 0.2, c["end"])), 3)
+        else:
+            cues = scene_cues(sc.get("text") or "", dur + float(tail), limit=limit,
+                              start=0.0, gap_tail=float(tail))
         per_scene.append(cues)
         for c in cues:
             all_cues.append({"start": round(acc + c["start"], 3),

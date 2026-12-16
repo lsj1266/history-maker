@@ -148,17 +148,43 @@ def make_bgm(path, seconds, volume=0.11, style="doc", seed=7):
     return path
 
 
-def mix_audio(narration_wav, bgm_wav, out_wav, ffmpeg, volume=0.11, total=None):
-    """내레이션 + BGM 믹싱 (BGM은 은은하게, 음량은 방송 기준으로)."""
-    from .util import run
+def mix_filter(volume=0.11, ducking=True, threshold=0.03, ratio=8.0,
+               attack=15.0, release=350.0):
+    """v2.3.15 — 내레이션+BGM 필터 문자열.
+
+    ducking=True 면 ffmpeg 내장 `sidechaincompress` 로 성우 목소리가 나올 때만
+    BGM 을 부드럽게 누른다(오디오 더킹). 0원·추가 설치 없음.
+    """
     v = max(0.02, min(0.5, float(volume)))
-    flt = ("[1:a]volume=%.3f,afade=t=in:st=0:d=3[a1];"
-           "[0:a][a1]amix=inputs=2:duration=first:dropout_transition=0:normalize=0,"
-           "loudnorm=I=-14:TP=-1.5:LRA=11[a]" % v)
-    cmd = [ffmpeg, "-v", "error", "-y", "-i", narration_wav, "-i", bgm_wav,
-           "-filter_complex", flt, "-map", "[a]", "-ar", "48000", "-ac", "2"]
+    if not ducking:
+        return ("[1:a]volume=%.3f,afade=t=in:st=0:d=3[a1];"
+                "[0:a][a1]amix=inputs=2:duration=first:dropout_transition=0:normalize=0,"
+                "loudnorm=I=-14:TP=-1.5:LRA=11[a]" % v)
+    return (
+        "[0:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,asplit=2[voice][key];"
+        "[1:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,"
+        "volume=%.3f,afade=t=in:st=0:d=3[bgm];"
+        "[bgm][key]sidechaincompress=threshold=%.4f:ratio=%.1f:attack=%.0f:release=%.0f:makeup=1[duck];"
+        "[voice][duck]amix=inputs=2:duration=first:dropout_transition=0:normalize=0,"
+        "loudnorm=I=-14:TP=-1.5:LRA=11[a]" % (v, threshold, ratio, attack, release))
+
+
+def mix_audio(narration_wav, bgm_wav, out_wav, ffmpeg, volume=0.11, total=None,
+              ducking=True):
+    """내레이션 + BGM 믹싱 — 성우 구간에서 BGM 이 자동으로 낮아지는 더킹(0원)."""
+    from .util import run
+    base = [ffmpeg, "-v", "error", "-y", "-i", narration_wav, "-i", bgm_wav,
+            "-filter_complex"]
+    tail = ["-map", "[a]", "-ar", "48000", "-ac", "2"]
     if total:
-        cmd += ["-t", "%.3f" % total]
-    cmd += [out_wav]
-    run(cmd, check=True)
-    return out_wav
+        tail += ["-t", "%.3f" % total]
+    tail += [out_wav]
+    try:
+        run(base + [mix_filter(volume, ducking=ducking)] + tail, check=True)
+        return out_wav
+    except Exception:
+        if not ducking:
+            raise
+        # sidechaincompress 를 지원하지 않는 구형 ffmpeg 등 — 기존 단순 믹스로 안전 폴백
+        run(base + [mix_filter(volume, ducking=False)] + tail, check=True)
+        return out_wav

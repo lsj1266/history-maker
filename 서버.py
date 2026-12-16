@@ -117,6 +117,8 @@ from engine import subtitle as sub_mod        # noqa: E402
 from engine import thumbnail as thumb_mod      # noqa: E402
 from engine import topics as topics_mod       # noqa: E402
 from engine import updater as updater_mod      # noqa: E402
+from engine import upscale as upscale_mod      # noqa: E402  v2.3.15 Real-ESRGAN 자동 업스케일
+from engine import whisper_sync as whisper_mod  # noqa: E402  v2.3.15 Whisper 정밀 싱크
 from engine import util                        # noqa: E402
 from engine import version as version_mod      # noqa: E402
 from engine import video as video_mod          # noqa: E402
@@ -173,6 +175,11 @@ class Job:
         self.step_pct = max(0.0, min(100.0, float(pct)))
         if msg:
             self.message = msg
+        # v2.3.15 — 단계가 바뀔 때마다 실시간 상태(sync/history_state.json)에 반영(과한 요청은 막음)
+        try:
+            _hb_progress_ping(self)
+        except Exception:
+            pass
 
     def overall(self):
         done = sum(w for _, w in STEPS[:max(0, self.step - 1)])
@@ -363,6 +370,13 @@ def run_pipeline(job, plan_override=None, script_override=None):
             "subs", s.get("storySubs", True)))
         job.log("제작 모드: %s%s" % (story_mod.MODE_LABEL[mode],
                                   (" · " + story_mod.preset_label(preset, mode)) if story_mod.is_story(mode) else ""))
+        # v2.3.15 — 0원 로컬 AI 도구(Whisper·Real-ESRGAN)가 없으면 백그라운드 자동 설치를 걸어 둔다
+        #   (설치가 끝날 때까지 이번 편은 기존 방식으로 안전하게 진행 — 제작을 막지 않는다)
+        try:
+            whisper_mod.warm_up_async(log=job.log)
+            upscale_mod.warm_up_async(log=job.log)
+        except Exception:
+            pass
         if plan_override and script_override:
             data = plan_override.get("_data") or {}
             plan = plan_override
@@ -564,6 +578,19 @@ def run_pipeline(job, plan_override=None, script_override=None):
         _check_stop(job)
         if not scene_images:
             raise RuntimeError("그림을 준비하지 못했습니다.")
+        # v2.3.15 — 장면 그림 중복 자동 차단(다시 불러온 그림 경로 포함)
+        if not stick:
+            try:
+                st0 = img_mod.uniqueness_stats_records(scene_images)
+                if int(st0.get("duplicates") or 0) > 0:
+                    job.log("[품질 게이트] 같은 그림이 %d장면에 중복 — 그 장면만 새 그림으로 다시 채웁니다"
+                            % int(st0["duplicates"]))
+                    scene_images, _st1 = img_mod.repair_unique_records(
+                        scene_images, scenes, os.path.join(job.folder, "images"), data=data,
+                        log=job.log, should_stop=job.stop.is_set,
+                        settings=dict(s, mode=mode, storyPreset=preset))
+            except Exception as ex:
+                job.log("그림 중복 점검을 건너뜁니다: %s" % str(ex)[:100])
 
         # v2.3.1 — 🤗 무료 AI 움직임(Wan 2.2): HF 토큰이 있으면 앞 3장만 자동으로 움직인다.
         # 실패·한도 초과는 조용히 정지 이미지(Ken Burns)로 되돌린다 — 제작은 절대 멈추지 않는다.
@@ -618,6 +645,17 @@ def run_pipeline(job, plan_override=None, script_override=None):
         _check_stop(job)
         job.stats["voice_chars"] = sum(len(x["text"]) for x in scenes)
         job.stats["voice_engine"] = narration.get("engine", "free")
+        # v2.3.15 — Whisper(faster-whisper) 정밀 싱크: 실제 발화 시각으로 문장·자막 타이밍 보정
+        #   (미설치면 백그라운드 자동 설치 · 실패·시간 초과면 실측 음성 길이 타임라인 그대로)
+        try:
+            wsinfo = whisper_mod.refine_narration(
+                narration.get("wav"), narration.get("scenes") or [],
+                gap=float(narration.get("gap", 0.8) or 0.8), log=job.log,
+                should_stop=job.stop.is_set, duration=float(narration.get("duration") or 0.0))
+            job.result["whisperSync"] = wsinfo
+        except Exception as ex:
+            job.log("Whisper 정밀 싱크를 건너뜁니다 — 실측 길이 기준으로 진행: %s" % str(ex)[:100])
+            job.result["whisperSync"] = {"ok": False, "engine": "measured"}
         job.set_step(4, 88, "다큐 BGM 만드는 중…")
         total_audio = narration["duration"]
         bgm_path = os.path.join(job.folder, "audio", "bgm.wav")
@@ -707,6 +745,8 @@ def run_pipeline(job, plan_override=None, script_override=None):
                 % (vinfo.get("duration") or 0, vinfo.get("width") or 0,
                    vinfo.get("height") or 0, os.path.basename(video_path)))
         _check_stop(job)
+        # v2.3.15 — 제작 완료 직전 자동 품질 게이트(고유 그림·중복 경고·실제 성우·렌더 방식)
+        qgate = _quality_gate(job, scene_images, narration)
 
         # 6) 유튜브 메타 (제목 3안·썸네일·설명·재생목록·고정댓글) + 유입용 세로 쇼츠
         job.set_step(5, 97, "유튜브 제목·썸네일 만드는 중…")
@@ -803,7 +843,34 @@ def run_pipeline(job, plan_override=None, script_override=None):
             "aiNotice": AI_NOTICE,
             "refRewrite": bool(ref_block),
             "subsOn": bool(scene_subs),
+            # v2.3.15 — 품질 게이트(검수보고에 그대로 기록)
+            "actualVoiceEngine": qgate.get("actualVoiceEngine") or "",
+            "renderMode": qgate.get("renderMode") or "",
+            "renderModeLabel": qgate.get("renderModeLabel") or "",
+            "uniqueImageCount": int(qgate.get("uniqueImageCount") or 0),
+            "totalSceneCount": int(qgate.get("totalSceneCount") or len(scenes)),
+            "duplicateImageCount": int(qgate.get("duplicateImageCount") or 0),
+            "duplicateImageScenes": qgate.get("duplicateImageScenes") or [],
+            "qualityGate": qgate,
+            "whisperSync": job.result.get("whisperSync") or {},
         }
+        # v2.3.15 — 품질 기록 파일(검수보고 백필·재전송 때도 읽는다)
+        try:
+            util.write_json(os.path.join(job.folder, "제작품질.json"), {
+                "version": version_mod.VERSION, "at": time.strftime("%Y-%m-%d %H:%M:%S"),
+                **{k: qgate.get(k) for k in ("uniqueImageCount", "totalSceneCount",
+                                             "duplicateImageCount", "duplicateImageScenes",
+                                             "actualVoiceEngine", "renderMode", "renderModeLabel",
+                                             "ok", "warnings")},
+                "qualityGate": qgate,
+                "whisperSync": job.result.get("whisperSync") or {},
+                "upscale": job.stats.get("upscale") or {},
+                "imageStats": {k: job.stats.get(k) for k in
+                               ("images_total", "images_unique", "images_duplicate",
+                                "duplicate_images_dropped", "unique_refilled")
+                               if k in job.stats}})
+        except Exception as ex:
+            job.log("품질 기록 저장을 건너뜁니다: %s" % str(ex)[:80])
         job.status = "done"
         # v2.3.3 — 제작로그를 폴더에 남긴다 (나중에 검수보고·백필이 읽는다)
         try:
@@ -1324,6 +1391,62 @@ def _manual_upload(job, action, publish_at, mode=None):
         job.log("업로드 실패: %s" % str(ex)[:200])
 
 
+def _quality_gate(job, scene_images, narration):
+    """v2.3.15 — 제작 완료 직전 자동 품질 게이트.
+
+    성재님이 직접 영상을 보고 결함을 찾지 않도록, 완성 전에 스스로 확인한다:
+      · 같은 그림 중복(uniqueImageCount / totalSceneCount / duplicateImageCount) → 경고
+      · 실제로 쓴 성우 엔진(actualVoiceEngine)
+      · 실제 렌더 방식(renderMode — kenburns | simple)
+    """
+    try:
+        st = img_mod.uniqueness_stats_records(scene_images)
+    except Exception:
+        st = {"total": len(scene_images or []), "unique": len(scene_images or []),
+              "duplicates": 0, "duplicateScenes": []}
+    total = len(scene_images or []) or int(st.get("total") or 0)
+    try:
+        voice = speech_mod.engine_name((narration or {}).get("engine"))
+    except Exception:
+        voice = str((narration or {}).get("engine") or "")
+    if not voice:
+        voice = "unknown"
+    rmode = ""
+    try:
+        rmode = video_mod.last_render_mode()
+    except Exception:
+        rmode = ""
+    rlabel = ""
+    try:
+        rlabel = video_mod.render_mode_label(rmode)
+    except Exception:
+        rlabel = ""
+    q = {"uniqueImageCount": int(st.get("unique") or 0), "totalSceneCount": int(total or 0),
+         "duplicateImageCount": int(st.get("duplicates") or 0),
+         "duplicateImageScenes": st.get("duplicateScenes") or [],
+         "actualVoiceEngine": voice, "renderMode": rmode or "unknown",
+         "renderModeLabel": rlabel, "ok": True, "warnings": []}
+    try:
+        if q["duplicateImageCount"] > 0:
+            msg = ("[품질 게이트] 같은 그림이 %d장면에 중복 사용됨 (장면 %s) — 자동 차단/경고"
+                   % (q["duplicateImageCount"],
+                      ", ".join(str(x) for x in q["duplicateImageScenes"][:8])))
+            q["ok"] = False
+            q["warnings"].append(msg)
+            job.log(msg)
+        elif q["totalSceneCount"] > 0:
+            job.log("품질 게이트 통과: 그림 %d/%d 고유 · 중복 0 · 성우 %s · 렌더 %s"
+                    % (q["uniqueImageCount"], q["totalSceneCount"], q["actualVoiceEngine"],
+                       q["renderMode"]))
+        if not rmode:
+            q["ok"] = False
+            q["warnings"].append("[품질 게이트] 렌더 방식(renderMode) 기록 없음")
+            job.log("[품질 게이트 경고] 렌더 방식 기록을 찾지 못했습니다")
+    except Exception:
+        pass
+    return q
+
+
 def _share_later(job, upload=None, log=None):
     """v2.3.2 — 완성본 검수 패키지를 로이에게 배달한다 (별도 스레드 · 실패해도 제작은 그대로).
 
@@ -1338,7 +1461,8 @@ def _share_later(job, upload=None, log=None):
         result["folder"] = result.get("folder") or job.folder or ""
         return share_mod.finish_async(result=result, upload=upload,
                                       logs=list(job.logs or []),
-                                      log=log or job.log, folder=result["folder"])
+                                      log=log or job.log, folder=result["folder"],
+                                      force_github=True)
     except Exception as ex:
         try:
             job.log("검수 배달 준비 실패: %s" % str(ex)[:120])
@@ -1817,7 +1941,10 @@ def _output_payload():
 
 
 def _running_job_summary():
-    """v2.3.10 — 현재 진행 중인 단편/자동 제작 작업 요약 (화면 상단 배너용)."""
+    """v2.3.10 — 현재 진행 중인 단편/자동 제작 작업 요약 (화면 상단 배너용).
+
+    v2.3.15 — 원격 명령 처리 중에도 배너에 보이게 하고, 단계·진행률을 그대로 싣는다.
+    """
     rid = RUNNING.get("id")
     b = BATCHES.get(rid) if rid else None
     if b is None or b.status != "running":
@@ -1828,12 +1955,15 @@ def _running_job_summary():
         title = (cur.input if cur and cur.input else "") or ep0.get("title") or ep0.get("topic") or "자동 제작"
         step_name = cur.state()["stepName"] if cur is not None else "준비"
         msg = (cur.message if cur is not None and cur.message else b.message) or "진행 중…"
+        cur_st = cur.state() if cur is not None else {}
         return {
             "kind": "batch",
             "id": b.id,
             "status": b.status,
             "title": str(title),
+            "step": int(cur_st.get("step") or 0),
             "stepName": str(step_name),
+            "stepPct": cur_st.get("stepPct", 0),
             "message": str(msg),
             "overall": b.overall(),
             "elapsed": int(time.time() - b.started),
@@ -1849,13 +1979,56 @@ def _running_job_summary():
             "id": j.id,
             "status": j.status,
             "title": str(j.input or "단편 제작"),
+            "step": int(st.get("step") or 0),
             "stepName": str(st.get("stepName") or "진행"),
+            "stepPct": st.get("stepPct", 0),
             "message": str(j.message or "진행 중…"),
             "overall": st.get("overall", 0),
             "elapsed": int(time.time() - j.started),
             "count": 1,
         }
+    # v2.3.15 — 원격 명령이 처리 중인데 아직 작업이 안 뜬 짧은 사이도 배너에 보인다
+    try:
+        s0 = util.load_settings()
+        rem = remote_mod.status(enabled=bool(s0.get("remoteCmd", True))) or {}
+    except Exception:
+        rem = {}
+    cur_remote = str(rem.get("current") or "").strip()
+    if cur_remote or str(rem.get("lastResult") or "") == "busy":
+        return {
+            "kind": "remote",
+            "id": str(rem.get("lastId") or "remote"),
+            "status": "running",
+            "title": str(cur_remote or rem.get("lastTitle") or "원격 명령"),
+            "step": 0,
+            "stepName": "원격 명령",
+            "stepPct": 0,
+            "message": str(rem.get("lastMessage") or "원격 명령을 처리하는 중…"),
+            "overall": 0,
+            "elapsed": 0,
+            "count": 1,
+        }
     return None
+
+
+_HB_PING = {"at": 0.0, "key": ""}
+_HB_PING_LOCK = threading.Lock()
+
+
+def _hb_progress_ping(job=None, gap_sec=20.0):
+    """v2.3.15 — 작업 단계·진행률이 바뀌면 history_state.json 을 곧바로 갱신하도록 깨운다.
+
+    단계(idx)가 바뀌면 즉시, 같은 단계의 진행률은 20초에 한 번만 (커밋 쏠림 방지).
+    """
+    now = time.time()
+    key = "%s|%s" % (getattr(job, "id", ""), getattr(job, "step", ""))
+    with _HB_PING_LOCK:
+        if key == _HB_PING["key"] and (now - float(_HB_PING["at"] or 0.0)) < float(gap_sec):
+            return False
+        _HB_PING["key"] = key
+        _HB_PING["at"] = now
+    _hb_event("step")
+    return True
 
 
 def _hb_snapshot():

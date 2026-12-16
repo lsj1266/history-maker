@@ -532,6 +532,53 @@ def build_report(result=None, folder=None, upload=None, logs=None, settings=None
         # 폴더 이름을 그대로 쓴다 — 같은 편을 다시 보내면 같은 자리에 덮어쓴다(중복 방지)
         base = os.path.basename(folder.rstrip("\\/")) if folder else ""
         pid = util.safe_name(base, 50) if base else safe_id(_stamp(), title)
+    # v2.3.15 — 검수보고 고유 그림·성우·렌더 방식(품질 게이트 기록)
+    qfile = util.read_json(os.path.join(folder, "제작품질.json"), {}) if folder else {}
+    if not isinstance(qfile, dict):
+        qfile = {}
+    img_uni = {"total": 0, "unique": 0, "duplicates": 0, "duplicateScenes": []}
+    if result.get("uniqueImageCount") is not None or result.get("duplicateImageCount") is not None:
+        try:
+            tot = int(result.get("totalSceneCount") or scenes or 0)
+            dup = int(result.get("duplicateImageCount") or 0)
+            uni = result.get("uniqueImageCount")
+            uni = int(uni) if uni is not None else max(0, tot - dup)
+            img_uni = {"total": tot, "unique": uni, "duplicates": dup,
+                       "duplicateScenes": list(result.get("duplicateScenes") or [])}
+        except Exception:
+            pass
+    elif folder:
+        paths = []
+        try:
+            idir = os.path.join(folder, "images")
+            names = sorted(n for n in os.listdir(idir) if re.match(r"scene_\d+\.jpg$", n))
+            paths = [os.path.join(idir, n) for n in names]
+        except Exception:
+            paths = []
+        if paths:
+            try:
+                from . import images as images_mod
+                st = images_mod.uniqueness_stats(paths)
+                img_uni = {"total": st["total"], "unique": st["unique"],
+                           "duplicates": st["duplicates"],
+                           "duplicateScenes": st.get("duplicateScenes") or []}
+            except Exception:
+                pass
+    total_scene = int(result.get("totalSceneCount") or qfile.get("totalSceneCount")
+                      or img_uni.get("total") or scenes or 0)
+    if not img_uni.get("total") and total_scene:
+        img_uni["total"] = total_scene
+        img_uni["unique"] = max(0, total_scene - int(img_uni.get("duplicates") or 0))
+    actual_voice = str(result.get("actualVoiceEngine") or qfile.get("actualVoiceEngine") or
+                       (meta.get("actualVoiceEngine") if isinstance(meta, dict) else "") or "").strip()
+    if not actual_voice:
+        ve = str((settings or {}).get("voiceEngine") or "").strip().lower()
+        actual_voice = {"gemini": "gemini", "elevenlabs": "elevenlabs", "free": "edge-tts",
+                        "edge": "edge-tts"}.get(ve, ve or "unknown")
+    render_mode = str(result.get("renderMode") or qfile.get("renderMode") or "").strip()
+    render_label = str(result.get("renderModeLabel") or qfile.get("renderModeLabel") or
+                       ({"kenburns": "고급 렌더(떨림 없는 켄번즈 줌·크로스디졸브)",
+                         "simple": "기본 렌더(정지 그림 이어 붙이기)"}.get(render_mode, "")))
     rep = {
         "kind": "히스토리메이커 검수보고",
         "version": _version(),
@@ -559,6 +606,15 @@ def build_report(result=None, folder=None, upload=None, logs=None, settings=None
         "subsNote": subs_note,
         "chapterCards": card_n,
         "motion": motion,
+        # v2.3.15 — 품질 게이트 기록(중복 그림 자동 차단/경고 · 실제 성우 · 렌더 방식)
+        "uniqueImageCount": int(img_uni.get("unique") or 0),
+        "totalSceneCount": total_scene,
+        "duplicateImageCount": int(img_uni.get("duplicates") or 0),
+        "duplicateImageScenes": img_uni.get("duplicateScenes") or [],
+        "actualVoiceEngine": actual_voice,
+        "renderMode": render_mode,
+        "renderModeLabel": render_label,
+        "qualityGate": qfile.get("qualityGate") if isinstance(qfile.get("qualityGate"), dict) else None,
         "hashtags": result.get("hashtags") or meta.get("hashtags") or [],
         "chapters": result.get("chapters") or meta.get("chapters") or [],
         "upload": {k: up.get(k) for k in ("status", "action", "videoId", "url", "privacy",
@@ -577,6 +633,12 @@ def build_report(result=None, folder=None, upload=None, logs=None, settings=None
     }
     if extra:
         rep.update({k: v for k, v in extra.items() if v not in (None, "")})
+    # v2.3.15 — 같은 그림 중복은 검수보고 맨 위 경고로 남긴다
+    if int(rep.get("duplicateImageCount") or 0) > 0:
+        rep["warnings"] = (["[검수] 같은 그림이 %d장면에 중복 사용됨 (장면 %s)" % (
+            int(rep.get("duplicateImageCount") or 0),
+            ", ".join(str(x) for x in (rep.get("duplicateImageScenes") or [])[:8]) or "?")]
+            + list(rep.get("warnings") or []))[:30]
     # v2.3.11 — 움직임 0초는 '사람이 봐야 할 것'으로 맨 위에 남긴다
     if motion.get("known") and not motion.get("ok"):
         rep["warnings"] = (["[검수] " + str(motion.get("note"))] + list(rep.get("warnings") or []))[:30]
@@ -647,6 +709,10 @@ def report_markdown(rep):
         s.get("imageEngine", "-"), "HF 움직임" if s.get("hfMotion") else "정지+줌",
         s.get("voiceEngine", "-"), s.get("voice", "-"),
         "켜짐" if r.get("subsOn") else "꺼짐", s.get("bgmVolume", "-")))
+    L.append("- 고유 그림: %s장면 중 %s장 고유 · 중복 %s장면 · 실제 성우: %s · 렌더: %s" % (
+        r.get("totalSceneCount", r.get("scenes", 0)), r.get("uniqueImageCount", 0),
+        r.get("duplicateImageCount", 0), r.get("actualVoiceEngine", "-"),
+        r.get("renderModeLabel") or r.get("renderMode") or "-"))
     up = r.get("upload") or {}
     if r.get("youtubeUrl"):
         L.append("- 유튜브: %s (%s%s)" % (r["youtubeUrl"], up.get("privacy") or "",
@@ -747,10 +813,21 @@ def collect_files(rep, folder, work_dir, runner=None, log=None, with_movie=True,
         p = os.path.join(folder, thumb)
         if os.path.isfile(p):
             files[thumb] = _read(p)
-    # 3) 로그 (경고·오류 중심)
-    log_lines = list(rep.get("warnings") or [])
-    if log_lines:
-        files[LOG_TXT] = ("\n".join(log_lines) + "\n").encode("utf-8")
+    # 3) 제작로그 — v2.3.15: 경고가 없어도 항상 싣는다(메인이 바로 검수)
+    full_log = ""
+    if folder:
+        lp = os.path.join(folder, LOG_TXT)
+        if os.path.isfile(lp):
+            try:
+                with open(lp, encoding="utf-8") as f:
+                    full_log = f.read()
+            except Exception:
+                full_log = ""
+    if not full_log:
+        log_lines = list(rep.get("warnings") or [])
+        tail = [str(x) for x in (rep.get("logTail") or [])]
+        full_log = "\n".join(tail or log_lines or ["경고·오류 없음 (제작로그 꼬리 없음)"]) + "\n"
+    files[LOG_TXT] = str(full_log).encode("utf-8")
     # 4) 프레임 + 콘택트시트
     for fr in rep.get("frames") or []:
         p = os.path.join(work_dir, fr.get("file", ""))
@@ -835,13 +912,15 @@ def prune_sync(roots, keep=KEEP, log=None):
 
 
 # ================================================================== GitHub (cmd 브랜치)
-def github_cfg(settings=None):
+def github_cfg(settings=None, force=False):
     s = settings or {}
     token = str(s.get("githubToken") or "").strip()
     repo = str(s.get("githubRepo") or DEFAULT_REPO).strip() or DEFAULT_REPO
     branch = str(s.get("githubBranch") or DEFAULT_BRANCH).strip() or DEFAULT_BRANCH
-    return {"token": token, "repo": repo, "branch": branch,
-            "enabled": bool(s.get("shareGithub", True)) and bool(token)}
+    # v2.3.15 — 검수 패키지(feat. 콘택트시트·검수보고·제작로그)는 local 테스트 제작이라도
+    #   항상 cmd 브랜치에 올려 메인이 바로 검수할 수 있게 한다(force=True).
+    on = bool(token) and (bool(s.get("shareGithub", True)) or bool(force))
+    return {"token": token, "repo": repo, "branch": branch, "enabled": on}
 
 
 def _http_json(method, url, headers, data=None, timeout=TIMEOUT):
@@ -1116,7 +1195,7 @@ def state_push(state, entry):
 
 # ================================================================== 한 편 배달 (총괄)
 def deliver(rep, files, settings=None, roots=None, http=None, log=None, runner=None,
-            base=None, with_movie=True):
+            base=None, with_movie=True, force_github=False):
     """패키지 한 벌을 모든 갈래로 배달하고 결과를 모은다. 예외를 던지지 않는다."""
     s = settings or util.load_settings()
     res = {"id": rep.get("id"), "at": _now(), "onedrive": {}, "github": {}, "drive": {},
@@ -1128,7 +1207,7 @@ def deliver(rep, files, settings=None, roots=None, http=None, log=None, runner=N
         res["onedrive"] = {"ok": False, "error": "동기화 폴더 배달 꺼짐"}
     else:
         res["onedrive"] = {"ok": False, "error": "동기화 폴더 없음"}
-    cfg = github_cfg(s)
+    cfg = github_cfg(s, force=force_github)
     if cfg.get("enabled"):
         gh, folder = gh_files(rep, files)
         res["github"] = push_github(gh, cfg, message="검수: %s" % (rep.get("title") or ""),
@@ -1153,9 +1232,11 @@ def _share_dir(folder):
 
 
 def finish(result=None, folder=None, upload=None, logs=None, settings=None, log=None,
-           runner=None, http=None, base=None, with_movie=True, roots=None):
+           runner=None, http=None, base=None, with_movie=True, roots=None,
+           force_github=False):
     """완성 직후(또는 예전 폴더) 한 편을 검수 배달한다. 어떤 경우에도 예외를 던지지 않는다.
 
+    v2.3.15 — force_github=True 면 local 테스트 제작이라도 검수 패키지를 cmd 브랜치에 올린다.
     반환: {"ok": bool, "id", "at", "onedrive", "github", "drive", "local", "summary"}
     """
     s = settings or util.load_settings()
@@ -1181,7 +1262,7 @@ def finish(result=None, folder=None, upload=None, logs=None, settings=None, log=
                               with_movie=with_movie,
                               prev_dir=prev if os.path.isdir(prev) else None)
         res = deliver(rep, files, settings=s, roots=roots, http=http, log=log,
-                      base=base, with_movie=with_movie)
+                      base=base, with_movie=with_movie, force_github=force_github)
         # 이 PC 에도 한 벌 남긴다 (배달이 다 실패해도 여기서 다시 보낼 수 있다)
         local = os.path.join(here, "패키지")
         try:
@@ -1220,7 +1301,7 @@ def finish(result=None, folder=None, upload=None, logs=None, settings=None, log=
             state = state_push(state, entry)
             save_state(state, base=base)
         # 깃허브 목록(index.json)도 함께 갱신
-        gcfg = github_cfg(s)
+        gcfg = github_cfg(s, force=force_github)
         if gcfg.get("enabled") and (res.get("github") or {}).get("ok"):
             try:
                 idx = publish_index(load_state(base=base), gcfg)
@@ -1358,12 +1439,12 @@ def summary_line(res):
 
 
 def finish_async(result=None, folder=None, upload=None, logs=None, settings=None, log=None,
-                 base=None, runner=None, http=None):
+                 base=None, runner=None, http=None, force_github=False):
     """제작·업로드를 막지 않게 별도 스레드로 배달."""
     def _run():
         try:
             finish(result=result, folder=folder, upload=upload, logs=logs, settings=settings,
-                   log=log, base=base, runner=runner, http=http)
+                   log=log, base=base, runner=runner, http=http, force_github=force_github)
         except Exception:
             pass
     t = threading.Thread(target=_run, name="hm-share", daemon=True)

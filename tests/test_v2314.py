@@ -308,6 +308,14 @@ class FreeHDTest(unittest.TestCase):
 
 
 class ImagePlanTest(unittest.TestCase):
+    def setUp(self):
+        # v2.3.15 — 빈 칸은 '다른 그림 재시도(_unique_fill_one)'를 거친다. 시험은 네트워크 없이 확인.
+        self._old_fill = img_mod._unique_fill_one
+        img_mod._unique_fill_one = lambda *a, **k: None
+
+    def tearDown(self):
+        img_mod._unique_fill_one = self._old_fill
+
     def _scenes(self, n=2):
         return [{"heading": "장면 %d" % i, "keyword_ko": "백제", "keyword_en": "baekje",
                  "imagePromptEn": "Baekje fortress %d" % i} for i in range(n)]

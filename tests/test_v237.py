@@ -486,9 +486,15 @@ class BuildPlanPhotoTest(unittest.TestCase):
         def fake_ai(scenes_, data, img_dir, log=print, progress=None, should_stop=None,
                     indices=None, **kw):
             out = {}
-            for i in (indices or []):
+            for k, i in enumerate(indices or []):
                 p = os.path.join(img_dir, "scene_%03d.jpg" % (i + 1))
-                _make_gray(p)
+                # v2.3.15 — 장면마다 다른 그림이어야 중복 가드에 걸리지 않는다
+                from PIL import Image, ImageDraw
+                im = Image.new("RGB", (1000, 700), (40 + 50 * k, 120, 190))
+                d = ImageDraw.Draw(im)
+                d.ellipse([100 + 120 * k, 80, 500 + 120 * k, 480], fill=(230, 170, 40))
+                d.rectangle([600, 400, 950, 690], fill=(60, 90, 60))
+                im.save(p, "JPEG", quality=92)
                 out[i] = {"path": p, "credit": "", "license": "", "title": "ai",
                           "page": "", "source": "ai"}
             return out

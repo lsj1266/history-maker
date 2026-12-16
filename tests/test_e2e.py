@@ -95,15 +95,22 @@ MEDIA_CALLS = {"image": [], "video": [], "eleven": 0}
 
 def fake_image(prompt, out_path, key, model="gemini-nano-banana-3", aspect="16:9", size="2K",
                timeout=240, log=None):
-    from PIL import Image
+    from PIL import Image, ImageDraw
+    import hashlib
     MEDIA_CALLS["image"].append({"prompt": prompt, "aspect": aspect, "model": model})
     w, h = (1440, 2560) if aspect == "9:16" else (2560, 1440)
-    im = Image.new("RGB", (w, h), (48, 36, 26))
-    for y in range(0, h, 4):
-        t = y / h
-        for x in range(0, w, 4):
-            pass
-    im = im.resize((w, h))
+    # v2.3.15 — 장면 프롬프트마다 다른 그림(중복 해시 가드에 걸리지 않게)
+    hi = hashlib.sha1(str(prompt or "").encode("utf-8")).hexdigest()
+    im = Image.new("RGB", (w, h), (40 + int(hi[:2], 16) % 90, 36 + int(hi[2:4], 16) % 80,
+                                        26 + int(hi[4:6], 16) % 90))
+    d = ImageDraw.Draw(im)
+    for k in range(6):
+        x0 = (int(hi[k * 2:k * 2 + 2], 16) * 7) % (w - 200)
+        y0 = (int(hi[k * 2 + 1:k * 2 + 3] or "0f", 16) * 5) % (h - 200)
+        d.ellipse([x0, y0, x0 + 220, y0 + 220],
+                  fill=(40 + (int(hi[k:k + 2], 16) * 3) % 200,
+                        40 + (int(hi[k + 2:k + 4], 16) * 5) % 200,
+                        40 + (int(hi[k + 4:k + 6], 16) * 7) % 200))
     os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
     im.save(out_path, "JPEG", quality=88)
     return out_path

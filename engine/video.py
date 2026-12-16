@@ -35,6 +35,28 @@ BATCH = 4          # 한 번에 굽는 컷 수 (메모리 4GB PC에서도 안전
 #   대신 살짝 밝게(+0.025)·채도 올림(1.10)·미세한 선명도(무료 그림 1024×576 확대 보정).
 GRADE = "eq=contrast=1.035:saturation=1.10:brightness=0.025,unsharp=3:3:0.45:3:3:0.0"
 W, H, SW, SH = 1920, 1080, 2048, 1152
+# v2.3.15 — zoompan 떨림 제거: zoompan 에 넣기 전에 입력을 3배(6144×3456)로 업스케일한다.
+#   zoompan 의 x/y 는 입력 픽셀 단위 정수로 반올림돼 느린 패닝에서 화면이 한 픽셀씩 튀었다.
+#   3배 업스케일이면 한 걸음이 출력의 1/3픽셀이라 서브픽셀처럼 부드럽게 움직이고(실측 흔들림 1/2.6),
+#   4배보다 메모리·렌더 시간이 가벼워 4GB CPU PC에서도 안전하다.
+ZOOM_UP = 3
+
+_RENDER_MODE = {"mode": ""}
+RENDER_MODE_LABEL = {"kenburns": "고급 렌더(떨림 없는 켄번즈 줌·크로스디졸브)",
+                     "simple": "기본 렌더(정지 그림 이어 붙이기)"}
+
+
+def last_render_mode():
+    """방금(똑는 지금) 본편을 만든 방식 — kenburns | simple | 빈 문자열."""
+    return str(_RENDER_MODE.get("mode") or "")
+
+
+def render_mode_label(mode=None):
+    return RENDER_MODE_LABEL.get(mode or last_render_mode(), "")
+
+
+def _set_render_mode(mode):
+    _RENDER_MODE["mode"] = str(mode or "")
 
 
 def camera_kind(cam, i=0):
@@ -106,11 +128,13 @@ def _image_filter(k, frames, dur, w, h, sw, sh, grade, motion=True, sweep=0.0, c
         sw_sec = 0.0
     if sw_sec > 0.05:
         rev = ",eq=saturation='min(1,t/%.2f)':eval=frame" % sw_sec
+    up = int(ZOOM_UP) if int(ZOOM_UP or 1) > 1 else 1
+    sw2, sh2 = int(sw) * up, int(sh) * up
     return ("[%d:v]scale=%d:%d:force_original_aspect_ratio=increase:flags=lanczos,"
             "crop=%d:%d,setsar=1,"
             "zoompan=z='%s':x='%s':y='%s':d=%d:s=%dx%d:fps=%d,"
             "%s%s,trim=duration=%.3f,setpts=PTS-STARTPTS,format=yuv420p[v%d]"
-            % (k, sw, sh, sw, sh, z, x, y, frames, w, h, FPS, grade, rev, dur, k))
+            % (k, sw2, sh2, sw2, sh2, z, x, y, frames, w, h, FPS, grade, rev, dur, k))
 
 
 def _video_filter(k, dur, w, h, sw, sh, grade):
@@ -557,6 +581,7 @@ def render(scene_plan, workdir, audio_wav, log=print, progress=None, should_stop
     실패했을 때 사진만 남기고 끝나는 일이 없도록, 기본 렌더(정지 그림 이어 붙이기)를
     자동으로 한 번 더 돌린다.
     """
+    _set_render_mode("")
     try:
         return _render_main(scene_plan, workdir, audio_wav, log=log, progress=progress,
                             should_stop=should_stop, bgm_volume=bgm_volume, size=size,
@@ -710,6 +735,7 @@ def _render_main(scene_plan, workdir, audio_wav, log=print, progress=None, shoul
                            % (info.get("reason"), final))
     log("본편 영상 완성: %s (%.0f초 · %d×%d · 음성 포함)"
         % (final, info.get("duration") or 0, info.get("width") or w, info.get("height") or h))
+    _set_render_mode("kenburns")
     if progress:
         progress(100, "영상 완료")
     return final
@@ -787,6 +813,7 @@ def render_simple(scene_plan, workdir, audio_wav, log=print, progress=None,
     if not ok:
         raise RuntimeError("기본 렌더 mp4 가 완성되지 않았습니다(%s)" % info.get("reason"))
     log("기본 렌더로 본편 영상 완성: %s (%.0f초)" % (final, info.get("duration") or 0))
+    _set_render_mode("simple")
     if progress:
         progress(100, "영상 완료")
     return final

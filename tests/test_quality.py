@@ -109,10 +109,14 @@ class FreeImagePlanTest(unittest.TestCase):
     def setUp(self):
         self.td = tempfile.mkdtemp()
         self.old = img_mod._free_ai_images
+        self.old_fill = img_mod._unique_fill_one
         img_mod._free_ai_images = lambda *a, **k: {}
+        # v2.3.15 — 빈 칸은 '다른 그림 재시도'를 거친 뒤 대체 카드가 된다(시험은 네트워크 없이 확인)
+        img_mod._unique_fill_one = lambda *a, **k: None
 
     def tearDown(self):
         img_mod._free_ai_images = self.old
+        img_mod._unique_fill_one = self.old_fill
         shutil.rmtree(self.td, ignore_errors=True)
 
     def test_placeholder_fills_every_scene(self):

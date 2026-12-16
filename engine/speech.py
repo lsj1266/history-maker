@@ -41,6 +41,13 @@ def narration_pause(base_pause, engine):
     return max(0.0, min(0.8, p))
 
 
+def engine_name(engine):
+    """검수보고용 실제 성우 엔진 이름 — gemini | edge-tts | elevenlabs."""
+    e = str(engine or "").strip().lower()
+    return {"gemini": "gemini", "elevenlabs": "elevenlabs", "free": "edge-tts",
+            "edge": "edge-tts"}.get(e, e or "")
+
+
 def resolve_engine(settings):
     """이번 제작에 쓸 성우 엔진 — gemini | elevenlabs | free.
 
@@ -383,7 +390,20 @@ def build_narration(scenes, workdir, settings, log=print, progress=None, should_
         out = os.path.join(audio_dir, "scene_%03d.wav" % (si + 1))
         _concat_wav(lst, out, ffmpeg)
         dur = probe_duration(out, ffprobe)
-        scene_audio.append({"path": out, "duration": round(dur, 3), "text": s["text"]})
+        # v2.3.15 — 문장(문단)별로 실제로 만든 wav 길이를 찍어 둔다 — 자막·화면 전환을
+        #   글자 수 짐작이 아니라 실측 오디오 길이에 맞춘다.
+        sentences = []
+        s_acc = 0.0
+        for k, j in enumerate(parts):
+            try:
+                pd = max(0.05, float(probe_duration(j[1]["wav"], ffprobe) or 0.0))
+            except Exception:
+                pd = 0.05
+            sentences.append({"text": str(j[1].get("para") or ""),
+                              "start": round(s_acc, 3), "end": round(s_acc + pd, 3)})
+            s_acc += pd + (sentence_pause if k < len(parts) - 1 else 0.0)
+        scene_audio.append({"path": out, "duration": round(dur, 3), "text": s["text"],
+                            "sentences": sentences})
         if progress and si % 3 == 0:
             progress(62 + int(16 * si / max(1, len(scenes))), "음성 %d/%d" % (si + 1, len(scenes)))
 
