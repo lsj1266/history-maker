@@ -1205,7 +1205,8 @@ function fillSettings(s){
   const vcSel = document.getElementById('veoClips');
   if(vcSel) vcSel.value = String(s.openingClips || 1);
   renderMotionWarn();
-  document.querySelectorAll('input[name=voice]').forEach(r=>{ r.checked = (r.value === s.voiceEngine); });
+  document.querySelectorAll('input[name=voice]').forEach(r=>{ r.checked = (r.value === s.voiceEngine);
+    const o = r.closest('.opt'); if(o) o.classList.toggle('on', r.checked); });
   renderGeminiVoices(s);
   renderVoiceProfiles(s);
   document.getElementById('elFields').style.display = s.voiceEngine==='elevenlabs' ? 'block' : 'none';
@@ -2095,6 +2096,11 @@ document.getElementById('mask').addEventListener('click', e=>{ if(e.target.id===
 document.querySelectorAll('input[name=voice]').forEach(r=>{
   r.addEventListener('change', ()=>{
     document.getElementById('elFields').style.display = chosen('voice','free')==='elevenlabs' ? 'block' : 'none';
+    const gf = document.getElementById('gemFields');
+    if(gf) gf.style.display = chosen('voice','free')==='elevenlabs' ? 'none' : 'block';
+    document.querySelectorAll('input[name=voice]').forEach(x=>{
+      const o = x.closest('.opt'); if(o) o.classList.toggle('on', x.checked);
+    });
     previewCost();
   });
 });
