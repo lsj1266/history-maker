@@ -2,21 +2,13 @@
   "schema": 1,
   "what": "히스토리메이커 실시간 상태 — 프로그램이 자동으로 씁니다 (로이가 바로 읽는 파일)",
   "version": "2.3.13",
-  "updatedAt": "2026-12-16 15:36:39",
-  "updatedAtIso": "2026-12-16T15:36:39+09:00",
+  "updatedAt": "2026-12-16 15:45:37",
+  "updatedAtIso": "2026-12-16T15:45:37+09:00",
   "device": "DESKTOP-JKR3KH6",
   "status": "idle",
   "statusNote": "쉬는 중 — 최신 버전 확인됨 (2026-12-16 12:18:03)",
   "currentTask": null,
-  "lastTask": {
-    "id": "auto261216-141912-314",
-    "kind": "batch",
-    "title": "궁궐을 불태운 왕의 장인과 배신",
-    "stepName": "대본 작성",
-    "overall": 100.0,
-    "count": 1,
-    "endedAt": "2026-12-16 14:26:14"
-  },
+  "lastTask": null,
   "updater": {
     "enabled": true,
     "lastCheck": "2026-12-16 12:18:03",
@@ -30,7 +22,7 @@
   "veoOpening": true,
   "openingClips": 1,
   "remote": {
-    "lastCheck": "2026-12-16 15:36:25",
+    "lastCheck": "2026-12-16 15:45:30",
     "lastResult": "ignored",
     "lastId": "2026-12-16-hm-12",
     "lastTitle": "475년 백제 한성 함락, 개로왕과 한강을 건넌 비밀 편지",
