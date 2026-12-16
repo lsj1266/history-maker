@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "what": "히스토리메이커 실시간 상태 — 프로그램이 자동으로 씁니다 (로이가 바로 읽는 파일)",
+  "version": "2.3.13",
+  "updatedAt": "2026-12-16 12:17:53",
+  "updatedAtIso": "2026-12-16T12:17:53+09:00",
+  "device": "DESKTOP-JKR3KH6",
+  "status": "idle",
+  "statusNote": "쉬는 중",
+  "currentTask": null,
+  "lastTask": null,
+  "updater": {
+    "enabled": true,
+    "lastCheck": "2026-12-16 12:17:38",
+    "lastResult": "updated",
+    "latest": "2.3.13",
+    "applied": "",
+    "message": "새 버전 2.3.13로 업데이트되었습니다",
+    "upToDate": false
+  },
+  "mode": "history",
+  "veoOpening": true,
+  "openingClips": 1,
+  "remote": {
+    "lastCheck": "2026-12-16 12:17:46",
+    "lastResult": "idle",
+    "lastId": "",
+    "lastTitle": "",
+    "current": "",
+    "lastMessage": ""
+  },
+  "stateUrl": "https://raw.githubusercontent.com/lsj1266/history-maker/cmd/sync/history_state.json"
+}
