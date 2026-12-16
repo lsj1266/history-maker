@@ -1,17 +1,20 @@
 {
   "commands": [
     {
-      "id": "2026-12-16-hm-11",
+      "id": "2026-12-16-hm-12",
       "kind": "auto_batch",
       "approved": true,
-      "minVersion": "2.3.12",
+      "minVersion": "2.3.14",
       "topic": "475년 백제 한성 함락, 개로왕과 한강을 건넌 비밀 편지",
       "count": 1,
       "minutes": 5,
-      "veoOpening": true,
-      "openingClips": 1,
-      "publishMode": "youtube_schedule",
-      "shorts": true
+      "freeOnly": true,
+      "paidImage": false,
+      "veoOpening": false,
+      "openingClips": 0,
+      "voiceEngine": "gemini",
+      "publishMode": "local",
+      "shorts": false
     }
   ]
 }
