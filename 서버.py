@@ -92,6 +92,8 @@ from engine import auto as auto_mod            # noqa: E402
 from engine import cost as cost_mod            # noqa: E402
 from engine import ebook as ebook_mod          # noqa: E402
 from engine import eleven as eleven_mod        # noqa: E402
+from engine import freeimg as freeimg_mod      # noqa: E402  v2.3.14 0원 고화질(Z-Image·Qwen)
+from engine import gemini_tts as gemini_tts_mod  # noqa: E402  v2.3.14 Gemini 다큐 성우
 from engine import hfvideo as hfvideo_mod      # noqa: E402
 from engine import heartbeat as heartbeat_mod  # noqa: E402  v2.3.13 실시간 상태 보고
 from engine import archive_photos as archive_mod  # noqa: E402
@@ -1014,6 +1016,81 @@ def _veo_override(settings, req=None):
     return veo, clips
 
 
+def _clear_free_if_paid(settings, body):
+    """v2.3.14 — 화면에서 유료 그림·오프닝을 직접 켜면 '0원 고정'을 푼다.
+
+    (프리셋의 freeOnly 가 사용자가 눈으로 고른 유료 설정을 계속 덮어쓰지 않게)
+    """
+    s = settings
+    b = body or {}
+    if ("imageEngine" in b and b["imageEngine"] not in ("free", "photo")) \
+            or b.get("veoOpening") is True:
+        s["freeOnly"] = False
+    return s
+
+
+def _voice_override(settings, req=None):
+    """v2.3.14 — 이번 실행의 성우 엔진 (gemini · free · elevenlabs · auto).
+
+    원격/화면이 값을 보내면 그 값이 이 설정보다 우선하고, 생략하면 PC 설정을 그대로 쓴다.
+      gemini     → Gemini 다큐 성우 고정
+      free       → edge-tts 고정(0원)
+      elevenlabs → ElevenLabs 고정
+      auto       → 0원 자동(무료 Gemini 키가 있으면 Gemini)
+    """
+    s = settings or {}
+    b = req or {}
+    choice = str(b.get("voiceEngine") or "").strip().lower()
+    if choice in ("gemini", "free", "elevenlabs"):
+        return choice
+    if choice in ("auto", "edge"):
+        return choice
+    return str(s.get("voiceEngine") or "free")
+
+
+def _apply_voice_choice(settings, choice, voice_name=""):
+    """선택을 설정에 반영한다 — 'free'는 edge-tts 고정, 'auto'는 0원 자동."""
+    s = settings
+    choice = str(choice or "").strip().lower()
+    if choice == "gemini":
+        s["voiceEngine"] = "gemini"
+    elif choice == "elevenlabs":
+        s["voiceEngine"] = "elevenlabs"
+    elif choice in ("auto", "free"):
+        s["voiceEngine"] = "free"
+        s["voiceAuto"] = True
+    elif choice == "edge":
+        s["voiceEngine"] = "free"
+        s["voiceAuto"] = False
+    if str(voice_name or "").strip():
+        s["geminiVoice"] = str(voice_name).strip()[:40]
+    return s
+
+
+def _free_override(settings, req=None):
+    """v2.3.14 — 0원 고정(원격 freeOnly · paidImage=false · 화면 프리셋).
+
+    유료 그림·유료 오프닝 영상을 켜 둔 채로 무료로 돌리면 카드값이 나간다.
+    freeOnly 면 ① 유료 그림 엔진을 무료로 내리고 ② 오프닝 영상을 끈다.
+    """
+    s = settings or {}
+    b = req or {}
+    free_only = b.get("freeOnly")
+    if free_only is None:
+        free_only = s.get("freeOnly")
+    free_only = bool(free_only)
+    paid_ok = b.get("paidImage")
+    if paid_ok is None:
+        paid_ok = not free_only
+    if free_only or paid_ok is False:
+        if str(s.get("imageEngine") or "free") not in ("free", "photo"):
+            s["imageEngine"] = "free"
+        s["veoOpening"] = False
+    if free_only:
+        s["freeOnly"] = True
+    return free_only, bool(paid_ok)
+
+
 def start_auto_batch(b):
     """자동 제작 큐에 넣기 — 화면 버튼과 원격 명령이 **같은 큐**를 쓴다.
 
@@ -1035,6 +1112,12 @@ def start_auto_batch(b):
     s = util.load_settings()
     # v2.3.12 — 원격 명령·화면에서 오프닝 움직이는 영상·컷 수를 바로 제어 (생략 시 저장된 설정)
     veo_on, veo_clips = _veo_override(s, b)
+    # v2.3.14 — 0원 고정·성우 엔진도 이번 실행에 바로 반영
+    free_only, paid_ok = _free_override(s, b)
+    if free_only or b.get("paidImage") is False:
+        veo_on, veo_clips = False, veo_clips
+    if b.get("voiceEngine") is not None or str(b.get("geminiVoice") or "").strip():
+        _apply_voice_choice(s, _voice_override(s, b), b.get("geminiVoice"))
     if b.get("veoOpening") is not None or b.get("openingClips") is not None:
         s["veoOpening"], s["openingClips"] = veo_on, veo_clips
     # v2.3.0 — 모드별 전용 채널·화풍: 모드를 따라 전부 분기한다
@@ -1145,6 +1228,18 @@ def start_auto_batch(b):
             if (veo_on and not story_mod.is_stickman(mode)) else ("꺼짐 (스틱맨 모드는 오프닝 없음)" if veo_on else "꺼짐")))
     if category:
         batch.log("분야: %s" % topics_mod.CATEGORY_LABEL.get(category, category))
+    # v2.3.14 — 이번 실행의 성우·0원 상태를 로그에 남긴다
+    try:
+        from engine import speech as speech_mod
+        eng = speech_mod.resolve_engine(s)
+        batch.log("성우 엔진: %s%s" % (
+            {"gemini": "Gemini 다큐 성우 (0원 무료 키 우선)", "elevenlabs": "ElevenLabs",
+             "free": "무료 edge-tts"}.get(eng, eng),
+            " · 0원 고정" if s.get("freeOnly") else ""))
+        if s.get("freeOnly"):
+            batch.log("0원 모드: 무료 고화질 그림(Z-Image → FLUX → Pollinations) · 무료 움직임 · 유료 그림·오프닝 끔")
+    except Exception:
+        pass
     for line in yt_logs:
         batch.log("  " + line)
     if yt_info.get("url"):
@@ -1707,7 +1802,9 @@ def estimates_now(s):
     return {str(m): cost_mod.estimate(m, s.get("imageEngine", "free"),
                                       bool(s.get("veoOpening")), s.get("voiceEngine", "free"),
                                       sec_per_scene=sc, mode=s.get("mode"),
-                                      veo_clips=s.get("openingClips"))
+                                      veo_clips=s.get("openingClips"),
+                                      free_keys=bool(s.get("geminiKeys")),
+                                      paid_key=bool(str(s.get("paidGeminiKey") or "").strip()))
             for m in (5, 15, 30)}
 
 
@@ -1829,6 +1926,13 @@ def state_payload():
         "videoClipWon": {str(k): cost_mod.video_won(k) for k in (1, 2, 3)},
         "motionPlan": _motion_plan(s, story_mod.normalize_mode(s.get("mode"))),
         "voiceEngine": s.get("voiceEngine", "free"),
+        "voiceAuto": bool(s.get("voiceAuto", True)),
+        "freeOnly": bool(s.get("freeOnly")),
+        "voiceResolved": speech_mod.resolve_engine(s),
+        "geminiVoice": speech_mod.gemini_tts.voice_for_profile(s.get("voiceProfile"), s),
+        "geminiVoicePick": str(s.get("geminiVoice") or ""),
+        "geminiTts": speech_mod.gemini_tts.status(s),
+        "freeHd": freeimg_mod.status(s.get("hfToken")),
         "elevenKeyMasked": util.mask_key(s.get("elevenKey")) if s.get("elevenKey") else "",
         "elevenVoiceId": s.get("elevenVoiceId", ""),
         "elevenModel": s.get("elevenModel", "eleven_multilingual_v2"),
@@ -2030,6 +2134,10 @@ class Handler(BaseHTTPRequestHandler):
             if job and job.result.get("thumbnail"):
                 return self._file(os.path.join(job.result["folder"], job.result["thumbnail"]), "image/png")
             return self._send(404, "썸네일 없음", "text/plain; charset=utf-8")
+        m = re.match(r"^/voice-preview/([A-Za-z0-9_-]+)\.wav$", p)
+        if m:
+            return self._file(os.path.join(util.OUTPUT_ROOT, "_성우미리듣기", m.group(1) + ".wav"),
+                              "audio/wav")
         m = re.match(r"^/thumbb/([\w-]+)\.png$", p)
         if m:
             job = JOBS.get(m.group(1))
@@ -2063,6 +2171,43 @@ class Handler(BaseHTTPRequestHandler):
                 status = _validate_keys(s["geminiKeys"])
                 return self._json({"ok": True, "count": len(s["geminiKeys"]), "status": status,
                                    "keys": [util.mask_key(k) for k in s["geminiKeys"]]})
+            if p == "/api/preset/free":
+                # v2.3.14 — 🎁 0원 최고품질 프리셋 (원클릭): 무료 고화질 그림 + 무료 움직임 + Gemini 0원 성우
+                s = util.load_settings()
+                s["freeOnly"] = True
+                s["imageEngine"] = "free"
+                s["veoOpening"] = False
+                s["voiceEngine"] = "free"
+                s["voiceAuto"] = True
+                s["hfPreferred"] = True
+                s["hfMotion"] = True
+                s["imageReview"] = True
+                util.save_settings(s)
+                return self._json({"ok": True, "state": state_payload(),
+                                   "note": "0원 최고품질: Z-Image-Turbo → FLUX → Pollinations · 무료 움직임 3장 · Gemini 다큐 성우(무료 키)"})
+            if p == "/api/voice-preview":
+                # v2.3.14 — Gemini 성우 미리듣기 (짧은 한 문장 · 무료 키면 0원)
+                s = util.load_settings()
+                if not gemini_tts_mod.available(s, free_only=bool(s.get("freeOnly"))):
+                    return self._json({"ok": False, "error": "Gemini 무료 키가 없습니다. 설정 ①에서 키를 넣어 주세요."}, 400)
+                voice = str(b.get("voice") or s.get("geminiVoice") or "").strip()
+                if voice not in gemini_tts_mod.VOICE_NAMES:
+                    voice = gemini_tts_mod.voice_for_profile(s.get("voiceProfile"), s)
+                text = str(b.get("text") or "").strip() or (
+                    "475년, 백제의 한성이 함락되던 밤입니다. 성벽 위에는 아무도 남지 않았습니다."
+                    " 잠시 뒤, 강 건너에서 북소리가 한 번 울렸습니다.")
+                out_dir = util.ensure_dir(os.path.join(util.OUTPUT_ROOT, "_성우미리듣기"))
+                path = os.path.join(out_dir, "%s.wav" % re.sub(r"[^A-Za-z0-9_-]", "", voice))
+                try:
+                    ffmpeg, ffprobe = util.find_ffmpeg()
+                    gemini_tts_mod.synthesize(text[:200], path, s, ffmpeg=ffmpeg,
+                                              log=lambda m: print("[성우 미리듣기] " + str(m), flush=True),
+                                              free_only=bool(s.get("freeOnly")), voice=voice)
+                    dur = util.probe_duration(path, ffprobe)
+                except Exception as ex:
+                    return self._json({"ok": False, "error": str(ex)[:200]}, 400)
+                return self._json({"ok": True, "voice": voice, "seconds": round(dur, 2),
+                                   "url": "/voice-preview/%s.wav" % os.path.basename(path)[:-4]})
             if p == "/api/settings":
                 s = util.load_settings()
                 if "mode" in b:
@@ -2093,10 +2238,27 @@ class Handler(BaseHTTPRequestHandler):
                     s["imageReview"] = bool(b.get("imageReview"))
                 if "veoOpening" in b:
                     s["veoOpening"] = bool(b["veoOpening"])
+                # v2.3.14 — 유료 그림·오프닝을 화면에서 직접 켜면 '0원 고정'을 풀어 준다
+                _clear_free_if_paid(s, b)
                 if "openingClips" in b:                # v2.3.11 — 1컷(약 1,000원) / 3컷(약 3,100원)
                     s["openingClips"] = cost_mod.video_clips(b.get("openingClips"))
                 if "voiceEngine" in b and b["voiceEngine"] in cost_mod.VOICE_MODELS:
                     s["voiceEngine"] = b["voiceEngine"]
+                # v2.3.14 — 0원 자동 성우·Gemini 목소리·0원 고정
+                if "voiceAuto" in b:
+                    s["voiceAuto"] = bool(b.get("voiceAuto"))
+                if "freeOnly" in b:
+                    s["freeOnly"] = bool(b.get("freeOnly"))
+                if "geminiVoice" in b:
+                    v = str(b.get("geminiVoice") or "").strip()
+                    s["geminiVoice"] = v if v in gemini_tts_mod.VOICE_NAMES else ""
+                if "geminiUseKoVoice" in b:
+                    s["geminiUseKoVoice"] = bool(b.get("geminiUseKoVoice"))
+                if "geminiTtsModel" in b:
+                    v = str(b.get("geminiTtsModel") or "").strip()
+                    s["geminiTtsModel"] = v if v in gemini_tts_mod.MODELS else ""
+                if "geminiStyle" in b:
+                    s["geminiStyle"] = str(b.get("geminiStyle") or "").strip()[:400]
                 # v2.3.4 — 다큐 목소리 프로파일(차분한 다큐 남성 기본) · 직접 설정
                 if "voiceProfile" in b:
                     from engine import speech as speech_mod
@@ -2340,6 +2502,12 @@ class Handler(BaseHTTPRequestHandler):
                     return self._json({"error": _engine_error(s, _mode_in)}, 400)
                 # v2.3.12 — 화면 체크박스를 켠 그대로 돌아가게 (보내지 않으면 저장된 설정)
                 veo_on, veo_clips = _veo_override(s, b)
+                # v2.3.14 — 0원 고정·성우 엔진
+                free_only, paid_ok = _free_override(s, b)
+                if free_only or b.get("paidImage") is False:
+                    veo_on = False
+                if b.get("voiceEngine") is not None or str(b.get("geminiVoice") or "").strip():
+                    _apply_voice_choice(s, _voice_override(s, b), b.get("geminiVoice"))
                 if b.get("veoOpening") is not None or b.get("openingClips") is not None:
                     s["veoOpening"], s["openingClips"] = veo_on, veo_clips
                 if veo_on and not story_mod.is_stickman(_mode_in) and not s.get("paidGeminiKey"):

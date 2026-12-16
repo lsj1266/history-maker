@@ -1,15 +1,21 @@
 # -*- coding: utf-8 -*-
 """4단계 — 성우 내레이션.
 
-· 무료  : edge-tts (한국어 다큐 성우 · 기본 "차분한 다큐 남성" ko-KR-InJoonNeural)
-· 유료  : ElevenLabs eleven_multilingual_v2 (stability .65 / similarity .75 / style .25)
+· 0원 자동 : Gemini 다큐 성우(engine/gemini_tts.py) — 무료 Gemini 키가 있으면 0원,
+             없거나 실패하면 edge-tts(한국어 다큐 성우 · 기본 "차분한 다큐 남성" ko-KR-InJoonNeural)
+· 유료    : ElevenLabs eleven_multilingual_v2 (stability .65 / similarity .75 / style .25)
 
 v2.3.4 — 레퍼런스(글로비TV「창경궁」) 목소리를 기준으로 삼아
   ① 목소리·속도·음높이를 '프로파일'로 묶어 차분한 다큐 톤이 기본이 되게 하고,
   ② 문장 단위로 끊어 읽고 문장 사이에 쉼(기본 0.34초)을 넣어 또박또박한 다큐 호흡을 만든다.
 
+v2.3.14 — 성재님 "해설톤이 ai야" · "너무어색해" · "무료로 그 정도 수준 만드는 방법 찾아"
+  ① Gemini TTS(gemini-3.8-flash-tts)를 1순위 — 무료 키 풀 0원 → 유료 키 → edge-tts 폴백
+  ② Gemini 에는 '잘듣세(잘 때 듣는 세계사)' 결의 잔잔한 다큐 톤을 style 로 지시
+  ③ 문장 사이 쉼을 0.1초 더 넣어 급하지 않은 호흡을 만든다
+
 문단별 음성을 만든 뒤 48kHz 모노 WAV로 규격을 통일해 이어 붙인다
-(edge-tts 24kHz · ElevenLabs 44.1kHz를 섞어도 안전).
+(edge-tts 24kHz · ElevenLabs 44.1kHz · Gemini 24kHz를 섞어도 안전).
 """
 import asyncio
 import os
@@ -17,7 +23,48 @@ import re
 from concurrent.futures import ThreadPoolExecutor
 
 from . import eleven
+from . import gemini_tts
 from .util import ensure_dir, probe_duration, run, sha1_text
+
+# v2.3.14 — Gemini 성우는 호흡이 길어 문장 사이 쉼을 조금 더 준다(급하지 않게)
+GEMINI_PAUSE_EXTRA = 0.10
+
+
+def narration_pause(base_pause, engine):
+    """문장 사이 쉼 — Gemini 성우는 호흡이 길어 0.1초 더 준다(급하지 않게)."""
+    try:
+        p = float(base_pause)
+    except Exception:
+        p = 0.34
+    if str(engine or "") == "gemini":
+        return min(0.8, round(p + GEMINI_PAUSE_EXTRA, 3))
+    return max(0.0, min(0.8, p))
+
+
+def resolve_engine(settings):
+    """이번 제작에 쓸 성우 엔진 — gemini | elevenlabs | free.
+
+    성재님은 설정을 다시 만지지 않아도 되길 원했다("원클릭").
+      · voiceEngine 이 'gemini'/'elevenlabs' 면 그대로 (없는 키면 무료로 내린다)
+      · 'free'(기본값 · 예전 설정 포함) + voiceAuto(기본 켜짐) → Gemini 키가 있으면 Gemini(0원)
+      · freeOnly(0원 고정)면 유료 키는 쓰지 않고 무료 Gemini 키만 쓴다
+    """
+    s = dict(settings or {})
+    free_only = bool(s.get("freeOnly"))
+    choice = str(s.get("voiceEngine") or "").strip().lower()
+    has_gemini = gemini_tts.available(s, free_only=free_only)
+    el_key = str(s.get("elevenKey") or "").strip()
+    el_voice = str(s.get("elevenVoiceId") or "").strip()
+    if choice == "elevenlabs":
+        return "elevenlabs" if (el_key and el_voice) else ("gemini" if has_gemini else "free")
+    if choice == "gemini":
+        return "gemini" if has_gemini else "free"
+    # 'free' · 'auto' · 빈 값 → 0원 우선 자동
+    if bool(s.get("voiceAuto", True)) and has_gemini:
+        return "gemini"
+    if el_key and el_voice and not free_only:
+        return "elevenlabs"
+    return "free"
 
 
 # ------------------------------------------------------------------ 목소리 프로파일 (v2.3.4)
@@ -190,10 +237,24 @@ def build_narration(scenes, workdir, settings, log=print, progress=None, should_
     v = normalize_voice(settings or {})
     voice, rate, pitch = v["voice"], v["rate"], v["pitch"]
     sentence_pause = v["sentencePause"]
-    engine = settings.get("voiceEngine") or "free"
+    engine = resolve_engine(settings or {})
+    free_only = bool((settings or {}).get("freeOnly"))
     el_key = settings.get("elevenKey") or ""
     el_voice = settings.get("elevenVoiceId") or ""
     el_model = settings.get("elevenModel") or "eleven_multilingual_v2"
+    gem_voice = gemini_tts.voice_for_profile(v.get("profile"), settings)
+    if engine == "gemini":
+        # 무료 키로도 0원. 확장 라이브러리에 한국어 남성 낭독 voice 가 있으면 먼저 쓴다
+        keys = gemini_tts.key_pool(settings or {}, free_only=free_only)
+        pick = gemini_tts.korean_voice_or_default(settings or {}, keys[0] if keys else "")
+        if pick:
+            gem_voice = pick
+            log("Gemini 한국어 목소리: %s" % pick)
+        log("성우 엔진: Gemini 다큐 성우 (%s · 무료 키 %d개%s)"
+            % (gem_voice, len(gemini_tts.key_pool(settings or {}, free_only=True)),
+               "" if free_only else (" · 유료 키 대기" if str((settings or {}).get("paidGeminiKey") or "").strip() else "")))
+        # Gemini 는 호흡이 길어 문장 사이 쉼을 조금 더 (급하지 않게)
+        sentence_pause = narration_pause(sentence_pause, "gemini")
     if engine == "elevenlabs" and not (el_key and el_voice):
         log("ElevenLabs 키/Voice ID가 없어 무료 성우로 진행합니다")
         engine = "free"
@@ -216,8 +277,14 @@ def build_narration(scenes, workdir, settings, log=print, progress=None, should_
 
     def run_engine(eng):
         """(engine별 캐시 키, 생성 함수)로 모든 문단 준비 → [(scene_idx, wav)]"""
-        tag = ("el|%s|%s|%s" % (el_voice, el_model, "0.65/0.75/0.25")) if eng == "elevenlabs" \
-            else ("edge|%s|%s|%s" % (voice, rate, pitch))
+        if eng == "elevenlabs":
+            tag = "el|%s|%s|%s" % (el_voice, el_model, "0.65/0.75/0.25")
+        elif eng == "gemini":
+            # v2.3.14 — 모델·목소리·말투까지 캐시 키에 넣는다(설정을 바꾸면 새로 만든다)
+            tag = "gem|%s|%s|%s" % (gemini_tts.model_chain(settings or {})[0], gem_voice,
+                                    sha1_text(gemini_tts.style_text(settings or {}))[:8])
+        else:
+            tag = "edge|%s|%s|%s" % (voice, rate, pitch)
         uniq = {}
         jobs = []
         for si, para in paras:
@@ -229,8 +296,9 @@ def build_narration(scenes, workdir, settings, log=print, progress=None, should_
             jobs.append((si, uniq[key]))
         todo = [u for u in uniq.values()
                 if not (os.path.isfile(u["wav"]) and os.path.getsize(u["wav"]) > 2000)]
-        log("%s 성우: 문단 %d개 (새로 생성 %d개, 나머지는 캐시)"
-            % ("ElevenLabs" if eng == "elevenlabs" else "무료", len(jobs), len(todo)))
+        names = {"elevenlabs": "ElevenLabs", "gemini": "Gemini 다큐 성우"}
+        log("%s: 문단 %d개 (새로 생성 %d개, 나머지는 캐시)"
+            % (names.get(eng, "무료"), len(jobs), len(todo)))
         done = [0]
         errors = []
 
@@ -241,9 +309,13 @@ def build_narration(scenes, workdir, settings, log=print, progress=None, should_
             try:
                 if eng == "elevenlabs":
                     eleven.tts(para, raw, el_key, el_voice, model=el_model)
+                    _to_wav(raw, wav, ffmpeg)
+                elif eng == "gemini":
+                    gemini_tts.synthesize(para, wav, settings or {}, ffmpeg=ffmpeg,
+                                          log=log, free_only=free_only, voice=gem_voice)
                 else:
                     tts(para, raw, voice, rate, pitch)
-                _to_wav(raw, wav, ffmpeg)
+                    _to_wav(raw, wav, ffmpeg)
                 try:
                     os.remove(raw)
                 except Exception:
@@ -257,14 +329,25 @@ def build_narration(scenes, workdir, settings, log=print, progress=None, should_
                              "성우 녹음 %d/%d" % (done[0], len(todo)))
 
         if todo:
-            with ThreadPoolExecutor(max_workers=4) as ex:
+            # Gemini 무료 키는 분당 한도가 있다 — 4개를 한꿈에 던지지 않는다
+            workers = 3 if eng == "gemini" else 4
+            with ThreadPoolExecutor(max_workers=workers) as ex:
                 list(ex.map(work, todo))
         if errors:
             raise RuntimeError(errors[0])
         return jobs
 
     jobs = None
-    if engine == "elevenlabs":
+    if engine == "gemini":
+        try:
+            jobs = run_engine("gemini")
+        except Exception as ex:
+            if should_stop and should_stop():
+                raise InterruptedError("사용자가 중지했습니다")
+            log("Gemini 성우 실패 → 무료 edge-tts 성우로 전환합니다 (%s)" % str(ex)[:140])
+            engine = "free"
+            sentence_pause = v["sentencePause"]
+    if jobs is None and engine == "elevenlabs":
         try:
             jobs = run_engine("elevenlabs")
         except Exception as ex:
@@ -322,9 +405,9 @@ def build_narration(scenes, workdir, settings, log=print, progress=None, should_
     run([ffmpeg, "-v", "error", "-y", "-i", raw_full, "-af",
          "loudnorm=I=-14:TP=-1.5:LRA=11", "-ar", "48000", "-ac", "1", wav], check=True)
     total = sum(a["duration"] for a in scene_audio) + gap * (len(scene_audio) - 1)
+    eng_label = {"elevenlabs": "ElevenLabs", "gemini": "Gemini 다큐 성우"}.get(engine, "무료 edge-tts")
     log("내레이션 완성: %d장면 · 약 %d분 %02d초 (%s)"
-        % (len(scene_audio), int(total // 60), int(total % 60),
-           "ElevenLabs" if engine == "elevenlabs" else "무료 edge-tts"))
+        % (len(scene_audio), int(total // 60), int(total % 60), eng_label))
     if progress:
         progress(100, "음성 완료")
     return {"scenes": scene_audio, "wav": wav, "duration": total, "ffmpeg": ffmpeg,

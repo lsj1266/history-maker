@@ -33,8 +33,29 @@ VIDEO = {
 
 VOICE_MODELS = {
     "free": {"label": "무료 (edge-tts 차분한 다큐 톤)", "per_1k_chars_usd": 0.0},
+    # v2.3.14 — Gemini 다큐 성우. 무료 등급(무료 Gemini 키)은 텍스트·오디오 모두 0원,
+    #   유료 키는 오디오 1초=25토큰 · $9/1M 토큰(2026-12-31까지) → 1,000자≈59원(환율 1,400원)
+    "gemini": {"label": "Gemini 다큐 성우 (무료 키 0원 · 유료 키 1,000자 약 59원)",
+               "per_1k_chars_usd": 0.0425},
     "elevenlabs": {"label": "ElevenLabs (다국어 다큐 성우)", "per_1k_chars_usd": 0.08},
 }
+
+# v2.3.14 — Gemini TTS 요금 근거(공식 가격표 2026-12): 오디오 1초 = 25토큰, $9.00/1M 토큰
+GEMINI_TTS = {"tokens_per_sec": 25, "usd_per_1m_audio": 9.0,
+              "usd_per_1m_text": 0.5, "chars_per_sec": 5.3}
+
+
+def gemini_tts_won(chars, free_keys=True, paid_key=False):
+    """Gemini 성우 예상 금액(원) — 무료 키만 쓰면 0원, 유료 키로 넘어가면 시간당 과금."""
+    if free_keys and not paid_key:
+        return 0
+    try:
+        c = float(chars or 0)
+    except Exception:
+        c = 0.0
+    sec = c / GEMINI_TTS["chars_per_sec"]
+    usd = sec * GEMINI_TTS["tokens_per_sec"] * GEMINI_TTS["usd_per_1m_audio"] / 1e6
+    return won(usd)
 
 # v2.3.11 — 성우 속도 실측값 정정.
 #   전판은 '초당 3.4자'였는데, 그 값 때문에 5분 요청이 3분짜리로 나오거나(짧게)
@@ -103,7 +124,7 @@ def seconds_for(chars, n_scenes=0):
 
 def estimate(minutes=5, image_engine="free", veo_opening=False, voice_engine="free",
              image_count=None, chars=None, sec_per_scene=SECONDS_PER_SCENE, mode="",
-             veo_clips=None):
+             veo_clips=None, free_keys=True, paid_key=False):
     """1편 예상 비용. 항목별 내역과 합계(원)를 돌려준다."""
     n = int(image_count if image_count is not None else scenes_for(minutes, sec_per_scene))
     ch = int(chars if chars is not None else chars_for(minutes, n))
@@ -135,9 +156,17 @@ def estimate(minutes=5, image_engine="free", veo_opening=False, voice_engine="fr
                       "won": won(v_usd), "usd": round(v_usd, 4)})
 
     vc = VOICE_MODELS.get(voice_engine) or VOICE_MODELS["free"]
-    v_usd = vc["per_1k_chars_usd"] * ch / 1000.0
-    parts.append({"key": "voice", "label": "성우 %d자 (%s)" % (ch, vc["label"].split(" (")[0]),
-                  "won": won(v_usd), "usd": round(v_usd, 4)})
+    if voice_engine == "gemini":
+        # 무료 Gemini 키만 쓰면 0원 — 그 사실을 숫자로 보여 준다
+        v_won = gemini_tts_won(ch, free_keys=free_keys, paid_key=paid_key)
+        v_usd = v_won / float(USD_KRW)
+        label = ("Gemini 다큐 성우 %d자 (무료 키 0원)" % ch) if v_won == 0 else \
+            ("Gemini 다큐 성우 %d자 (유료 키)" % ch)
+        parts.append({"key": "voice", "label": label, "won": v_won, "usd": round(v_usd, 4)})
+    else:
+        v_usd = vc["per_1k_chars_usd"] * ch / 1000.0
+        parts.append({"key": "voice", "label": "성우 %d자 (%s)" % (ch, vc["label"].split(" (")[0]),
+                      "won": won(v_usd), "usd": round(v_usd, 4)})
 
     total = sum(p["won"] for p in parts)
     return {"minutes": minutes, "scenes": n, "chars": ch, "parts": parts,

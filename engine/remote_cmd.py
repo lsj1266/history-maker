@@ -119,6 +119,12 @@ def clamp_opening_clips(v):
         return 1
 
 
+def clamp_voice_engine(v):
+    """성우 엔진 — v2.3.14. gemini(0원 다큐 성우) | free(0원 자동) | edge(edge-tts 고정) | elevenlabs | auto"""
+    key = str(v or "").strip().lower()
+    return key if key in ("gemini", "free", "edge", "elevenlabs", "auto") else "auto"
+
+
 # ------------------------------------------------------------------ 버전 비교 (minVersion)
 def app_version():
     """지금 켜져 있는 프로그램 버전."""
@@ -183,6 +189,12 @@ def normalize(raw):
         "veoOpening": (bool(raw.get("veoOpening")) if raw.get("veoOpening") is not None else None),
         "openingClips": (clamp_opening_clips(raw.get("openingClips"))
                          if raw.get("openingClips") is not None else None),
+        # v2.3.14 — 성우 엔진·Gemini 목소리·0원 고정 (없으면 None = 이 PC 설정 그대로)
+        "voiceEngine": (clamp_voice_engine(raw.get("voiceEngine"))
+                        if raw.get("voiceEngine") is not None else None),
+        "geminiVoice": str(raw.get("geminiVoice") or raw.get("voiceName") or "").strip()[:40],
+        "freeOnly": (bool(raw.get("freeOnly")) if raw.get("freeOnly") is not None else None),
+        "paidImage": (bool(raw.get("paidImage")) if raw.get("paidImage") is not None else None),
         # v2.3.12 — 이 버전보다 낮은 PC는 실행하지 않고 기다린다 ("2.3.12") 
         "minVersion": str(raw.get("minVersion") or "").strip()[:20],
     }
@@ -254,6 +266,15 @@ def build_request(cmd):
         req["veoOpening"] = bool(cmd.get("veoOpening"))
     if cmd.get("openingClips") is not None:
         req["openingClips"] = clamp_opening_clips(cmd.get("openingClips"))
+    # v2.3.14 — 성우 엔진·목소리·0원 고정
+    if cmd.get("voiceEngine") is not None:
+        req["voiceEngine"] = clamp_voice_engine(cmd.get("voiceEngine"))
+    if str(cmd.get("geminiVoice") or "").strip():
+        req["geminiVoice"] = str(cmd.get("geminiVoice")).strip()[:40]
+    if cmd.get("freeOnly") is not None:
+        req["freeOnly"] = bool(cmd.get("freeOnly"))
+    if cmd.get("paidImage") is not None:
+        req["paidImage"] = bool(cmd.get("paidImage"))
     return req
 
 

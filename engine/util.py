@@ -64,7 +64,15 @@ DEFAULT_SETTINGS = {
     "imageFallback": True,        # 유료 그림 실패 → 위키백과 사진
     "freeImageFallback": "",      # ""=대체 카드(기본) | "wiki"=무료 AI 실패 시 위키백과 사진
     "veoOpening": False,          # 오프닝 움직이는 영상 (유료)
-    "voiceEngine": "free",        # free | elevenlabs
+    # v2.3.14 — free=0원 자동(무료 Gemini 키가 있으면 Gemini 다큐 성우 · 없으면 edge-tts) | gemini | elevenlabs
+    "voiceEngine": "free",        # free | gemini | elevenlabs
+    "voiceAuto": True,            # 'free' 일 때 Gemini 키가 있으면 Gemini(0원)를 먼저 쓴다
+    "freeOnly": False,            # 원클릭 0원 고정 — 유료 키·유료 그림·오프닝 영상을 쓰지 않는다
+    "geminiVoice": "",            # Gemini 성우 이름(비우면 프로파일 기본 Charon)
+    "geminiTtsModel": "",         # 비우면 gemini-3.8-flash-tts → 3.8-flash-lite → 3.1 → 2.5 순
+    "geminiStyle": "",            # 말투 지시(비우면 잘듣세 결의 잔잔한 다큐)
+    "geminiUseKoVoice": True,     # 확장 보이스 라이브러리의 한국어 남성 낭독 voice 먼저
+    "geminiKoVoice": "",
     "elevenKey": "",
     "elevenVoiceId": "",
     "elevenModel": "eleven_multilingual_v2",
@@ -109,7 +117,7 @@ DEFAULT_SETTINGS = {
 }
 
 ENGINES = ("free", "photo", "nano3", "flash")
-VOICES = ("free", "elevenlabs")
+VOICES = ("free", "gemini", "elevenlabs")
 PACES = (18, 12, 8)
 
 
@@ -126,6 +134,19 @@ def load_settings():
         s["imageEngine"] = "free"
     if s.get("voiceEngine") not in VOICES:
         s["voiceEngine"] = "free"
+    # v2.3.14 — 0원 자동 성우(Gemini) 설정 정리
+    s["voiceAuto"] = bool(s.get("voiceAuto", True))
+    s["freeOnly"] = bool(s.get("freeOnly", False))
+    s["geminiUseKoVoice"] = bool(s.get("geminiUseKoVoice", True))
+    for k in ("geminiVoice", "geminiTtsModel", "geminiStyle", "geminiKoVoice"):
+        if s.get(k) is None:
+            s[k] = ""
+        else:
+            s[k] = str(s.get(k) or "").strip()
+    if s.get("geminiVoice") and s["geminiVoice"] not in (
+            "Charon", "Orus", "Alnilam", "Algenib", "Gacrux", "Iapetus",
+            "Achird", "Sulafat", "Kore", "Aoede"):
+        s["geminiVoice"] = ""
     try:
         sc = int(s.get("sceneSec", 12))
     except Exception:

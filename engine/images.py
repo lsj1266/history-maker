@@ -33,6 +33,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 from . import archive_photos
+from . import freeimg
 from . import media
 from . import restore as restore_mod
 from . import story as story_mod
@@ -1137,6 +1138,69 @@ def _hf_images(scenes, img_dir, token, log=print, progress=None, should_stop=Non
     return result
 
 
+def hd_prompt_suffix():
+    """v2.3.14 — Z-Image·Qwen 은 'no ~' 부정어를 잘 안 듣는다 → 시대를 긍정문으로 박는다.
+
+    성재님이 백제 편에서 지적했던 '현대 돌다리·도시'가 무료 고화질에서도 나오지 않게 하는 장치다.
+    """
+    return (", ancient period setting only, traditional wooden and thatched buildings, "
+            "empty historic landscape, no modern city, no skyscrapers, no cars, "
+            "no modern glass windows, no streetlights, no text, no watermark")
+
+
+def _hd_images(scenes, img_dir, token, log=print, progress=None, should_stop=None,
+               indices=None, span=(0, 100), mode="", preset=""):
+    """v2.3.14 — 0원 고화질(Z-Image-Turbo → Qwen-Image) 로 장면 그림 → {인덱스: record}.
+
+    실패한 칸은 돌려주지 않는다 — 부르는 쪽이 FLUX.1-schnell → Pollinations 로 채운다.
+    """
+    indices = list(indices if indices is not None else range(len(scenes)))
+    base, width = span
+    total = len(indices)
+    if not total:
+        return {}
+    log("0원 고화질 그림: %s (%d장 · 토큰 무료 · 장당 5~20초)"
+        % (freeimg.status(token)["primary"] or "Z-Image-Turbo", total))
+    result = {}
+    fatal = None
+    for pos, gi in enumerate(indices):
+        if should_stop and should_stop():
+            break
+        scene = scenes[pos]
+        prompt = scene_prompt(scene, gi, scene.get("category") or "", mode=mode, preset=preset,
+                              engine="hf") + hd_prompt_suffix()
+        path = os.path.join(img_dir, "scene_%03d.jpg" % (gi + 1))
+        if os.path.exists(path) and os.path.getsize(path) > 30000:
+            result[gi] = {"path": path, "credit": "AI 생성 (무료 고화질 Z-Image-Turbo · 0원)",
+                          "license": "AI generated", "title": "고화질 AI 그림 %d" % (gi + 1),
+                          "page": "", "source": "ai", "engine": "hd"}
+        else:
+            try:
+                raw = freeimg.generate_raw(prompt, token, seed=gi * 17 + 3, log=log,
+                                           should_stop=should_stop)
+                if raw:
+                    _save_hf_image(raw, path)
+                    result[gi] = {"path": path,
+                                  "credit": "AI 생성 (무료 고화질 Z-Image-Turbo · 0원)",
+                                  "license": "AI generated", "title": "고화질 AI 그림 %d" % (gi + 1),
+                                  "page": "", "source": "ai", "engine": "hd"}
+            except freeimg.FreeHDError as ex:
+                fatal = ex
+                log("무료 고화질 그림을 이어가지 못했습니다: %s" % str(ex)[:140])
+                break
+            except Exception as ex:
+                log("무료 고화질 그림 실패: %s" % str(ex)[:120])
+        done = pos + 1
+        if progress:
+            progress(base + width * 0.98 * done / total,
+                     "0원 고화질 그림 %d/%d장" % (done, total))
+    if fatal is not None:
+        raise freeimg.FreeHDError(str(fatal), fatal=fatal.fatal, status=fatal.status)
+    if progress:
+        progress(base + width, "0원 고화질 그림 완료")
+    return result
+
+
 def hf_check(token):
     """토큰 확인(whoami) — 그림을 만들지 않아 크레딧·시간을 쓰지 않는다."""
     req = urllib.request.Request("https://huggingface.co/api/whoami-v2",
@@ -1889,9 +1953,46 @@ def build_image_plan(scenes, data, workdir, log=print, progress=None, should_sto
         result = _archive_images(scenes, data, img_dir, log, progress, should_stop,
                                  settings=settings, stats=stats, mode=mode, preset=preset)
     elif engine == "free":
-        result = _free_ai_images(scenes, data, img_dir, log, progress, should_stop,
-                                 gap=settings.get("freeAiGap"), mode=mode, preset=preset,
-                                 **({"reviewer": reviewer} if reviewer else {}))
+        # v2.3.14 — 무료 그림도 '고화질 우선': Z-Image-Turbo → Qwen-Image → FLUX.1-schnell → Pollinations
+        #   (역사 다큐만 · 토큰이 있을 때. 스토리·웹툰 모드는 기존 FLUX 흐름 그대로)
+        hd_first = bool(hf_token) and bool(settings.get("hfPreferred", True)) \
+            and not story_mod.is_story(mode)
+        if hd_first:
+            try:
+                result = _hd_images(scenes, img_dir, hf_token, log, progress, should_stop,
+                                    mode=mode, preset=preset, span=(0, 60))
+            except freeimg.FreeHDError as ex:
+                log("0원 고화질 그림이 막혔다 (%s) — FLUX.1-schnell → 무료 AI 그림으로 넘어갑니다"
+                    % str(ex)[:100])
+                result = {}
+            except Exception as ex:
+                log("0원 고화질 그림을 건너뜁니다: %s" % str(ex)[:100])
+                result = {}
+            missing = [i for i in range(n) if i not in result]
+            if missing:
+                log("고화질로 못 그린 %d장을 FLUX.1-schnell 로 채웁니다" % len(missing))
+                try:
+                    result.update(_hf_images([scenes[i] for i in missing], img_dir, hf_token, log,
+                                             progress, should_stop, indices=missing,
+                                             span=(60, 25), mode=mode, preset=preset))
+                except Exception as ex:
+                    log("FLUX.1-schnell 보충 실패: %s" % str(ex)[:100])
+            missing = [i for i in range(n) if i not in result]
+            if missing:
+                log("남은 %d장을 무료 AI 그림(Pollinations)으로 채웁니다" % len(missing))
+                try:
+                    result.update(_free_ai_images([scenes[i] for i in missing], data, img_dir, log,
+                                                  progress, should_stop, indices=missing,
+                                                  span=(85, 15), gap=settings.get("freeAiGap"),
+                                                  mode=mode, preset=preset,
+                                                  **({"reviewer": reviewer} if reviewer else {})))
+                except Exception as ex:
+                    log("무료 AI 보충 실패: %s" % str(ex)[:100])
+            stats["hd_images"] = sum(1 for r in result.values() if r.get("engine") == "hd")
+        else:
+            result = _free_ai_images(scenes, data, img_dir, log, progress, should_stop,
+                                     gap=settings.get("freeAiGap"), mode=mode, preset=preset,
+                                     **({"reviewer": reviewer} if reviewer else {}))
         missing = [i for i in range(n) if i not in result]
         if missing and str(settings.get("freeImageFallback") or "").lower() == "wiki":
             log("무료 AI 그림 %d장을 위키백과 사진으로 보충합니다" % len(missing))
@@ -1960,7 +2061,8 @@ def build_image_plan(scenes, data, workdir, log=print, progress=None, should_sto
     elif engine == "hf":
         log("그림 준비 완료: Hugging Face 무료 고화질 %d장 · 위키백과 사진 %d장 (0원)" % (ai, wo))
     elif engine == "free":
-        log("그림 준비 완료: 무료 AI 그림 %d장 · 위키백과 사진 %d장 (0원)" % (ai, wo))
+        log("그림 준비 완료: 무료 AI 그림 %d장%s · 위키백과 사진 %d장 (0원)"
+            % (ai, (" (그중 0원 고화질 %d장)" % stats["hd_images"]) if stats.get("hd_images") else "", wo))
     else:
         log("그림 준비 완료: AI 생성 %d장 · 위키백과 사진 %d장" % (ai, wo))
     stats["ai_images"] = ai

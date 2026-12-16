@@ -607,8 +607,18 @@ code{background:#10151f;border:1px solid #414d66;border-radius:5px;padding:2px 6
 
     <section>
       <h4>③ 성우 엔진</h4>
-      <div class="opt" data-voice="free"><input type="radio" name="voice" value="free"><div><b>무료 — edge-tts 차분한 다큐 톤</b><small>한국어 다큐 성우 · 아래에서 목소리 선택 · 0원</small></div></div>
+      <div class="opt" data-voice="free"><input type="radio" name="voice" value="free"><div><b>무료 0원 자동 (권장)</b><small>무료 Gemini 키가 있으면 <b>Gemini 다큐 성우</b>(0원) · 없거나 실패하면 edge-tts 차분한 다큐 톤</small></div></div>
+      <div class="opt" data-voice="gemini"><input type="radio" name="voice" value="gemini"><div><b>Gemini 다큐 성우</b><small>gemini-3.8-flash-tts · 무료 키 0원 · 유료 키 1,000자 약 59원 · 아래에서 목소리 선택</small></div></div>
       <div class="opt" data-voice="elevenlabs"><input type="radio" name="voice" value="elevenlabs"><div><b>ElevenLabs — 다국어 다큐 성우</b><small>eleven_multilingual_v2 · stability 0.65 · similarity 0.75 · style 0.25 · 1,000자당 약 112원</small></div></div>
+      <div id="gemFields" style="display:none;margin-top:10px">
+        <label class="blk">Gemini 성우 목소리 <span class="small">(차분한 남성 다큐 톤이 기본 · 한국어 목소리가 있으면 그것 먼저)</span></label>
+        <div class="row" style="gap:8px;flex-wrap:wrap">
+          <select id="geminiVoice" style="flex:1;min-width:200px"></select>
+          <button class="btn small" onclick="previewGeminiVoice()">🔊 미리듣기</button>
+        </div>
+        <div class="small" id="geminiVoiceStatus" style="margin-top:6px;line-height:1.7"></div>
+        <audio id="geminiAudio" controls style="width:100%;margin-top:8px;display:none"></audio>
+      </div>
       <div style="margin-top:12px">
         <label class="blk">다큐 목소리 <span class="small" id="voiceProfileHint">(차분한 다큐 톤이 기본으로 잡혀 있습니다)</span></label>
         <select id="voiceProfile" onchange="onVoiceProfile()" style="width:100%"></select>
@@ -633,6 +643,10 @@ code{background:#10151f;border:1px solid #414d66;border-radius:5px;padding:2px 6
         </div>
         <div class="small" id="voiceList" style="margin-top:8px;line-height:1.8"></div>
         <div class="small" style="margin-top:6px">기본 추천: 차분한 남성 다큐 목소리. <a href="https://elevenlabs.io/voice-library" target="_blank">보이스 라이브러리 →</a></div>
+      </div>
+      <div class="row" style="margin-top:12px;gap:8px;flex-wrap:wrap">
+        <button class="btn small" onclick="applyFreePreset()">🎁 0원 최고품질로 맞추기</button>
+        <span class="small" id="freePresetNote">Z-Image-Turbo 그림 → FLUX → Pollinations · 무료 움직임 3장 · Gemini 다큐 성우 · 유료 그림·오프닝 끔</span>
       </div>
 
       <label class="blk">BGM 음량 <span class="small" id="bgmVal"></span></label>
@@ -1192,8 +1206,11 @@ function fillSettings(s){
   if(vcSel) vcSel.value = String(s.openingClips || 1);
   renderMotionWarn();
   document.querySelectorAll('input[name=voice]').forEach(r=>{ r.checked = (r.value === s.voiceEngine); });
+  renderGeminiVoices(s);
   renderVoiceProfiles(s);
   document.getElementById('elFields').style.display = s.voiceEngine==='elevenlabs' ? 'block' : 'none';
+  const gf = document.getElementById('gemFields');
+  if(gf) gf.style.display = (s.voiceEngine==='gemini' || s.voiceEngine==='free' || !s.voiceEngine) ? 'block' : 'none';
   document.getElementById('elevenKey').placeholder = s.elevenKeyMasked ? `저장됨: ${s.elevenKeyMasked}` : 'ElevenLabs API 키 (xi-api-key)';
   document.getElementById('elevenVoice').value = s.elevenVoiceId || '';
   document.getElementById('bgmRange').value = Math.round((s.bgmVolume||0.11)*100);
@@ -1999,6 +2016,47 @@ function copyText(t){
   });
 }
 
+/* ---------------- Gemini 다큐 성우 (v2.3.14) ---------------- */
+function renderGeminiVoices(s){
+  const sel = document.getElementById('geminiVoice');
+  if(!sel) return;
+  const g = (s && s.geminiTts) || {};
+  const list = g.voices || [];
+  if(!sel.dataset.ready && list.length){
+    sel.innerHTML = list.map(v=>`<option value="${v.name}">${escapeHtml(v.name)} — ${escapeHtml(v.label)}</option>`).join('');
+    sel.dataset.ready = '1';
+  }
+  const want = (s && (s.geminiVoicePick || s.geminiVoice)) || '';
+  if(want) sel.value = want;
+  const st = document.getElementById('geminiVoiceStatus');
+  if(st){
+    const free = g.freeKeys || 0;
+    st.innerHTML = free
+      ? `✓ 무료 키 ${free}개 · ${escapeHtml(g.model||'gemini-3.8-flash-tts')} · 0원으로 만듭니다`
+      : '⚪ Gemini 키가 없습니다 — 설정 ①에 무료 키를 넣으면 0원으로 이 성우를 씁니다 (없으면 edge-tts)';
+  }
+}
+async function previewGeminiVoice(){
+  const sel = document.getElementById('geminiVoice');
+  const st = document.getElementById('geminiVoiceStatus');
+  const au = document.getElementById('geminiAudio');
+  const v = sel ? sel.value : '';
+  if(st) st.textContent = '미리듣기 만드는 중… (무료 키 한 번 씀)';
+  try{
+    const r = await api('/api/voice-preview', {voice:v});
+    if(!r.ok) throw new Error(r.error || '미리듣기를 만들지 못했습니다');
+    if(au){ au.src = r.url + '?t=' + Date.now(); au.style.display='block'; au.play().catch(()=>{}); }
+    if(st) st.textContent = `🔊 ${r.voice} · ${(r.seconds||0).toFixed(1)}초 샘플`;
+  }catch(e){ if(st) st.textContent = '미리듣기 실패: ' + e.message; }
+}
+async function applyFreePreset(){
+  try{
+    const r = await api('/api/preset/free', {});
+    if(r.state){ S.st = r.state; fillSettings(r.state); refreshEstimate(); }
+    toast('0원 최고품질로 맞췄습니다 — 유료 그림·오프닝 끔, 무료 성우');
+  }catch(e){ toast('적용 실패: ' + e.message); }
+}
+
 /* ---------------- 다큐 목소리 프로파일 (v2.3.4) ---------------- */
 function renderVoiceProfiles(s){
   const sel = document.getElementById('voiceProfile');
@@ -2194,6 +2252,8 @@ async function saveSettings(){
     veoOpening: document.getElementById('veoOpt').checked,
     openingClips: parseInt((document.getElementById('veoClips')||{}).value || 1),
     voiceEngine: chosen('voice','free'),
+    voiceAuto: chosen('voice','free') === 'free',
+    geminiVoice: (document.getElementById('geminiVoice')||{}).value || '',
     voiceProfile: (document.getElementById('voiceProfile')||{}).value || 'doc_male_calm',
     sentencePause: parseFloat((document.getElementById('sentencePause')||{}).value||0.34),
     elevenVoiceId: document.getElementById('elevenVoice').value.trim(),
