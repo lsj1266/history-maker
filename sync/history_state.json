@@ -2,21 +2,21 @@
   "schema": 1,
   "what": "히스토리메이커 실시간 상태 — 프로그램이 자동으로 씁니다 (로이가 바로 읽는 파일)",
   "version": "2.3.19",
-  "updatedAt": "2026-12-18 07:58:51",
-  "updatedAtIso": "2026-12-18T07:58:51+09:00",
+  "updatedAt": "2026-12-18 07:59:05",
+  "updatedAtIso": "2026-12-18T07:59:05+09:00",
   "device": "DESKTOP-JKR3KH6",
   "status": "running",
-  "statusNote": "제작 중 — jaldeutse 채널 · 원격 명령",
+  "statusNote": "제작 중 — 영화 《듄: 파트 1》 · 자료 수집 · 0.8%",
   "currentTask": {
-    "id": "2026-12-18-hm-02",
-    "kind": "remote",
-    "title": "jaldeutse 채널",
-    "step": 0,
-    "stepName": "원격 명령",
-    "message": "이미 작업이 진행 중입니다. 끝나거나 중지된 뒤 다시 눌러 주세요.",
-    "overall": 0.0,
-    "percent": 0.0,
-    "stepPct": 0.0,
+    "id": "auto261218-075905-942",
+    "kind": "batch",
+    "title": "영화 《듄: 파트 1》",
+    "step": 1,
+    "stepName": "자료 수집",
+    "message": "나무위키 확인 중…",
+    "overall": 0.8,
+    "percent": 0.8,
+    "stepPct": 10.0,
     "elapsed": 0,
     "count": 1
   },
@@ -24,7 +24,7 @@
   "updater": {
     "enabled": true,
     "version": "2.3.19",
-    "lastCheck": "2026-12-18 06:52:19",
+    "lastCheck": "2026-12-18 07:59:05",
     "lastResult": "uptodate",
     "latest": "2.3.19",
     "applied": "",
@@ -36,12 +36,12 @@
   "veoOpening": true,
   "openingClips": 1,
   "remote": {
-    "lastCheck": "2026-12-18 07:58:47",
-    "lastResult": "busy",
+    "lastCheck": "2026-12-18 07:59:02",
+    "lastResult": "ran",
     "lastId": "2026-12-18-hm-02",
     "lastTitle": "jaldeutse 채널",
     "current": "",
-    "lastMessage": "이미 작업이 진행 중입니다. 끝나거나 중지된 뒤 다시 눌러 주세요."
+    "lastMessage": "실행 완료"
   },
   "stateUrl": "https://raw.githubusercontent.com/lsj1266/history-maker/cmd/sync/history_state.json"
 }
