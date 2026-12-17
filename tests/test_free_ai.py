@@ -53,6 +53,13 @@ def _bytes(im, fmt="JPEG"):
 
 
 class PromptTest(unittest.TestCase):
+    def setUp(self):
+        # v2.3.16 — 이 시험들은 '편집 다큐 일러스트' 화풍의 규칙을 지킨다 (기본 화풍은 실사 시네마틱)
+        img_mod.set_look("editorial")
+
+    def tearDown(self):
+        img_mod.set_look("cinematic")
+
     def _general(self, **kw):
         s = {"heading": "살수대첩", "keyword_ko": "살수대첩",
              "imagePromptEn": "General Eulji Mundeok on the fortress wall at dawn, "

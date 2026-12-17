@@ -60,6 +60,8 @@ DEFAULT_SETTINGS = {
     # 유료 키: 그림(Nano Banana)·오프닝 영상(Omni Flash) 전용. 무료 키와 절대 섞지 않는다.
     "paidGeminiKey": "",
     "imageEngine": "free",        # free(0원 AI 그림) | photo(옛 사진+컬러 복원) | hf | nano3 | flash
+    # v2.3.16 — 화풍: cinematic(실사 영화 스틸, 기본) | editorial(옛 편집 다큐 일러스트)
+    "imageLook": "cinematic",
     "colorizeAI": True,           # 옛 사진 흑백 → 무료 AI 컬러화(DeOldify 공개 Space) 먼저 시도
     "imageFallback": True,        # 유료 그림 실패 → 위키백과 사진
     "freeImageFallback": "",      # ""=대체 카드(기본) | "wiki"=무료 AI 실패 시 위키백과 사진
@@ -132,6 +134,9 @@ def load_settings():
             s[k] = ""
     if s.get("imageEngine") not in ENGINES:
         s["imageEngine"] = "free"
+    # v2.3.16 — 화풍 정리 (모르는 값이면 실사 기본)
+    look = str(s.get("imageLook") or "").strip().lower()
+    s["imageLook"] = "editorial" if look in ("editorial", "illustration", "illust", "paint") else "cinematic"
     if s.get("voiceEngine") not in VOICES:
         s["voiceEngine"] = "free"
     # v2.3.14 — 0원 자동 성우(Gemini) 설정 정리

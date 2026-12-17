@@ -12,7 +12,9 @@ v2.2.9 — 유화풍을 버리고 실사 사극 화풍으로 바꿨다.
 
 v2.3.9 — 유튜브 가이드 · 얼굴 뭉개짐 · 고증 강화 (성재님 2026-12-15 검수)
   "왜 사람 얼굴이 뭉개져 있어. 네가 제대로 좀 해 보라고." · "유튜브 가이드 기준에 따라 만들어야 돼"
-  · 실사(photorealistic)를 뺀 '깔끔한 편집 다큐 일러스트'(글로비TV·그날의 사진첩 결)로 화풍을 고정했다.
+  · v2.3.9 까지는 '깔끔한 편집 다큐 일러스트'(글로비TV·그날의 사진첩 결)로 화풍을 고정했다.
+  · v2.3.16 부터는 성재님 "영상질이 딱이렇게"에 따라 **실사 시네마틱(영화 스틸)**이 기본이다
+    (imageLook="editorial" 로 두면 옛 일러스트 화풍 그대로).
     무료 확산 모델은 넓은 풍경 속 작은 실사 얼굴을 100% 뭉개므로, 얼굴을 그리는 대신
     원경 인물은 뒷모습·측면 실루엣으로, 사건·건축·유물·풍경이 그림을 채우게 한다.
   · 한국사 장면에는 일본 기모노·유카타·사무라이·다다미, 유럽 성·고딕 요새, 현대 아파트·창문을
@@ -233,6 +235,45 @@ STYLE = ("modern high-definition historical documentary illustration, " + BRIGHT
          + EDITORIAL + ", "
          "soft natural shadows, clean uncluttered composition, "
          "full-frame edge-to-edge composition, no text, no modern objects")
+# v2.3.16 — 성재님 "영상질이 딱이렇게" (downloads/2026-12-17/D0UmItdTUec_hq.jpg)
+#   카드형 역사 쇼츠의 가운데 그림이 '흐릿한 일러스트'가 아니라 **선명한 영화 스틸컷·실사 다큐**가 되도록
+#   역사 모드의 기본 화풍을 실사 시네마틱으로 올린다. (옛 화풍으로 돌리려면 imageLook="editorial")
+CINEMATIC = ("cinematic live-action still from a historical documentary, photorealistic, "
+             "shot on 35mm film, natural skin texture, detailed period fabric and props, "
+             "shallow depth of field, sharp focus on the subject, soft natural shadows, "
+             "high dynamic range, clean uncluttered composition")
+CINEMATIC_SHORT = ("cinematic photorealistic film still, sharp focus, natural skin texture, "
+                   "detailed period costume")
+STYLE_CINEMATIC = ("cinematic high-definition historical documentary still, " + BRIGHT + ", "
+                   + CINEMATIC + ", full-frame edge-to-edge composition, no text, no modern objects")
+FREE_CINEMATIC = ("cinematic photorealistic historical drama still, natural skin texture, "
+                  "detailed period costume and props, sharp focus, soft natural shadows, "
+                  "clean uncluttered composition")
+FREE_CINEMATIC_WORLD = ("cinematic photorealistic historical drama still, natural skin texture, "
+                        "coherent period costumes, sharp focus, clean uncluttered composition")
+FREE_CINEMATIC_SHORT = ("cinematic photorealistic film still, sharp focus, natural skin texture")
+
+_LOOK = {"mode": "cinematic"}          # cinematic(실사 기본) | editorial(옛 편집 일러스트)
+
+
+def set_look(value=None):
+    """이번 제작의 화풍을 정한다 — 'cinematic'(실사, 기본) | 'editorial'(옛 일러스트)."""
+    m = str(value or "").strip().lower()
+    if m in ("editorial", "illustration", "illust", "paint", "painting"):
+        _LOOK["mode"] = "editorial"
+    elif m in ("cinematic", "real", "realistic", "photo", "photoreal", "film"):
+        _LOOK["mode"] = "cinematic"
+    return _LOOK["mode"]
+
+
+def look_mode():
+    return _LOOK["mode"]
+
+
+def is_cinematic():
+    return _LOOK["mode"] == "cinematic"
+
+
 SHOTS = ["wide establishing shot", "medium shot", "over-the-shoulder shot",
          "wide historical landscape shot", "low angle shot", "high wide shot"]
 NEGATIVE = ("no lettering, no captions, no watermark, no logo, no signage, no subtitles, "
@@ -333,9 +374,10 @@ def _scene_prompt_core(scene, i=0, category="", mode="", preset="", engine="free
     extra = topics_mod.image_guard(cat)
     if extra:
         neg = neg + ", " + extra
-    if p.lower().startswith(STYLE[:20].lower()):
+    style = STYLE_CINEMATIC if is_cinematic() else STYLE
+    if p.lower().startswith(style[:20].lower()):
         return "%s. %s. %s" % (p, neg, shot)
-    return "%s. %s. %s. %s" % (p, STYLE, shot, neg)
+    return "%s. %s. %s. %s" % (p, style, shot, neg)
 
 
 # ------------------------------------------------------------------ 무료: 0원 AI 그림 (Pollinations FLUX)
@@ -867,9 +909,14 @@ def _free_ai_prompt_core(scene, i=0, category="", mode="", preset="", strict=Fal
         guard = FREE_GUARD_WORLD + (", " + wrong if wrong else "")
         guard_short = FREE_GUARD_SHORT_WORLD + (", " + wrong if wrong else "")
         faces = REGION_FACES.get(region) or REGION_FACES["world"]
+    # v2.3.16 — 실사 시네마틱(기본)이면 무료 모델에도 '영화 스틸' 화풍을 준다
+    if is_cinematic():
+        style = FREE_CINEMATIC if era in ("modern", "ancient") else FREE_CINEMATIC_WORLD
+        style_short = FREE_CINEMATIC_SHORT
     if strict:
         # 검수 불량 → 단순한 구도로 다시, 금지 문구는 더 세게
-        style_short = ("clean simple editorial illustration, one clear subject, "
+        style_short = (FREE_CINEMATIC_SHORT if is_cinematic() else
+                       "clean simple editorial illustration, one clear subject, "
                        "natural proportions, not photorealistic")
         guard = guard + ", " + FACE_NEGATIVE
         guard_short = guard_short + ", " + FACE_NEGATIVE_SHORT

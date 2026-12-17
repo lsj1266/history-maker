@@ -852,6 +852,71 @@ def make_shorts(video, out_path, ffmpeg, start=0.0, dur=29.0, card=None, card_se
     return out_path
 
 
+CARD_W, CARD_H = 1080, 1920
+
+
+def make_card_shorts(video, out_path, ffmpeg, start, dur, frame=None, end_card=None,
+                     end_sec=0.0, fps=FPS):
+    """v2.3.16 — 카드형 역사 쇼츠: 흐린 배경 위 흰 카드 + 가운데 실사 영상 + 아래 대사.
+
+    frame 은 engine.shorts.make_card_frame() 이 돌려준 dict (path · media 상자).
+    카드 합성이 실패하면(ffmpeg 빌드 차이 등) 기존 9:16 크롭 쇼츠로 안전하게 내려간다.
+    """
+    path = str((frame or {}).get("path") or "")
+    if not path or not os.path.isfile(path):
+        return make_shorts(video, out_path, ffmpeg, start, dur, card=end_card,
+                           card_sec=end_sec, fps=fps)
+    mx, my, mw, mh = [int(v) for v in (frame.get("media") or (92, 526, 896, 504))]
+    seg = (
+        "[0:v]split=2[bgs][fgs];"
+        "[bgs]scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d,"
+        "boxblur=luma_radius=34:luma_power=2,eq=brightness=-0.22:saturation=0.72[bg];"
+        "[fgs]scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d,setsar=1,"
+        "unsharp=5:5:0.7:5:5:0.0[fgs2];"
+        "[bg][fgs2]overlay=%d:%d:shortest=1[b1];"
+        "[1:v]format=rgba[cd];"
+        "[b1][cd]overlay=0:0:format=auto,setsar=1,format=yuv420p[v0]"
+        % (CARD_W, CARD_H, CARD_W, CARD_H, mw, mh, mw, mh, mx, my)
+    )
+    with_end = bool(end_card) and os.path.isfile(str(end_card)) and float(end_sec or 0) > 0.2
+    if with_end:
+        fc = (seg + ";"
+              "[2:v]scale=%d:%d:flags=lanczos,setsar=1,fps=%d,format=yuv420p[v1];"
+              "[v0][v1]concat=n=2:v=1:a=0[v];"
+              "[0:a]aresample=44100,asetpts=N/SR/TB[a0];"
+              "[3:a]atrim=duration=%.3f,asetpts=N/SR/TB[a1];"
+              "[a0][a1]concat=n=2:v=0:a=1[a]" % (CARD_W, CARD_H, fps, float(end_sec)))
+        cmd = [ffmpeg, "-v", "error", "-y",
+               "-ss", "%.2f" % start, "-t", "%.2f" % dur, "-i", video,
+               "-loop", "1", "-t", "%.3f" % dur, "-i", path,
+               "-loop", "1", "-t", "%.3f" % float(end_sec), "-i", str(end_card),
+               "-f", "lavfi", "-t", "%.3f" % float(end_sec), "-i", "anullsrc=r=44100:cl=stereo",
+               "-filter_complex", fc, "-map", "[v]", "-map", "[a]",
+               "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
+               "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k",
+               "-movflags", "+faststart", out_path]
+    else:
+        cmd = [ffmpeg, "-v", "error", "-y",
+               "-ss", "%.2f" % start, "-t", "%.2f" % dur, "-i", video,
+               "-loop", "1", "-t", "%.3f" % dur, "-i", path,
+               "-filter_complex", seg, "-map", "[v0]", "-map", "0:a",
+               "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
+               "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k",
+               "-shortest", "-movflags", "+faststart", out_path]
+    try:
+        run(cmd, check=True, banner=ffmpeg_banner(ffmpeg))
+        return out_path
+    except Exception as ex:
+        print("[쇼츠] 카드형 합성 실패 → 기본 세로 쇼츠로 만듭니다: %s" % str(ex)[:200])
+        if os.path.isfile(out_path):
+            try:
+                os.remove(out_path)
+            except OSError:
+                pass
+        return make_shorts(video, out_path, ffmpeg, start, dur, card=end_card,
+                           card_sec=end_sec, fps=fps)
+
+
 def _shorts_with_card(video, out_path, ffmpeg, start, dur, card, card_sec, fps=FPS):
     """본편 대목 + 마지막 카드(무음)를 하나로 잇는다."""
     vf0 = ("crop=ih*9/16:ih:(iw-ih*9/16)/2:0,scale=1080:1920:flags=lanczos,"

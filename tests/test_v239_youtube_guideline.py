@@ -144,6 +144,13 @@ class NegativePromptTest(unittest.TestCase):
 
 # ================================================================== 2. 화풍
 class EditorialStyleTest(unittest.TestCase):
+    def setUp(self):
+        # v2.3.16 — 이 시험들은 '편집 다큐 일러스트' 화풍의 규칙을 지킨다 (기본 화풍은 실사 시네마틱)
+        img_mod.set_look("editorial")
+
+    def tearDown(self):
+        img_mod.set_look("cinematic")
+
     def test_style_is_editorial_illustration_not_photoreal(self):
         st = img_mod.STYLE.lower()
         for token in ("clean editorial documentary illustration", "digital painting look",
@@ -302,6 +309,9 @@ class ReviewParseTest(unittest.TestCase):
 
 class ReviewerTest(unittest.TestCase):
     def setUp(self):
+        # v2.3.16 — 이 시험들은 '편집 다큐 일러스트' 화풍의 규칙을 지킨다 (기본 화풍은 실사 시네마틱)
+        img_mod.set_look("editorial")
+
         self.td = tempfile.mkdtemp(prefix="v239_r_")
         self.path = make_image(os.path.join(self.td, "scene.jpg"))
 

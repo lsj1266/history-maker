@@ -119,6 +119,12 @@ def clamp_opening_clips(v):
         return 1
 
 
+def clamp_image_look(v):
+    """그림 화풍 — v2.3.16. cinematic(실사 영화 스틸, 기본) | editorial(옛 다큐 일러스트)"""
+    key = str(v or "").strip().lower()
+    return "editorial" if key in ("editorial", "illustration", "illust", "paint") else "cinematic"
+
+
 def clamp_voice_engine(v):
     """성우 엔진 — v2.3.14. gemini(0원 다큐 성우) | free(0원 자동) | edge(edge-tts 고정) | elevenlabs | auto"""
     key = str(v or "").strip().lower()
@@ -197,6 +203,9 @@ def normalize(raw):
         "paidImage": (bool(raw.get("paidImage")) if raw.get("paidImage") is not None else None),
         # v2.3.12 — 이 버전보다 낮은 PC는 실행하지 않고 기다린다 ("2.3.12") 
         "minVersion": str(raw.get("minVersion") or "").strip()[:20],
+        # v2.3.16 — 그림 화풍 (없으면 None = 이 PC 설정 그대로)
+        "imageLook": (clamp_image_look(raw.get("imageLook"))
+                      if raw.get("imageLook") is not None else None),
     }
 
 
@@ -275,6 +284,8 @@ def build_request(cmd):
         req["freeOnly"] = bool(cmd.get("freeOnly"))
     if cmd.get("paidImage") is not None:
         req["paidImage"] = bool(cmd.get("paidImage"))
+    if cmd.get("imageLook"):                     # v2.3.16 — 화풍
+        req["imageLook"] = clamp_image_look(cmd.get("imageLook"))
     return req
 
 

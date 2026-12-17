@@ -49,7 +49,24 @@ FONT_CANDIDATES = [
     "/System/Library/Fonts/AppleSDGothicNeo.ttc",
 ]
 
-def find_font():
+FONT_BOLD_CANDIDATES = [
+    r"C:\Windows\Fonts\malgunbd.ttf",
+    r"C:\Windows\Fonts\NanumGothicBold.ttf",
+    r"C:\Windows\Fonts\malgun.ttf",
+    "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc",
+    "/usr/share/fonts/opentype/noto/NotoSansCJKkr-Bold.otf",
+    "/usr/share/fonts/truetype/noto/NotoSansCJK-Bold.ttc",
+    "/usr/share/fonts/pickle-hwp/NotoSansCJKkr-Bold.otf",
+    "/usr/share/fonts/pickle-hwp/NotoSansCJKkr-Regular.ttf",
+]
+
+
+def find_font(bold=False):
+    """한글 폰트 — bold=True 면 굵은 고딕(malgunbd · NanumGothicBold · NotoSansCJK Bold)을 먼저."""
+    if bold:
+        for p in FONT_BOLD_CANDIDATES:
+            if os.path.isfile(p):
+                return p
     for p in FONT_CANDIDATES:
         if os.path.isfile(p):
             return p

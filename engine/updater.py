@@ -8,9 +8,14 @@
 
 원칙
   · git 없이 동작한다 — urllib / zipfile / json / hashlib 만 사용
-  · 업데이트는 `작업이 없을 때`만 한다 (영상 만드는 중에는 시작하지 않는다)
+  · 업데이트는 `작업이 없을 때`만 한다 (영상 만드는 중에는 시작하지 않고, 끝나기를 기다렸다 적용)
   · 지워지는 파일은 없다. ZIP에 있는 프로그램 파일을 덮어쓰기만 한다.
   · 받은 ZIP의 sha256이 version.json과 다르면 적용하지 않는다.
+
+v2.3.16 — 감시가 한 번 돌고 멈추던 문제(성재님 2026-12-17 "히스토리는 업데이트문제해결해")
+  · 확인 주기 6시간 → 10분. 감시 스레드가 어떤 오류에도 죽지 않게 바깥 try 로 감쌌다.
+  · 제작 중에는 20초마다 idle 인지만 다시 보고, 끝나는 즉시 확인·적용·재기동한다.
+  · 재기동 뒤에도 .update_state.json 의 applied·latest 로 실제 버전과 upToDate 를 맞춘다.
 """
 import hashlib
 import json
@@ -33,9 +38,11 @@ STATE_PATH = os.path.join(BASE, ".update_state.json")
 PENDING_PATH = os.path.join(BASE, ".update_pending")
 FAIL_PATH = os.path.join(BASE, ".update_failed")
 
-INTERVAL = 6 * 60 * 60        # 새 버전 확인 주기 (초)
+INTERVAL = 10 * 60            # 새 버전 확인 주기 (초) — v2.3.16: 6시간 → 10분마다
 START_DELAY = 25              # 프로그램을 켠 뒤 첫 확인까지 (초)
-RETRY_DELAY = 15 * 60         # 작업 중이라 건너뛰었을 때 다시 볼 때까지 (초)
+BUSY_POLL = 20                # 영상 제작 중(idle=False)일 때 다시 idle 인지 보는 간격 (초)
+RETRY_DELAY = 15 * 60         # (예전 이름 유지) 오류가 났을 때 다시 보기까지 (초)
+SLEEP_STEP = 1.0              # 대기 중 깨어 확인하는 최대 간격 (초)
 TIMEOUT = 15                  # version.json 요청 제한 시간
 DL_TIMEOUT = 120              # ZIP 내려받기 제한 시간
 MAX_ZIP = 150 * 1024 * 1024   # 150MB 넘는 ZIP은 받지 않는다
@@ -54,6 +61,7 @@ PROTECTED_FILES = {
     ".remote_seen.json",
     ".remote_state.json",
     ".share_done.json",
+    ".update_restarting",
 }
 PROTECTED_DIRS = {
     "영상",        # 결과물 (OUTPUT_ROOT)
@@ -140,21 +148,38 @@ def write_state(**kw):
 
 
 def status(enabled=True):
-    """화면 표시용 상태."""
+    """화면·상태 보고(history_state.json) 표시용 상태.
+
+    v2.3.16 — 업데이트 후 새 버전으로 다시 켜졌을 때도 숫자가 실제와 맞게:
+      · applied  : 방금 적용되어 지금 돌고 있는 버전 (재기동 뒤에는 상태 파일에 남는다)
+      · version  : 지금 켜져 있는 버전
+      · latest   : 원격 최신(또는 방금 적용한) 버전
+      · upToDate : 지금 켜져 있는 버전이 latest 이상이면 True (lastResult 가 error 일 때만 False)
+    """
     st = read_state()
+    cur = current_version()
     applied = ""
     if os.path.isfile(PENDING_PATH):
-        applied = _read_json(PENDING_PATH, {}).get("applied", "") or ""
+        applied = str(_read_json(PENDING_PATH, {}).get("applied", "") or "")
+    if not applied:
+        applied = str(st.get("applied") or "")
+    latest = str(st.get("latest") or "")
+    if not latest and applied:
+        latest = applied
+    if applied and is_newer(applied, latest):
+        latest = applied
+    up_to_date = bool(latest) and (not is_newer(latest, cur)) and st.get("lastResult") != "error"
     return {
-        "version": current_version(),
+        "version": cur,
         "build": build_date(),
         "enabled": bool(enabled),
-        "latest": st.get("latest", "") if not applied else applied,
+        "latest": latest,
         "lastCheck": st.get("lastCheck", ""),
         "lastResult": st.get("lastResult", ""),
         "message": st.get("message", ""),
-        "upToDate": (st.get("lastResult") == "uptodate"),
+        "upToDate": up_to_date,
         "applied": applied,
+        "appliedAt": str(st.get("appliedAt") or ""),
         "autoRestart": True,
         "remote": st.get("remote") or VERSION_URL,
     }
@@ -380,7 +405,9 @@ def check_and_update(version_url=None, base=None, log=None, enabled=True,
     info = r["info"]
     latest = r["latest"]
     if not r["newer"]:
-        write_state(lastResult="uptodate", latest=latest, message="최신 버전입니다",
+        # v2.3.16 — 최신임을 확인했으니 '방금 업데이트됨' 표시(applied)는 내린다
+        write_state(lastResult="uptodate", latest=latest, applied="", appliedAt="",
+                    message="최신 버전입니다",
                     lastCheck=r["checked"], remote=version_url or VERSION_URL)
         return {"ok": True, "status": "uptodate", "current": cur, "latest": latest}
 
@@ -443,7 +470,8 @@ def check_and_update(version_url=None, base=None, log=None, enabled=True,
                                    "files": res["files"], "previous": cur})
     except Exception:
         pass
-    write_state(lastResult="updated", latest=latest, message="새 버전 %s 적용 완료" % latest,
+    write_state(lastResult="updated", latest=latest, applied="", appliedAt="",
+                message="새 버전 %s 적용 완료" % latest,
                 lastCheck=r["checked"], remote=version_url or VERSION_URL,
                 updatedAt=_now_text(), previous=cur)
     return {"ok": True, "status": "updated", "current": cur, "latest": latest,
@@ -451,13 +479,24 @@ def check_and_update(version_url=None, base=None, log=None, enabled=True,
 
 
 def mark_started():
-    """새로 켜졌을 때: 적용 표시가 있으면 '방금 업데이트됨'으로 남긴다."""
+    """새로 켜졌을 때: 적용 표시가 있으면 '방금 업데이트됨'으로 남긴다.
+
+    v2.3.16 — 재기동 뒤에도 applied·latest·upToDate 가 실제 상태와 맞도록
+    적용한 버전을 상태 파일에 남긴다(다음 '최신 버전' 확인 때 지워진다).
+    """
     if not os.path.isfile(PENDING_PATH):
         return {}
     info = _read_json(PENDING_PATH, {}) or {}
-    write_state(lastResult="updated", latest=info.get("applied", ""),
-                message="새 버전 %s로 업데이트되었습니다" % info.get("applied", ""),
-                updatedAt=info.get("at", ""), lastCheck=_now_text())
+    applied = str(info.get("applied") or "")
+    kw = {"lastResult": "updated",
+          "message": "새 버전 %s로 업데이트되었습니다" % applied,
+          "updatedAt": info.get("at", ""), "lastCheck": _now_text(),
+          "applied": applied, "appliedAt": info.get("at", "")}
+    if applied:
+        kw["latest"] = applied
+    if info.get("previous"):
+        kw["previous"] = info.get("previous")
+    write_state(**kw)
     try:
         os.remove(PENDING_PATH)
     except Exception:
@@ -467,71 +506,144 @@ def mark_started():
 
 # ------------------------------------------------------------------ 백그라운드
 _BUSY = {"checking": False}
+_LOOP = {"stopped": False}        # v2.3.16 — 업데이트를 적용해 재기동하는 중이면 감시를 다시 띄우지 않는다
+
+
+def _supervise(spawn, is_done=None, log=None, every=60):
+    """감시 스레드가 어떤 이유로든 끝났으면 다시 띄우는 감독 루프 (테스트용으로 분리).
+
+    · is_done() 이 참이면(업데이트 적용 완료 → 곧 재기동) 다시 띄우지 않고 끝난다.
+    · spawn() 은 새 스레드를 돌려준다.
+    """
+    cur = spawn()
+    while True:
+        try:
+            time.sleep(float(every))
+        except Exception:
+            return
+        try:
+            if is_done and is_done():
+                return
+            if not cur.is_alive():
+                if log:
+                    try:
+                        log("업데이트 감시가 멈춰 있어 다시 시작합니다")
+                    except Exception:
+                        pass
+                cur = spawn()
+        except Exception:
+            return
 
 
 def start_background(is_idle=None, log=None, on_updated=None, enabled_fn=None,
                      interval=INTERVAL, delay=START_DELAY, version_url=None, base=None,
-                     before_apply=None):
-    """서버가 켜질 때 한 번 부르면, 이후 주기적으로 확인하는 스레드를 띄운다."""
-    def _loop():
-        if delay:
-            time.sleep(delay)
-        while True:
-            if _BUSY["checking"]:
-                time.sleep(60)
-                continue
-            enabled = True
-            if enabled_fn:
-                try:
-                    enabled = bool(enabled_fn())
-                except Exception:
-                    enabled = True
-            if not enabled:
-                time.sleep(interval)
-                continue
-            idle = True
-            if is_idle:
-                try:
-                    idle = bool(is_idle())
-                except Exception:
-                    idle = False
-            if not idle:
-                time.sleep(RETRY_DELAY)
-                continue
-            _BUSY["checking"] = True
-            out = {}
-            try:
-                out = check_and_update(version_url=version_url, base=base, log=log,
-                                       before_apply=before_apply)
-            except Exception as ex:
-                if log:
-                    log("업데이트 확인 오류: %s" % str(ex)[:150])
-                out = {"status": "error"}
-            finally:
-                _BUSY["checking"] = False
-            if out.get("status") == "updated":
-                if log:
-                    log("업데이트 완료 — 프로그램을 다시 시작합니다")
-                if on_updated:
-                    try:
-                        on_updated(out)
-                    except Exception:
-                        pass
-                return
-            time.sleep(interval)
+                     before_apply=None, busy_poll=BUSY_POLL):
+    """서버가 켜질 때 한 번 부르면, 이후 주기적으로 확인하는 스레드를 띄운다.
 
-    t = threading.Thread(target=_loop, name="hm-updater", daemon=True)
-    t.start()
+    v2.3.16 —
+      · 켜진 뒤 delay(25초) 뒤 첫 확인, 그 다음부터는 interval(10분)마다 version.json 확인
+      · 영상 제작 중(is_idle() == False)이면 네트워크를 건드리지 않고 busy_poll(20초)마다
+        idle 인지만 다시 본다 → 제작이 끝나는 즉시 확인하고 새 버전이면 내려받아 적용·재기동
+      · 어떤 오류가 나도 이 감시 스레드는 죽지 않는다 (한 번 실패해도 다음 주기에 또 본다)
+    """
+    def _log(msg):
+        if log:
+            try:
+                log(msg)
+            except Exception:
+                pass
+
+    def _loop():
+        try:
+            if delay:
+                time.sleep(delay)
+        except Exception:
+            pass
+        next_at = 0.0
+        while True:
+            if _LOOP.get("stopped"):
+                return          # 업데이트 적용(재기동) 또는 시험이 감시를 내렸다
+            try:
+                wait = next_at - time.monotonic()
+                if wait > 0:
+                    time.sleep(min(wait, SLEEP_STEP))
+                    continue
+                if _BUSY["checking"]:
+                    next_at = time.monotonic() + 60
+                    continue
+                enabled = True
+                if enabled_fn:
+                    try:
+                        enabled = bool(enabled_fn())
+                    except Exception:
+                        enabled = True
+                if not enabled:
+                    next_at = time.monotonic() + max(0.05, float(interval))
+                    continue
+                idle = True
+                if is_idle:
+                    try:
+                        idle = bool(is_idle())
+                    except Exception as ex:
+                        _log("작업 상태를 확인하지 못했습니다: %s" % str(ex)[:120])
+                        idle = False
+                if not idle:
+                    # 영상 만드는 중 — 끝날 때까지 기다렸다가 idle 이 되면 바로 확인·적용
+                    next_at = time.monotonic() + max(0.01, float(busy_poll))
+                    continue
+                _BUSY["checking"] = True
+                out = {}
+                try:
+                    out = check_and_update(version_url=version_url, base=base, log=log,
+                                           before_apply=before_apply)
+                except Exception as ex:
+                    _log("업데이트 확인 오류: %s" % str(ex)[:150])
+                    out = {"status": "error"}
+                finally:
+                    _BUSY["checking"] = False
+                if out.get("status") == "updated":
+                    _log("업데이트 완료 — 프로그램을 다시 시작합니다")
+                    _LOOP["stopped"] = True
+                    if on_updated:
+                        try:
+                            on_updated(out)
+                        except Exception:   # 재기동 요청이 실패해도 다음 기동 때 새 코드로 뜬다
+                            pass
+                    return
+                next_at = time.monotonic() + max(0.05, float(interval))
+            except Exception as ex:
+                _log("업데이트 감시 오류: %s" % str(ex)[:150])
+                next_at = time.monotonic() + max(0.05, float(interval))
+
+    def _spawn():
+        th = threading.Thread(target=_loop, name="hm-updater", daemon=True)
+        th.start()
+        return th
+
+    t = _spawn()
+    threading.Thread(
+        target=_supervise,
+        args=(_spawn, lambda: bool(_LOOP.get("stopped")), _log),
+        kwargs={"every": 60},
+        name="hm-updater-supervisor", daemon=True).start()
     return t
 
 
 # ------------------------------------------------------------------ 재기동
 def restart(main_script=None):
-    """지금 프로세스를 새 코드로 다시 실행한다. 실패하면 False."""
+    """지금 프로세스를 새 코드로 다시 실행한다. 실패하면 False.
+
+    v2.3.16 — 새 프로세스는 HM_RESTARTED=1 환경변수를 물려받아, 옛 소켓이 잠깐 남아 있어도
+    같은 포트(브라우저 탭이 보고 있는 주소)를 잠깐 기다렸다 다시 잡는다.
+    """
     main_script = main_script or os.path.join(BASE, "서버.py")
     try:
         sys.stdout.flush()
         sys.stderr.flush()
+    except Exception:
+        pass
+    try:
+        os.environ["HM_RESTARTED"] = "1"
     except Exception:
         pass
     try:

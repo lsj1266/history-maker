@@ -166,7 +166,9 @@ class PromptTest(unittest.TestCase):
     def test_scene_prompt_style(self):
         p = images.scene_prompt({"imagePromptEn": "a Joseon market at night", "shot": "medium shot"})
         self.assertIn("a Joseon market at night", p)
-        self.assertIn("modern high-definition historical documentary illustration", p)
+        # v2.3.16 — 기본 화풍은 실사 시네마틱(영화 스틸). 옛 일러스트 문구도 화풍 설정에 따라 쓸 수 있다.
+        self.assertTrue("cinematic high-definition historical documentary still" in p
+                        or "modern high-definition historical documentary illustration" in p, p[:160])
         self.assertIn("no cartoon", p)
         self.assertIn("medium shot", p)
         # 영문 프롬프트가 비어도 검색어로 대체

@@ -73,6 +73,12 @@ class FakeGemini:
 class StoryStyleTest(unittest.TestCase):
     def setUp(self):
         FakeGemini.prompts = []
+        # v2.3.16 — 이 시험들은 '편집 다큐 일러스트' 화풍의 규칙을 지킨다 (기본 화풍은 실사 시네마틱)
+        img_mod.set_look("editorial")
+
+
+    def tearDown(self):
+        img_mod.set_look("cinematic")
 
     def test_mode_and_preset_normalize(self):
         self.assertEqual(story_mod.normalize_mode("story"), "story")

@@ -132,6 +132,8 @@ BATCHES = {}
 LOCK = threading.Lock()
 RUNNING = {"id": None}
 UPDATE_REQ = {"restart": False, "httpd": None}
+# v2.3.16 — 열려 있는 화면이 서버에 마지막으로 물어본 시각 (재기동 뒤 새 창을 또 띄울지 판단)
+STATE_HITS = {"at": 0.0}
 
 STEPS = [
     ("자료 수집", 8),
@@ -363,6 +365,11 @@ def run_pipeline(job, plan_override=None, script_override=None):
         s = util.load_settings()
         if not s.get("geminiKeys"):
             raise RuntimeError("무료 Gemini API 키가 없습니다. 화면 오른쪽 위 ⚙ 설정에서 키를 넣어 주세요.")
+        # v2.3.16 — 이번 제작의 그림 화풍 (실사 시네마틱 기본 · imageLook="editorial" 이면 옛 일러스트)
+        try:
+            img_mod.set_look((job.base or {}).get("imageLook") or s.get("imageLook"))
+        except Exception:
+            pass
         # v2.3.0 — 제작 모드 · 프리셋 · 자막 (모드별 화풍·대본·채널 분리)
         mode = story_mod.normalize_mode((job.base or {}).get("mode") or s.get("mode"))
         preset = story_mod.normalize_preset((job.base or {}).get("storyPreset") or s.get("storyPreset"), mode)
@@ -782,21 +789,31 @@ def run_pipeline(job, plan_override=None, script_override=None):
                             % (info.get("scenes", 0), round(info.get("sec", 0))))
                 else:
                     start, sec = shorts_mod.pick_window(scene_plan, scenes, dur)
-                    card = None
+                    # v2.3.16 카드형 역사 쇼츠 — 흰 카드 + 위 후킹 제목 + 가운데 실사 영상 + 아래 대사
+                    card, frame = None, None
+                    hook = (plan.get("title") or (meta.get("titles") or [""])[0] or "").strip()
+                    caption = ""
                     try:
-                        card = shorts_mod.make_card(
+                        caption = shorts_mod.pick_caption(scene_plan, scenes, start, sec)
+                        frame = shorts_mod.make_card_frame(
                             os.path.join(job.folder, "쇼츠_카드.png"),
-                            plan.get("title") or "", line2="본편 전체 보기")
+                            title=hook, caption=caption)
+                        card = shorts_mod.make_card(
+                            os.path.join(job.folder, "쇼츠_끝카드.png"),
+                            hook, line2="본편 전체 보기")
                     except Exception as ex:
                         job.log("쇼츠 카드 만들기 실패 — 카드 없이 진행: %s" % str(ex)[:80])
-                    video_mod.make_shorts(video_path, sp, narration["ffmpeg"], start, sec,
-                                          card=card,
-                                          card_sec=shorts_mod.CARD_SEC if card else 0.0)
+                    video_mod.make_card_shorts(video_path, sp, narration["ffmpeg"], start, sec,
+                                               frame=frame, end_card=card,
+                                               end_sec=shorts_mod.CARD_SEC if card else 0.0)
                     shorts = os.path.basename(sp)
                     total_sec = sec + (shorts_mod.CARD_SEC if card else 0.0)
-                    shorts_info = {"start": start, "sec": round(total_sec, 1), "card": bool(card)}
-                    job.log("유입용 쇼츠 완성 (9:16 · %d초 · 본편 %d:%02d부터 잘라냄)"
+                    shorts_info = {"start": start, "sec": round(total_sec, 1), "card": bool(card),
+                                   "style": "card" if frame else "crop",
+                                   "hookTitle": hook, "caption": caption}
+                    job.log("유입용 카드형 쇼츠 완성 (9:16 · 흰 카드 · %d초 · 본편 %d:%02d부터)"
                             % (round(total_sec), int(start) // 60, int(start) % 60))
+                    job.log("  카드 제목: %s / 대사: %s" % (hook[:40], (caption or "")[:40]))
             except Exception as ex:
                 job.log("쇼츠 실패: %s" % str(ex)[:100])
         _write_meta_files(job.folder, meta, chapters, plan, data, dur, scenes,
@@ -827,6 +844,8 @@ def run_pipeline(job, plan_override=None, script_override=None):
             "shorts": shorts,
             "shortsStart": shorts_info.get("start", 0.0),
             "shortsSec": shorts_info.get("sec", 0.0),
+            "shortsStyle": shorts_info.get("style", ""),          # v2.3.16 card | crop
+            "shortsCaption": shorts_info.get("caption", ""),
             "folder": job.folder,
             "duration": int(dur),
             "scenes": len(scenes),
@@ -1185,6 +1204,9 @@ def start_auto_batch(b):
         veo_on, veo_clips = False, veo_clips
     if b.get("voiceEngine") is not None or str(b.get("geminiVoice") or "").strip():
         _apply_voice_choice(s, _voice_override(s, b), b.get("geminiVoice"))
+    if b.get("imageLook"):                      # v2.3.16 — 화풍(cinematic | editorial)
+        s["imageLook"] = "editorial" if str(b.get("imageLook")).strip().lower() in (
+            "editorial", "illustration", "illust", "paint") else "cinematic"
     if b.get("veoOpening") is not None or b.get("openingClips") is not None:
         s["veoOpening"], s["openingClips"] = veo_on, veo_clips
     # v2.3.0 — 모드별 전용 채널·화풍: 모드를 따라 전부 분기한다
@@ -2093,6 +2115,7 @@ def state_payload():
         "hfPreferred": bool(s.get("hfPreferred", True)),
         "hfMotion": bool(s.get("hfMotion", True)),
         "imageEngine": s.get("imageEngine", "free"),
+        "imageLook": s.get("imageLook", "cinematic"),
         "imageFallback": bool(s.get("imageFallback", True)),
         "veoOpening": bool(s.get("veoOpening")),
         "openingClips": cost_mod.video_clips(s.get("openingClips")),
@@ -2236,6 +2259,10 @@ class Handler(BaseHTTPRequestHandler):
         if p in ("/favicon.ico", "/" + icon_mod.ICON_NAME):
             return self._file(icon_mod.ensure_icon(), "image/x-icon")
         if p == "/api/state":
+            try:
+                STATE_HITS["at"] = time.time()      # v2.3.16 — 살아 있는 화면이 있는지
+            except Exception:
+                pass
             return self._json(state_payload())
         m = re.match(r"^/api/job/([\w-]+)$", p)
         if m:
@@ -2957,7 +2984,10 @@ def open_output(payload=None, runner=None):
 
 # ------------------------------------------------------------------ 자동 업데이트
 def _upd_log(msg):
-    print("[업데이트] " + str(msg))
+    try:
+        print("[업데이트] " + str(msg), flush=True)
+    except Exception:
+        pass        # 검은 창이 닫혀도 업데이트 감시는 계속 돈다
 
 
 def _remote_log(msg):
@@ -2965,11 +2995,21 @@ def _remote_log(msg):
 
 
 def _is_idle():
-    """영상 만들기·자동 제작이 돌고 있지 않은가."""
+    """영상 만들기·자동 제작이 돌고 있지 않은가 (자동 업데이트가 적용해도 되는 때인가).
+
+    v2.3.16 — 예전에는 BatchJob.FINISHED(done/error/cancelled)에 없는 상태(partial 등)가 하나라도
+    남으면 영원히 '바쁨'이 되어 자동 업데이트가 다시는 적용되지 않았다. 이제는 실제로 도는 작업만 본다.
+    """
     if RUNNING.get("id"):
         return False
     for b in list(BATCHES.values()):
-        if getattr(b, "status", "") not in BatchJob.FINISHED:
+        if str(getattr(b, "status", "") or "") in ("running", "uploading"):
+            return False
+        cur = getattr(b, "current", None)
+        if cur is not None and str(getattr(cur, "status", "") or "") == "running":
+            return False
+    for j in list(JOBS.values()):
+        if str(getattr(j, "status", "") or "") == "running":
             return False
     return True
 
@@ -2990,16 +3030,29 @@ def _request_restart(_info=None):
     threading.Thread(target=_shut, daemon=True).start()
 
 
+def _open_server(first_port=None, tries=None):
+    """소켓을 연다. 자동 업데이트로 다시 켜진 경우(v2.3.16)에는 옛 소켓이 잠깐 남아 있어도
+    브라우저 탭이 보고 있던 **같은 포트**를 먼저 기다렸다가 잡는다 (탭이 죽은 주소에 남지 않게)."""
+    restarted = str(os.environ.get("HM_RESTARTED") or "") == "1"
+    first = int(first_port or PORT)
+    tries = int(tries or (24 if restarted else 12))
+    port = first
+    for i in range(tries):
+        try:
+            return port, ThreadingHTTPServer(("127.0.0.1", port), Handler)
+        except OSError:
+            # 다시 켜진 직후에는 같은 포트가 풀릴 때까지 조금 기다린다 (0.5초 × 24 = 12초)
+            if restarted and i < 12:
+                time.sleep(0.5)
+                continue
+            port = max(first, port) + 1 if port >= first else first + 1
+    return None, None
+
+
 def main():
     util.ensure_dir(util.OUTPUT_ROOT)
-    port = PORT
-    for _ in range(12):
-        try:
-            httpd = ThreadingHTTPServer(("127.0.0.1", port), Handler)
-            break
-        except OSError:
-            port += 1
-    else:
+    port, httpd = _open_server(PORT)
+    if httpd is None:
         print("포트를 열 수 없습니다.")
         return
     UPDATE_REQ["httpd"] = httpd
@@ -3009,9 +3062,12 @@ def main():
     print("  화면: " + url)
     print("  (이 창을 닫으면 프로그램이 종료됩니다)")
     print("=" * 58)
+    restarted = str(os.environ.get("HM_RESTARTED") or "") == "1"
     refreshed = updater_mod.mark_started()
     if refreshed.get("applied"):
         print("  * 새 버전 %s 로 업데이트되었습니다." % refreshed["applied"])
+        print("  * 열려 있던 화면은 저절로 새로 고쳐집니다 (F5 필요 없음)")
+    print("  * 자동 업데이트: 10분마다 확인 (영상 제작 중이면 끝난 뒤 적용)")
     updater_mod.start_background(
         is_idle=_is_idle, log=_upd_log, on_updated=_request_restart,
         # v2.3.13 — 적용 직전에 '업데이트 중'을 상태 보고에 남긴다 (로이 화면에 보인다)
@@ -3039,7 +3095,20 @@ def main():
               "(원드라이브 폴더 → GitHub cmd 브랜치)")
         share_mod.start_backfill(
             log=lambda m: print("  * [검수] " + str(m), flush=True), limit=3)
-    threading.Timer(1.0, lambda: webbrowser.open(url)).start()
+    # v2.3.16 — 자동 업데이트로 다시 켜진 것이고 같은 주소(포트)면, 이미 열려 있는 탭이 스스로
+    #   새로 고치므로 새 창을 또 띄우지 않는다 (창이 두 개로 늘어나 헷갈리는 일 방지).
+    #   다만 그 사이 화면이 한 번도 물어보지 않았다면(탭을 닫아 둔 경우) 새로 열어 준다.
+    boot_at = time.time()
+
+    def _maybe_open():
+        try:
+            if restarted and port == PORT and STATE_HITS["at"] >= boot_at:
+                return          # 살아 있는 화면이 스스로 새로 고친다
+        except Exception:
+            pass
+        webbrowser.open(url)
+
+    threading.Timer(10.0 if (restarted and port == PORT) else 1.0, _maybe_open).start()
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:

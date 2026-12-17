@@ -204,7 +204,8 @@ code{background:#10151f;border:1px solid #414d66;border-radius:5px;padding:2px 6
       <span class="dot" id="rcDot"></span><b id="rcTxt">원격 명령 대기 중</b></div>
     <div class="pill" id="verPill" onclick="openSettings()" title="새 버전은 작업이 없을 때 자동으로 설치됩니다">
       <span class="dot on" id="updDot"></span><b id="verTxt">v{{VERSION}}</b>
-      <span id="updTxt" style="color:var(--dim)">자동 업데이트 켜짐</span></div>
+      <span id="updTxt" style="color:var(--dim)">자동 업데이트 켜짐</span>
+      <span id="reloadNote" style="color:#f5b700;display:none"></span></div>
     <div class="pill" id="ytPill" onclick="openSettings()"><span class="dot" id="ytDot"></span><b id="ytTxt">유튜브 미연결</b></div>
     <div class="pill" id="keyPill" onclick="openSettings()"><span class="dot" id="keyDot"></span><b id="keyTxt">API 키</b></div>
   </header>
@@ -803,7 +804,8 @@ async function boot(){
     if(s.share) renderShare(s.share);
     renderHeroStatus();
     refreshEstimate();
-    setTimeout(heartbeat, 15000);
+    S.pageVersion = s.version || '';     // v2.3.16 — 이 탭을 연 버전 (다르면 자동 새로 고침)
+    setTimeout(heartbeat, 5000);
     setInterval(pollRemote, 5000);
   }catch(e){ toast(e.message); }
 }
@@ -1102,19 +1104,68 @@ async function pollRemote(){
   }catch(e){ /* 서버가 다시 시작하는 중 */ }
 }
 
-/* 서버가 새 버전으로 다시 시작하면 화면도 저절로 새로 고친다 */
+/* 서버가 새 버전으로 다시 시작하면 화면도 저절로 새로 고친다 (v2.3.16 — F5 필요 없음)
+   · 탭을 열 때의 버전(S.pageVersion)과 서버가 지금 말하는 버전이 다르면 새로 고친다.
+   · 영상 제작 중이거나 입력 중인 칸에 글이 남아 있으면, 화면을 뺏지 않고 알림만 띄운 뒤
+     idle 이 되는 순간 새로 고친다 (작업 화면·입력 손실 없음).
+   · 서버가 다시 켜지는 동안(연결 실패)에는 3초마다 다시 물어보고, 돌아오면 바로 새로 고친다. */
+function pageVersion(){ return S.pageVersion || (S.st && S.st.version) || ''; }
+function showReloadNote(text){
+  const el = document.getElementById('reloadNote'); if(!el) return;
+  el.textContent = text || ''; el.style.display = text ? '' : 'none';
+}
+function userTyping(){
+  const a = document.activeElement;
+  if(!a) return false;
+  const tag = (a.tagName || '').toUpperCase();
+  if(tag === 'TEXTAREA') return !!(a.value || '').trim();
+  if(tag === 'INPUT'){
+    const t = (a.type || '').toLowerCase();
+    if(['button','checkbox','radio','submit','file','range','color'].includes(t)) return false;
+    return !!(a.value || '').trim();
+  }
+  return false;
+}
+function isBusyState(s){
+  const rj = s && s.runningJob;
+  if(rj && rj.status === 'running') return true;
+  return !!S.batchLive;      // 자동 제작 화면이 살아 있으면 아직 도는 중으로 본다
+}
+function doReload(why){
+  try{ sessionStorage.setItem('hm_reloaded_from', pageVersion() || ''); }catch(e){}
+  location.reload();
+}
 async function heartbeat(){
+  let next = 15000;
   try{
     const s = await api('/api/state');
-    if(S.st && s.version && S.st.version !== s.version){ location.reload(); return; }
+    S.offline = 0;
+    const cur = pageVersion();
+    if(cur && s.version && cur !== s.version){
+      if(isBusyState(s) || userTyping()){
+        S.pendingReload = {from: cur, to: s.version};
+        showReloadNote('새 버전 v' + s.version + ' 준비됨 — 작업이 끝나면 화면을 새로 고칩니다');
+        next = 3000;                       // 끝나는 즉시 새로 고치도록 자주 확인
+      }else{
+        showReloadNote('새 버전 v' + s.version + ' — 화면을 새로 고칩니다');
+        return doReload('version');
+      }
+    }else if(S.pendingReload){
+      S.pendingReload = null; showReloadNote('');
+    }
     if(s.update) renderUpdate(s.update);
     if(s.remote) renderRemote(s.remote);
     if('runningJob' in s) renderRunningJob(s.runningJob);
     if(s.output) renderOutput(s.output);
     if(s.share) renderShare(s.share);
     renderHeroStatus();
-  }catch(e){ /* 다시 시작하는 중 — 다음 차례에 다시 확인 */ }
-  setTimeout(heartbeat, 60000);
+  }catch(e){
+    /* 서버가 다시 켜지는 중 — 화면은 그대로 두고 자주 다시 물어본다 */
+    S.offline = (S.offline || 0) + 1;
+    if(S.offline >= 2) showReloadNote('서버 다시 켜는 중… 잠시 뒤 화면이 새로 고쳐집니다');
+    next = S.offline >= 2 ? 3000 : 5000;
+  }
+  setTimeout(heartbeat, next);
 }
 
 /* ---------------- v2.3.8 🎙️ 잘듣세 스토리 (이지선 성우 낭독 → 마디별 재창작) ---------------- */

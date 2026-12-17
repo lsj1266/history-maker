@@ -215,8 +215,11 @@ class DocE2ETest(BaseE2E):
     def test_2_ai_images(self):
         self.assertEqual(len(MEDIA_CALLS["image"]), N_SCENES)
         self.assertTrue(all(c["aspect"] == "16:9" for c in MEDIA_CALLS["image"]))
-        self.assertIn("modern high-definition historical documentary illustration",
-                      MEDIA_CALLS["image"][0]["prompt"])
+        # v2.3.16 — 기본 화풍이 '실사 시네마틱(영화 스틸)'로 올라갔다 (imageLook="editorial" 이면 옛 문구)
+        first = MEDIA_CALLS["image"][0]["prompt"]
+        self.assertTrue("cinematic high-definition historical documentary still" in first
+                        or "modern high-definition historical documentary illustration" in first,
+                        first[:200])
         self.assertEqual(self.job.stats.get("ai_images"), N_SCENES)
         self.assertGreater(self.job.stats.get("image_usd", 0), 0)
         self.assertGreater(self.job.stats.get("video_usd", 0), 0)

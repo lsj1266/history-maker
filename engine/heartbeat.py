@@ -23,6 +23,8 @@
   · 남의 파일은 건드리지 않는다 — remote_cmd.json·검수 패키지는 그대로, 이 파일 하나만 덮어쓴다
   · 두 번 올리는 사이 최소 60초 — 명령 하나에 커밋이 쏟아지지 않게 한다
   · 토큰이 없거나 상태 보고를 끄면(설정 stateReport) 조용히 아무것도 하지 않는다
+
+v2.3.16 — updater 에 version·applied·appliedAt 을 함께 싣고, 재기동 뒤 한 줄 설명도 실제 버전에 맞춘다.
 """
 import json
 import os
@@ -127,13 +129,14 @@ def state_url(repo=None, branch=None):
 def _updater_state(settings=None):
     """자동 업데이트가 마지막으로 언제 무엇을 했는지 (업데이트 직전 보고에도 실린다)."""
     enabled = bool((settings or {}).get("autoUpdate", True))
-    out = {"enabled": enabled, "lastCheck": "", "lastResult": "", "latest": "",
-           "applied": "", "message": "", "upToDate": False}
+    out = {"enabled": enabled, "version": "", "lastCheck": "", "lastResult": "", "latest": "",
+           "applied": "", "appliedAt": "", "message": "", "upToDate": False}
     try:
         st = updater_mod.status(enabled=enabled) or {}
     except Exception:
         return out
-    for k in ("lastCheck", "lastResult", "latest", "applied", "message"):
+    # v2.3.16 — 재기동 뒤에도 '지금 켜진 버전'·'방금 적용한 버전'이 실제와 같게 실린다
+    for k in ("version", "lastCheck", "lastResult", "latest", "applied", "appliedAt", "message"):
         if st.get(k) is not None:
             out[k] = str(st.get(k))[:120]
     out["upToDate"] = bool(st.get("upToDate"))
@@ -153,8 +156,14 @@ def status_note(status, task=None, updater=None):
             bits.append("%s%%" % _pct(task.get("overall")))
         return "제작 중 — " + " · ".join(bits)
     up = updater or {}
+    if up.get("applied"):
+        return "쉬는 중 — v%s 로 업데이트됨 (%s)" % (up.get("applied"), up.get("appliedAt") or "")
+    if up.get("lastResult") == "updated":
+        return "업데이트 적용됨 — 곧 새 버전으로 다시 켜집니다"
     if up.get("lastResult") == "uptodate":
         return "쉬는 중 — 최신 버전 확인됨 (%s)" % (up.get("lastCheck") or "")
+    if up.get("lastResult") == "error":
+        return "쉬는 중 — 업데이트 확인 실패 (%s)" % (up.get("message") or "")
     return "쉬는 중"
 
 
