@@ -46,6 +46,12 @@ class TruncatedOutput(GeminiError):
         GeminiError.__init__(self, "응답이 중간에 끊겼습니다(%s)" % (self.finish or "길이 한도"))
 
 
+# v2.3.18 — 재시도·키·모델을 다 동원했는데도 응답이 끝까지 오지 않았다 (시간 초과).
+#   부르는 쪽은 이것을 보면 같은 묶음을 또 붙잡지 않고 '장면 하나씩 짧게'로 넘어간다.
+class GeminiTimeout(GeminiError):
+    pass
+
+
 # 글자가 있어도 '다 쓴 응답'이 아닌 finishReason 들
 CUT_FINISH = ("MAX_TOKENS", "SAFETY", "RECITATION", "BLOCKLIST", "PROHIBITED_CONTENT",
               "SPII", "IMAGE_SAFETY", "LANGUAGE")
@@ -457,7 +463,7 @@ class Gemini:
             if alt:
                 return alt
             if net_failed:
-                raise GeminiError(
+                raise GeminiTimeout(
                     "무료 AI(Gemini)가 응답을 끝까지 보내지 못했습니다 — 시간 초과가 계속됩니다(%s). "
                     "만든 설계도·묶음은 저장해 두었으니 다시 시작하면 그 지점부터 이어 씁니다."
                     % str(last or "응답 없음")[:120])
@@ -1281,6 +1287,9 @@ def write_scenes(g: Gemini, plan, facts, minutes, chars_per_scene, log=print, pr
             # v2.3.18 — 묶음 한 번이 늦어도 편 전체를 버리지 않는다
             if not is_net_error(ex):
                 raise
+            if isinstance(ex, GeminiTimeout):
+                log("Gemini가 계속 늦습니다 — 이 묶음을 장면 하나씩 짧게 나눠 받습니다")
+                return split_chunk(ch, ci, prev_tail)
             log("묶음 응답을 받지 못했습니다(%s) — 8초 뒤 이 묶음을 다시 씁니다" % str(ex)[:80])
             time.sleep(8)
             try:
@@ -1307,6 +1316,7 @@ def write_scenes(g: Gemini, plan, facts, minutes, chars_per_scene, log=print, pr
 
     def split_chunk(ch, ci, prev_tail):
         """묶음을 장면 하나씩 나눠 받는다 — 프롬프트가 짧아 늦게 끊기는 일이 줄어든다."""
+        split_used["v"] = True
         out = []
         for k, src in enumerate(ch):
             if should_stop and should_stop():
@@ -1353,6 +1363,7 @@ def write_scenes(g: Gemini, plan, facts, minutes, chars_per_scene, log=print, pr
 
     full = []
     prev_tail = ""
+    split_used = {"v": False}     # 이 묶음을 장면 하나씩 나눠 받았는가 (v2.3.18)
     for ci, ch in enumerate(chunks):
         if should_stop and should_stop():
             raise InterruptedError("사용자가 중지했습니다")
@@ -1367,14 +1378,20 @@ def write_scenes(g: Gemini, plan, facts, minutes, chars_per_scene, log=print, pr
             log("대본 %d/%d 묶음은 이미 써 두었습니다 (누적 %d자·%d장면)"
                 % (ci + 1, len(chunks), sum(len(x["text"]) for x in full), len(full)))
             continue
+        split_used["v"] = False
         got = ask_chunk(ch, ci, prev_tail)
         # v2.3.3 — 요청한 장면 수보다 적게 왔으면 한 번 더 쓴다 (전에는 그냥 넘어갔다)
         usable = [x for x in got if len(str(x.get("text") or "").strip()) >= MIN_SCENE_CHARS]
         if len(usable) < len(ch):
-            log("이번 묶음 장면이 %d/%d개뿐입니다 — 한 번 더 씁니다" % (len(usable), len(ch)))
-            again = ask_chunk(ch, ci, prev_tail)
-            if len([x for x in again if len(str(x.get("text") or "").strip()) >= MIN_SCENE_CHARS]) > len(usable):
-                got = again
+            if split_used["v"]:
+                # v2.3.18 — Gemini가 계속 늦어 나눠 받은 경우에는 같은 묶음을 또 붙잡지 않는다
+                log("장면이 %d/%d개지만 Gemini가 계속 늦습니다 — 나눠 받은 것으로 이어 갑니다"
+                    % (len(usable), len(ch)))
+            else:
+                log("이번 묶음 장면이 %d/%d개뿐입니다 — 한 번 더 씁니다" % (len(usable), len(ch)))
+                again = ask_chunk(ch, ci, prev_tail)
+                if len([x for x in again if len(str(x.get("text") or "").strip()) >= MIN_SCENE_CHARS]) > len(usable):
+                    got = again
         for i, item in enumerate(got):
             src = ch[i] if i < len(ch) else ch[-1]
             item["heading"] = src["heading"]

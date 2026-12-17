@@ -367,9 +367,24 @@ class SplitOnTimeoutTest(unittest.TestCase):
         self.assertEqual(len(scenes), 6)
         for s in scenes:
             self.assertGreaterEqual(len(s["text"]), script_mod.MIN_SCENE_CHARS)
-        # 묶음 두 번 실패 → 장면 6개를 하나씩 따로 받았다
+        # 묶음이 두 번 늦은 뒤 장면 6개를 하나씩 따로 받았다(같은 묶음을 또 붙잡지 않는다)
         self.assertEqual(len(g.prompts), 2 + 6)
         self.assertEqual(sum(1 for p in g.prompts if "장면 1개" in p), 6)
+
+    def test_gemini_timeout_splits_without_reasking_same_chunk(self):
+        """모든 재시도를 다 쓴 GeminiTimeout 이면 같은 묶음을 또 붙잡지 않고 바로 나눈다."""
+        class Dead:
+            def __init__(self):
+                self.prompts = []
+
+            def generate(self, prompt, **kw):
+                self.prompts.append(prompt)
+                raise script_mod.GeminiTimeout("시간 초과가 계속됩니다")
+
+        g = Dead()
+        scenes = script_mod.write_scenes(g, make_plan(4), "자료", 5, 60, log=lambda *_: None)
+        self.assertEqual(scenes, [])
+        self.assertEqual(sum(1 for p in g.prompts if "장면 4개" in p), 1)
 
     def test_single_scene_failure_is_left_out_not_fatal(self):
         class Bad(SceneWriter):
