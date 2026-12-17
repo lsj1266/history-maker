@@ -1,0 +1,296 @@
+{
+  "kind": "히스토리메이커 검수보고",
+  "version": "2.3.15",
+  "id": "2026-12-17_0908_쌍성총관부의 설치와 수복",
+  "created": "2026-12-17 10:06:59",
+  "title": "99년 동안 지도에서 사라졌던 땅, 공민왕은 어떻게 되찾았나",
+  "titles": [
+    "99년 동안 지도에서 사라졌던 땅, 공민왕은 어떻게 되찾았나",
+    "99년 만에 되찾은 땅, 공민왕의 쌍성총관부 수복 작전",
+    "지도에서 사라진 99년의 영토, 고려는 어떻게 되찾았나",
+    "1356년, 99년 동안 빼앗긴 북방 영토를 탈환하다"
+  ],
+  "mode": "history",
+  "modeLabel": "역사 다큐 (밝은 현대 다큐 일러스트)",
+  "preset": "",
+  "duration": 292,
+  "durationLabel": "4:52",
+  "scenes": 25,
+  "chars": 1412,
+  "charsPerMin": 290.0,
+  "folder": "C:\\히스토리메이커_설치\\히스토리메이커\\영상\\2026-12-17_0908_쌍성총관부의 설치와 수복",
+  "video": "본편.mp4",
+  "videoInfo": {
+    "name": "본편.mp4",
+    "bytes": 48164550
+  },
+  "shorts": "쇼츠_예고편.mp4",
+  "shortsSec": 55.0,
+  "thumbnail": "썸네일.png",
+  "subtitle": "",
+  "subsOn": false,
+  "subsNote": "무자막 모드(역사 다큐) — 화면 왼쪽 아래 챕터 카드 7장만 얹었습니다",
+  "chapterCards": 7,
+  "motion": {
+    "seconds": 0.0,
+    "freeClips": 0,
+    "freeErrors": [
+      "무료 AI 움직임 서버가 지금 GPU를 내어주지 않습니다 (무료 GPU 대기열이 찼을 때 나오는 빈 응답)",
+      "무료 AI 움직임 서버가 지금 GPU를 내어주지 않습니다 (무료 GPU 대기열이 찼을 때 나오는 빈 응답)",
+      "무료 AI 움직임 서버가 지금 GPU를 내어주지 않습니다 (무료 GPU 대기열이 찼을 때 나오는 빈 응답)"
+    ],
+    "openingSeconds": 0.0,
+    "note": "움직이는 장면 0초 — 정지 그림 + 느린 줌만 들어갔습니다. 설정 ②의 '오프닝 움직이는 영상'(1컷)을 켜면 첫 장면이 AI로 움직입니다.",
+    "known": true,
+    "ok": false
+  },
+  "uniqueImageCount": 25,
+  "totalSceneCount": 25,
+  "duplicateImageCount": 0,
+  "duplicateImageScenes": [],
+  "actualVoiceEngine": "gemini",
+  "renderMode": "kenburns",
+  "renderModeLabel": "고급 렌더(떨림 없는 켄번즈 줌·크로스디졸브)",
+  "qualityGate": {
+    "uniqueImageCount": 25,
+    "totalSceneCount": 25,
+    "duplicateImageCount": 0,
+    "duplicateImageScenes": [],
+    "actualVoiceEngine": "gemini",
+    "renderMode": "kenburns",
+    "renderModeLabel": "고급 렌더(떨림 없는 켄번즈 줌·크로스디졸브)",
+    "ok": true,
+    "warnings": []
+  },
+  "hashtags": [
+    "#공민왕",
+    "#쌍성총관부",
+    "#고려역사",
+    "#이자춘",
+    "#역사다큐"
+  ],
+  "chapters": [
+    {
+      "t": 0,
+      "label": "1258년 동북면",
+      "scene": 0,
+      "sub": ""
+    },
+    {
+      "t": 38,
+      "label": "1258년 죽도 섬",
+      "scene": 2,
+      "sub": ""
+    },
+    {
+      "t": 81,
+      "label": "1356년 개경 궁궐",
+      "scene": 6,
+      "sub": "지금의 개성"
+    },
+    {
+      "t": 127,
+      "label": "1356년 쌍성 총관부",
+      "scene": 10,
+      "sub": ""
+    },
+    {
+      "t": 173,
+      "label": "1356년 삼기강 나루터",
+      "scene": 14,
+      "sub": ""
+    },
+    {
+      "t": 220,
+      "label": "1356년 함흥 영지",
+      "scene": 18,
+      "sub": "지금의 함흥(북한)"
+    },
+    {
+      "t": 257,
+      "label": "1356년 마천령 계곡",
+      "scene": 21,
+      "sub": ""
+    }
+  ],
+  "upload": {
+    "status": "skipped",
+    "reason": "내 PC에만 저장"
+  },
+  "youtubeUrl": "",
+  "shortsUrl": "",
+  "narration": {
+    "scenes": 25,
+    "sentences": 51,
+    "avgLen": 27.2,
+    "longSentences": 0,
+    "banned": 0,
+    "sensory": 13
+  },
+  "narrationText": "대본 점검: 문장 51개 · 평균 27자 · 45자 초과 0개 · 상투어 0개 · 감각 묘사 13/25장면",
+  "script": "# 99년 동안 지도에서 사라졌던 땅, 공민왕은 어떻게 되찾았나\n\n(후킹) 밖의 적은 다 막아냈는데, 궁궐 안쪽 동북쪽 국경 12개 성이 하룻밤 사이에 거대한 몽골의 땅으로 넘어갔습니다.\n\n[장면: 동북면, 촛불, 1258년 | candles, 1258]\n개경의 붉은 촛불 아래 공민왕이 유인우에게 어인을 쥐여주었습니다.\n백년의 한을 풀 반격이 시작되었죠.\n\n[장면: 저도 성채, 성벽, 깃발, 1258년 | fortress wall, banner, 1258]\n조휘는 화주 이북의 땅을 몽골군에게 바쳤습니다.\n붉은 깃발 아래 국경이 하룻밤 새 잘려 나갔죠.\n\n[장면: 죽도 섬, 백성, 1258년 | common people, 1258, Jukdo rocky island cliffs]\n죽도는 물 한 방울 나오지 않는 바위섬이었습니다.\n목 타는 백성들은 밤마다 도망치기 바빴죠.\n성 안에는 삭풍 소리만 차갑게 감돌았습니다.\n\n[장면: 화주 관아 음모 | Hwaju office courtyard conspirators]\n흙먼지 날리는 성곽을 일부 되찾았으나 쌍성총관부는 건재했습니다.\n빼앗긴 땅을 되찾을 수 있을까요.\n\n[장면: 몽골 진영, 우물, 백성, 1258년 | stone well, common people, 1258]\n저도의 백성을 우물도 없는 죽도로 강제로 몰아넣었습니다.\n결국 대다수가 도망쳤죠.\n\n[장면: 화주 성곽, 배, 신하, 1297년 | wooden ship, court officials, 1297]\n찬 바람 부는 산길에 불안이 짙게 깔립니다.\n신하의 배신으로 국경이 흔들렸죠.\n\n[장면: 한국, 개경 궁궐, 궁궐, 1356년 | Korea, royal palace, 1356]\n어두운 관아 뜰에서 조휘와 탁청이 고려 관원들을 기습했습니다.\n쇠 부딪는 소리가 정적을 깼죠.\n\n[장면: 개경 대궐, 편지, 1356년 | period letter, 1356, King Gongmin secret royal order]\n무사 삼십 명이 칼을 차고 문 앞을 막아섰습니다. 갇힌 조돈은 품속의 편지를 만지작거렸죠.\n\n[장면: 철령 고개, 편지, 1356년 | period letter, 1356]\n산바람에 장막이 요란하게 흔들렸죠. 장수는 열흘 넘게 머물며 촛농 굳힌 편지를 보냅니다.\n\n[장면: 등주 고려 군영 장막 | Deungju Goryeo military camp tents]\n내실에는 차가운 정적만 감돌았습니다. 총관 조소생은 숙부 조돈을 불러 고려를 막자며 위협했죠.\n\n[장면: 쌍성 총관부, 군대, 1356년 | army, 1356, Ssangseong inner court council]\n차가운 흙냄새 속에 말발굽 소리가 철령을 울렸습니다. 하지만 국경 앞에서 군대는 딱 멈췄죠.\n\n[장면: 조돈 감금 억류 | Cho Don guarded inside wooden room]\n새벽 서리 내린 대궐 마당에 붉은 어첩이 도착했죠. 쌍성을 되찾으라는 비밀 어명이었습니다.\n\n[장면: 한국, 등주 고려진영, 편지, 1356년 | Korea, period letter, 1356]\n어두운 막사 안에 알싸한 촛농 냄새가 짙게 번졌습니다. 유인우는 단단한 밀랍 속에 비밀 편지를 몰래 굳혀 넣었죠.\n\n[장면: 조도적의 집 | Cho Don secret conversation hanok]\n그런데 진짜 반전은 그다음이었습니다. 조돈이 찾아간 조도적의 뺨 위로 더운 눈물이 툭 떨어졌죠.\n\n[장면: 삼기강 나루터, 배, 1356년 | wooden ship, 1356, Samgagang river boat escape]\n칠흑 같은 강가에서 나룻배가 삐걱거렸습니다. 차가운 밤물살을 가르며 배는 이미 멀어졌죠.\n\n[장면: 등주 관군진영 | Cho Don meeting Goryeo general camp]\n새벽녘 차가운 이슬을 뚫고 닿은 진영에서 조돈이 말했습니다. 내 아들을 쌍성 안으로 보내 사람들을 품겠소.\n\n[장면: 쌍성 마을 | Cho In-byeok talking to Ssangseong villagers]\n조인벽이 마을에 서자 매캐한 흙먼지 속에서 함성이 터졌습니다. 조 별장이 돌아왔다는 외침에 사람들이 마당으로 몰려왔죠.\n\n[장면: 쌍성 성문 | Villagers opening Ssangseong gate]\n굳게 닫혔던 성문이 삐걱 소리를 내며 드디어 열렸습니다. 유민들은 김이 피어오르는 밥을 들고 관군을 맞이했죠.\n\n[장면: 이자춘 비장한 결의 | Yi Ja-chun military commander courtyard]\n1356년, 함흥 영지의 새벽은 차가운 바람으로 가득했습니다. 이자춘은 칼자루를 단단히 쥐며 조용히 숨을 죽였죠.\n\n[장면: 한국, 쌍성총관부, 성문, 횃불 | Korea, fortress gate, torches, 1356]\n그 순간 쌍성 성문 안에서 붉은 횃불이 솟구쳤습니다. 이자춘이 안에서 문을 열어젖히자 고려 관군이 밀려들었죠.\n\n[장면: 조소생 북쪽 도망 | Rebel flee to northern mountain]\n성이 무너지자 적장 조소생은 이판령 바위산으로 도망쳤습니다. 근데 진짜 반전은 그 험한 고개 너머에 있었죠.\n\n[장면: 정신계 승전 국경 수복 | Goryeo army victory at border valley]\n고려 장수 정신계가 험준한 계곡까지 쫓아가 적을 물리쳤습니다. 쇠 부딪는 소리가 멎고 비로소 정적에 휩싸였죠.\n\n[장면: 한국, 화주 쌍성총관부, 성벽, 깃발 | Korea, fortress wall, banner, 1356]\n성벽 위에 펄럭이는 고려 깃발 아래 젖은 흙 냄새가 감돌았습니다. 99년 동안 빼앗겼던 땅이 돌아온 순간이었죠.\n\n[장면: 개경 궁궐, 지도, 궁궐, 촛불 | period map, royal palace, candles, 1356]\n개경 궁궐에서 공민왕은 촛불을 켜고 새로 그린 지도를 펼쳤습니다. 백 년 만에 되찾은 국경은 어떤 의미였을까요.\n\n[장면: 동북방 국경 산맥 수복 여운 | Northeastern Korean mountain range sunrise]\n차가운 산바람이 불던 고개 위로 아침 햇살이 차오릅니다. 백 년 만에 되찾은 땅에 조용한 정적이 감돌았습니다.\n",
+  "warnings": [
+    "[검수] 움직이는 장면 0초 — 정지 그림 + 느린 줌만 들어갔습니다. 설정 ②의 '오프닝 움직이는 영상'(1컷)을 켜면 첫 장면이 AI로 움직입니다.",
+    "09:08:29  나무위키 접속 실패(HTTP Error 404: Not Found) — 위키백과로 자동 전환합니다",
+    "09:12:58  설계도 JSON 해석 실패 (1/3): The read operation timed out — 다시 요청합니다",
+    "09:30:21  Z-Image-Turbo (2) 혼잡 (Space 접수 실패 (404)) — 4초 뒤 다시",
+    "09:30:26  Z-Image-Turbo (2) 혼잡 (Space 접수 실패 (404)) — 8초 뒤 다시",
+    "09:30:35  Qwen-Image 혼잡 (Space 접수 실패 (404)) — 4초 뒤 다시",
+    "09:30:40  Qwen-Image 혼잡 (Space 접수 실패 (404)) — 8초 뒤 다시",
+    "09:30:48  무료 고화질 그림을 이어가지 못했습니다: Space 접수 실패 (404)",
+    "09:30:48  0원 고화질 그림이 막혔다 (Space 접수 실패 (404)) — FLUX.1-schnell → 무료 AI 그림으로 넘어갑니다",
+    "09:30:49  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 4초 뒤 다시 시도",
+    "09:30:54  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 8초 뒤 다시 시도",
+    "09:31:03  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 12초 뒤 다시 시도",
+    "09:31:16  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 16초 뒤 다시 시도",
+    "09:31:32  Hugging Face 그림을 그리지 못했습니다: Hugging Face Space 오류: null",
+    "09:31:32  FLUX.1-schnell 보충 실패: Hugging Face Space 오류: null",
+    "09:55:54  무료 AI 움직임 1장 실패 (무료 AI 움직임 서버가 지금 GPU를 내어주지 않습니다 (무료 GPU 대기열이 찼을 때 나오는 빈 응답)) — 정지 이미지로 계속합니다",
+    "09:56:22  무료 AI 움직임 2장 실패 (무료 AI 움직임 서버가 지금 GPU를 내어주지 않습니다 (무료 GPU 대기열이 찼을 때 나오는 빈 응답)) — 정지 이미지로 계속합니다",
+    "09:56:51  무료 AI 움직임 3장 실패 (무료 AI 움직임 서버가 지금 GPU를 내어주지 않습니다 (무료 GPU 대기열이 찼을 때 나오는 빈 응답)) — 정지 이미지로 계속합니다"
+  ],
+  "logTail": [
+    "09:57:33  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "09:57:33  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "09:57:34  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "09:57:35  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "09:57:35  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "09:57:36  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "09:57:37  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "09:57:37  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "09:57:38  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "09:57:39  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "09:57:40  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "09:57:40  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "09:57:41  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "09:57:43  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "09:57:44  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "09:57:44  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "09:57:44  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "09:57:46  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "09:57:47  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "09:57:47  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "09:57:47  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "09:57:47  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "09:57:48  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "09:57:50  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "09:57:50  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "09:57:50  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "09:57:51  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "09:57:51  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-lite-tts)",
+    "09:58:06  내레이션 완성: 25장면 · 약 4분 50초 (Gemini 다큐 성우)",
+    "09:58:07  Whisper 정밀 분석 시작 (base 모델 · CPU int8 · 스레드 4)",
+    "09:58:40  Whisper 정밀 싱크 적용: 장면 25 · 문장 51 · 실측 대비 경계 차이 최대 1.04초 (base)",
+    "09:58:56  내레이션 + 첼로 BGM 믹싱 완료 (291초)",
+    "09:58:56  챕터 카드 7장을 화면 왼쪽 아래에 얹습니다 (1258년 동북면 · 1258년 죽도 섬 · 1356년 개경 궁궐 …)",
+    "09:58:56  영상 엔진: ffmpeg version N-129786-g3166f4523b-20261210 Copyright (c) 2000-2026 the FFmpeg developers",
+    "09:58:56  장면 25곳에 대사에 맞춘 카메라 움직임을 씁니다",
+    "09:58:56  영상 묶음 1/7 렌더링 (51초 분량)",
+    "09:59:43  챕터 카드 2장을 영상에 얹습니다",
+    "09:59:43  영상 묶음 2/7 렌더링 (42초 분량)",
+    "10:00:23  챕터 카드 1장을 영상에 얹습니다",
+    "10:00:23  영상 묶음 3/7 렌더링 (47초 분량)",
+    "10:01:06  챕터 카드 1장을 영상에 얹습니다",
+    "10:01:06  영상 묶음 4/7 렌더링 (47초 분량)",
+    "10:01:50  챕터 카드 1장을 영상에 얹습니다",
+    "10:01:50  영상 묶음 5/7 렌더링 (50초 분량)",
+    "10:02:37  챕터 카드 1장을 영상에 얹습니다",
+    "10:02:37  영상 묶음 6/7 렌더링 (48초 분량)",
+    "10:03:21  챕터 카드 1장을 영상에 얹습니다",
+    "10:03:21  영상 묶음 7/7 렌더링 (13초 분량)",
+    "10:03:28  영상 합치는 중 1단계 1/2",
+    "10:03:59  영상 합치는 중 1단계 2/2",
+    "10:04:18  영상 합치는 중 2단계 1/1",
+    "10:05:13  본편 영상 완성: C:\\히스토리메이커_설치\\히스토리메이커\\영상\\2026-12-17_0908_쌍성총관부의 설치와 수복\\본편_무음.mp4 (293초 · 1920×1080 · 음성 포함)",
+    "10:05:13  영상 확인: 293초 · 1920×1080 · 음성 포함 (본편.mp4)",
+    "10:05:14  품질 게이트 통과: 그림 25/25 고유 · 중복 0 · 성우 gemini · 렌더 kenburns",
+    "10:05:51  무료 Gemini 모델: gemini-3.5-flash, gemini-3.5-flash-lite, gemini-3.6-flash, gemini-3.7-flash",
+    "10:06:24  응답이 길이 한도에서 끊겼습니다 — 출력 한도를 4096로 늘려 다시 받습니다",
+    "10:06:51  썸네일 배경: 얼굴 클로즈업을 뺀 넓은 장면으로 골랐습니다",
+    "10:06:51  썸네일 2종 완성 (A/B 테스트용)",
+    "10:06:59  유입용 쇼츠 완성 (9:16 · 55초 · 본편 2:32부터 잘라냄)",
+    "10:06:59  완성: C:\\히스토리메이커_설치\\히스토리메이커\\영상\\2026-12-17_0908_쌍성총관부의 설치와 수복\\본편.mp4 (약 4분 52초)"
+  ],
+  "settings": {
+    "mode": "history",
+    "storyPreset": "",
+    "imageEngine": "free",
+    "imageFallback": true,
+    "veoOpening": false,
+    "openingClips": 1,
+    "voiceEngine": "gemini",
+    "voice": "ko-KR-InJoonNeural",
+    "rate": "-6%",
+    "pitch": "-2Hz",
+    "bgmVolume": 0.11,
+    "sceneSec": 12,
+    "storySubs": true,
+    "autoComment": true,
+    "hf": true,
+    "paidImage": true,
+    "eleven": false
+  },
+  "frames": [
+    {
+      "file": "frame_01.jpg",
+      "t": 12.17,
+      "label": "0:12"
+    },
+    {
+      "file": "frame_02.jpg",
+      "t": 36.5,
+      "label": "0:36"
+    },
+    {
+      "file": "frame_03.jpg",
+      "t": 60.83,
+      "label": "1:00"
+    },
+    {
+      "file": "frame_04.jpg",
+      "t": 85.17,
+      "label": "1:25"
+    },
+    {
+      "file": "frame_05.jpg",
+      "t": 109.5,
+      "label": "1:49"
+    },
+    {
+      "file": "frame_06.jpg",
+      "t": 133.83,
+      "label": "2:13"
+    },
+    {
+      "file": "frame_07.jpg",
+      "t": 158.17,
+      "label": "2:38"
+    },
+    {
+      "file": "frame_08.jpg",
+      "t": 182.5,
+      "label": "3:02"
+    },
+    {
+      "file": "frame_09.jpg",
+      "t": 206.83,
+      "label": "3:26"
+    },
+    {
+      "file": "frame_10.jpg",
+      "t": 231.17,
+      "label": "3:51"
+    },
+    {
+      "file": "frame_11.jpg",
+      "t": 255.5,
+      "label": "4:15"
+    },
+    {
+      "file": "frame_12.jpg",
+      "t": 279.83,
+      "label": "4:39"
+    }
+  ],
+  "sheet": "콘택트시트.jpg"
+}
