@@ -18,6 +18,22 @@
       "minutes": 5,
       "publishMode": "youtube_schedule",
       "shorts": true
+    },
+    {
+      "id": "2026-12-17-hm-16",
+      "kind": "auto_batch",
+      "approved": true,
+      "minVersion": "2.3.17",
+      "topic": "인경궁 — 광해군이 세우고 인조가 헐어버린 비운의 궁궐",
+      "count": 1,
+      "minutes": 5,
+      "freeOnly": true,
+      "paidImage": false,
+      "veoOpening": false,
+      "openingClips": 0,
+      "voiceEngine": "free",
+      "publishMode": "youtube_unlisted",
+      "shorts": true
     }
   ]
 }
