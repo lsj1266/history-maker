@@ -2,22 +2,22 @@
   "schema": 1,
   "what": "히스토리메이커 실시간 상태 — 프로그램이 자동으로 씁니다 (로이가 바로 읽는 파일)",
   "version": "2.3.15",
-  "updatedAt": "2026-12-17 09:14:56",
-  "updatedAtIso": "2026-12-17T09:14:56+09:00",
+  "updatedAt": "2026-12-17 09:15:14",
+  "updatedAtIso": "2026-12-17T09:15:14+09:00",
   "device": "DESKTOP-JKR3KH6",
   "status": "running",
-  "statusNote": "제작 중 — 평양 천도와 남진 (475년 백제 한성 함락) · 대본 작성 · 24.0%",
+  "statusNote": "제작 중 — 인경궁 — 광해군이 세우고 인조가 헐어버린 비운의 궁궐 · 대본 작성 · 15.0%",
   "currentTask": {
-    "id": "auto261217-090754-154",
+    "id": "auto261217-090829-216",
     "kind": "batch",
-    "title": "평양 천도와 남진 (475년 백제 한성 함락)",
+    "title": "인경궁 — 광해군이 세우고 인조가 헐어버린 비운의 궁궐",
     "step": 2,
     "stepName": "대본 작성",
-    "message": "3/5 묶음 집필 완료",
-    "overall": 24.0,
-    "percent": 24.0,
-    "stepPct": 64.0,
-    "elapsed": 422,
+    "message": "1/5 묶음 집필 완료",
+    "overall": 15.0,
+    "percent": 15.0,
+    "stepPct": 28.0,
+    "elapsed": 404,
     "count": 1
   },
   "lastTask": null,
@@ -34,12 +34,12 @@
   "veoOpening": false,
   "openingClips": 1,
   "remote": {
-    "lastCheck": "2026-12-17 09:14:56",
-    "lastResult": "busy",
+    "lastCheck": "2026-12-17 09:15:00",
+    "lastResult": "ran",
     "lastId": "2026-12-17-hm-14",
     "lastTitle": "인경궁 — 광해군이 세우고 인조가 헐어버린 비운의 궁궐",
     "current": "",
-    "lastMessage": "이미 작업이 진행 중입니다. 끝나거나 중지된 뒤 다시 눌러 주세요."
+    "lastMessage": "실행 완료"
   },
   "stateUrl": "https://raw.githubusercontent.com/lsj1266/history-maker/cmd/sync/history_state.json"
 }
