@@ -57,6 +57,11 @@ def write_json(path, data):
 DEFAULT_SETTINGS = {
     # 무료 키: 대본·주제 추천 (gemini-*-flash, generateContent)
     "geminiKeys": [],
+    # v2.3.18 — 다른 무료 AI(OpenAI 호환) 열쇠가 있으면 Gemini가 응답하지 않을 때 대본을 이어 받는다.
+    #   비워 두면 쓰지 않는다(대본은 짧게 나눠 다시 받는 쪽으로 넘어간다). engine/freellm.py
+    "freeLlmUrl": "",             # 예: https://api.groq.com/openai/v1
+    "freeLlmKey": "",
+    "freeLlmModel": "",           # 예: llama-3.3-70b-versatile
     # 유료 키: 그림(Nano Banana)·오프닝 영상(Omni Flash) 전용. 무료 키와 절대 섞지 않는다.
     "paidGeminiKey": "",
     "imageEngine": "free",        # free(0원 AI 그림) | photo(옛 사진+컬러 복원) | hf | nano3 | flash

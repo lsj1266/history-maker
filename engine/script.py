@@ -1,8 +1,19 @@
 # -*- coding: utf-8 -*-
-"""2단계 — 대본: 무료 Gemini API (여러 키 자동 순환, 429 자동 대기)."""
+"""2단계 — 대본: 무료 Gemini API (여러 키 자동 순환, 429 자동 대기).
+
+v2.3.18 — 응답 시간 초과(`The read operation timed out`)로 한 편이 통째로 실패하던 문제
+  (성재님 2026-12-17 20:36 「인경궁」 편): 읽기 시간 초과·끊김을 '재시도할 수 있는 실패'로
+  바꿔 키·모델을 바꿔 가며 다시 받고, 그래도 안 되면 짧은 분할 호출로 넘어가며,
+  만든 설계도와 묶음 대본은 폴더에 남겨 다시 시작할 때 그 지점부터 잇는다.
+"""
+import hashlib
+import http.client
 import json
 import math
+import os
 import re
+import socket
+import ssl
 import time
 import urllib.error
 import urllib.parse
@@ -40,7 +51,54 @@ CUT_FINISH = ("MAX_TOKENS", "SAFETY", "RECITATION", "BLOCKLIST", "PROHIBITED_CON
               "SPII", "IMAGE_SAFETY", "LANGUAGE")
 
 
-def _http(url, payload=None, timeout=180):
+# ------------------------------------------------------------------ 시간 초과 대응 (v2.3.18)
+READ_TIMEOUT = 240                  # 대본 요청 한 번의 읽기 제한 시간(초) — 전판 180초
+NET_RETRY = 3                       # 같은 모델에서 연속 실패(시간 초과) 시 재시도 횟수
+NET_BACKOFF = (3.0, 7.0, 15.0)      # 재시도 사이 대기(초) — 지수 백오프
+NET_ROUNDS = 2                      # 모든 모델이 시간 초과일 때 모델 목록을 도는 횟수
+
+# 시간 초과·연결 끊김으로 보는 예외 (urllib 이 상황마다 다른 형식을 던진다)
+NET_ERRORS = (TimeoutError, socket.timeout, ssl.SSLError, ConnectionError,
+              urllib.error.URLError, http.client.HTTPException)
+# 예외가 문자열로만 올라오는 경우까지 잡는다 (`The read operation timed out`)
+NET_TEXT = ("timed out", "timeout", "time out", "시간 초과", "read operation",
+            "connection reset", "connection aborted", "connection refused",
+            "incompleteread", "incomplete read", "remote end closed", "eof occurred",
+            "network is unreachable", "temporarily unavailable", "ssl error",
+            "certificate verify", "ssl: ", "bad gateway", "서버가 응답하지")
+
+
+def is_net_error(ex):
+    """이 실패가 '응답이 늦거나 끊긴 것'인가 — 재시도·분할로 넘어갈지 판단한다.
+
+    성재님 2026-12-17: 대본 작성 중 `The read operation timed out` 한 번에 13분 24초짜리
+    제작이 통째로 끝났다. 이 함수가 그 실패를 '다시 해 볼 수 있는 실패'로 표시한다.
+    """
+    if isinstance(ex, urllib.error.HTTPError):
+        return False
+    if isinstance(ex, NET_ERRORS):
+        return True
+    txt = str(ex or "").lower()
+    return any(t in txt for t in NET_TEXT)
+
+
+def is_transient_error(ex):
+    """다시 만들면 될 만한 실패인가 — 시간 초과·연결 끊김·무료 한도(429) 포함."""
+    if is_net_error(ex):
+        return True
+    txt = str(ex or "").lower()
+    return any(t in txt for t in ("429", "quota", "무료 한도", "한도", "rate limit",
+                                  "resource has been exhausted", "service unavailable",
+                                  "503", "502", "504"))
+
+
+def _net_result(ex):
+    """시간 초과·연결 끊김을 HTTP 응답처럼 돌려준다 — 호출부의 재시도 루프가 받아 넘긴다."""
+    msg = str(ex) or type(ex).__name__
+    return {"error": {"message": msg}, "_status": 0, "_net": type(ex).__name__}
+
+
+def _http(url, payload=None, timeout=READ_TIMEOUT):
     data = None if payload is None else json.dumps(payload).encode("utf-8")
     req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json"})
     try:
@@ -54,6 +112,11 @@ def _http(url, payload=None, timeout=180):
             j = {"error": {"message": body[:300]}}
         j["_status"] = e.code
         return j
+    except NET_ERRORS as e:
+        # v2.3.18 — 전에는 여기서 예외가 그대로 올라가 제작이 통째로 실패했다.
+        return _net_result(e)
+    except (ValueError, json.JSONDecodeError) as e:
+        return {"error": {"message": "응답을 읽지 못했습니다: %s" % str(e)[:120]}, "_status": 0}
 
 
 def _retry_delay(j, default=20):
@@ -87,7 +150,7 @@ class Gemini:
 
     # -------------------------------------------------- 모델 목록
     def _list_models(self, key):
-        d = _http(API + "?key=" + urllib.parse.quote(key) + "&pageSize=200")
+        d = _http(API + "?key=" + urllib.parse.quote(key) + "&pageSize=200", timeout=60)
         if d.get("_status") or "error" in d:
             return None, d
         out = []
@@ -106,31 +169,43 @@ class Gemini:
         if self.models:
             return self.models
         last_msg = ""
-        for k in self.keys:
-            models, d = self._list_models(k)
-            if models:
-                def score(n):
-                    s = 0
-                    for tag, w in (("3.5", 50), ("3.", 40), ("2.5", 30), ("2.0", 20), ("1.5", 10)):
-                        if tag in n:
-                            s += w
-                            break
-                    # v2.2.7 — 미리보기·실험 모델은 안정 모델 뒤로 (400 invalid argument 잦음)
-                    if "preview" in n or "experimental" in n:
-                        s -= 60
-                    if "lite" in n:
-                        s -= 5
-                    return -s
-                self.models = sorted(models, key=score)
-                self.log("무료 Gemini 모델: " + ", ".join(self.models[:4]))
-                return self.models
-            msg = str(d.get("error", {}).get("message", ""))[:160]
-            last_msg = msg or last_msg
-            low = msg.lower()
-            if "api key" in low or "api_key" in low:
-                self.log("키 오류: " + msg)
-                self.dead.add(k)
+        # v2.3.18 — 모델 목록 요청도 시간 초과·끊김을 재시도한다(전에는 한 번 늦으면 바로 죽었다)
+        for round_no in range(2):
+            net_failed = False
+            for k in self.keys:
+                models, d = self._list_models(k)
+                if models:
+                    def score(n):
+                        s = 0
+                        for tag, w in (("3.5", 50), ("3.", 40), ("2.5", 30), ("2.0", 20), ("1.5", 10)):
+                            if tag in n:
+                                s += w
+                                break
+                        # v2.2.7 — 미리보기·실험 모델은 안정 모델 뒤로 (400 invalid argument 잦음)
+                        if "preview" in n or "experimental" in n:
+                            s -= 60
+                        if "lite" in n:
+                            s -= 5
+                        return -s
+                    self.models = sorted(models, key=score)
+                    self.log("무료 Gemini 모델: " + ", ".join(self.models[:4]))
+                    return self.models
+                msg = str(d.get("error", {}).get("message", ""))[:160]
+                last_msg = msg or last_msg
+                if d.get("_net"):
+                    net_failed = True
+                    continue
+                low = msg.lower()
+                if "api key" in low or "api_key" in low:
+                    self.log("키 오류: " + msg)
+                    self.dead.add(k)
+                    continue
+            if round_no == 0 and net_failed:
+                self.log("모델 목록을 받지 못했습니다(%s) — 5초 뒤 다시 확인합니다"
+                         % (str(last_msg or "응답 없음")[:60]))
+                time.sleep(5)
                 continue
+            break
         if "not valid" in last_msg.lower() or "invalid" in last_msg.lower():
             raise GeminiError("Gemini API 키가 올바르지 않습니다. 설정에서 키를 다시 확인해 주세요.")
         raise GeminiError("Gemini에 연결하지 못했습니다. 인터넷 연결과 API 키를 확인해 주세요. (%s)"
@@ -239,8 +314,14 @@ class Gemini:
         mi = 0                              # 지금 모델 번호
         stage = 0                           # 400 대응 단계
         hard_cap = None                     # maxOutputTokens 강제 상한
+        net_tries = 0                       # 같은 모델에서 연속 시간 초과 횟수
+        net_rounds = 0                      # 모델 목록을 처음부터 다시 돈 횟수
+        net_failed = False                  # 마지막 실패가 '응답이 늦거나 끊긴 것'인가
+        quota_hit = False                   # 429(무료 한도)를 만났는가
         # 400 은 재시도 예산을 3배까지 쓴다(모델마다 설정을 풀어 볼 몫)
         budget = max(int(tries or 0), 3 * min(len(models), 4))
+        # v2.3.18 — 시간 초과 재시도 몫을 따로 더 준다(전에는 여기서 예외로 빠져 죽었다)
+        budget += NET_RETRY * min(len(models), 4) * NET_ROUNDS
         for attempt in range(budget):
             if mi >= len(models):
                 break
@@ -248,7 +329,34 @@ class Gemini:
             model = models[mi]
             payload = self._build_payload(parts, model, max_tokens, temperature, json_mode, hard_cap)
             url = API + urllib.parse.quote(model) + ":generateContent?key=" + urllib.parse.quote(key)
-            d = _http(url, payload)
+            d = _http(url, payload, timeout=READ_TIMEOUT)
+            # ---------------------------------------------- v2.3.18 시간 초과·연결 끊김
+            if d.get("_net"):
+                net_failed = True
+                net_tries += 1
+                last = "시간 초과(%s)" % (str(d.get("error", {}).get("message") or d.get("_net"))[:80])
+                if net_tries <= NET_RETRY:
+                    delay = NET_BACKOFF[min(net_tries - 1, len(NET_BACKOFF) - 1)]
+                    self.log("무료 AI 응답이 %s — %.0f초 뒤 같은 요청을 다시 보냅니다 (%d/%d · %s)"
+                             % (str(d.get("error", {}).get("message") or "시간 초과")[:60],
+                                delay, net_tries, NET_RETRY, model))
+                    time.sleep(delay)
+                    continue
+                # 이 모델은 계속 늦다 → 다음 모델로 (키도 바뀐다)
+                net_tries = 0
+                mi += 1
+                stage = 0
+                hard_cap = None
+                if mi >= len(models):
+                    net_rounds += 1
+                    if net_rounds < NET_ROUNDS:
+                        self.log("모든 무료 모델이 응답을 끝까지 보내지 못했습니다 — "
+                                 "모델 목록을 처음부터 다시 시도합니다 (%d/%d)"
+                                 % (net_rounds + 1, NET_ROUNDS))
+                        mi = 0
+                        time.sleep(5)
+                continue
+            net_failed = False           # 이번 실패는 '늦은 것'이 아니다 (아래 500·503 만 다시 True)
             if not d.get("_status") and "error" not in d:
                 text = ""
                 cands = (d.get("candidates") or [])[:1]
@@ -279,6 +387,7 @@ class Gemini:
             msg = str(d.get("error", {}).get("message", ""))[:200]
             last = "%s %s" % (status, msg)
             if status == 429:
+                quota_hit = True
                 delay = _retry_delay(d)
                 self.cool[key] = time.time() + delay
                 self.log("무료 한도(429) — 다음 키로 넘어갑니다")
@@ -330,10 +439,65 @@ class Gemini:
                 hard_cap = None
                 continue
             if status in (500, 502, 503, 504):
+                net_failed = True
                 time.sleep(min(30, 4 * (attempt + 1)))
                 continue
             time.sleep(2)
+        # v2.3.18 — 여기까지 왔으면 Gemini로는 이번 요청을 받지 못한 것이다.
+        #   시간 초과·무료 한도면 다른 무료 엔진(설정에 열쇠가 있으면)·분할 호출로 넘어간다.
+        if net_failed or quota_hit:
+            alt = self._try_fallback(parts, max_tokens, temperature, json_mode)
+            if alt:
+                return alt
+            if net_failed:
+                raise GeminiError(
+                    "무료 AI(Gemini)가 응답을 끝까지 보내지 못했습니다 — 시간 초과가 계속됩니다(%s). "
+                    "만든 설계도·묶음은 저장해 두었으니 다시 시작하면 그 지점부터 이어 씁니다."
+                    % str(last or "응답 없음")[:120])
+            raise GeminiError(
+                "Gemini 무료 한도를 다 썼습니다(%s). 잠시 뒤 다시 시작해 주세요." % str(last)[:120])
         raise GeminiError("Gemini 호출에 실패했습니다 (%s). 잠시 뒤 다시 시도해 주세요." % last)
+
+    # ---------------------------------------------- 다른 무료 엔진 (v2.3.18)
+    def _fallback_engine(self):
+        """설정에 다른 무료 AI(OpenAI 호환)가 있으면 그것 — 없으면 None.
+
+        Gemini 무료 티어가 느려져 시간 초과가 반복될 때 한 편을 끝내기 위한 마지막 그물이다.
+        열쇠가 없으면 0원으로 쓸 수 있는 다른 텍스트 AI가 없으므로(2026-12-17 확인:
+        HuggingFace Router 402 · Pollinations 402/400) 대본 쪽에서는 '짧은 분할 호출'로 넘긴다.
+        """
+        if getattr(self, "_fb_ready", False):
+            return getattr(self, "_fb", None)
+        self._fb_ready = True
+        self._fb = None
+        try:
+            from . import freellm
+            self._fb = freellm.from_settings(log=self.log)
+        except Exception:
+            self._fb = None
+        return self._fb
+
+    def _try_fallback(self, parts, max_tokens, temperature, json_mode):
+        fb = self._fallback_engine()
+        if fb is None:
+            return ""
+        if any("inline_data" in (p or {}) for p in (parts or [])):
+            return ""            # 책 캡처(그림)는 다른 엔진에 보내지 않는다
+        prompt = "\n".join(str((p or {}).get("text") or "") for p in (parts or [])).strip()
+        if not prompt:
+            return ""
+        if json_mode:
+            prompt += "\n\n[출력] 설명·인사 없이 순수 JSON 하나만 출력한다."
+        self.log("무료 AI(Gemini)가 응답하지 않아 다른 무료 AI(%s)로 넘어갑니다" % fb.label)
+        try:
+            out = fb.generate(prompt, max_tokens=max_tokens, temperature=temperature)
+        except Exception as ex:
+            self.log("다른 무료 AI도 실패했습니다: %s" % str(ex)[:90])
+            return ""
+        out = str(out or "").strip()
+        if out:
+            self.log("다른 무료 AI로 응답을 받았습니다 (%d자)" % len(out))
+        return out
 
 
 # ------------------------------------------------------------------ 대본
@@ -622,16 +786,23 @@ def _plan_fill(g, scenes, facts, keyword, minutes, n_scenes, log=print, cat="",
 
 
 def plan_scenes(g: Gemini, facts, keyword, minutes, n_scenes, log=print, category="",
-                extra_rules="", mode="", preset=""):
+                extra_rules="", mode="", preset="", folder=""):
     """장면 설계도. extra_rules에는 v2.2.6 참고 자료 재창작 규칙이 들어온다.
 
     mode="story"면 1인칭 스토리·웹툰 화풍 설계도(v2.3.0), 그 밖에는 역사 다큐 설계도.
     v2.3.3 — 잘린 응답을 정상으로 쓰지 않고, 모자란 장면은 이어서 더 받는다.
+    v2.3.18 — folder 를 주면 설계도를 폴더에 남겨, 시간 초과로 멈춘 뒤 다시 시작할 때
+      같은 주제면 설계도를 새로 받지 않고 그대로 쓴다.
     """
     cat = topics_mod.detect_category(keyword, category)
     mode = story_mod.normalize_mode(mode)
     preset = story_mod.normalize_preset(preset, mode)
     n_scenes = max(1, int(n_scenes or 1))
+    pkey = _plan_key(keyword, minutes, n_scenes, mode, preset)
+    cached = _load_plan(folder, pkey)
+    if cached:
+        log("이미 만든 설계도를 그대로 씁니다 — 장면 %d개" % len(cached.get("scenes") or []))
+        return cached
     prompt = _plan_prompt(facts, keyword, minutes, n_scenes, cat, extra_rules, mode, preset)
     # 1) JSON 그대로 → 2) 형식 지시를 붙여 재요청 → 3) 그래도 안 되면 줄글 설계도
     d = None
@@ -673,7 +844,7 @@ def plan_scenes(g: Gemini, facts, keyword, minutes, n_scenes, log=print, categor
         d = stick_mod.fallback_plan(keyword, n_scenes, preset)
     if d is None:
         log("설계도 JSON을 세 번 받지 못해 줄글 설계도로 계속합니다")
-        d = _plan_from_lines(g, facts, keyword, minutes, n_scenes, log=log, cat=cat)
+        d = _plan_from_lines_safe(g, facts, keyword, minutes, n_scenes, log=log, cat=cat)
     scenes = list(d.get("scenes") or [])
     if not scenes:
         raise GeminiError("장면 설계를 만들지 못했습니다.")
@@ -720,7 +891,23 @@ def plan_scenes(g: Gemini, facts, keyword, minutes, n_scenes, log=print, categor
                                "look": str(c.get("look") or "").strip()[:200]} for c in chars[:6]]
     if stick:
         plan.update(stick_mod.plan_labels(dict(d, preset=preset)))
+    _save_plan(folder, pkey, plan)         # v2.3.18 — 다시 시작할 때 설계도를 다시 받지 않게
     return plan
+
+
+def _plan_from_lines_safe(g, facts, keyword, minutes, n_scenes, log=print, cat="", tries=2):
+    """줄글 설계도 — 응답이 늦어도 한 번은 더 받아 본다 (v2.3.18)."""
+    last = None
+    for attempt in range(max(1, int(tries))):
+        try:
+            return _plan_from_lines(g, facts, keyword, minutes, n_scenes, log=log, cat=cat)
+        except Exception as ex:
+            last = ex
+            if not is_net_error(ex) or attempt >= int(tries) - 1:
+                raise
+            log("줄글 설계도 응답이 늦습니다(%s) — 8초 뒤 다시 받습니다" % str(ex)[:80])
+            time.sleep(8)
+    raise GeminiError("장면 설계를 만들지 못했습니다. (%s)" % str(last)[:120])
 
 
 def _plan_prompt(facts, keyword, minutes, n_scenes, cat, extra_rules, mode, preset):
@@ -850,8 +1037,114 @@ def _clean_narration(t):
     return t.strip()
 
 
+def _script_sig(plan, chars_per_scene, minutes, n_chunks):
+    """이어 쓰기 기록이 지금 설계도와 같은 편인지 가리는 표식."""
+    heads = "|".join("%s:%s" % (s.get("no"), s.get("heading"))
+                     for s in (plan.get("scenes") or []))
+    raw = "%s|%s|%s|%s|%s|%s|%s" % (plan.get("title"), plan.get("mode"), plan.get("preset"),
+                                    int(float(chars_per_scene or 0)),
+                                    int(round(float(minutes or 0) * 100)),
+                                    int(n_chunks or 0), heads)
+    return hashlib.sha1(raw.encode("utf-8")).hexdigest()[:16]
+
+
+PROGRESS_FILE = "대본_진행.json"       # 폴더에 남기는 이어 쓰기 기록
+PLAN_FILE = "설계도.json"             # 폴더에 남기는 장면 설계도
+
+
+def _load_progress(folder, sig):
+    """폴더에 남긴 '이미 쓴 묶음' — 설계도가 달라졌으면 버린다."""
+    if not folder:
+        return {}
+    try:
+        path = os.path.join(folder, PROGRESS_FILE)
+        with open(path, encoding="utf-8") as f:
+            d = json.load(f)
+        if str(d.get("sig") or "") != str(sig or ""):
+            return {}
+        out = {}
+        for k, v in (d.get("chunks") or {}).items():
+            try:
+                rows = [x for x in (v or []) if isinstance(x, dict)]
+            except Exception:
+                continue
+            if rows:                     # 빈 채로 적힌 묶음은 '아직 안 쓴 것'으로 본다
+                out[int(k)] = rows
+        return out
+    except Exception:
+        return {}
+
+
+def _save_progress(folder, sig, ci, kept, n_chunks):
+    """묶음 하나를 끝낼 때마다 적어 둔다 — 실패해도 이미 쓴 대본은 남는다."""
+    if not folder:
+        return
+    rows = [x for x in (kept or []) if isinstance(x, dict)]
+    if not rows:
+        return                       # 이 묶음을 한 장면도 못 썼으면 기록하지 않는다(다음에 다시 받는다)
+    try:
+        os.makedirs(folder, exist_ok=True)
+        path = os.path.join(folder, PROGRESS_FILE)
+        d = {"sig": sig, "chunks": {}, "chunksTotal": int(n_chunks or 0)}
+        if os.path.isfile(path):
+            try:
+                with open(path, encoding="utf-8") as f:
+                    old = json.load(f)
+                if str(old.get("sig") or "") == str(sig or ""):
+                    d["chunks"] = dict(old.get("chunks") or {})
+            except Exception:
+                pass
+        d["chunks"][str(int(ci))] = [{"no": x.get("no"), "heading": x.get("heading"),
+                                      "keyword_ko": x.get("keyword_ko"),
+                                      "keyword_en": x.get("keyword_en"),
+                                      "imagePromptEn": x.get("imagePromptEn"),
+                                      "shot": x.get("shot"), "text": x.get("text")}
+                                     for x in (kept or []) if isinstance(x, dict)]
+        d["updated"] = time.strftime("%Y-%m-%d %H:%M:%S")
+        tmp = path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(d, f, ensure_ascii=False, indent=1)
+        os.replace(tmp, path)
+    except Exception:
+        pass
+
+
+def _load_plan(folder, key):
+    """같은 주제로 다시 시작할 때 이미 만든 설계도를 다시 쓴다."""
+    if not folder or not key:
+        return None
+    try:
+        with open(os.path.join(folder, PLAN_FILE), encoding="utf-8") as f:
+            d = json.load(f)
+        if str(d.get("key") or "") != str(key) or not (d.get("plan") or {}).get("scenes"):
+            return None
+        return d["plan"]
+    except Exception:
+        return None
+
+
+def _save_plan(folder, key, plan):
+    if not folder or not key or not (plan or {}).get("scenes"):
+        return
+    try:
+        os.makedirs(folder, exist_ok=True)
+        path = os.path.join(folder, PLAN_FILE)
+        tmp = path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump({"key": key, "updated": time.strftime("%Y-%m-%d %H:%M:%S"),
+                       "plan": plan}, f, ensure_ascii=False, indent=1)
+        os.replace(tmp, path)
+    except Exception:
+        pass
+
+
+def _plan_key(keyword, minutes, n_scenes, mode, preset):
+    return "%s|%s|%s|%s|%s" % (str(keyword or "").strip(), int(round(float(minutes or 0) * 100)),
+                                int(n_scenes or 0), str(mode or ""), str(preset or ""))
+
+
 def write_scenes(g: Gemini, plan, facts, minutes, chars_per_scene, log=print, progress=None,
-                 should_stop=None, extra_rules="", mode="", preset=""):
+                 should_stop=None, extra_rules="", mode="", preset="", folder=""):
     """장면 6개씩 나눠 집필하고 이어 붙인다.
 
     v2.3.3 — 잘린 응답·빠진 장면을 그대로 통과시키지 않는다.
@@ -859,6 +1152,8 @@ def write_scenes(g: Gemini, plan, facts, minutes, chars_per_scene, log=print, pr
         그래도 빠지면 빠진 장면 하나씩 따로 받는다.
       · 응답이 길이 한도에서 끊기면(want_complete) 그 사실을 로그로 남기고 그 장면을 다시 받는다.
       · 마지막에 문장이 중간에서 끊긴 장면을 찾아 다시 쓴다(repair_cut_scenes).
+    v2.3.18 — folder 를 주면 묶음 하나를 끝낼 때마다 폴더에 적어 두고, 시간 초과로
+      멈췄다가 다시 시작할 때 이미 쓴 묶음은 건너뛰고 그 지점부터 이어 쓴다.
     """
     scenes = plan["scenes"]
     cat = plan.get("category") or topics_mod.detect_category(plan.get("title", ""))
@@ -870,6 +1165,12 @@ def write_scenes(g: Gemini, plan, facts, minutes, chars_per_scene, log=print, pr
     tone = ("\n" + topics_mod.case_tone() + "\n") if topics_mod.is_case(cat) else ""
     chunks = [scenes[i:i + 6] for i in range(0, len(scenes), 6)]
     heads = " / ".join("%d. %s" % (s["no"], s["heading"]) for s in scenes)
+    folder = str(folder or plan.get("_folder") or "")
+    sig = _script_sig(plan, chars_per_scene, minutes, len(chunks))
+    done = _load_progress(folder, sig)
+    if done:
+        log("이미 쓴 묶음 %d개를 이어 받습니다 (%s)"
+            % (len(done), ", ".join(str(k + 1) for k in sorted(done))))
     # v2.3.11 — 문장 수를 장면당 목표 글자수에서 직접 계산한다 (전판: per<=75면 2~3문장,
     #   아니면 3~5문장 — 다큐 규칙의 '3~5문장'과 부딪히면 목표의 2배가 나왔다)
     est_sent = max(1, int(round(float(chars_per_scene or 60) / 32.0)))
@@ -969,6 +1270,25 @@ def write_scenes(g: Gemini, plan, facts, minutes, chars_per_scene, log=print, pr
         except TruncatedOutput as ex:
             log("응답이 길이 한도에서 끊겼습니다(%s) — 이 묶음을 다시 씁니다" % (ex.finish or "길이"))
             txt = ex.text or ""
+        except Exception as ex:
+            # v2.3.18 — 묶음 한 번이 늦어도 편 전체를 버리지 않는다
+            if not is_net_error(ex):
+                raise
+            log("묶음 응답을 받지 못했습니다(%s) — 8초 뒤 이 묶음을 다시 씁니다" % str(ex)[:80])
+            time.sleep(8)
+            try:
+                txt = _ask(g, prompt, max_tokens=int(chars_per_scene * len(ch) * 2.6) + 700,
+                           temperature=0.92, want_complete=True)
+            except TruncatedOutput as ex2:
+                txt = ex2.text or ""
+            except Exception as ex2:
+                if not is_net_error(ex2):
+                    raise
+                log("그래도 늦습니다(%s) — 이 묶음을 장면 하나씩 짧게 나눠 받습니다" % str(ex2)[:80])
+                return split_chunk(ch, ci, prev_tail)
+        return _parse_chunk(txt, ch)
+
+    def _parse_chunk(txt, ch):
         got = parse_script(txt)
         if not got:
             # 마커를 빠뜨린 경우: 문단을 장면 수로 나눠 배분
@@ -978,14 +1298,45 @@ def write_scenes(g: Gemini, plan, facts, minutes, chars_per_scene, log=print, pr
                     "text": p} for i, p in enumerate(paras)]
         return got
 
+    def split_chunk(ch, ci, prev_tail):
+        """묶음을 장면 하나씩 나눠 받는다 — 프롬프트가 짧아 늦게 끊기는 일이 줄어든다."""
+        out = []
+        for k, src in enumerate(ch):
+            if should_stop and should_stop():
+                raise InterruptedError("사용자가 중지했습니다")
+            text = ask_one(src, 0 if src.get("no") == 1 else (99 if ci == len(chunks) - 1 else ci),
+                           prev_tail or (out[-1]["text"] if out else ""))
+            if len(str(text or "").strip()) < MIN_SCENE_CHARS:
+                out.append({"keyword_ko": src["keyword_ko"], "keyword_en": src["keyword_en"],
+                            "text": ""})
+                continue
+            out.append({"keyword_ko": src["keyword_ko"], "keyword_en": src["keyword_en"],
+                        "text": text})
+            log("장면 %d(%s)을 따로 받았습니다 (%d자)" % (src["no"], src["heading"][:16], len(text)))
+        return out
+
     def ask_one(src, ci, prev_tail):
         """장면 하나만 다시 받는다 — 빠졌거나 문장이 잘린 장면."""
         one = build_prompt([src], ci, prev_tail, per_scene=chars_per_scene)
-        try:
-            txt = _ask(g, one, max_tokens=int(chars_per_scene * 2.4) + 700,
-                       temperature=0.85, want_complete=True)
-        except TruncatedOutput as ex:
-            txt = ex.text or ""
+        txt = ""
+        for attempt in range(2):
+            try:
+                txt = _ask(g, one, max_tokens=int(chars_per_scene * 2.4) + 700,
+                           temperature=0.85, want_complete=True)
+                break
+            except TruncatedOutput as ex:
+                txt = ex.text or ""
+                break
+            except Exception as ex:
+                # v2.3.18 — 장면 하나가 늦으면 한 번 더, 그래도 안 되면 빈 장면으로 둔다
+                if attempt == 0 and is_net_error(ex):
+                    log("장면 %s 응답이 늦습니다(%s) — 6초 뒤 다시 받습니다"
+                        % (src.get("no") or "", str(ex)[:70]))
+                    time.sleep(6)
+                    continue
+                log("장면 %s 응답을 받지 못했습니다: %s"
+                    % (src.get("no") or "", str(ex)[:70]))
+                return ""
         got = parse_script(txt)
         if got:
             best = max(got, key=lambda x: len(x.get("text") or ""))
@@ -998,6 +1349,17 @@ def write_scenes(g: Gemini, plan, facts, minutes, chars_per_scene, log=print, pr
     for ci, ch in enumerate(chunks):
         if should_stop and should_stop():
             raise InterruptedError("사용자가 중지했습니다")
+        if ci in done:
+            # v2.3.18 — 지난번에 이미 쓴 묶음은 그대로 쓴다(시간 초과로 멈춘 뒤 이어 쓰기)
+            kept = [dict(x) for x in (done.get(ci) or [])
+                    if len(str((x or {}).get("text") or "").strip()) >= MIN_SCENE_CHARS]
+            full.extend(kept)
+            prev_tail = full[-1]["text"] if full else prev_tail
+            if progress:
+                progress(int((ci + 1) * 100 / len(chunks)), "%d/%d 묶음 이어 받음" % (ci + 1, len(chunks)))
+            log("대본 %d/%d 묶음은 이미 써 두었습니다 (누적 %d자·%d장면)"
+                % (ci + 1, len(chunks), sum(len(x["text"]) for x in full), len(full)))
+            continue
         got = ask_chunk(ch, ci, prev_tail)
         # v2.3.3 — 요청한 장면 수보다 적게 왔으면 한 번 더 쓴다 (전에는 그냥 넘어갔다)
         usable = [x for x in got if len(str(x.get("text") or "").strip()) >= MIN_SCENE_CHARS]
@@ -1022,7 +1384,10 @@ def write_scenes(g: Gemini, plan, facts, minutes, chars_per_scene, log=print, pr
         kept = kept[:len(ch)]        # 요청보다 많이 와도 묶음 수만큼만 쓴다
         # 빠진 장면은 그 장면만 따로 받아 자리에 끼운다
         if len(kept) < len(ch):
-            missing = ch[len(kept):] if len(kept)<len(ch) else []
+            # v2.3.18 — 자리(index)가 아니라 장면 번호로 찾는다. 나눠 받다 하나가 빈 경우
+            #   다른 장면을 또 받아 같은 대사가 두 번 들어가던 문제를 막는다.
+            have = set(x.get("no") for x in kept if x.get("no") is not None)
+            missing = [src for src in ch if src.get("no") not in have]
             for src in missing:
                 if should_stop and should_stop():
                     raise InterruptedError("사용자가 중지했습니다")
@@ -1040,6 +1405,7 @@ def write_scenes(g: Gemini, plan, facts, minutes, chars_per_scene, log=print, pr
                     log("빠진 장면 %d(%s)을 따로 받았습니다" % (src["no"], src["heading"][:16]))
         full.extend(kept)
         prev_tail = full[-1]["text"] if full else prev_tail
+        _save_progress(folder, sig, ci, kept, len(chunks))      # v2.3.18 — 이어 쓰기 기록
         if progress:
             progress(int((ci + 1) * 100 / len(chunks)), "%d/%d 묶음 집필 완료" % (ci + 1, len(chunks)))
         log("대본 %d/%d 묶음 완료 (누적 %d자·%d장면)"

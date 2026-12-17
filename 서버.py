@@ -504,7 +504,7 @@ def run_pipeline(job, plan_override=None, script_override=None):
             job.set_step(2, 2, "설계도(장면 구성) 만드는 중…")
             plan = script_mod.plan_scenes(g, facts, data["title"], job.minutes, n_scenes,
                                           log=job.log, category=cat, extra_rules=extra_rules,
-                                          mode=mode, preset=preset)
+                                          mode=mode, preset=preset, folder=job.folder)
             plan["_data"] = data
             plan["_folder"] = job.folder
             job.log("제목: %s · 장면 %d개" % (plan["title"], len(plan["scenes"])))
@@ -519,7 +519,7 @@ def run_pipeline(job, plan_override=None, script_override=None):
                 g, plan, facts, job.minutes, per, log=job.log,
                 progress=_progress(job, 2, 10, 90),
                 should_stop=job.stop.is_set, extra_rules=extra_rules,
-                mode=mode, preset=preset)
+                mode=mode, preset=preset, folder=job.folder)
             _check_stop(job)
             chars = sum(len(x["text"]) for x in scenes)
             job.log("대본 완성: %d장면 · %d자" % (len(scenes), chars))
@@ -978,19 +978,34 @@ def run_batch(batch):
             n = len(batch.episodes)
             batch.message = "%d/%d편 제작 중 — %s" % (i + 1, n, ep["topic"])
             batch.log("%d/%d편 시작: %s" % (i + 1, n, ep["topic"]))
-            job = Job(ep["topic"], batch.minutes)
-            job.base = dict(batch.base or {})
-            job.base["keywords"] = ep.get("keys") or []
-            if (batch.base or {}).get("yt"):
-                job.base["ytPart"] = int(ep.get("ytPart") or 0)
-            job.base["deferShare"] = True      # 업로드 주소까지 보고 나서 검수 배달
-            JOBS[job.id] = job
-            ep["jobId"] = job.id
-            ep["status"] = "running"
-            batch.current = job
-            with LOCK:
-                RUNNING["id"] = batch.id
-            run_pipeline(job)
+            folder_reuse = ""
+            job = None
+            # v2.3.18 — 응답 시간 초과·연결 끊김로 멈추면 그 편을 바로 한 번 다시 만든다.
+            #   같은 폴더에 남긴 설계도·묶음(대본_진행.json)을 이어 받으므로 처음부터가 아니다.
+            for try_no in range(2):
+                job = Job(ep["topic"], batch.minutes, folder=(folder_reuse or None))
+                job.base = dict(batch.base or {})
+                job.base["keywords"] = ep.get("keys") or []
+                if (batch.base or {}).get("yt"):
+                    job.base["ytPart"] = int(ep.get("ytPart") or 0)
+                job.base["deferShare"] = True      # 업로드 주소까지 보고 나서 검수 배달
+                JOBS[job.id] = job
+                ep["jobId"] = job.id
+                ep["status"] = "running"
+                batch.current = job
+                with LOCK:
+                    RUNNING["id"] = batch.id
+                run_pipeline(job)
+                if job.status != "error" or batch.stop_ev.is_set():
+                    break
+                if try_no == 0 and script_mod.is_transient_error(job.error):
+                    folder_reuse = job.folder or ""
+                    batch.log("%d편이 응답 시간 초과·연결 문제로 멈췄습니다 — 만든 설계도·대본을 "
+                              "이어 받아 한 번 더 만듭니다" % (i + 1))
+                    ep["retried"] = 1
+                    time.sleep(5)
+                    continue
+                break
             ep["title"] = job.result.get("title") or job.input
             ep["folder"] = job.folder or ""
             ep["duration"] = int(job.result.get("duration") or 0)
