@@ -724,14 +724,14 @@ class BatchRetryTest(unittest.TestCase):
 
 
 class VersionTest(unittest.TestCase):
-    def test_version_is_bumped(self):
+    def test_version_files_agree_and_have_hash(self):
         from engine import version as version_mod
-        self.assertEqual(version_mod.VERSION, "2.3.18")
         with open(os.path.join(ROOT, "version.json"), encoding="utf-8") as f:
             v = json.load(f)
-        self.assertEqual(v["version"], "2.3.18")
-        self.assertIn("2.3.18", v["zip"])
+        self.assertEqual(v["version"], version_mod.VERSION)
+        self.assertIn(version_mod.VERSION, v["zip"])
         self.assertEqual(len(v.get("sha256") or ""), 64)
+        self.assertGreater(int(v.get("size") or 0), 100000)
 
     def test_settings_hold_other_free_engine_slots(self):
         from engine import util
