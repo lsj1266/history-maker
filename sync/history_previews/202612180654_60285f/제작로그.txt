@@ -1,0 +1,300 @@
+07:38:37  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:38:37  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:38:39  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:38:40  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:38:40  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:38:40  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:38:43  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:38:43  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:38:44  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:38:44  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:38:44  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:38:44  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:38:47  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:38:47  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:38:50  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:38:50  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:38:50  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:38:50  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:38:51  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-lite-tts)
+07:38:51  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-lite-tts)
+07:38:52  Gemini TTS gemini-3.1-flash-tts-preview 형식 거부 (400) — 다음 모델로
+07:38:52  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-2.5-pro-preview-tts)
+07:38:53  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-2.5-pro-preview-tts)
+07:38:53  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:38:53  Gemini TTS gemini-2.5-flash-preview-tts 형식 거부 (400) — 다음 모델로
+07:38:54  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:38:54  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:38:54  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-lite-tts)
+07:38:54  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:38:57  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:38:57  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:38:58  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:38:58  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:38:58  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-lite-tts)
+07:38:58  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-lite-tts)
+07:38:59  Gemini TTS gemini-3.1-flash-tts-preview 형식 거부 (400) — 다음 모델로
+07:38:59  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-2.5-pro-preview-tts)
+07:38:59  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-2.5-pro-preview-tts)
+07:39:00  Gemini TTS gemini-2.5-flash-preview-tts 형식 거부 (400) — 다음 모델로
+07:39:00  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:39:01  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:39:01  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:39:01  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-lite-tts)
+07:39:01  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:39:01  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-lite-tts)
+07:39:04  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:39:04  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:39:05  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:39:05  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:39:05  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-lite-tts)
+07:39:06  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-lite-tts)
+07:39:06  Gemini TTS gemini-3.1-flash-tts-preview 형식 거부 (400) — 다음 모델로
+07:39:06  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-2.5-pro-preview-tts)
+07:39:07  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-2.5-pro-preview-tts)
+07:39:07  Gemini TTS gemini-2.5-flash-preview-tts 형식 거부 (400) — 다음 모델로
+07:39:08  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:39:08  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:39:08  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:39:08  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-lite-tts)
+07:39:08  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-lite-tts)
+07:39:09  Gemini TTS gemini-3.1-flash-tts-preview 형식 거부 (400) — 다음 모델로
+07:39:09  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-2.5-pro-preview-tts)
+07:39:09  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-2.5-pro-preview-tts)
+07:39:10  Gemini TTS gemini-2.5-flash-preview-tts 형식 거부 (400) — 다음 모델로
+07:39:10  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:39:10  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:39:11  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:39:12  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:39:13  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:39:14  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:39:17  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:39:18  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:39:18  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-lite-tts)
+07:39:18  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-lite-tts)
+07:39:19  Gemini TTS gemini-3.1-flash-tts-preview 형식 거부 (400) — 다음 모델로
+07:39:19  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-2.5-pro-preview-tts)
+07:39:19  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-2.5-pro-preview-tts)
+07:39:20  Gemini TTS gemini-2.5-flash-preview-tts 형식 거부 (400) — 다음 모델로
+07:39:20  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:39:20  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:39:20  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:39:21  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-lite-tts)
+07:39:21  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:39:21  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-lite-tts)
+07:39:22  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-lite-tts)
+07:39:22  Gemini TTS gemini-3.1-flash-tts-preview 형식 거부 (400) — 다음 모델로
+07:39:22  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-2.5-pro-preview-tts)
+07:39:23  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-2.5-pro-preview-tts)
+07:39:24  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:39:24  Gemini TTS gemini-2.5-flash-preview-tts 형식 거부 (400) — 다음 모델로
+07:39:24  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:39:24  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:39:24  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-lite-tts)
+07:39:25  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:39:25  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-lite-tts)
+07:39:25  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-lite-tts)
+07:39:25  Gemini TTS gemini-3.1-flash-tts-preview 형식 거부 (400) — 다음 모델로
+07:39:25  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-lite-tts)
+07:39:25  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-2.5-pro-preview-tts)
+07:39:25  Gemini TTS gemini-3.1-flash-tts-preview 형식 거부 (400) — 다음 모델로
+07:39:26  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-2.5-pro-preview-tts)
+07:39:26  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-2.5-pro-preview-tts)
+07:39:26  Gemini TTS gemini-2.5-flash-preview-tts 형식 거부 (400) — 다음 모델로
+07:39:26  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-2.5-pro-preview-tts)
+07:39:27  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:39:27  Gemini TTS gemini-2.5-flash-preview-tts 형식 거부 (400) — 다음 모델로
+07:39:27  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:39:27  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:39:27  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-lite-tts)
+07:39:27  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:39:31  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:39:31  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:39:31  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:39:31  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:39:31  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-lite-tts)
+07:39:31  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-lite-tts)
+07:39:32  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-lite-tts)
+07:39:32  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-lite-tts)
+07:39:32  Gemini TTS gemini-3.1-flash-tts-preview 형식 거부 (400) — 다음 모델로
+07:39:32  Gemini TTS gemini-3.1-flash-tts-preview 형식 거부 (400) — 다음 모델로
+07:39:33  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-2.5-pro-preview-tts)
+07:39:33  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-2.5-pro-preview-tts)
+07:39:33  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-2.5-pro-preview-tts)
+07:39:33  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-2.5-pro-preview-tts)
+07:39:33  Gemini TTS gemini-2.5-flash-preview-tts 형식 거부 (400) — 다음 모델로
+07:39:33  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-2.5-flash-preview-tts)
+07:39:34  Gemini TTS gemini-2.5-flash-preview-tts 형식 거부 (400) — 다음 모델로
+07:39:34  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:39:34  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:39:34  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:39:34  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:39:34  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-lite-tts)
+07:39:35  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-lite-tts)
+07:39:35  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-lite-tts)
+07:39:35  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-lite-tts)
+07:39:35  Gemini TTS gemini-3.1-flash-tts-preview 형식 거부 (400) — 다음 모델로
+07:39:35  Gemini TTS gemini-3.1-flash-tts-preview 형식 거부 (400) — 다음 모델로
+07:39:35  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-2.5-pro-preview-tts)
+07:39:35  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-2.5-pro-preview-tts)
+07:39:36  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-2.5-pro-preview-tts)
+07:39:36  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-2.5-pro-preview-tts)
+07:39:36  Gemini TTS gemini-2.5-flash-preview-tts 형식 거부 (400) — 다음 모델로
+07:39:36  Gemini TTS gemini-2.5-flash-preview-tts 형식 거부 (400) — 다음 모델로
+07:39:36  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:39:36  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:39:37  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:39:37  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:39:37  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-lite-tts)
+07:39:37  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-lite-tts)
+07:39:37  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-lite-tts)
+07:39:37  Gemini TTS gemini-3.1-flash-tts-preview 형식 거부 (400) — 다음 모델로
+07:39:38  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-2.5-pro-preview-tts)
+07:39:38  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-2.5-pro-preview-tts)
+07:39:38  Gemini TTS gemini-2.5-flash-preview-tts 형식 거부 (400) — 다음 모델로
+07:39:39  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:39:39  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:39:39  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-lite-tts)
+07:39:40  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-lite-tts)
+07:39:40  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.1-flash-tts-preview)
+07:39:40  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:39:41  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:39:41  Gemini TTS gemini-3.1-flash-tts-preview 형식 거부 (400) — 다음 모델로
+07:39:41  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-lite-tts)
+07:39:41  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-2.5-pro-preview-tts)
+07:39:41  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-lite-tts)
+07:39:41  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-2.5-pro-preview-tts)
+07:39:41  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-2.5-flash-preview-tts)
+07:39:42  Gemini TTS gemini-3.1-flash-tts-preview 형식 거부 (400) — 다음 모델로
+07:39:42  Gemini TTS gemini-2.5-flash-preview-tts 형식 거부 (400) — 다음 모델로
+07:39:42  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-2.5-pro-preview-tts)
+07:39:42  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:39:42  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-2.5-pro-preview-tts)
+07:39:42  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:39:42  Gemini TTS gemini-2.5-flash-preview-tts 형식 거부 (400) — 다음 모델로
+07:39:42  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-lite-tts)
+07:39:42  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:39:43  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:39:43  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-lite-tts)
+07:39:43  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-lite-tts)
+07:39:43  Gemini TTS gemini-3.1-flash-tts-preview 형식 거부 (400) — 다음 모델로
+07:39:43  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-lite-tts)
+07:39:43  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-2.5-pro-preview-tts)
+07:39:44  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.1-flash-tts-preview)
+07:39:44  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-2.5-pro-preview-tts)
+07:39:44  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-2.5-flash-preview-tts)
+07:39:44  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-2.5-flash-preview-tts)
+07:39:44  Gemini TTS gemini-3.1-flash-tts-preview 형식 거부 (400) — 다음 모델로
+07:39:44  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:39:44  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-2.5-pro-preview-tts)
+07:39:45  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-2.5-pro-preview-tts)
+07:39:45  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:39:45  Gemini TTS gemini-2.5-flash-preview-tts 형식 거부 (400) — 다음 모델로
+07:39:45  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:39:45  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:39:46  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-lite-tts)
+07:39:46  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-lite-tts)
+07:39:46  Gemini TTS gemini-3.1-flash-tts-preview 형식 거부 (400) — 다음 모델로
+07:39:47  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-2.5-pro-preview-tts)
+07:39:47  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-2.5-pro-preview-tts)
+07:39:47  Gemini TTS gemini-2.5-flash-preview-tts 형식 거부 (400) — 다음 모델로
+07:39:48  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:39:48  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:39:48  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:39:48  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:39:48  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-lite-tts)
+07:39:48  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-lite-tts)
+07:39:48  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-lite-tts)
+07:39:49  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-lite-tts)
+07:39:49  Gemini TTS gemini-3.1-flash-tts-preview 형식 거부 (400) — 다음 모델로
+07:39:49  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.1-flash-tts-preview)
+07:39:49  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-2.5-pro-preview-tts)
+07:39:49  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-2.5-pro-preview-tts)
+07:39:49  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.1-flash-tts-preview)
+07:39:49  Gemini TTS gemini-2.5-flash-preview-tts 형식 거부 (400) — 다음 모델로
+07:39:49  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:39:49  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-2.5-pro-preview-tts)
+07:39:50  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-2.5-pro-preview-tts)
+07:39:50  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:39:50  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-lite-tts)
+07:39:50  Gemini TTS gemini-2.5-flash-preview-tts 형식 거부 (400) — 다음 모델로
+07:39:50  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-lite-tts)
+07:39:50  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.1-flash-tts-preview)
+07:39:50  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:39:51  Gemini TTS gemini-3.1-flash-tts-preview 형식 거부 (400) — 다음 모델로
+07:39:51  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:39:51  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-lite-tts)
+07:39:51  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-lite-tts)
+07:39:51  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-2.5-pro-preview-tts)
+07:39:52  Gemini TTS gemini-3.1-flash-tts-preview 형식 거부 (400) — 다음 모델로
+07:39:52  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-2.5-pro-preview-tts)
+07:39:52  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-2.5-pro-preview-tts)
+07:39:52  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-2.5-pro-preview-tts)
+07:39:52  Gemini TTS gemini-2.5-flash-preview-tts 형식 거부 (400) — 다음 모델로
+07:39:52  Gemini TTS gemini-2.5-flash-preview-tts 형식 거부 (400) — 다음 모델로
+07:39:52  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:39:53  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:39:53  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:39:53  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:39:53  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-lite-tts)
+07:39:53  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-lite-tts)
+07:39:53  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-lite-tts)
+07:39:53  Gemini TTS gemini-3.1-flash-tts-preview 형식 거부 (400) — 다음 모델로
+07:39:54  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-2.5-pro-preview-tts)
+07:39:54  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-2.5-pro-preview-tts)
+07:39:54  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-2.5-flash-preview-tts)
+07:39:55  Gemini TTS gemini-2.5-flash-preview-tts 형식 거부 (400) — 다음 모델로
+07:39:55  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:39:55  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:39:56  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:39:56  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-lite-tts)
+07:39:56  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:39:56  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-lite-tts)
+07:39:57  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-lite-tts)
+07:39:57  Gemini TTS gemini-3.1-flash-tts-preview 형식 거부 (400) — 다음 모델로
+07:39:57  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-2.5-pro-preview-tts)
+07:39:58  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-2.5-pro-preview-tts)
+07:39:58  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-2.5-flash-preview-tts)
+07:39:58  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-2.5-flash-preview-tts)
+07:40:18  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+07:40:18  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-lite-tts)
+07:40:19  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-lite-tts)
+07:40:19  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.1-flash-tts-preview)
+07:40:19  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.1-flash-tts-preview)
+07:40:19  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-2.5-pro-preview-tts)
+07:40:20  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-2.5-pro-preview-tts)
+07:40:20  Gemini TTS gemini-2.5-flash-preview-tts 형식 거부 (400) — 다음 모델로
+07:40:20  Gemini 성우 실패 → 무료 edge-tts 성우로 전환합니다 (Gemini TTS 실패 (400): Speech metadata is not supported for this model.)
+07:40:20  무료: 문단 58개 (새로 생성 58개, 나머지는 캐시)
+07:40:57  내레이션 완성: 25장면 · 약 4분 57초 (무료 edge-tts)
+07:40:57  Whisper 정밀 분석 시작 (base 모델 · CPU int8 · 스레드 4)
+07:41:24  Whisper 정밀 싱크 적용: 장면 25 · 문장 58 · 실측 대비 경계 차이 최대 1.59초 (base)
+07:41:46  내레이션 + 첼로 BGM 믹싱 완료 (298초)
+07:41:46  챕터 카드 8장을 화면 왼쪽 아래에 얹습니다 (1258년 저도 성벽 · 1258년 죽도 진영 · 1258년 쌍성총관부 …)
+07:41:46  영상 엔진: ffmpeg version N-129786-g3166f4523b-20261210 Copyright (c) 2000-2026 the FFmpeg developers
+07:41:46  장면 24곳에 대사에 맞춘 카메라 움직임을 씁니다
+07:41:46  영상 묶음 1/7 렌더링 (58초 분량)
+07:43:06  챕터 카드 2장을 영상에 얹습니다
+07:43:06  영상 묶음 2/7 렌더링 (49초 분량)
+07:44:30  챕터 카드 1장을 영상에 얹습니다
+07:44:30  영상 묶음 3/7 렌더링 (49초 분량)
+07:45:39  챕터 카드 1장을 영상에 얹습니다
+07:45:39  영상 묶음 4/7 렌더링 (58초 분량)
+07:46:57  챕터 카드 2장을 영상에 얹습니다
+07:46:57  영상 묶음 5/7 렌더링 (41초 분량)
+07:48:04  챕터 카드 1장을 영상에 얹습니다
+07:48:04  영상 묶음 6/7 렌더링 (38초 분량)
+07:49:25  챕터 카드 1장을 영상에 얹습니다
+07:49:25  영상 묶음 7/7 렌더링 (12초 분량)
+07:49:46  영상 합치는 중 1단계 1/2
+07:50:50  영상 합치는 중 1단계 2/2
+07:51:16  영상 합치는 중 2단계 1/1
+07:52:47  본편 영상 완성: C:\히스토리메이커_설치\히스토리메이커\영상\2026-12-18_0654_쌍성총관부의 설치와 수복\본편_무음.mp4 (300초 · 1920×1080 · 음성 포함)
+07:52:47  영상 확인: 300초 · 1920×1080 · 음성 포함 (본편.mp4)
+07:52:48  품질 게이트 통과: 그림 25/25 고유 · 중복 0 · 성우 edge-tts · 렌더 kenburns
+07:54:16  무료 Gemini 모델: gemini-3.5-flash, gemini-3.5-flash-lite, gemini-3.6-flash, gemini-3.7-flash
+07:56:23  응답이 길이 한도에서 끊겼습니다 — 출력 한도를 4096로 늘려 다시 받습니다
+07:57:31  썸네일 배경: 얼굴 클로즈업을 뺀 넓은 장면으로 골랐습니다
+07:57:31  썸네일 2종 완성 (A/B 테스트용)
+07:58:36  유입용 카드형 쇼츠 완성 (9:16 · 흰 카드 · 55초 · 본편 0:00부터)
+07:58:36    카드 제목: 99년 동안 지도에서 사라졌던 고려 땅의 비밀 / 대사: 

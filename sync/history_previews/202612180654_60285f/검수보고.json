@@ -1,0 +1,290 @@
+{
+  "kind": "히스토리메이커 검수보고",
+  "version": "2.3.19",
+  "id": "2026-12-18_0654_쌍성총관부의 설치와 수복",
+  "created": "2026-12-18 07:58:51",
+  "title": "99년 동안 지도에서 사라졌던 고려 땅의 비밀",
+  "titles": [
+    "99년 동안 지도에서 사라졌던 고려 땅의 비밀",
+    "99년 만에 찾은 고려의 땅, 쌍성총관부 탈환의 비밀",
+    "지도에서 사라진 99년, 고려 왕은 왜 이 땅을 포기하지 않았나",
+    "1258년 빼앗긴 국경, 고려는 어떻게 99년 만에 되찾았나"
+  ],
+  "mode": "history",
+  "modeLabel": "역사 다큐 (밝은 현대 다큐 일러스트)",
+  "preset": "",
+  "duration": 299,
+  "durationLabel": "4:59",
+  "scenes": 25,
+  "chars": 1303,
+  "charsPerMin": 261.0,
+  "folder": "C:\\히스토리메이커_설치\\히스토리메이커\\영상\\2026-12-18_0654_쌍성총관부의 설치와 수복",
+  "video": "본편.mp4",
+  "videoInfo": {
+    "name": "본편.mp4",
+    "bytes": 45272712
+  },
+  "shorts": "쇼츠_예고편.mp4",
+  "shortsSec": 55.0,
+  "thumbnail": "썸네일.png",
+  "subtitle": "",
+  "subsOn": false,
+  "subsNote": "무자막 모드(역사 다큐) — 화면 왼쪽 아래 챕터 카드 8장만 얹었습니다",
+  "chapterCards": 8,
+  "motion": {
+    "seconds": 7.0,
+    "freeClips": 0,
+    "freeErrors": [
+      "무료 AI 움직임 서버가 지금 GPU를 내어주지 않습니다 (무료 GPU 대기열이 찼을 때 나오는 빈 응답)",
+      "무료 AI 움직임 서버가 지금 GPU를 내어주지 않습니다 (무료 GPU 대기열이 찼을 때 나오는 빈 응답)",
+      "무료 AI 움직임 서버가 지금 GPU를 내어주지 않습니다 (무료 GPU 대기열이 찼을 때 나오는 빈 응답)"
+    ],
+    "openingSeconds": 7.0,
+    "note": "움직이는 장면 약 7초 (무료 AI 클립 0장 + 오프닝)",
+    "known": true,
+    "ok": true
+  },
+  "uniqueImageCount": 25,
+  "totalSceneCount": 25,
+  "duplicateImageCount": 0,
+  "duplicateImageScenes": [],
+  "actualVoiceEngine": "edge-tts",
+  "renderMode": "kenburns",
+  "renderModeLabel": "고급 렌더(떨림 없는 켄번즈 줌·크로스디졸브)",
+  "qualityGate": {
+    "uniqueImageCount": 25,
+    "totalSceneCount": 25,
+    "duplicateImageCount": 0,
+    "duplicateImageScenes": [],
+    "actualVoiceEngine": "edge-tts",
+    "renderMode": "kenburns",
+    "renderModeLabel": "고급 렌더(떨림 없는 켄번즈 줌·크로스디졸브)",
+    "ok": true,
+    "warnings": []
+  },
+  "hashtags": [
+    "#고려역사",
+    "#공민왕",
+    "#쌍성총관부",
+    "#한국사다큐"
+  ],
+  "chapters": [
+    {
+      "t": 0,
+      "label": "1258년 저도 성벽",
+      "scene": 0,
+      "sub": ""
+    },
+    {
+      "t": 41,
+      "label": "1258년 죽도 진영",
+      "scene": 2,
+      "sub": ""
+    },
+    {
+      "t": 81,
+      "label": "1258년 쌍성총관부",
+      "scene": 5,
+      "sub": ""
+    },
+    {
+      "t": 126,
+      "label": "1356년 5월 철령 관문",
+      "scene": 9,
+      "sub": ""
+    },
+    {
+      "t": 169,
+      "label": "1356년 쌍성 총관전 내부",
+      "scene": 12,
+      "sub": ""
+    },
+    {
+      "t": 209,
+      "label": "1356년 쌍성 백호 처소",
+      "scene": 15,
+      "sub": ""
+    },
+    {
+      "t": 250,
+      "label": "1356년 쌍성 백성 마을",
+      "scene": 19,
+      "sub": ""
+    },
+    {
+      "t": 287,
+      "label": "1356년 화주 성벽",
+      "scene": 23,
+      "sub": ""
+    }
+  ],
+  "upload": {
+    "status": "done",
+    "action": "unlisted",
+    "videoId": "tThJewkr048",
+    "url": "https://youtu.be/tThJewkr048",
+    "privacy": "unlisted"
+  },
+  "youtubeUrl": "https://youtu.be/tThJewkr048",
+  "shortsUrl": "https://youtu.be/UslQTFEZN3o",
+  "narration": {
+    "scenes": 25,
+    "sentences": 58,
+    "avgLen": 21.9,
+    "longSentences": 0,
+    "banned": 0,
+    "sensory": 12,
+    "recordMarkers": 0,
+    "behindMarkers": 0,
+    "attributionSeparated": false
+  },
+  "narrationText": "대본 점검: 문장 58개 · 평균 22자 · 45자 초과 0개 · 상투어 0개 · 감각 묘사 12/25장면 · 기록 0 / 해설 0",
+  "script": "# 99년 동안 지도에서 사라졌던 고려 땅의 비밀\n\n(후킹) 나라를 바쳐서라도 살아남으려 했던 이들은 왜 자기 손으로 문을 열어주었을까요?\n\n[장면: 고려 성벽 몽골군 바다 | Goryeo fortress sea Mongol invaders]\n짠 내 풍기는 성벽 위에서 살기 위해 문을 연 자들이 있었죠. 문제는 그다음이었습니다.\n\n[장면: 죽도 바위산, 우물, 백성, 1258년 | stone well, common people, 1258]\n1258년, 우물 하나 없는 바위섬 죽도였죠. 강제로 쫓겨온 백성들은 목이 타 쓰러졌습니다. 바윗길마다 절망이 차올랐죠.\n\n[장면: 한국, 죽도 진영, 다리, 1258년 | Korea, stone bridge, 1258]\n군영의 쌀가마니는 바닥을 드러냈습니다. 병마사 신집평이 곡식을 기다리며 머뭇거렸죠. 성안의 빗장이 스르르 풀린 겁니다.\n\n[장면: 화주 성문, 성문, 촛불, 1258년 | fortress gate, candles, 1258]\n그 틈을 노려 탁청과 조휘가 뭉쳤습니다. 어두운 성문 아래서 몽골군을 끌어들일 공작을 꾸몄죠. 촛불이 조용히 떨렸습니다.\n\n[장면: 고려 군영 칼날 반란 | Goryeo garrison courtyard uprising weapon]\n밤 깊은 뜰에 차가운 칼날이 솟구쳤습니다. 그들은 병마사 신집평을 베어 쓰러뜨렸죠. 쇠비린내가 들판을 덮었습니다.\n\n[장면: 쌍성총관부 조휘 몽골 관복 | Mongol administrative office Goryeo rebel]\n천이백오십팔년 화주에 쌍성총관부가 섰습니다. 조휘는 몽골 옷을 입고 땅을 바쳤죠.\n\n[장면: 한국, 고려 동북 경계, 수레, 백성 | Korea, wooden cart, common people, 1297]\n천이백구십칠년 흙먼지 날리는 국경길. 백성들은 덜컹이는 수레를 끌고 쌍성 땅으로 넘어갔습니다.\n\n[장면: 개경 궁궐, 지도, 궁궐, 1351년 | period map, royal palace, 1351]\n천삼백오십일년 개경 궁궐의 차가운 옥좌. 공민왕은 지도 위 동북 땅을 가만히 쓸어내렸습니다.\n\n[장면: 5월 개경 조정, 촛불, 1356년 | candles, 1356]\n촛불 펄럭이는 야심한 개경 조정. 공민왕은 잃어버린 옛 땅을 되찾으라는 밀지를 유인우에게 내렸죠.\n\n[장면: 한국, 5월 철령 관문, 갑옷, 군대 | Korea, period armor, army, 1356]\n쇠 갑옷 부딪는 소리와 함께 고려군이 산맥을 넘었습니다. 구십구 년 만의 북진이었죠.\n\n[장면: 등주 진영 유인우 유숙 | Goryeo military camp tents soldiers resting]\n젖은 풀 냄새가 자욱한 진영. 유인우는 열흘 넘게 숨을 죽인 채 성 안의 신호를 기다렸죠.\n\n[장면: 조소생 탁도경 긴장 촛불 | Mongol official hall Ssangseong leaders tense]\n쌍성 총관전의 촛불이 기분 나쁘게 흔들렸습니다. 총관 조소생과 탁도경은 식은땀을 흘렸죠. 과연 조돈은 그들의 편에 설까요?\n\n[장면: 조돈 조소생 감금 억류 | Ssangseong hall courtyard Goryeo nobleman guarded]\n조소생은 정예 무사 서른 명을 붙렸습니다. 호위라 핑계 댔지만 실은 감금이었죠. 퀴퀴한 촛농 냄새 속, 칼날만 번뜩였습니다.\n\n[장면: 이인임 밀밀편지 촛농 | Goryeo command tent writing secret letter wax]\n등주 진영의 밤공기는 몹시 차가웠습니다. 이인임은 촛농을 떨어뜨려 밀지를 봉했죠. 비밀 편지는 조돈의 손에 도착했습니다.\n\n[장면: 조돈 밀지 편지 고민 | Goryeo nobleman reading letter wooden room]\n편지를 품에 숨긴 조돈은 숨소리를 죽였습니다. 삐걱이는 목조 방에 정적이 흘렀죠.\n\n[장면: 조돈 조도치 설득 눈물 | Goryeo official talking officer tearful]\n조돈은 참모인 백호 조도치를 설득했습니다. 조도치는 눈물을 흘리며 하늘을 가리켰죠. 굳게 닫힌 문이 안에서 열린 겁니다.\n\n[장면: 삼기강 나루터 배 야반도주 | river bank small boat escape Goryeo family]\n조돈은 흙냄새 짙은 삼기강 나룻배에 몸을 실었습니다. 노젓는 소리가 어둠을 갈랐죠.\n\n[장면: 삼기강 강가, 배, 1356년 | wooden ship, 1356, Mongol cavalry on riverbank horsemen frustrated]\n날카로운 말 울음소리가 강가에 울렸습니다. 하지만 배는 이미 물살을 갈라 멀어진 뒤였죠.\n\n[장면: 유인우 진영, 횃불, 1356년 | torches, 1356]\n조돈이 횃불 아래서 아들을 가리켰습니다. 칼 대신 설득을 제안했죠.\n\n[장면: 조인벽 백성 환호 음식 | Korean villagers welcoming messenger food tables]\n구수한 밥 냄새 속에 환성이 터졌습니다. 마침내 주인은 돌아왔을까요.\n\n[장면: 이자춘의 삭주 진영, 갑옷, 1356년 | period armor, 1356]\n이자춘이 밀서를 쥐고 갑옷을 갖췄습니다. 차가운 새벽 안개를 뚫었죠.\n\n[장면: 쌍성총관부 야간 공격 불빛 | Ssangseong fortress gate assault daytime soldiers]\n매캐한 화염 속에서 빗장이 깨졌습니다. 백 년 묵은 문이 열린 겁니다.\n\n[장면: 조소생 도망 이판령 산길 | fleeing enemy leaders mountain path trail]\n조소생은 식구마저 버린 채 도망쳤습니다. 이판령 산바람만 매서웠죠.\n\n[장면: 화주 성벽 고려 깃발 함주 | Goryeo flag on fortress wall sunny sky]\n볕 내리는 성벽 위로 깃발이 날렸습니다. 구십구 년 만에 찾은 땅이었죠.\n\n[장면: 고려 국경 산맥 99년 수복 | Goryeo mountain landscape sunlight ridge]\n차가운 산바람이 이판령 고개를 스쳐 갔습니다. 구십구 년 만에 되찾은 국경은 그날을 기억할까요?\n",
+  "warnings": [
+    "07:40:20  Gemini 성우 실패 → 무료 edge-tts 성우로 전환합니다 (Gemini TTS 실패 (400): Speech metadata is not supported for this model.)"
+  ],
+  "logTail": [
+    "07:39:53  Gemini TTS gemini-3.1-flash-tts-preview 형식 거부 (400) — 다음 모델로",
+    "07:39:54  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-2.5-pro-preview-tts)",
+    "07:39:54  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-2.5-pro-preview-tts)",
+    "07:39:54  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-2.5-flash-preview-tts)",
+    "07:39:55  Gemini TTS gemini-2.5-flash-preview-tts 형식 거부 (400) — 다음 모델로",
+    "07:39:55  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "07:39:55  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "07:39:56  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "07:39:56  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-lite-tts)",
+    "07:39:56  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "07:39:56  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-lite-tts)",
+    "07:39:57  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-lite-tts)",
+    "07:39:57  Gemini TTS gemini-3.1-flash-tts-preview 형식 거부 (400) — 다음 모델로",
+    "07:39:57  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-2.5-pro-preview-tts)",
+    "07:39:58  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-2.5-pro-preview-tts)",
+    "07:39:58  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-2.5-flash-preview-tts)",
+    "07:39:58  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-2.5-flash-preview-tts)",
+    "07:40:18  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "07:40:18  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-lite-tts)",
+    "07:40:19  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-lite-tts)",
+    "07:40:19  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.1-flash-tts-preview)",
+    "07:40:19  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.1-flash-tts-preview)",
+    "07:40:19  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-2.5-pro-preview-tts)",
+    "07:40:20  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-2.5-pro-preview-tts)",
+    "07:40:20  Gemini TTS gemini-2.5-flash-preview-tts 형식 거부 (400) — 다음 모델로",
+    "07:40:20  Gemini 성우 실패 → 무료 edge-tts 성우로 전환합니다 (Gemini TTS 실패 (400): Speech metadata is not supported for this model.)",
+    "07:40:20  무료: 문단 58개 (새로 생성 58개, 나머지는 캐시)",
+    "07:40:57  내레이션 완성: 25장면 · 약 4분 57초 (무료 edge-tts)",
+    "07:40:57  Whisper 정밀 분석 시작 (base 모델 · CPU int8 · 스레드 4)",
+    "07:41:24  Whisper 정밀 싱크 적용: 장면 25 · 문장 58 · 실측 대비 경계 차이 최대 1.59초 (base)",
+    "07:41:46  내레이션 + 첼로 BGM 믹싱 완료 (298초)",
+    "07:41:46  챕터 카드 8장을 화면 왼쪽 아래에 얹습니다 (1258년 저도 성벽 · 1258년 죽도 진영 · 1258년 쌍성총관부 …)",
+    "07:41:46  영상 엔진: ffmpeg version N-129786-g3166f4523b-20261210 Copyright (c) 2000-2026 the FFmpeg developers",
+    "07:41:46  장면 24곳에 대사에 맞춘 카메라 움직임을 씁니다",
+    "07:41:46  영상 묶음 1/7 렌더링 (58초 분량)",
+    "07:43:06  챕터 카드 2장을 영상에 얹습니다",
+    "07:43:06  영상 묶음 2/7 렌더링 (49초 분량)",
+    "07:44:30  챕터 카드 1장을 영상에 얹습니다",
+    "07:44:30  영상 묶음 3/7 렌더링 (49초 분량)",
+    "07:45:39  챕터 카드 1장을 영상에 얹습니다",
+    "07:45:39  영상 묶음 4/7 렌더링 (58초 분량)",
+    "07:46:57  챕터 카드 2장을 영상에 얹습니다",
+    "07:46:57  영상 묶음 5/7 렌더링 (41초 분량)",
+    "07:48:04  챕터 카드 1장을 영상에 얹습니다",
+    "07:48:04  영상 묶음 6/7 렌더링 (38초 분량)",
+    "07:49:25  챕터 카드 1장을 영상에 얹습니다",
+    "07:49:25  영상 묶음 7/7 렌더링 (12초 분량)",
+    "07:49:46  영상 합치는 중 1단계 1/2",
+    "07:50:50  영상 합치는 중 1단계 2/2",
+    "07:51:16  영상 합치는 중 2단계 1/1",
+    "07:52:47  본편 영상 완성: C:\\히스토리메이커_설치\\히스토리메이커\\영상\\2026-12-18_0654_쌍성총관부의 설치와 수복\\본편_무음.mp4 (300초 · 1920×1080 · 음성 포함)",
+    "07:52:47  영상 확인: 300초 · 1920×1080 · 음성 포함 (본편.mp4)",
+    "07:52:48  품질 게이트 통과: 그림 25/25 고유 · 중복 0 · 성우 edge-tts · 렌더 kenburns",
+    "07:54:16  무료 Gemini 모델: gemini-3.5-flash, gemini-3.5-flash-lite, gemini-3.6-flash, gemini-3.7-flash",
+    "07:56:23  응답이 길이 한도에서 끊겼습니다 — 출력 한도를 4096로 늘려 다시 받습니다",
+    "07:57:31  썸네일 배경: 얼굴 클로즈업을 뺀 넓은 장면으로 골랐습니다",
+    "07:57:31  썸네일 2종 완성 (A/B 테스트용)",
+    "07:58:36  유입용 카드형 쇼츠 완성 (9:16 · 흰 카드 · 55초 · 본편 0:00부터)",
+    "07:58:36    카드 제목: 99년 동안 지도에서 사라졌던 고려 땅의 비밀 / 대사: ",
+    "07:58:36  완성: C:\\히스토리메이커_설치\\히스토리메이커\\영상\\2026-12-18_0654_쌍성총관부의 설치와 수복\\본편.mp4 (약 4분 59초)"
+  ],
+  "settings": {
+    "mode": "history",
+    "storyPreset": "",
+    "imageEngine": "free",
+    "imageFallback": true,
+    "veoOpening": true,
+    "openingClips": 1,
+    "voiceEngine": "gemini",
+    "voice": "ko-KR-InJoonNeural",
+    "rate": "-8%",
+    "pitch": "-6Hz",
+    "bgmVolume": 0.11,
+    "sceneSec": 12,
+    "storySubs": true,
+    "autoComment": true,
+    "hf": true,
+    "paidImage": true,
+    "eleven": false
+  },
+  "frames": [
+    {
+      "file": "frame_01.jpg",
+      "t": 12.46,
+      "label": "0:12"
+    },
+    {
+      "file": "frame_02.jpg",
+      "t": 37.38,
+      "label": "0:37"
+    },
+    {
+      "file": "frame_03.jpg",
+      "t": 62.29,
+      "label": "1:02"
+    },
+    {
+      "file": "frame_04.jpg",
+      "t": 87.21,
+      "label": "1:27"
+    },
+    {
+      "file": "frame_05.jpg",
+      "t": 112.12,
+      "label": "1:52"
+    },
+    {
+      "file": "frame_06.jpg",
+      "t": 137.04,
+      "label": "2:17"
+    },
+    {
+      "file": "frame_07.jpg",
+      "t": 161.96,
+      "label": "2:41"
+    },
+    {
+      "file": "frame_08.jpg",
+      "t": 186.88,
+      "label": "3:06"
+    },
+    {
+      "file": "frame_09.jpg",
+      "t": 211.79,
+      "label": "3:31"
+    },
+    {
+      "file": "frame_10.jpg",
+      "t": 236.71,
+      "label": "3:56"
+    },
+    {
+      "file": "frame_11.jpg",
+      "t": 261.62,
+      "label": "4:21"
+    },
+    {
+      "file": "frame_12.jpg",
+      "t": 286.54,
+      "label": "4:46"
+    }
+  ],
+  "sheet": "콘택트시트.jpg"
+}
