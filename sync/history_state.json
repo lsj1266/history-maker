@@ -2,17 +2,29 @@
   "schema": 1,
   "what": "히스토리메이커 실시간 상태 — 프로그램이 자동으로 씁니다 (로이가 바로 읽는 파일)",
   "version": "2.3.17",
-  "updatedAt": "2026-12-17 14:13:29",
-  "updatedAtIso": "2026-12-17T14:13:29+09:00",
+  "updatedAt": "2026-12-17 16:35:53",
+  "updatedAtIso": "2026-12-17T16:35:53+09:00",
   "device": "DESKTOP-JKR3KH6",
-  "status": "idle",
-  "statusNote": "쉬는 중 — 최신 버전 확인됨 (2026-12-17 14:13:03)",
-  "currentTask": null,
+  "status": "running",
+  "statusNote": "제작 중 — 인경궁 — 광해군이 세우고 인조가 헐어버린 비운의 궁궐 · 대본 작성 · 8.5%",
+  "currentTask": {
+    "id": "auto261217-163546-717",
+    "kind": "batch",
+    "title": "인경궁 — 광해군이 세우고 인조가 헐어버린 비운의 궁궐",
+    "step": 2,
+    "stepName": "대본 작성",
+    "message": "설계도(장면 구성) 만드는 중…",
+    "overall": 8.5,
+    "percent": 8.5,
+    "stepPct": 2.0,
+    "elapsed": 6,
+    "count": 1
+  },
   "lastTask": null,
   "updater": {
     "enabled": true,
     "version": "2.3.17",
-    "lastCheck": "2026-12-17 14:13:03",
+    "lastCheck": "2026-12-17 14:13:39",
     "lastResult": "uptodate",
     "latest": "2.3.17",
     "applied": "",
@@ -24,12 +36,12 @@
   "veoOpening": false,
   "openingClips": 1,
   "remote": {
-    "lastCheck": "2026-12-17 14:13:22",
-    "lastResult": "idle",
-    "lastId": "",
-    "lastTitle": "",
+    "lastCheck": "2026-12-17 16:35:46",
+    "lastResult": "ran",
+    "lastId": "2026-12-17-hm-15",
+    "lastTitle": "인경궁 — 광해군이 세우고 인조가 헐어버린 비운의 궁궐",
     "current": "",
-    "lastMessage": ""
+    "lastMessage": "실행 완료"
   },
   "stateUrl": "https://raw.githubusercontent.com/lsj1266/history-maker/cmd/sync/history_state.json"
 }
