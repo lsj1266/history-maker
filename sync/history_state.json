@@ -1,25 +1,13 @@
 {
   "schema": 1,
   "what": "히스토리메이커 실시간 상태 — 프로그램이 자동으로 씁니다 (로이가 바로 읽는 파일)",
-  "version": "2.3.15",
-  "updatedAt": "2026-12-17 10:30:18",
-  "updatedAtIso": "2026-12-17T10:30:18+09:00",
+  "version": "2.3.14",
+  "updatedAt": "2026-12-17 10:32:01",
+  "updatedAtIso": "2026-12-17T10:32:01+09:00",
   "device": "DESKTOP-JKR3KH6",
-  "status": "running",
-  "statusNote": "제작 중 — 인경궁 — 광해군이 세우고 인조가 헐어버린 비운의 궁궐 · 원격 명령",
-  "currentTask": {
-    "id": "2026-12-17-hm-14",
-    "kind": "remote",
-    "title": "인경궁 — 광해군이 세우고 인조가 헐어버린 비운의 궁궐",
-    "step": 0,
-    "stepName": "원격 명령",
-    "message": "이미 작업이 진행 중입니다. 끝나거나 중지된 뒤 다시 눌러 주세요.",
-    "overall": 0.0,
-    "percent": 0.0,
-    "stepPct": 0.0,
-    "elapsed": 0,
-    "count": 1
-  },
+  "status": "idle",
+  "statusNote": "쉬는 중 — 최신 버전 확인됨 (2026-12-17 10:08:46)",
+  "currentTask": null,
   "lastTask": null,
   "updater": {
     "enabled": true,
@@ -34,12 +22,12 @@
   "veoOpening": false,
   "openingClips": 1,
   "remote": {
-    "lastCheck": "2026-12-17 10:30:10",
-    "lastResult": "busy",
-    "lastId": "2026-12-17-hm-14",
-    "lastTitle": "인경궁 — 광해군이 세우고 인조가 헐어버린 비운의 궁궐",
-    "current": "",
-    "lastMessage": "이미 작업이 진행 중입니다. 끝나거나 중지된 뒤 다시 눌러 주세요."
+    "lastCheck": "2026-12-16 15:55:54",
+    "lastResult": "running",
+    "lastId": "2026-12-16-hm-12",
+    "lastTitle": "475년 백제 한성 함락, 개로왕과 한강을 건넌 비밀 편지",
+    "current": "475년 백제 한성 함락, 개로왕과 한강을 건넌 비밀 편지",
+    "lastMessage": "실행 중"
   },
   "stateUrl": "https://raw.githubusercontent.com/lsj1266/history-maker/cmd/sync/history_state.json"
 }
