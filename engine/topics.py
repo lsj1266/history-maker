@@ -426,6 +426,20 @@ def guard_title(text, limit=40, fallback=""):
     return t[:limit].strip()
 
 
+def guard_text(text, limit=26):
+    """서브 태그·하단 박스 같은 짧은 문구 — 금지어만 중립화하고, 비면 빈 문자열.
+
+    guard_title 은 비었을 때 '기록으로 남은 사건'을 박아 넣는데, 썸네일 서브 태그와
+    하단 박스에는 그 고정 문구가 두 번 겹쳐 보이면 안 된다(v2.3.17).
+    """
+    t = str(text or "")
+    for w in sorted(REPLACEMENTS, key=len, reverse=True):
+        t = t.replace(w, REPLACEMENTS[w])
+    t = re.sub(r"[!！]{2,}", "!", t)
+    t = re.sub(r"\s+", " ", t).strip(" -·,;:!?\"'")
+    return t[:limit].strip()
+
+
 def guard_lines(lines, limit=12, count=2):
     """썸네일 문구 목록 — 금지어 제거 후 짧게."""
     out = []

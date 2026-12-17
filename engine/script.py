@@ -428,6 +428,25 @@ DOC_RULES = """
 - 에필로그(마지막 20~25초): 지금과 이어지는 한두 문장 + 시청자에게 묻는 질문 한 문장("여러분은 ~에 대해 어떤 기억을 갖고 계신가요?"). 구독·좋아요·감사 인사는 절대 쓰지 않는다.
 """
 
+# v2.3.17 — 성재님 2026-12-17: 「잡학다식한 만물상 · 임꺽정」을 본편의 공식 기준으로 지정
+#   "히스토리 영상은 딱 여기에 맞춰. 영상 수준. 목소리톤."
+#   구성의 핵심은 ①첫 30초 모순·의문 훅 ②기록(실록·사료)과 비하인드(해설)의 분리 ③짧은 구어체 리듬.
+MANMUL_RULES = """
+[구성 — 「잡학다식한 만물상」 기준 (v2.3.17 · 성재님 지정)]
+① 첫 30초는 **모순·의문 훅**이다 — "결말은 이미 정해져 있었는데, 왜 그랬을까?"라는 어긋남을 첫 문장에 던진다. 감탄사·연도·"오늘은 ~에 대해"로 열지 않는다.
+② **기록과 비하인드를 섞지 않는다** — ① 기록(실록·사료·당시 신문·연대기)은 "실록에는 이렇게 적혀 있습니다", "그해 기록에는 ~라고 남았습니다"처럼 출처를 밝혀 그대로 전한다. ② 비하인드(해석·맥락·후일담)는 "여기서부터는 제 해석입니다", "왜 그랬을까요? 그해 상황을 보면요"처럼 해석임을 먼저 밝힌 뒤 말한다. 확인되지 않은 이야기는 "~라고 전해집니다"로만 쓴다. 기록과 해석을 한 문장에 섮어 기록처럼 들리게 하지 않는다.
+③ **짧은 호흡의 구어체** — 한 문장 25자 안팎, 세 문장에 한 번은 10자 안팎의 짧은 문장. "그런데요", "그때입니다", "여기서 질문 하나" 같은 전환 뒤에 청자에게 묻고("여러분이라면 어땠을까요?") 스스로 답을 이어 간다. 같은 질문·같은 전환구를 두 번 쓰지 않는다.
+④ 장면마다 **기록 한 조각 + 사람의 사정 한 조각**을 짝지어, 사료가 딱딱해지지 않게 사람 냄새를 붙인다.
+⑤ 끝까지 답을 다 주지 않는다 — 에필로그 앞까지 의문 하나를 남겨 두고, 마지막에 그 의문으로 돌아와 닫는다.
+"""
+
+# 기록(사료)과 해설(비하인드)을 구분해 썼는지 세는 표시어 — 검수보고에 숫자로 남긴다
+RECORD_MARKERS = ("실록", "사료", "기록에", "연대기", "당시 신문", "신문에는", "승정원일기",
+                  "일성록", "삼국사기", "삼국유사", "고려사", "조선왕조실록", "기록으로 남")
+BEHIND_MARKERS = ("해석", "제 생각", "보입니다", "읽힙니다", "추정", "짐작", "전해집니다",
+                  "라고 합니다", "학자", "연구자", "아마도", "였을 것", "라는 이야기")
+
+
 BENCH_RULES = """
 [벤치마크 — 「이상한 역사학」·「달빛 세계사」 결 (v2.3.15)]
 ① 첫 30초 3단 훅 — ① 시청자에게 직접 상상·질문을 던진다("지금 이 장면을 상상해 보세요.", "여러분이 그 자리에 있었다면요?"). ② 이 편에서 가장 충격적인 장면 3가지를 짧게 예고한다("오늘 이 세 장면을 보시면…"). ③ "근데요, 여기서부터가 진짜입니다" 같은 말로 본론에 들어간다.
@@ -443,6 +462,7 @@ BENCH_RULES = """
 PROLOGUE_RULES = """
 [이번 장면은 영상의 첫 장면 — 프롤로그 · 첫 30초 3단 훅]
 - 첫 문장은 연도·정의·'~은 ~이다'가 아니라 그날의 장면·역설·낯선 사실 하나로 시작한다. (예: '임금이 사는 궁궐 마당에 코끼리가 서 있었습니다.')
+- [모순·의문 훅 — v2.3.17 「잡학다식한 만물상」 기준 · 성재님 지정] 첫 30초는 **결말은 이미 정해져 있었는데 왜 그랬을까** 라는 모순을 한 문장으로 던져 연다. (예: '그는 죽으러 가는 길인 줄 알면서도 서울로 올라왔습니다. 왜였을까요?')
 - 12~15초 분량(3~4문장) 안에 숫자·갈등·의문 중 최소 둘을 넣고, 답은 주지 않은 채 질문 하나를 심는다.
 - [첫 30초 3단 훅 — v2.3.15 「이상한 역사학」 결]
   ① 시청자에게 직접 상상·질문을 던진다: "지금 이 장면을 상상해 보세요.", "여러분이 그 자리에 있었다면요?"
@@ -513,7 +533,19 @@ def doc_block(mode=""):
     """역사 다큐 모드에만 붙는 다큐 해설 규칙(웹툰·스틱맨은 기존 규칙 그대로)."""
     if story_mod.is_story(mode) or story_mod.is_stickman(mode):
         return ""
-    return DOC_RULES + BENCH_RULES
+    return DOC_RULES + BENCH_RULES + MANMUL_RULES
+
+
+def attribution_report(text):
+    """기록(실록·사료)과 해설(비하인드) 표시어를 센다 — 검수보고용.
+
+    기록 표시어가 0이면 사료 없이 해설만 한 대본이고, 둘 다 0이면 기록과 해석이
+    구분되지 않은 대본이다. 문장을 고쳐 쓰지는 않는다.
+    """
+    t = str(text or "")
+    rec = sum(t.count(w) for w in RECORD_MARKERS)
+    beh = sum(t.count(w) for w in BEHIND_MARKERS)
+    return {"record": rec, "behind": beh, "separated": bool(rec and beh)}
 
 
 def _extract_json(text):
@@ -723,7 +755,7 @@ def _plan_prompt(facts, keyword, minutes, n_scenes, cat, extra_rules, mode, pres
 - 같은 인물이 다시 나오면 같은 외형 묘사(나이·머리·복장·체형)를 그대로 반복한다. 장면마다 얼굴·옷이 바뀌면 안 된다.
 - 자료에 없는 사실·수치를 지어내지 않는다. 자료가 얕으면 "공개되지 않았다"로 쓰고 배경지식으로 보강한다.
 - imagePromptEn에는 피·시체·유혈·상해·총구를 사람에게 겨누는 장면을 넣지 않는다.""" + tail
-    return STYLE + ALGO_RULES + DOC_RULES + BENCH_RULES + f"""
+    return STYLE + ALGO_RULES + DOC_RULES + BENCH_RULES + MANMUL_RULES + f"""
 [임무] 아래 자료로 유튜브 역사 다큐 영상의 설계도를 만든다.
 [영상 길이] 약 {minutes}분, 총 {n_scenes}개 장면
 [자료]
@@ -732,7 +764,7 @@ def _plan_prompt(facts, keyword, minutes, n_scenes, cat, extra_rules, mode, pres
 [출력] JSON 하나만. 다른 말 금지.
 {{
  "title": "클릭하고 싶은 한국어 제목 (28자 이내, 스포일러 없이 궁금증 유발)",
- "hook": "역설·미스터리·그날의 장면으로 시작하는 한 문장 (질문이면 더 좋다. 연도·정의 나열 금지)",
+ "hook": "결말은 이미 정해져 있었는데 왜 그랬을까 — 라는 모순·의문 한 문장 (질문형, 연도·정의 나열 금지)",
  "characters": [
    {{"name": "개로왕", "look": "middle-aged Korean king, thin black beard, black-and-gold Baekje crown, dark red silk robe"}}
  ],
@@ -1344,16 +1376,22 @@ def narration_report(scenes):
     banned = sum(1 for t in texts for p in REPORT_PHRASES if p in t)
     sensory = sum(1 for t in texts if any(w in t for w in SENSORY_WORDS))
     avg = round(sum(len(s) for s in sents) / len(sents), 1) if sents else 0.0
+    att = attribution_report("\n".join(texts))
     return {"scenes": len(texts), "sentences": len(sents), "avgLen": avg,
-            "longSentences": len(long_sents), "banned": banned, "sensory": sensory}
+            "longSentences": len(long_sents), "banned": banned, "sensory": sensory,
+            "recordMarkers": att["record"], "behindMarkers": att["behind"],
+            "attributionSeparated": att["separated"]}
 
 
 def report_text(rep):
     """로그·화면에 한 줄로."""
     rep = rep or {}
-    return ("대본 점검: 문장 %d개 · 평균 %.0f자 · 45자 초과 %d개 · 상투어 %d개 · 감각 묘사 %d/%d장면"
-            % (rep.get("sentences", 0), rep.get("avgLen", 0), rep.get("longSentences", 0),
-               rep.get("banned", 0), rep.get("sensory", 0), rep.get("scenes", 0)))
+    out = ("대본 점검: 문장 %d개 · 평균 %.0f자 · 45자 초과 %d개 · 상투어 %d개 · 감각 묘사 %d/%d장면"
+           % (rep.get("sentences", 0), rep.get("avgLen", 0), rep.get("longSentences", 0),
+              rep.get("banned", 0), rep.get("sensory", 0), rep.get("scenes", 0)))
+    if rep.get("recordMarkers") is not None:
+        out += (" · 기록 %d / 해설 %d" % (rep.get("recordMarkers", 0), rep.get("behindMarkers", 0)))
+    return out
 
 
 def parse_script(text):

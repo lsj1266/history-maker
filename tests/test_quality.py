@@ -217,8 +217,9 @@ class ThumbnailTest(unittest.TestCase):
             self.assertEqual(im.size, (1280, 720))
             px = im.convert("L").load()
             bright = 0
-            for y in range(360, 720, 2):
-                for x in range(0, 1280, 2):
+            # v2.3.17 — 「만물상」 구도에서는 글자가 왼쪽 여백(0~42%) 안에만 있다
+            for y in range(int(720 * 0.14), 720, 2):
+                for x in range(0, int(1280 * 0.42), 2):
                     if px[x, y] >= 200:
                         bright += 1
             self.assertGreater(bright, 500, "썸네일 글자가 밝게 얹히지 않음")

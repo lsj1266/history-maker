@@ -450,17 +450,23 @@ class ThumbnailBackgroundTest(unittest.TestCase):
         self.assertEqual(got, b)
 
     def test_no_zoom_in_variant_b(self):
-        """b안은 더 당겨 자르지 않는다 — 확대가 얼굴 뭉개짐을 드러내던 문제."""
+        """b안은 a안과 같은 구도다 — 더 당겨 자르지 않는다(확대가 얼굴 뭉개짐을 드러내던 문제).
+
+        v2.3.17 — 썸네일이 좌/우 분할 구도가 되어 왼쪽 가장자리는 검은 여백이다.
+        그래서 '가장자리 픽셀' 대신 **그림 영역이 두 장에서 픽셀까지 같은지**로 본다.
+        """
         src = os.path.join(self.td, "src.jpg")
         make_image(src, 1600, 900, frame=(255, 0, 0))
         out = thumb_mod.make_variants(src, self.td, ["백제의 마지막 밤"], ["숨은 기록"])
         self.assertTrue(out["a"] and out["b"])
         from PIL import Image
         with Image.open(out["a"]) as ia, Image.open(out["b"]) as ib:
-            pa = ia.convert("RGB").getpixel((2, 2))
-            pb = ib.convert("RGB").getpixel((2, 2))
-        self.assertGreater(pb[0], 150)          # b 도 가장자리 빨간 띠가 남아 있다
-        self.assertGreater(pa[0], 150)
+            a, b = ia.convert("RGB"), ib.convert("RGB")
+            box = (int(1280 * 0.55), 0, 1280, 720)
+            self.assertEqual(a.crop(box).tobytes(), b.crop(box).tobytes())
+            # 원본 위쪽 가장자리의 빨간 띠가 두 장 모두 그림 영역에 남아 있다
+            self.assertGreater(a.getpixel((1279, 2))[0], 150)
+            self.assertGreater(b.getpixel((1279, 2))[0], 150)
 
     def test_source_has_no_crop_zoom(self):
         src = read_text(os.path.join(ROOT, "engine", "thumbnail.py"))

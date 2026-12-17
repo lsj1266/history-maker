@@ -106,14 +106,220 @@ def _fit_font(draw, lines, font_path, max_w, max_size=150, min_size=48):
     return ImageFont.truetype(font_path, min_size)
 
 
-def make_thumbnail(image_path, out_path, lines, w=1280, h=720,
-                   accent=(255, 214, 0), default_text="", variant="a"):
-    """강렬한 사진 1장 + 2~4어절 굵은 글씨 1~2줄.
+# ------------------------------------------------------------------ v2.3.17 좌/우 분할 다큐 썸네일
+# 성재님 2026-12-17 — 「잡학다식한 만물상 · 임꺽정」을 본편 썸네일의 공식 기준으로 지정:
+#   "히스토리 영상은 딱 여기에 맞춰. 영상 수준. 목소리톤."
+#   · 왼쪽 42~45% = 검은 그라데이션 여백, 오른쪽 55~58% = 선명한 역사 장면 그림 한 장
+#   · 왼쪽 위: 노란 세로 막대 + 작은 서브 태그 한 줄 ("임꺽정 10권을 30분에")
+#   · 가운데: 굵은 고딕 제목 2~3줄 (노란색 #FFD400 + 흰색 대비, 두꺼운 검은 외곽선)
+#   · 왼쪽 아래: 노란 테두리 박스 안에 인물·주제명 ("홍명희 「임꺽정」")
+#   가운데 큰 글씨 한 덩어리로 사진을 덮던 예전 방식은 세로 영상·정사각에서만 쓴다.
+SPLIT_COLUMN = 0.425     # 왼쪽 검은 여백이 차지하는 비율 (성재님 지정 42~45%)
+SPLIT_FADE = 0.075       # 여백 → 그림으로 넘어가는 그라데이션 폭
+SPLIT_TEXT_EDGE = 0.405  # 왼쪽 글자가 넘지 않는 오른쪽 한계
+TITLE_YELLOW = (255, 212, 0)   # #FFD400
 
-    variant="b"는 A/B 테스트용 두 번째 시안이다 — 같은 사진을 조금 더 당겨 자르고,
-    글자를 위쪽에 놓고 노란색/흰색을 뒤집는다(유튜브 스튜디오 '테스트 및 비교'용).
-    v2.3.3 — 문구가 비면 default_text(보통 그 편 제목)·에서 카피를 뽑아 쓴다.
+
+def _smoothstep(t):
+    t = max(0.0, min(1.0, float(t)))
+    return t * t * (3 - 2 * t)
+
+
+def _cover_right(im, w, h, focus=0.72, min_w=0.60):
+    """그림의 가운데가 **보이는 오른쪽 영역(약 0.72 지점)** 에 오게 앉힌다.
+
+    왼쪽 42~45%는 검게 덮이므로, 사진을 그대로 가운데 정렬하면 주인공이 검은 여백에
+    반쯤 가린다. 그래서 그림을 조금 오른쪽으로 옮기고, 보이는 띠(55~58%)는 어떤 비율의
+    그림이든 빈틈없이 차게 최소 폭을 보장한다.
     """
+    im = im.convert("RGB")
+    s = max(h / float(im.height), (min_w * w) / float(im.width))
+    nw = max(1, int(im.width * s + 0.5))
+    nh = max(1, int(im.height * s + 0.5))
+    im = im.resize((nw, nh), Image.LANCZOS)
+    canvas = Image.new("RGB", (w, h), (8, 8, 10))
+    canvas.paste(im, (int(round(focus * w - nw / 2.0)), int(round((h - nh) / 2.0))))
+    return canvas
+
+
+def _split_mask(w, h, split=SPLIT_COLUMN, fade=SPLIT_FADE):
+    """왼쪽은 완전한 검정(255), 오른쪽은 그림 그대로(0)인 마스크."""
+    px = []
+    x0 = split * w
+    x1 = (split + fade) * w
+    for x in range(w):
+        if x <= x0:
+            v = 255
+        elif x >= x1:
+            v = 0
+        else:
+            v = int(round(255 * (1.0 - _smoothstep((x - x0) / max(1.0, (x1 - x0))))))
+        px.append(v)
+    row = Image.new("L", (w, 1))
+    row.putdata(px)
+    return row.resize((w, h))
+
+
+def _text_w(draw, text, font, stroke=0):
+    b = draw.textbbox((0, 0), text, font=font, stroke_width=stroke)
+    return b[2] - b[0], b
+
+
+def _fit_line(draw, text, font_path, max_w, max_size, min_size=18, stroke_ratio=0.0):
+    """한 줄이 max_w 안에 들어오는 가장 큰 폰트."""
+    size = int(max_size)
+    while size > min_size:
+        f = ImageFont.truetype(font_path, size)
+        w, _ = _text_w(draw, text, f, max(2, int(size * stroke_ratio)))
+        if w <= max_w:
+            return f
+        size -= 2
+    return ImageFont.truetype(font_path, int(min_size))
+
+
+def doc_copy(lines=None, title="", hook="", tag="", subject="", minutes=0, limit=3):
+    """좌/우 분할 썸네일 세 문구 → (서브 태그 1줄, 굵은 제목 2~3줄, 하단 박스 주제).
+
+    메타 JSON 이 잘리거나 옛 편을 다시 만들 때도 빈 칸이 생기지 않게 제목·훅에서 만든다.
+      · 서브 태그 = "임꺽정 10권을 30분에" 같은 한 줄 약속 (없으면 '제목 · N분')
+      · 하단 박스 = "홍명희 「임꺽정」" 같은 인물·작품명 (없으면 제목)
+    """
+    out = []
+    for x in (lines or []):
+        p = _short(x, 14)
+        if not p:
+            continue
+        if p not in out:
+            out.append(p)
+        if len(out) >= limit:
+            break
+    if not out:
+        out = fallback_lines(title or "", hook or "", limit=limit, width=14)
+    tag = re.sub(r"\s+", " ", str(tag or "")).strip(" .,·-")
+    if not tag:
+        base = _short(title or hook, 18)
+        try:
+            mins = int(minutes or 0)
+        except Exception:
+            mins = 0
+        tag = ("%s · %d분" % (base, mins)) if (base and mins) else (base or "역사 다큐")
+    subject = re.sub(r"\s+", " ", str(subject or "")).strip(" .,·-")
+    if not subject:
+        subject = _short(title, 26) or "역사 다큐"
+    return tag[:28], out, subject[:30]
+
+
+def make_documentary_split(image_path, out_path, tag="", lines=None, subject="",
+                           w=1280, h=720, accent=TITLE_YELLOW, variant="a"):
+    """「잡학다식한 만물상」 구도 — 왼쪽 검은 여백 + 오른쪽 선명한 역사 그림 1장.
+
+    variant="b" 는 같은 구도에서 노란색/흰색만 뒤집은 A/B 시안이다(유튜브 '테스트 및 비교').
+    """
+    lines = [re.sub(r"\s+", " ", str(x)).strip() for x in (lines or []) if str(x).strip()][:3]
+    if not lines:
+        lines = fallback_lines("", "", limit=2, width=14)
+    img = _cover_right(Image.open(image_path), w, h)
+    img = Image.composite(Image.new("RGB", (w, h), (7, 7, 9)), img, _split_mask(w, h))
+    draw = ImageDraw.Draw(img)
+    fp = find_font(bold=True) or find_font()
+    if not fp:
+        img.save(out_path)
+        return out_path
+
+    b = str(variant).lower() == "b"
+    pad = int(w * 0.034)
+    text_max_w = int(w * SPLIT_TEXT_EDGE) - pad
+
+    # ① 왼쪽 위 서브 태그 — 노란 세로 막대 + 한 줄
+    tag = re.sub(r"\s+", " ", str(tag or "")).strip()
+    tag_bar_w = max(4, int(w * 0.0042))
+    tag_gap = max(8, int(w * 0.011))
+    tag_font = _fit_line(draw, tag, fp, text_max_w - tag_bar_w - tag_gap,
+                         max(14, int(h * 0.041)), min_size=14)
+    tag_y = int(h * 0.155)
+    tag_h = int(tag_font.size * 1.18)
+
+    # ② 왼쪽 아래 테두리 박스 — 인물·주제명
+    subject = re.sub(r"\s+", " ", str(subject or "")).strip()
+    subj_font = None
+    box_top = box_bottom = 0
+    box_x1 = 0
+    if subject:
+        subj_font = _fit_line(draw, subject, fp, text_max_w - int(w * 0.05),
+                              max(14, int(h * 0.038)), min_size=13)
+        sub_h = int(subj_font.size * 1.9)
+        box_bottom = h - int(h * 0.058)
+        box_top = box_bottom - sub_h
+        tw, _ = _text_w(draw, subject, subj_font)
+        box_x1 = min(pad + tw + int(w * 0.05), int(w * SPLIT_TEXT_EDGE))
+
+    # ③ 메인 제목 2~3줄 — 폭과 높이에 맞는 가장 큰 굵은 고딕
+    title_top = tag_y + int(tag_font.size * 1.8)
+    limit = (box_top - int(h * 0.05)) if box_top else (h - pad)
+    size = int(h * 0.185)
+    min_size = 34
+    font, heights, stroke = None, [], 0
+    while size >= min_size:
+        f = ImageFont.truetype(fp, size)
+        stroke = max(4, int(size * 0.075))
+        heights, total = [], 0
+        ok = True
+        for ln in lines:
+            tw, bb = _text_w(draw, ln, f, stroke)
+            if tw > text_max_w:
+                ok = False
+                break
+            heights.append(bb[3] - bb[1])
+            total += heights[-1]
+        total += int(size * 0.10) * (len(lines) - 1)
+        if ok and title_top + total <= limit:
+            font = f
+            break
+        size -= 3
+    if font is None:
+        font = ImageFont.truetype(fp, min_size)
+        stroke = max(4, int(min_size * 0.075))
+        heights = [_text_w(draw, ln, font, stroke)[1][3] - _text_w(draw, ln, font, stroke)[1][1]
+                   for ln in lines]
+    gap = int(font.size * 0.10)
+
+    # ④ 그리기 — 노란색·흰색 대비 + 두꺼운 검은 외곽선
+    if tag:
+        draw.rectangle([pad, tag_y, pad + tag_bar_w, tag_y + tag_h], fill=accent)
+        draw.text((pad + tag_bar_w + tag_gap, tag_y), tag, font=tag_font,
+                  fill=(255, 255, 255), stroke_width=max(2, int(tag_font.size * 0.10)),
+                  stroke_fill=(0, 0, 0))
+    colors = [(255, 255, 255), accent, (255, 255, 255)] if b else [TITLE_YELLOW, (255, 255, 255), TITLE_YELLOW]
+    if accent and tuple(accent) != TITLE_YELLOW:
+        colors = [tuple(accent) if c == TITLE_YELLOW else c for c in colors]
+    y = title_top
+    off = max(3, int(font.size * 0.045))
+    for i, ln in enumerate(lines):
+        _, bb = _text_w(draw, ln, font, stroke)
+        x = pad - bb[0]
+        draw.text((x + off, y + off), ln, font=font, fill=(0, 0, 0), stroke_width=stroke,
+                  stroke_fill=(0, 0, 0))
+        draw.text((x, y), ln, font=font, fill=colors[i % len(colors)], stroke_width=stroke,
+                  stroke_fill=(10, 10, 10))
+        y += heights[i] + gap
+
+    # ⑤ 왼쪽 아래 테두리 박스
+    if subject and subj_font:
+        bw = max(2, int(w * 0.0024))
+        draw.rectangle([pad, box_top, box_x1, box_bottom], outline=accent, width=bw)
+        tw, bb = _text_w(draw, subject, subj_font)
+        tx = pad + int(((box_x1 - pad) - tw) / 2) - bb[0]
+        ty = box_top + int(((box_bottom - box_top) - (bb[3] - bb[1])) / 2) - bb[1]
+        draw.text((tx, ty), subject, font=subj_font, fill=(255, 255, 255),
+                  stroke_width=max(2, int(subj_font.size * 0.09)), stroke_fill=(0, 0, 0))
+
+    img.save(out_path, "PNG")
+    return out_path
+
+
+def _legacy_thumbnail(image_path, out_path, lines, w=1280, h=720,
+                      accent=(255, 214, 0), default_text="", variant="a"):
+    """세로·정사각용 예전 구도 — 가운데 큰 글씨. (가로 16:9 는 분할 구도를 쓴다)"""
     lines = [str(x).strip() for x in (lines or []) if str(x).strip()][:2]
     if not lines:
         lines = fallback_lines(default_text)
@@ -171,6 +377,28 @@ def make_thumbnail(image_path, out_path, lines, w=1280, h=720,
         draw.rectangle([0, 0, w, max(6, int(w * 0.007))], fill=accent)
     img.save(out_path, "PNG")
     return out_path
+
+
+def make_thumbnail(image_path, out_path, lines, w=1280, h=720,
+                   accent=TITLE_YELLOW, default_text="", variant="a",
+                   tag="", subject="", minutes=0):
+    """썸네일 1장 — 가로 16:9 는 「만물상」 좌/우 분할 다큐 구도(v2.3.17 기본).
+
+    variant="b" 는 노란색/흰색을 뒤집은 A/B 테스트용 두 번째 시안이다.
+    문구가 비면 default_text(그 편 제목)에서 카피를 뽑는다(고정 문구 금지 · v2.3.3).
+    세로(9:16)·정사각은 글자가 잘리지 않도록 예전 가운데 구도를 그대로 쓴다.
+    """
+    try:
+        ratio = float(w) / max(1.0, float(h))
+    except Exception:
+        ratio = 16 / 9.0
+    if ratio >= 1.5:
+        t, ls, subj = doc_copy(lines, title=default_text, tag=tag, subject=subject,
+                               minutes=minutes)
+        return make_documentary_split(image_path, out_path, tag=t, lines=ls, subject=subj,
+                                      w=w, h=h, accent=accent, variant=variant)
+    return _legacy_thumbnail(image_path, out_path, lines, w=w, h=h, accent=accent,
+                             default_text=default_text, variant=variant)
 
 
 # ------------------------------------------------------------------ v2.3.9 배경 고르기
@@ -260,18 +488,24 @@ def pick_background(scene_images, scenes=None, settings=None, reviewer=None, log
 
 
 def make_variants(image_path, folder, lines, alt_lines=None, name_a="썸네일",
-                  name_b="썸네일_B", fallback_text=""):
-    """썸네일 A/B 두 장 — {"a": 경로, "b": 경로}. 실패한 쪽은 빈 문자열."""
+                  name_b="썸네일_B", fallback_text="", tag="", subject="", minutes=0):
+    """썸네일 A/B 두 장 — {"a": 경로, "b": 경로}. 실패한 쪽은 빈 문자열.
+
+    v2.3.17 — 두 장 모두 「만물상」 좌/우 분할 구도다. 서브 태그·하단 박스는 A/B 가 같은 글자를
+    쓰고, 제목만 각 시안의 카피(노란색/흰색 배치도 뒤집힌다)를 쓴다.
+    """
     out = {"a": "", "b": ""}
     pa = os.path.join(folder, name_a + ".png")
     try:
-        out["a"] = make_thumbnail(image_path, pa, lines, default_text=fallback_text)
+        out["a"] = make_thumbnail(image_path, pa, lines, default_text=fallback_text,
+                                  tag=tag, subject=subject, minutes=minutes)
     except Exception:
         out["a"] = ""
     pb = os.path.join(folder, name_b + ".png")
     try:
         out["b"] = make_thumbnail(image_path, pb, alt_lines or lines, variant="b",
-                                  default_text=fallback_text)
+                                  default_text=fallback_text, tag=tag, subject=subject,
+                                  minutes=minutes)
     except Exception:
         out["b"] = ""
     return out

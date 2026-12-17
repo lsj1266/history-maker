@@ -1,9 +1,13 @@
 # -*- coding: utf-8 -*-
-"""히스토리메이커 v2.3.0 — 역사 다큐 + 웹툰·실화 스토리 스튜디오 (로컬 서버).
+"""히스토리메이커 v2.3.17 — 역사 다큐 + 웹툰·실화 스토리 스튜디오 (로컬 서버).
 
 실행:  히스토리메이커_실행.bat  (또는  python 서버.py)
 화면:  http://127.0.0.1:4320
 
+v2.3.17 — 성재님 "히스토리 영상은 딱여기에맞춰. 영상수준. 목소리톤" (「잡학다식한 만물상 · 임꺽정」)
+ · 🖼 썸네일 좌/우 분할 기본화: 왼쪽 42~45% 검은 여백 + 서브 태그 / 굵은 노란 제목 2~3줄 / 노란 테두리 박스, 오른쪽 55~58% 선명한 역사 그림
+ · 📖 대본: 첫 30초 모순·의문 훅, 기록(실록·사료)과 비하인드(해석) 분리, 짧은 구어체 · 검수보고에 기록/해설 계수
+ · 🔊 목소리: ko-KR-InJoonNeural -8% · -6Hz · 0.36초 쉼 (만물상 다큐 톤) · 사라진 GookMin 목소리 대체
 v2.2.7
  · 🛠 'Gemini 호출에 실패했습니다 (400 Request contains an invalid argument.)' 자동 복구:
   400이 오면(메시지에 'thinking' 이 없어도) thinking 설정을 빼고 같은 모델로 다시 → 출력 길이 상한(8192)·JSON 모드 해제 → 모델 교체 순서로 풀고 이어서 만든다
@@ -308,10 +312,8 @@ def _check_stop(job):
 def _budget(minutes, scene_sec=12):
     """장면 수와 장면당 글자 수 (v2.3.11 — 실측 성우 속도로 다시 계산).
 
-    실측(2026-12-15): 다큐 성우(ko-KR-InJoonNeural · -6% · -2Hz · 문장 사이 0.34초 쉼)는
-    문장 쉼을 포함해 초당 약 5.6자를 읽는다. 전판의 3.4자 가정 때문에 5분 설정에
-    장면당 40자를 시켰고, 다큐 규칙(문장 3~5개)과 부딪혀 실제로는 2배 넘게 나왔다.
-    장면 수 = 목표초 / 장면전환초, 장면당 글자수 = 장면전환초 × 5.6자.
+    실측(v2.3.17: ko-KR-InJoonNeural · -8% · -6Hz · 문장 사이 0.36초 쉼) 초당 약 5.2자.
+    장면 수 = 목표초 / 장면전환초, 장면당 글자수 = 장면전환초 × 5.2자.
     """
     target_sec = float(minutes or 5) * 60
     sec = float(scene_sec or 12)
@@ -763,7 +765,10 @@ def run_pipeline(job, plan_override=None, script_override=None):
         thumbs = thumb_mod.make_variants(thumb_img, job.folder,
                                          meta.get("thumbnail_lines") or [],
                                          meta.get("thumbnail_alt_lines") or [],
-                                         fallback_text=plan.get("title") or "")
+                                         fallback_text=plan.get("title") or "",
+                                         tag=meta.get("thumbnail_tag") or "",
+                                         subject=meta.get("thumbnail_subject") or "",
+                                         minutes=job.minutes)
         thumb_path = thumbs.get("a") or ""
         thumb_b = thumbs.get("b") or ""
         if not thumb_path:
@@ -839,6 +844,8 @@ def run_pipeline(job, plan_override=None, script_override=None):
             "thumbnail": os.path.basename(thumb_path) if thumb_path else "",
             "thumbnailB": os.path.basename(thumb_b) if thumb_b else "",
             "thumbnail_lines": meta.get("thumbnail_lines") or [],
+            "thumbnailTag": meta.get("thumbnail_tag") or "",
+            "thumbnailSubject": meta.get("thumbnail_subject") or "",
             "subtitle": ("자막/자막.srt" if scene_subs else ""),
             "video": os.path.basename(video_path),
             "shorts": shorts,
@@ -1559,8 +1566,10 @@ def _make_meta(s, plan, scenes, data, minutes, mode="", preset=""):
 {tone}
 [출력] JSON만.
 {{"titles": ["메인 제목 + 대체 제목 3개, 총 4개. 각 32자 이내. 낚시 금지, 사실에 근거"],
- "thumbnail_lines": ["썸네일용 굵은 카피 1~2줄. 각 10자 이내, 강렬하게"],
- "thumbnail_alt_lines": ["결이 다른 대체 썸네일 카피 1~2줄. 각 10자 이내"],
+ "thumbnail_lines": ["썸네일용 굵은 카피 2~3줄. 각 10자 이내, 강렬하게. 3~5어절로 끊는다"],
+ "thumbnail_alt_lines": ["결이 다른 대체 썸네일 카피 2~3줄. 각 10자 이내"],
+ "thumbnail_tag": "썸네일 왼쪽 위작은 서브 태그 한 줄 — 분량·범위의 약속. 26자 이내. 예: '임꺽정 10권을 30분에', '3만 대군을 막은 12척'. 숫자가 들어가면 더 좋다",
+ "thumbnail_subject": "썸네일 왼쪽 아래 테두리 박스에 넣을 인물·작품·사건 이름. 26자 이내. 예: '홍명희 「임꺽정」', '이순신 · 명량 1597'",
  "description": "설명란 3~5문장. 첫 문장은 핵심 사실로 시작. 마지막에 구독·댓글 유도 한 문장.",
  "hashtags": ["#역사", "#다큐", "#미스터리"],
  "tags": ["유튜브 검색 태그 10개. 실제로 검색할 법한 명사형 키워드, 15자 이내, # 없이"],
@@ -1578,18 +1587,28 @@ def _make_meta(s, plan, scenes, data, minutes, mode="", preset=""):
         hashtags = [h.strip() for h in d.get("hashtags", []) if str(h).strip()]
         if not hashtags:
             hashtags = _default_hashtags(mode)
-        lines = topics_mod.guard_lines(d.get("thumbnail_lines", []))
-        alt = topics_mod.guard_lines(d.get("thumbnail_alt_lines", []))
+        lines = topics_mod.guard_lines(d.get("thumbnail_lines", []),
+                                       count=2 if (story_mod.is_story(mode) or story_mod.is_stickman(mode)) else 3)
+        alt = topics_mod.guard_lines(d.get("thumbnail_alt_lines", []),
+                                     count=2 if (story_mod.is_story(mode) or story_mod.is_stickman(mode)) else 3)
         if not lines:
             # v2.3.3 — 메타 JSON이 잘려 문구가 비면 그 편 제목·훅에서 뽑는다("역사의 반전" 금지)
             lines = thumb_mod.fallback_lines(plan.get("title") or "", plan.get("hook") or "")
         if not alt:
             alt = thumb_mod.fallback_lines(plan.get("hook") or "", plan.get("title") or "",
                                            width=12)
+        # v2.3.17 — 「만물상」 구도의 서브 태그·하단 박스 문구 (없으면 제목에서 만든다)
+        tag = topics_mod.guard_text(d.get("thumbnail_tag") or "", 26)
+        subject = topics_mod.guard_text(d.get("thumbnail_subject") or "", 26)
+        tag, lines, subject = thumb_mod.doc_copy(lines, title=plan.get("title") or "",
+                                                 hook=plan.get("hook") or "", tag=tag,
+                                                 subject=subject, minutes=minutes)
         return {
             "titles": titles or [plan["title"]],
             "thumbnail_lines": lines,
             "thumbnail_alt_lines": alt,
+            "thumbnail_tag": tag,
+            "thumbnail_subject": subject,
             "description": str(d.get("description") or "").strip(),
             "hashtags": hashtags[:5],
             "tags": [t.strip().lstrip("#") for t in d.get("tags", []) if str(t).strip()][:10],
@@ -1598,10 +1617,13 @@ def _make_meta(s, plan, scenes, data, minutes, mode="", preset=""):
         }
     except Exception:
         first = scenes[0]["text"][:150] if scenes else ""
+        tag, lines, subject = thumb_mod.doc_copy(
+            [], title=plan.get("title") or "", hook=plan.get("hook") or "", minutes=minutes)
         return {"titles": [plan["title"]],
-                "thumbnail_lines": thumb_mod.fallback_lines(plan.get("title") or "",
-                                                           plan.get("hook") or ""),
+                "thumbnail_lines": lines,
                 "thumbnail_alt_lines": [],
+                "thumbnail_tag": tag,
+                "thumbnail_subject": subject,
                 "description": first,
                 "hashtags": _default_hashtags(mode),
                 "tags": [", ".join(plan["title"].split())],
@@ -1840,6 +1862,8 @@ def _write_meta_files(folder, meta, chapters, plan, data, dur, scenes, credits=N
         text.append("%d. %s" % (i, t))
     text += ["", "■ 썸네일 카피 A", " ".join(meta.get("thumbnail_lines") or []),
              "■ 썸네일 카피 B", " ".join(meta.get("thumbnail_alt_lines") or []),
+             ("· 왼쪽 위 서브 태그: %s" % meta.get("thumbnail_tag")) if meta.get("thumbnail_tag") else "",
+             ("· 왼쪽 아래 박스: %s" % meta.get("thumbnail_subject")) if meta.get("thumbnail_subject") else "",
              ("· 두 장 모두 저장됨 (썸네일.png · 썸네일_B.png) — 유튜브 스튜디오 '테스트 및 비교'에 쓰세요"
               if thumbnail_b else ""),
              "", "■ 설명란", desc_text, "",
@@ -1860,6 +1884,8 @@ def _write_meta_files(folder, meta, chapters, plan, data, dur, scenes, credits=N
         "playlist": meta.get("playlist"),
         "pinned_comment": meta.get("pinned_comment"), "thumbnail_lines": meta.get("thumbnail_lines"),
         "thumbnail_alt_lines": meta.get("thumbnail_alt_lines"),
+        "thumbnail_tag": meta.get("thumbnail_tag"),
+        "thumbnail_subject": meta.get("thumbnail_subject"),
         "thumbnailB": thumbnail_b,
         "chapters": [{"time": _ts(c["t"]), "label": c["label"]} for c in chapters],
         "adBreaks": [_ts(x) for x in (ad_breaks or [])],

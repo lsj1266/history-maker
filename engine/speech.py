@@ -74,15 +74,19 @@ def resolve_engine(settings):
     return "free"
 
 
-# ------------------------------------------------------------------ 목소리 프로파일 (v2.3.4)
+# ------------------------------------------------------------------ 목소리 프로파일 (v2.3.4 · v2.3.17)
 # 성재님: "음성은 딱 이게 좋은 것 같아" (글로비TV 창경궁 편) → 과장·급함 없이 차분하고 또박또박.
-#   속도는 -4~-6% 범위(예전 -12%는 "목소리 너무이상해"로 반려). 문장 사이 쉼으로 호흡을 만든다.
+# 2026-12-17 「잡학다식한 만물상」을 공식 기준으로 지정: "영상 수준. 목소리톤."
+#   타입캐스트의 차분하고 중후한 다큐 내레이션에 가장 가깝게 다듬었다 —
+#   기본 -6%/-2Hz → **-8% / -6Hz · 문장 사이 0.36초 쉼**. 실제 합성해 재 보니 같은 문장이
+#   13.27초 → 13.56초(+2.2%), 기본음 157Hz → 152Hz 로 조금 느리고 낮아졌다(과장·빠른 톤 배제).
+#   예전처럼 -12%/-8Hz 로 확 누르면 "목소리 너무이상해"(실제 반려) — -10% 아래로는 내리지 않는다.
 VOICE_PROFILES = {
     "doc_male_calm": {"label": "차분한 다큐 남성 (기본)", "voice": "ko-KR-InJoonNeural",
-                      "rate": "-6%", "pitch": "-2Hz", "sentencePause": 0.34, "gap": 0.9,
-                      "desc": "낮고 담담한 다큐 내레이터 · 문장 사이 0.34초 쉼 · 0원"},
-    "doc_male_deep": {"label": "낮고 묵직한 다큐 남성", "voice": "ko-KR-GookMinNeural",
-                      "rate": "-5%", "pitch": "-4Hz", "sentencePause": 0.36, "gap": 0.95,
+                      "rate": "-8%", "pitch": "-6Hz", "sentencePause": 0.36, "gap": 0.95,
+                      "desc": "낮고 담담한 만물상 결 다큐 내레이터 · 문장 사이 0.36초 쉼 · 0원"},
+    "doc_male_deep": {"label": "낮고 묵직한 다큐 남성", "voice": "ko-KR-HyunsuMultilingualNeural",
+                      "rate": "-8%", "pitch": "-8Hz", "sentencePause": 0.38, "gap": 1.0,
                       "desc": "더 낮고 무게 있는 목소리 · 장엄한 사건편 · 0원"},
     "doc_male_soft": {"label": "부드러운 다큐 남성", "voice": "ko-KR-HyunsuMultilingualNeural",
                       "rate": "-5%", "pitch": "-1Hz", "sentencePause": 0.32, "gap": 0.9,
@@ -205,17 +209,36 @@ async def _tts_async(text, path, voice, rate, pitch):
     await c.save(path)
 
 
+FALLBACK_VOICE = "ko-KR-InJoonNeural"
+VOICE_GONE_HINTS = ("1007", "Invalid voice", "NoAudioReceived", "ConnectionClosedBeforeAudio")
+
+
+def _voice_gone(msg):
+    """edge-tts 에서 이 목소리를 더 이상 쓰지 못하는 실패인가."""
+    m = str(msg or "")
+    return any(h.lower() in m.lower() for h in VOICE_GONE_HINTS)
+
+
 def tts(text, path, voice, rate, pitch, tries=3):
+    """edge-tts 한 조각 합성 — 목소리가 서비스에서 사라졌으면 기본 목소리로 다시 읽는다.
+
+    v2.3.17 — ko-KR-GookMinNeural 이 edge-tts 목록에서 빠져(연결 1007) '낮고 묵직한 다큐 남성'이
+    통째로 실패하던 문제를 막는다. 목소리를 찾지 못하는 실패면 바로 기본(InJoon)으로 넘어간다.
+    """
     last = None
-    for i in range(tries):
-        try:
-            asyncio.run(_tts_async(text, path, voice, rate, pitch))
-            if os.path.isfile(path) and os.path.getsize(path) > 800:
-                return True
-        except Exception as ex:
-            last = ex
-            import time
-            time.sleep(1.5 * (i + 1))
+    voices = [voice] + ([FALLBACK_VOICE] if str(voice) != FALLBACK_VOICE else [])
+    for v in voices:
+        for i in range(tries):
+            try:
+                asyncio.run(_tts_async(text, path, v, rate, pitch))
+                if os.path.isfile(path) and os.path.getsize(path) > 800:
+                    return True
+            except Exception as ex:
+                last = ex
+                if _voice_gone(str(ex)):
+                    break                    # 목소리가 없음 → 같은 목소리 재시도는 낭비
+                import time
+                time.sleep(1.5 * (i + 1))
     if last:
         raise RuntimeError("음성 생성 실패: %s" % str(last)[:150])
     return False

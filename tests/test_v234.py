@@ -213,8 +213,8 @@ class VoiceTest(unittest.TestCase):
         v = speech_mod.normalize_voice({})
         self.assertEqual(v["profile"], "doc_male_calm")
         self.assertEqual(v["voice"], "ko-KR-InJoonNeural")
-        self.assertEqual(v["rate"], "-6%")
-        self.assertEqual(v["pitch"], "-2Hz")
+        self.assertEqual(v["rate"], "-8%")          # v2.3.17 「만물상」 톤
+        self.assertEqual(v["pitch"], "-6Hz")
         self.assertGreaterEqual(v["sentencePause"], 0.25)     # 문장 사이 쉼
         self.assertGreaterEqual(v["gap"], 0.8)
 
@@ -223,7 +223,7 @@ class VoiceTest(unittest.TestCase):
         v = speech_mod.normalize_voice({"voice": "ko-KR-InJoonNeural", "rate": "-4%",
                                         "pitch": "-2Hz"})
         self.assertEqual(v["profile"], "doc_male_calm")
-        self.assertEqual(v["rate"], "-6%")
+        self.assertEqual(v["rate"], "-8%")
 
     def test_custom_profile_keeps_user_values_but_clamps_speed(self):
         v = speech_mod.normalize_voice({"voiceProfile": "custom", "voice": "ko-KR-SunHiNeural",
@@ -244,8 +244,8 @@ class VoiceTest(unittest.TestCase):
         s = util.DEFAULT_SETTINGS
         self.assertEqual(s["voiceProfile"], "doc_male_calm")
         self.assertEqual(s["voice"], "ko-KR-InJoonNeural")
-        self.assertEqual(s["rate"], "-6%")
-        self.assertAlmostEqual(s["sentencePause"], 0.34, places=2)
+        self.assertEqual(s["rate"], "-8%")
+        self.assertAlmostEqual(s["sentencePause"], 0.36, places=2)
 
     def test_settings_ui_lists_profiles_and_default(self):
         html = io.open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
@@ -306,11 +306,11 @@ class NarrationPauseTest(unittest.TestCase):
         finally:
             (speech_mod.tts, speech_mod.probe_duration, speech_mod._silence,
              speech_mod._to_wav, speech_mod._concat_wav, speech_mod.run) = old
-        self.assertEqual(got["gap"], 0.9)
+        self.assertEqual(got["gap"], 0.95)          # v2.3.17 — 만물상 톤
         scene_list = [txt for name, txt in lists if name.startswith("scene_")]
         self.assertTrue(scene_list)
-        self.assertIn("_pause034.wav", scene_list[0])
-        self.assertEqual(scene_list[0].count("_pause034.wav"), 2)   # 3문장 → 쉼 2번
+        self.assertIn("_pause036.wav", scene_list[0])
+        self.assertEqual(scene_list[0].count("_pause036.wav"), 2)   # 3문장 → 쉼 2번
 
 
 # ------------------------------------------------------------------ 6. 그림 고증
