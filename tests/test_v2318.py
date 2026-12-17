@@ -123,6 +123,7 @@ class HttpLayerTest(unittest.TestCase):
 
     def test_read_timeout_is_longer_and_passed_through(self):
         self.assertEqual(script_mod.READ_TIMEOUT, 240)
+        self.assertLess(script_mod.RETRY_TIMEOUT, script_mod.READ_TIMEOUT)
         seen = {}
 
         def fake(req, timeout=None):
@@ -214,6 +215,20 @@ class RetryTest(unittest.TestCase):
             g.generate("프롬프트")
         self.assertIn("invalid argument", str(cm.exception))
         self.assertIn("잠시 뒤 다시 시도", str(cm.exception))
+
+    def test_call_budget_stops_endless_waiting(self):
+        """10분을 넘기면 같은 요청을 붙잡고 있지 않고 짧은 분할 쪽으로 넘긴다."""
+        old_budget = script_mod.CALL_BUDGET
+        script_mod.CALL_BUDGET = 0
+        try:
+            script_mod._http = FakeHttp([NET_REPLY] * 20)
+            script_mod.time.sleep = NoSleep()
+            g = FakeGemini(("gemini-2.5-flash", "gemini-2.0-flash"))
+            with self.assertRaises(script_mod.GeminiError) as cm:
+                g.generate("프롬프트")
+        finally:
+            script_mod.CALL_BUDGET = old_budget
+        self.assertIn("시간 초과", str(cm.exception))
 
 
 class FallbackEngineTest(unittest.TestCase):

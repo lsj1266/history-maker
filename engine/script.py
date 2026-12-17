@@ -53,6 +53,8 @@ CUT_FINISH = ("MAX_TOKENS", "SAFETY", "RECITATION", "BLOCKLIST", "PROHIBITED_CON
 
 # ------------------------------------------------------------------ 시간 초과 대응 (v2.3.18)
 READ_TIMEOUT = 240                  # 대본 요청 한 번의 읽기 제한 시간(초) — 전판 180초
+RETRY_TIMEOUT = 120                 # 재시도할 때는 더 짧게 기다린다(멈춘 응답을 빨리 끊는다)
+CALL_BUDGET = 600                   # 한 번의 요청에 쓰는 전체 시간(초) — 넘으면 접고 분할로 넘어간다
 NET_RETRY = 3                       # 같은 모델에서 연속 실패(시간 초과) 시 재시도 횟수
 NET_BACKOFF = (3.0, 7.0, 15.0)      # 재시도 사이 대기(초) — 지수 백오프
 NET_ROUNDS = 2                      # 모든 모델이 시간 초과일 때 모델 목록을 도는 횟수
@@ -318,6 +320,7 @@ class Gemini:
         net_rounds = 0                      # 모델 목록을 처음부터 다시 돈 횟수
         net_failed = False                  # 마지막 실패가 '응답이 늦거나 끊긴 것'인가
         quota_hit = False                   # 429(무료 한도)를 만났는가
+        started = time.time()               # v2.3.18 — 한 번의 요청에 쓰는 전체 시간 상한
         # 400 은 재시도 예산을 3배까지 쓴다(모델마다 설정을 풀어 볼 몫)
         budget = max(int(tries or 0), 3 * min(len(models), 4))
         # v2.3.18 — 시간 초과 재시도 몫을 따로 더 준다(전에는 여기서 예외로 빠져 죽었다)
@@ -329,13 +332,17 @@ class Gemini:
             model = models[mi]
             payload = self._build_payload(parts, model, max_tokens, temperature, json_mode, hard_cap)
             url = API + urllib.parse.quote(model) + ":generateContent?key=" + urllib.parse.quote(key)
-            d = _http(url, payload, timeout=READ_TIMEOUT)
+            d = _http(url, payload, timeout=(READ_TIMEOUT if net_tries == 0 else RETRY_TIMEOUT))
             # ---------------------------------------------- v2.3.18 시간 초과·연결 끊김
             if d.get("_net"):
                 net_failed = True
                 net_tries += 1
                 last = "시간 초과(%s)" % (str(d.get("error", {}).get("message") or d.get("_net"))[:80])
                 if net_tries <= NET_RETRY:
+                    if time.time() - started >= CALL_BUDGET:
+                        self.log("무료 AI 응답을 기다린 지 %.0f초가 넘었습니다 — 이 요청을 잠시 접습니다"
+                                 % (time.time() - started))
+                        break
                     delay = NET_BACKOFF[min(net_tries - 1, len(NET_BACKOFF) - 1)]
                     self.log("무료 AI 응답이 %s — %.0f초 뒤 같은 요청을 다시 보냅니다 (%d/%d · %s)"
                              % (str(d.get("error", {}).get("message") or "시간 초과")[:60],
@@ -349,7 +356,7 @@ class Gemini:
                 hard_cap = None
                 if mi >= len(models):
                     net_rounds += 1
-                    if net_rounds < NET_ROUNDS:
+                    if net_rounds < NET_ROUNDS and time.time() - started < CALL_BUDGET:
                         self.log("모든 무료 모델이 응답을 끝까지 보내지 못했습니다 — "
                                  "모델 목록을 처음부터 다시 시도합니다 (%d/%d)"
                                  % (net_rounds + 1, NET_ROUNDS))
