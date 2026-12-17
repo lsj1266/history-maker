@@ -1,12 +1,19 @@
 {
-  "id": "2026-12-17-hm-19",
+  "id": "2026-12-18-hm-01",
   "approved": true,
-  "title": "인경궁 — 광해군이 세우고 인조가 헐어버린 비운의 궁궐",
-  "mode": "history",
-  "freeOnly": true,
-  "voiceEngine": "free",
+  "kind": "auto_batch",
+  "topic": "인경궁 — 광해군이 세우고 인조가 헐어버린 비운의 궁궐",
+  "count": 1,
+  "minutes": 5,
+  "freeOnly": false,
+  "paidImage": true,
+  "voiceEngine": "gemini",
+  "veoOpening": true,
+  "openingClips": 1,
+  "imageLook": "cinematic",
   "publishMode": "youtube_unlisted",
   "shorts": true,
   "minVersion": "2.3.19",
-  "at": "2026-12-17T22:52:00+09:00"
+  "at": "2026-12-18T06:51:00+09:00",
+  "note": "유료 Gemini(그림+성우+오프닝1컷) 인경궁 5분 제작"
 }
