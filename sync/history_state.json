@@ -2,18 +2,18 @@
   "schema": 1,
   "what": "히스토리메이커 실시간 상태 — 프로그램이 자동으로 씁니다 (로이가 바로 읽는 파일)",
   "version": "2.3.19",
-  "updatedAt": "2026-12-17 22:58:53",
-  "updatedAtIso": "2026-12-17T22:58:53+09:00",
+  "updatedAt": "2026-12-17 23:00:46",
+  "updatedAtIso": "2026-12-17T23:00:46+09:00",
   "device": "DESKTOP-JKR3KH6",
   "status": "running",
-  "statusNote": "제작 중 — 주제 자동 선정 · 1편 · 원격 명령",
+  "statusNote": "제작 중 — 왕의 마음을 사로잡은 유학자, 하룻밤 사이 펼쳐진 피의 숙청 · 완료",
   "currentTask": {
-    "id": "2026-12-17-hm-19",
-    "kind": "remote",
-    "title": "주제 자동 선정 · 1편",
+    "id": "auto261217-230045-953",
+    "kind": "batch",
+    "title": "왕의 마음을 사로잡은 유학자, 하룻밤 사이 펼쳐진 피의 숙청",
     "step": 0,
-    "stepName": "원격 명령",
-    "message": "실행 중",
+    "stepName": "완료",
+    "message": "시작 준비 중…",
     "overall": 0.0,
     "percent": 0.0,
     "stepPct": 0.0,
@@ -24,7 +24,7 @@
   "updater": {
     "enabled": true,
     "version": "2.3.19",
-    "lastCheck": "2026-12-17 22:58:37",
+    "lastCheck": "2026-12-17 22:59:34",
     "lastResult": "uptodate",
     "latest": "2.3.19",
     "applied": "",
@@ -37,11 +37,11 @@
   "openingClips": 1,
   "remote": {
     "lastCheck": "2026-12-17 22:57:52",
-    "lastResult": "running",
+    "lastResult": "ran",
     "lastId": "2026-12-17-hm-19",
     "lastTitle": "주제 자동 선정 · 1편",
-    "current": "주제 자동 선정 · 1편",
-    "lastMessage": "실행 중"
+    "current": "",
+    "lastMessage": "실행 완료"
   },
   "stateUrl": "https://raw.githubusercontent.com/lsj1266/history-maker/cmd/sync/history_state.json"
 }
