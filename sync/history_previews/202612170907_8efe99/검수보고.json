@@ -1,0 +1,303 @@
+{
+  "kind": "히스토리메이커 검수보고",
+  "version": "2.3.15",
+  "id": "2026-12-17_0907_백제",
+  "created": "2026-12-17 10:30:15",
+  "title": "한성에 피어오른 연기와 개로왕의 비극",
+  "titles": [
+    "한성에 피어오른 연기와 개로왕의 비극",
+    "한성의 비극: 첩자와 3만 대군에 무너진 백제",
+    "바둑판에 숨겨진 첩자, 백제 400년 수도를 삼키다",
+    "475년, 3만 대군에 짓밟힌 개로왕과 백제의 운명"
+  ],
+  "mode": "history",
+  "modeLabel": "역사 다큐 (밝은 현대 다큐 일러스트)",
+  "preset": "",
+  "duration": 302,
+  "durationLabel": "5:02",
+  "scenes": 25,
+  "chars": 1434,
+  "charsPerMin": 285.0,
+  "folder": "C:\\히스토리메이커_설치\\히스토리메이커\\영상\\2026-12-17_0907_백제",
+  "video": "본편.mp4",
+  "videoInfo": {
+    "name": "본편.mp4",
+    "bytes": 48826110
+  },
+  "shorts": "쇼츠_예고편.mp4",
+  "shortsSec": 55.0,
+  "thumbnail": "썸네일.png",
+  "subtitle": "",
+  "subsOn": false,
+  "subsNote": "무자막 모드(역사 다큐) — 화면 왼쪽 아래 챕터 카드 8장만 얹었습니다",
+  "chapterCards": 8,
+  "motion": {
+    "seconds": 0.0,
+    "freeClips": 0,
+    "freeErrors": [
+      "무료 AI 움직임 서버가 지금 GPU를 내어주지 않습니다 (무료 GPU 대기열이 찼을 때 나오는 빈 응답)",
+      "무료 AI 움직임 서버가 지금 GPU를 내어주지 않습니다 (무료 GPU 대기열이 찼을 때 나오는 빈 응답)",
+      "무료 AI 움직임 서버가 지금 GPU를 내어주지 않습니다 (무료 GPU 대기열이 찼을 때 나오는 빈 응답)"
+    ],
+    "openingSeconds": 0.0,
+    "note": "움직이는 장면 0초 — 정지 그림 + 느린 줌만 들어갔습니다. 설정 ②의 '오프닝 움직이는 영상'(1컷)을 켜면 첫 장면이 AI로 움직입니다.",
+    "known": true,
+    "ok": false
+  },
+  "uniqueImageCount": 25,
+  "totalSceneCount": 25,
+  "duplicateImageCount": 0,
+  "duplicateImageScenes": [],
+  "actualVoiceEngine": "edge-tts",
+  "renderMode": "kenburns",
+  "renderModeLabel": "고급 렌더(떨림 없는 켄번즈 줌·크로스디졸브)",
+  "qualityGate": {
+    "uniqueImageCount": 25,
+    "totalSceneCount": 25,
+    "duplicateImageCount": 0,
+    "duplicateImageScenes": [],
+    "actualVoiceEngine": "edge-tts",
+    "renderMode": "kenburns",
+    "renderModeLabel": "고급 렌더(떨림 없는 켄번즈 줌·크로스디졸브)",
+    "ok": true,
+    "warnings": []
+  },
+  "hashtags": [
+    "#삼국시대",
+    "#개로왕",
+    "#장수왕",
+    "#관산성전투",
+    "#한국사다큐"
+  ],
+  "chapters": [
+    {
+      "t": 0,
+      "label": "무너진 한성의 정적",
+      "scene": 0,
+      "sub": "지금의 서울"
+    },
+    {
+      "t": 38,
+      "label": "427년 평양 천도",
+      "scene": 2,
+      "sub": ""
+    },
+    {
+      "t": 78,
+      "label": "455년 구원병의 삼척",
+      "scene": 5,
+      "sub": ""
+    },
+    {
+      "t": 123,
+      "label": "475년 9월 한성 포위",
+      "scene": 9,
+      "sub": "지금의 서울"
+    },
+    {
+      "t": 167,
+      "label": "500년 22담로의 결단",
+      "scene": 13,
+      "sub": ""
+    },
+    {
+      "t": 213,
+      "label": "551년 탈환된 한강 6군",
+      "scene": 17,
+      "sub": ""
+    },
+    {
+      "t": 252,
+      "label": "554년 관산성 출진",
+      "scene": 20,
+      "sub": ""
+    },
+    {
+      "t": 289,
+      "label": "557년 고구려의 북방 눈길",
+      "scene": 23,
+      "sub": ""
+    }
+  ],
+  "upload": {
+    "status": "skipped",
+    "reason": "내 PC에만 저장"
+  },
+  "youtubeUrl": "",
+  "shortsUrl": "",
+  "narration": {
+    "scenes": 25,
+    "sentences": 50,
+    "avgLen": 28.2,
+    "longSentences": 0,
+    "banned": 0,
+    "sensory": 14
+  },
+  "narrationText": "대본 점검: 문장 50개 · 평균 28자 · 45자 초과 0개 · 상투어 0개 · 감각 묘사 14/25장면",
+  "script": "# 한성에 피어오른 연기와 개로왕의 비극\n\n(후킹) 밖의 적은 다 막았다고 믿었는데, 임금은 성문 뒤 서쪽 길에서 사로잡혔습니다. 그날 밤 한강에는 대체 무슨 일이 있었던 걸까요.\n\n[장면: 한성 궁궐 정적 연기 | ancient Korean palace ruined courtyard smoke]\n불타버린 궁궐에 맵찬 연기만 가득했던 밤을 상상해 보세요. 임금이 사로잡힌 이 비극은 삼십 년 전 외교판에서 시작됐죠.\n\n[장면: 고구려 군사 언덕 깃발 | ancient Korean army hill banners daylight]\n삼만 대군의 말발굽 소리가 땅을 울리며 한성을 외워쌌습니다. 사료에는 고구려군이 네 방향에서 불을 질렀다고 적혀 있죠.\n\n[장면: 장수왕 평양 성벽 건축 | Goguryeo king fortress construction ancient Korea]\n사백이십칠년, 장수왕은 도읍을 평양으로 전격 옮겼습니다. 성벽에 젖은 흙 냄새가 채 가시기 전 남진을 시작한 겁니다.\n\n[장면: 백제 신라 동맹 사신 | ancient Korean kings meeting pavilion bright daylight]\n위기를 느낀 백제와 신라는 사백삼십삼년, 손을 잡았습니다. 백제가 말을 보내자 신라는 금으로 화답하며 동맹을 맺었죠.\n\n[장면: 신라 변방 성벽 초소 | ancient Silla fortress guard lookout tower]\n하지만 사백오십년, 신라에서 고구려 장수가 목숨을 잃습니다. 차가운 서리가 내린 성벽 위로 두 나라의 틈이 벌어졌죠.\n\n[장면: 백제 궁궐 군사 지원 | ancient Korean soldiers marching palace gate]\n사백오십오년 고구려가 치자 신라는 백제에 구원병을 보냈습니다. 이에 고구려는 신라의 삼척을 치며 팽팽하게 맞섰지요.\n\n[장면: 북위 황제 백제 사신 편지 | Northern Wei court hall emperor envoy wooden letter]\n사백칠십이년 개로왕은 먹 냄새 가득한 붓을 들었습니다. 북위에 고구려를 쳐달라며 사신을 띄운 겁니다.\n\n[장면: 한국, 외교의 냉대, 궁궐, 472년 | Korea, royal palace, 472]\n북위의 반응은 서늘한 바람처럼 차가웠습니다. 붉은 노을이 든 뜰에서 백제 사신은 홀로 돌아섰죠.\n\n[장면: 한국, 첩보 승려 도림, 궁궐, 승려 | Korea, royal palace, monks, 475]\n사백칠십오년, 궁궐 바둑판 앞에 도림이 앉았습니다. 그가 고구려의 첩자라는 걸 아무도 몰랐던 거죠.\n\n[장면: 한성 포위 고구려 대군 | ancient Korean castle walls surrounded by army]\n사백칠십오년, 삼만 말발굽 소리가 땅을 흔듭니다. 사방이 막힌 한성은 차갑게 고립되었죠.\n\n[장면: 한성 성문 불길 연기 | ancient wooden gate burning dark smoke daytime]\n매케한 불길과 연기가 성 안을 가득 메웠습니다. 곤궁해진 왕은 기병을 이끌고 서쪽으로 탈출했죠.\n\n[장면: 개로왕 항복 아차성 아침 | ancient Korean king captured fortress woods morning]\n차가운 아차성 아래 개로왕이 포박됐습니다. 얼굴에 침을 맞으며 한성의 사백년이 무너졌죠.\n\n[장면: 웅진으로의 남하, 수레, 475년 | wooden cart, 475, ancient refugees carriage mountain pass clear daylight]\n사백칠십오년, 젖은 흙 냄새 속에 수레가 나아갑니다. 바퀴 소리만 거친 남쪽 웅진 길이었죠.\n\n[장면: 22담로의 결단, 촛불, 500년 | candles, 500]\n오백년 웅진 궁에 촛불 빛이 가라앉습니다. 무령왕은 권력을 잡으려 스물두 곳에 왕족을 보냈죠.\n\n[장면: 사비 천도, 배, 538년 | wooden ship, 538]\n오백삼십팔년, 차가운 강바람 속에 배에 올랐습니다. 사비로 도읍을 옮기며 국호를 남부여로 고쳤죠.\n\n[장면: 고구려 귀족 내분 대립 | ancient Korean noblemen argument palace yard daylight]\n오백사십오년, 평양성에 쇠비린내가 진동합니다. 왕위를 노린 칼부림에 이천 명이 쓰러졌죠.\n\n[장면: 성왕 진흥왕 연합군 대진 | allied ancient armies marching river bank daytime]\n성왕은 쿵쿵 울리는 북소리와 함께 신라와 손을 잡았습니다. 연합군이 힘차게 북쪽으로 달려갔죠.\n\n[장면: 한국, 탈환된 한강 6군, 성벽, 한강 | Korea, fortress wall, river, 551]\n오백오십일년, 백제는 한강 하류 여섯 군을 되찾았습니다. 따스한 볕 아래 성벽을 품에 안았죠.\n\n[장면: 한국, 신라의 한강 상류, 깃발, 장군 | Korea, banner, general, river]\n551년, 신라 거칠부 장군은 죽령을 넘어 한강 상류를 옥죄었습니다. 볕에 달아오른 산성 마루마다 신라 깃발이 펄럭였죠.\n\n[장면: 진흥왕 신라군 백제성 기습 | Silla soldiers taking over stone fortress daylight]\n오백오십삼년, 진흥왕의 칼끝이 뒤를 겨눴습니다. 동맹을 찢고 한강 하류를 단번에 빼앗아갔죠.\n\n[장면: 성왕 관산성 군사 야간행군 | ancient Korean king horseback valley daylight path]\n격분한 백제 성왕은 554년 관산성을 향해 밤길을 달렸습니다. 칠흑 같은 골짜기에 거친 말 숨소리만 맴돌았죠.\n\n[장면: 관산성 신라 매복군 복병 | ancient soldiers ambush rocks ravine daylight]\n하지만 험한 바위 틈엔 이미 신라 복병이 숨죽이고 있었습니다. 젖은 흙 냄새 위로 차가운 쇠 냄새가 번졌죠.\n\n[장면: 관산성 전투 깃발 들판 | ancient Korean battlefield abandoned banners silent field]\n결국 성왕이 전사하면서 백 년 맺은 동맹은 산산조각 났습니다. 임금을 잃은 들판엔 주인 없는 깃발만 뒹굴었죠.\n\n[장면: 장수왕 고구려 북방 성벽 돌궐 | elderly king army fort snow mountain north]\n557년, 고구려는 한강을 돌아볼 겨를도 없었습니다. 북쪽 눈보라 속에서 돌궐이라는 더 큰 적이 들이닥쳤기 때문이죠.\n\n[장면: 한강 노을 풍경 역사 여운 | Han river landscape evening light mountains Korea]\n붉은 노을 비친 한강은 그날을 삼킵니다. 아차산성 아래 꺾인 개로왕의 최후는 무엇을 남겼을까요?\n",
+  "warnings": [
+    "[검수] 움직이는 장면 0초 — 정지 그림 + 느린 줌만 들어갔습니다. 설정 ②의 '오프닝 움직이는 영상'(1컷)을 켜면 첫 장면이 AI로 움직입니다.",
+    "09:07:54  나무위키 접속 실패(HTTP Error 404: Not Found) — 위키백과로 자동 전환합니다",
+    "09:25:15  장면 12,7,11,15,20,9 압축을 건너뜁니다: 응답이 중간에 끊겼습니다(MAX_TOKENS)",
+    "09:27:56  Z-Image-Turbo (2) 혼잡 (Space 접수 실패 (404)) — 4초 뒤 다시",
+    "09:28:01  Z-Image-Turbo (2) 혼잡 (Space 접수 실패 (404)) — 8초 뒤 다시",
+    "09:28:10  Qwen-Image 혼잡 (Space 접수 실패 (404)) — 4초 뒤 다시",
+    "09:28:15  Qwen-Image 혼잡 (Space 접수 실패 (404)) — 8초 뒤 다시",
+    "09:28:23  무료 고화질 그림을 이어가지 못했습니다: Space 접수 실패 (404)",
+    "09:28:23  0원 고화질 그림이 막혔다 (Space 접수 실패 (404)) — FLUX.1-schnell → 무료 AI 그림으로 넘어갑니다",
+    "09:28:24  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 4초 뒤 다시 시도",
+    "09:28:29  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 8초 뒤 다시 시도",
+    "09:28:38  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 12초 뒤 다시 시도",
+    "09:28:51  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 16초 뒤 다시 시도",
+    "09:29:07  Hugging Face 그림을 그리지 못했습니다: Hugging Face Space 오류: null",
+    "09:29:07  FLUX.1-schnell 보충 실패: Hugging Face Space 오류: null",
+    "10:18:32  무료 AI 움직임 1장 실패 (무료 AI 움직임 서버가 지금 GPU를 내어주지 않습니다 (무료 GPU 대기열이 찼을 때 나오는 빈 응답)) — 정지 이미지로 계속합니다",
+    "10:19:00  무료 AI 움직임 2장 실패 (무료 AI 움직임 서버가 지금 GPU를 내어주지 않습니다 (무료 GPU 대기열이 찼을 때 나오는 빈 응답)) — 정지 이미지로 계속합니다",
+    "10:19:28  무료 AI 움직임 3장 실패 (무료 AI 움직임 서버가 지금 GPU를 내어주지 않습니다 (무료 GPU 대기열이 찼을 때 나오는 빈 응답)) — 정지 이미지로 계속합니다",
+    "10:20:25  Gemini 성우 실패 → 무료 edge-tts 성우로 전환합니다 (Gemini TTS 실패 (400): Speech metadata is not supported for this model.)"
+  ],
+  "logTail": [
+    "10:20:17  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "10:20:18  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "10:20:18  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "10:20:18  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "10:20:20  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "10:20:20  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "10:20:21  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "10:20:21  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "10:20:21  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-lite-tts)",
+    "10:20:21  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-lite-tts)",
+    "10:20:21  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "10:20:22  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "10:20:22  Gemini TTS gemini-3.1-flash-tts-preview 형식 거부 (400) — 다음 모델로",
+    "10:20:22  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-2.5-pro-preview-tts)",
+    "10:20:22  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-2.5-pro-preview-tts)",
+    "10:20:23  Gemini TTS gemini-2.5-flash-preview-tts 형식 거부 (400) — 다음 모델로",
+    "10:20:23  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "10:20:23  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "10:20:23  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "10:20:23  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "10:20:24  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-lite-tts)",
+    "10:20:24  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-lite-tts)",
+    "10:20:24  Gemini TTS gemini-3.1-flash-tts-preview 형식 거부 (400) — 다음 모델로",
+    "10:20:25  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-2.5-pro-preview-tts)",
+    "10:20:25  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-2.5-pro-preview-tts)",
+    "10:20:25  Gemini TTS gemini-2.5-flash-preview-tts 형식 거부 (400) — 다음 모델로",
+    "10:20:25  Gemini 성우 실패 → 무료 edge-tts 성우로 전환합니다 (Gemini TTS 실패 (400): Speech metadata is not supported for this model.)",
+    "10:20:25  무료: 문단 50개 (새로 생성 50개, 나머지는 캐시)",
+    "10:20:56  내레이션 완성: 25장면 · 약 5분 00초 (무료 edge-tts)",
+    "10:20:56  Whisper 정밀 분석 시작 (base 모델 · CPU int8 · 스레드 4)",
+    "10:21:09  Whisper 정밀 싱크 적용: 장면 25 · 문장 50 · 실측 대비 경계 차이 최대 1.62초 (base)",
+    "10:21:25  내레이션 + 첼로 BGM 믹싱 완료 (300초)",
+    "10:21:25  챕터 카드 8장을 화면 왼쪽 아래에 얹습니다 (무너진 한성의 정적 · 427년 평양 천도 · 455년 구원병의 삼척 …)",
+    "10:21:25  영상 엔진: ffmpeg version N-129786-g3166f4523b-20261210 Copyright (c) 2000-2026 the FFmpeg developers",
+    "10:21:25  장면 25곳에 대사에 맞춘 카메라 움직임을 씁니다",
+    "10:21:25  영상 묶음 1/7 렌더링 (53초 분량)",
+    "10:22:13  챕터 카드 2장을 영상에 얹습니다",
+    "10:22:13  영상 묶음 2/7 렌더링 (49초 분량)",
+    "10:22:58  챕터 카드 1장을 영상에 얹습니다",
+    "10:22:58  영상 묶음 3/7 렌더링 (45초 분량)",
+    "10:23:41  챕터 카드 1장을 영상에 얹습니다",
+    "10:23:41  영상 묶음 4/7 렌더링 (46초 분량)",
+    "10:24:23  챕터 카드 1장을 영상에 얹습니다",
+    "10:24:23  영상 묶음 5/7 렌더링 (49초 분량)",
+    "10:25:08  챕터 카드 1장을 영상에 얹습니다",
+    "10:25:08  영상 묶음 6/7 렌더링 (52초 분량)",
+    "10:25:55  챕터 카드 2장을 영상에 얹습니다",
+    "10:25:55  영상 묶음 7/7 렌더링 (12초 분량)",
+    "10:26:02  영상 합치는 중 1단계 1/2",
+    "10:26:35  영상 합치는 중 1단계 2/2",
+    "10:26:54  영상 합치는 중 2단계 1/1",
+    "10:27:51  본편 영상 완성: C:\\히스토리메이커_설치\\히스토리메이커\\영상\\2026-12-17_0907_백제\\본편_무음.mp4 (302초 · 1920×1080 · 음성 포함)",
+    "10:27:51  영상 확인: 302초 · 1920×1080 · 음성 포함 (본편.mp4)",
+    "10:27:51  품질 게이트 통과: 그림 25/25 고유 · 중복 0 · 성우 edge-tts · 렌더 kenburns",
+    "10:28:25  무료 Gemini 모델: gemini-3.5-flash, gemini-3.5-flash-lite, gemini-3.6-flash, gemini-3.7-flash",
+    "10:29:36  응답이 길이 한도에서 끊겼습니다 — 출력 한도를 4096로 늘려 다시 받습니다",
+    "10:30:07  썸네일 배경: 얼굴 클로즈업을 뺀 넓은 장면으로 골랐습니다",
+    "10:30:08  썸네일 2종 완성 (A/B 테스트용)",
+    "10:30:15  유입용 쇼츠 완성 (9:16 · 55초 · 본편 0:00부터 잘라냄)",
+    "10:30:15  완성: C:\\히스토리메이커_설치\\히스토리메이커\\영상\\2026-12-17_0907_백제\\본편.mp4 (약 5분 02초)"
+  ],
+  "settings": {
+    "mode": "history",
+    "storyPreset": "",
+    "imageEngine": "free",
+    "imageFallback": true,
+    "veoOpening": false,
+    "openingClips": 1,
+    "voiceEngine": "gemini",
+    "voice": "ko-KR-InJoonNeural",
+    "rate": "-6%",
+    "pitch": "-2Hz",
+    "bgmVolume": 0.11,
+    "sceneSec": 12,
+    "storySubs": true,
+    "autoComment": true,
+    "hf": true,
+    "paidImage": true,
+    "eleven": false
+  },
+  "frames": [
+    {
+      "file": "frame_01.jpg",
+      "t": 12.58,
+      "label": "0:12"
+    },
+    {
+      "file": "frame_02.jpg",
+      "t": 37.75,
+      "label": "0:37"
+    },
+    {
+      "file": "frame_03.jpg",
+      "t": 62.92,
+      "label": "1:02"
+    },
+    {
+      "file": "frame_04.jpg",
+      "t": 88.08,
+      "label": "1:28"
+    },
+    {
+      "file": "frame_05.jpg",
+      "t": 113.25,
+      "label": "1:53"
+    },
+    {
+      "file": "frame_06.jpg",
+      "t": 138.42,
+      "label": "2:18"
+    },
+    {
+      "file": "frame_07.jpg",
+      "t": 163.58,
+      "label": "2:43"
+    },
+    {
+      "file": "frame_08.jpg",
+      "t": 188.75,
+      "label": "3:08"
+    },
+    {
+      "file": "frame_09.jpg",
+      "t": 213.92,
+      "label": "3:33"
+    },
+    {
+      "file": "frame_10.jpg",
+      "t": 239.08,
+      "label": "3:59"
+    },
+    {
+      "file": "frame_11.jpg",
+      "t": 264.25,
+      "label": "4:24"
+    },
+    {
+      "file": "frame_12.jpg",
+      "t": 289.42,
+      "label": "4:49"
+    }
+  ],
+  "sheet": "콘택트시트.jpg"
+}
