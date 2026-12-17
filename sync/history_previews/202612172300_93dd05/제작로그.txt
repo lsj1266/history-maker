@@ -1,0 +1,191 @@
+23:00:46  제작 모드: 역사 다큐 (밝은 현대 다큐 일러스트)
+23:00:46  주제: 왕의 마음을 사로잡은 유학자, 하룻밤 사이 펼쳐진 피의 숙청
+23:00:46  나무위키 접속 실패(HTTP Error 404: Not Found) — 위키백과로 자동 전환합니다
+23:00:46  우리역사넷 검색 45건: 사료로 본 한국사 · 신편 한국사 (1,604건) · 한국 문화사 · 한국사 연대기 · 주제로 본 한국사
+23:00:47  우리역사넷 본문 3건 확보 (사료로 본 한국사, 사료로 본 한국사, 사료로 본 한국사)
+23:00:48  무료 Gemini 모델: gemini-3.5-flash, gemini-3.5-flash-lite, gemini-3.6-flash, gemini-3.7-flash
+23:02:08  응답이 길이 한도에서 끊겼습니다 — 출력 한도를 16384로 늘려 다시 받습니다
+23:05:23  제목: 오랑캐 옷을 입고 건너온 사내, 어떻게 고조선을 삼켰나 · 장면 25개
+23:06:31  응답이 길이 한도에서 끊겼습니다 — 출력 한도를 4096로 늘려 다시 받습니다
+23:08:07  대본 1/5 묶음 완료 (누적 283자·6장면)
+23:08:48  응답이 길이 한도에서 끊겼습니다 — 출력 한도를 4096로 늘려 다시 받습니다
+23:09:52  대본 2/5 묶음 완료 (누적 660자·12장면)
+23:11:45  응답이 길이 한도에서 끊겼습니다 — 출력 한도를 4096로 늘려 다시 받습니다
+23:13:43  대본 3/5 묶음 완료 (누적 1114자·18장면)
+23:14:31  응답이 길이 한도에서 끊겼습니다 — 출력 한도를 4096로 늘려 다시 받습니다
+23:15:15  대본 4/5 묶음 완료 (누적 1485자·24장면)
+23:15:52  응답이 길이 한도에서 끊겼습니다 — 출력 한도를 4096로 늘려 다시 받습니다
+23:16:34  대본 5/5 묶음 완료 (누적 1557자·25장면)
+23:16:34  대본 완성: 25장면 · 1557자
+23:16:34  대본 점검: 문장 56개 · 평균 27자 · 45자 초과 0개 · 상투어 0개 · 감각 묘사 14/25장면 · 기록 0 / 해설 0
+23:16:34  대본 점검 통과: 25장면 · 1557자 (목표 1441자 · 최소 1037자) · 예상 5분 22초
+23:16:34  장면 매핑 점검: 25장면 중 10장면의 그림 프롬프트·검색어를 대사에 맞게 다시 썼습니다 (시대 5 · 지역 4 · 검색어 5 · 사물누락 3)
+23:16:34    장면 4 — year_missing → 대사에 맞게 다시 씀
+23:16:34    장면 7 — region,year → 대사에 맞게 다시 씀
+23:16:34    장면 9 — year,keyword → 대사에 맞게 다시 씀
+23:16:34    장면 12 — year,object,keyword → 대사에 맞게 다시 씀
+23:16:34  그림 자동 검수 켜짐 — 무료 Gemini Vision 이 얼굴·기모노·유럽 성·현대 원룸을 확인합니다 (0원)
+23:16:34  0원 고화질 그림: Z-Image-Turbo (25장 · 토큰 무료 · 장당 5~20초)
+23:16:36  무료 GPU 한도가 찼습니다 (Z-Image-Turbo) — FLUX·Pollinations 로 이어 그립니다 (0원)
+23:16:37  Z-Image-Turbo (2) 혼잡 (Space 접수 실패 (404)) — 4초 뒤 다시
+23:16:42  Z-Image-Turbo (2) 혼잡 (Space 접수 실패 (404)) — 8초 뒤 다시
+23:16:51  Qwen-Image 혼잡 (Space 접수 실패 (404)) — 4초 뒤 다시
+23:16:55  Qwen-Image 혼잡 (Space 접수 실패 (404)) — 8초 뒤 다시
+23:17:03  무료 고화질 그림을 이어가지 못했습니다: Space 접수 실패 (404)
+23:17:03  0원 고화질 그림이 막혔다 (Space 접수 실패 (404)) — FLUX.1-schnell → 무료 AI 그림으로 넘어갑니다
+23:17:03  고화질로 못 그린 25장을 FLUX.1-schnell 로 채웁니다
+23:17:03  Hugging Face FLUX.1-schnell 그림 25장 (무료 토큰 · 장당 5~15초)
+23:17:05  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 4초 뒤 다시 시도
+23:17:10  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 8초 뒤 다시 시도
+23:17:19  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 12초 뒤 다시 시도
+23:17:32  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 16초 뒤 다시 시도
+23:17:48  Hugging Face 그림을 그리지 못했습니다: Hugging Face Space 오류: null
+23:17:48  FLUX.1-schnell 보충 실패: Hugging Face Space 오류: null
+23:17:48  남은 25장을 무료 AI 그림(Pollinations)으로 채웁니다
+23:17:48  무료 AI 그림 25장을 그립니다 (0원 · 열쇠 없음 · 장당 약 47초, 약 20분)
+23:17:56  무료 Gemini 모델: gemini-3.5-flash, gemini-3.5-flash-lite, gemini-3.6-flash, gemini-3.7-flash
+23:21:17  응답이 길이 한도에서 끊겼습니다 — 출력 한도를 4096로 늘려 다시 받습니다
+23:21:54  무료 AI 한도 — 13초 쉬고 turbo 모델로 다시 (그림 scene_002.jpg)
+23:22:07  무료 AI 한도 — 48초 쉬고 flux 모델로 다시 (그림 scene_002.jpg)
+23:22:58  무료 AI 한도 — 13초 쉬고 turbo 모델로 다시 (그림 scene_002.jpg)
+23:23:12  무료 AI 한도 — 48초 쉬고 flux 모델로 다시 (그림 scene_002.jpg)
+23:29:32  무료 AI 한도 — 13초 쉬고 turbo 모델로 다시 (그림 scene_009.jpg)
+23:29:45  무료 AI 한도 — 48초 쉬고 flux 모델로 다시 (그림 scene_009.jpg)
+23:30:36  무료 AI 한도 — 13초 쉬고 turbo 모델로 다시 (그림 scene_009.jpg)
+23:30:49  무료 AI 한도 — 48초 쉬고 flux 모델로 다시 (그림 scene_009.jpg)
+23:35:36  무료 AI 한도 — 13초 쉬고 turbo 모델로 다시 (그림 scene_014.jpg)
+23:35:49  무료 AI 한도 — 48초 쉬고 flux 모델로 다시 (그림 scene_014.jpg)
+23:37:28  무료 AI 한도 — 13초 쉬고 turbo 모델로 다시 (그림 scene_015.jpg)
+23:37:42  무료 AI 한도 — 48초 쉬고 flux 모델로 다시 (그림 scene_015.jpg)
+23:39:20  무료 AI 한도 — 13초 쉬고 turbo 모델로 다시 (그림 scene_016.jpg)
+23:39:34  무료 AI 한도 — 48초 쉬고 flux 모델로 다시 (그림 scene_016.jpg)
+23:41:59  무료 AI 한도 — 13초 쉬고 turbo 모델로 다시 (그림 scene_018.jpg)
+23:42:13  무료 AI 한도 — 48초 쉬고 flux 모델로 다시 (그림 scene_018.jpg)
+23:43:04  무료 AI 한도 — 13초 쉬고 turbo 모델로 다시 (그림 scene_018.jpg)
+23:43:18  무료 AI 한도 — 48초 쉬고 flux 모델로 다시 (그림 scene_018.jpg)
+23:49:44  그림 고유성 확인: 25장면 모두 서로 다른 그림입니다 (25/25)
+23:49:44  그림 자동 검수: 1장 중 0장을 다시 그렸습니다 (0원 · 무료 Gemini Vision)
+23:49:44  그림 준비 완료: 무료 AI 그림 25장 · 위키백과 사진 0장 (0원)
+23:49:46  무료 AI 움직임 1장째 만드는 중… (Wan 2.2 · 0원 · 1~3분)
+23:49:48  무료 AI 움직임 다시 시도합니다 (2/3): 무료 AI 움직임 서버가 지금 GPU를 내어주지 않습니다 (무료 GPU 대기열이 찼을 때 나오는 빈 응답)
+23:49:57  무료 AI 움직임 다시 시도합니다 (3/3): 무료 AI 움직임 서버가 지금 GPU를 내어주지 않습니다 (무료 GPU 대기열이 찼을 때 나오는 빈 응답)
+23:50:14  무료 AI 움직임 1장 실패 (무료 AI 움직임 서버가 지금 GPU를 내어주지 않습니다 (무료 GPU 대기열이 찼을 때 나오는 빈 응답)) — 정지 이미지로 계속합니다
+23:50:14  무료 AI 움직임 2장째 만드는 중… (Wan 2.2 · 0원 · 1~3분)
+23:50:17  무료 AI 움직임 다시 시도합니다 (2/3): 무료 AI 움직임 서버가 지금 GPU를 내어주지 않습니다 (무료 GPU 대기열이 찼을 때 나오는 빈 응답)
+23:50:25  무료 AI 움직임 다시 시도합니다 (3/3): 무료 AI 움직임 서버가 지금 GPU를 내어주지 않습니다 (무료 GPU 대기열이 찼을 때 나오는 빈 응답)
+23:50:43  무료 AI 움직임 2장 실패 (무료 AI 움직임 서버가 지금 GPU를 내어주지 않습니다 (무료 GPU 대기열이 찼을 때 나오는 빈 응답)) — 정지 이미지로 계속합니다
+23:50:43  무료 AI 움직임 3장째 만드는 중… (Wan 2.2 · 0원 · 1~3분)
+23:50:45  무료 AI 움직임 다시 시도합니다 (2/3): 무료 AI 움직임 서버가 지금 GPU를 내어주지 않습니다 (무료 GPU 대기열이 찼을 때 나오는 빈 응답)
+23:50:54  무료 AI 움직임 다시 시도합니다 (3/3): 무료 AI 움직임 서버가 지금 GPU를 내어주지 않습니다 (무료 GPU 대기열이 찼을 때 나오는 빈 응답)
+23:51:11  무료 AI 움직임 3장 실패 (무료 AI 움직임 서버가 지금 GPU를 내어주지 않습니다 (무료 GPU 대기열이 찼을 때 나오는 빈 응답)) — 정지 이미지로 계속합니다
+23:51:11  움직이는 장면 0초 — 정지 그림 + 느린 줌으로 만들어집니다. 설정 ②의 '오프닝 움직이는 영상'(1컷 약 1,019원)을 켜면 첫 장면이 움직입니다
+23:51:12  Gemini 한국어 목소리: ko-kr-advisor-1
+23:51:12  성우 엔진: Gemini 다큐 성우 (ko-kr-advisor-1 · 무료 키 5개)
+23:51:12  성우 프로파일: 차분한 다큐 남성 (기본) · ko-KR-InJoonNeural · 속도 -8% · 음높이 -6Hz · 문장 사이 0.44초 쉼
+23:51:13  Gemini 다큐 성우: 문단 56개 (새로 생성 56개, 나머지는 캐시)
+23:51:17  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+23:51:28  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+23:51:32  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+23:51:32  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+23:51:36  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+23:51:37  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+23:51:39  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+23:51:39  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+23:51:40  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+23:51:40  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+23:51:41  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+23:51:41  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+23:51:42  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+23:51:44  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+23:51:44  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+23:51:46  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+23:51:46  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+23:51:47  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+23:51:47  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+23:51:47  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+23:51:48  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+23:51:49  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+23:51:50  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+23:51:50  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+23:51:50  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+23:51:51  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+23:51:51  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+23:51:51  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-lite-tts)
+23:51:53  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+23:51:53  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+23:51:54  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+23:51:54  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+23:51:57  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+23:51:57  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+23:51:57  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+23:52:00  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+23:52:00  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+23:52:01  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+23:52:01  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+23:52:04  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+23:52:04  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+23:52:05  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+23:52:08  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+23:52:08  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+23:52:08  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+23:52:08  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+23:52:08  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-lite-tts)
+23:52:09  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-lite-tts)
+23:52:09  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-lite-tts)
+23:52:09  Gemini TTS gemini-3.1-flash-tts-preview 형식 거부 (400) — 다음 모델로
+23:52:09  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-2.5-pro-preview-tts)
+23:52:10  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-2.5-pro-preview-tts)
+23:52:10  Gemini TTS gemini-2.5-flash-preview-tts 형식 거부 (400) — 다음 모델로
+23:52:10  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+23:52:11  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+23:52:11  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+23:52:11  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+23:52:12  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+23:52:12  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+23:52:15  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+23:52:15  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+23:52:15  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-lite-tts)
+23:52:15  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+23:52:15  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-lite-tts)
+23:52:15  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+23:52:16  Gemini TTS gemini-3.1-flash-tts-preview 형식 거부 (400) — 다음 모델로
+23:52:16  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-2.5-pro-preview-tts)
+23:52:16  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-2.5-pro-preview-tts)
+23:52:16  Gemini TTS gemini-2.5-flash-preview-tts 형식 거부 (400) — 다음 모델로
+23:52:17  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+23:52:17  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)
+23:52:18  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-lite-tts)
+23:52:21  Gemini 성우 실패 → 무료 edge-tts 성우로 전환합니다 (Gemini TTS 실패 (400): Speech metadata is not supported for this model.)
+23:52:21  무료: 문단 56개 (새로 생성 56개, 나머지는 캐시)
+23:53:04  내레이션 완성: 25장면 · 약 5분 29초 (무료 edge-tts)
+23:53:05  Whisper 정밀 분석 시작 (tiny 모델 · CPU int8 · 스레드 4)
+23:55:44  Whisper 정밀 싱크 적용: 장면 23 · 문장 52 · 실측 대비 경계 차이 최대 7.69초 (tiny)
+23:56:14  내레이션 + 첼로 BGM 믹싱 완료 (329초)
+23:56:14  챕터 카드 7장을 화면 왼쪽 아래에 얹습니다 (신단수 아래 무리 · 기원전 2333년 평양 · 고조선 대부 예의 간언 …)
+23:56:14  영상 엔진: ffmpeg version N-129786-g3166f4523b-20261210 Copyright (c) 2000-2026 the FFmpeg developers
+23:56:14  장면 25곳에 대사에 맞춘 카메라 움직임을 씁니다
+23:56:14  영상 묶음 1/7 렌더링 (44초 분량)
+23:57:16  챕터 카드 2장을 영상에 얹습니다
+23:57:16  영상 묶음 2/7 렌더링 (50초 분량)
+23:58:22  챕터 카드 1장을 영상에 얹습니다
+23:58:22  영상 묶음 3/7 렌더링 (52초 분량)
+23:59:33  챕터 카드 1장을 영상에 얹습니다
+23:59:33  영상 묶음 4/7 렌더링 (66초 분량)
+00:01:03  챕터 카드 1장을 영상에 얹습니다
+00:01:03  영상 묶음 5/7 렌더링 (58초 분량)
+00:02:17  챕터 카드 1장을 영상에 얹습니다
+00:02:17  영상 묶음 6/7 렌더링 (50초 분량)
+00:03:26  챕터 카드 1장을 영상에 얹습니다
+00:03:26  영상 묶음 7/7 렌더링 (15초 분량)
+00:03:40  영상 합치는 중 1단계 1/2
+00:04:29  영상 합치는 중 1단계 2/2
+00:04:58  영상 합치는 중 2단계 1/1
+00:06:20  본편 영상 완성: C:\히스토리메이커_설치\히스토리메이커\영상\2026-12-17_2300_단군 이야기와 고조선 건국\본편_무음.mp4 (331초 · 1920×1080 · 음성 포함)
+00:06:20  영상 확인: 331초 · 1920×1080 · 음성 포함 (본편.mp4)
+00:06:20  품질 게이트 통과: 그림 25/25 고유 · 중복 0 · 성우 edge-tts · 렌더 kenburns
+00:07:01  무료 Gemini 모델: gemini-3.5-flash, gemini-3.5-flash-lite, gemini-3.6-flash, gemini-3.7-flash
+00:07:39  응답이 길이 한도에서 끊겼습니다 — 출력 한도를 4096로 늘려 다시 받습니다
+00:09:42  썸네일 배경: 얼굴 클로즈업을 뺀 넓은 장면으로 골랐습니다
+00:09:43  썸네일 2종 완성 (A/B 테스트용)
+00:10:46  유입용 카드형 쇼츠 완성 (9:16 · 흰 카드 · 55초 · 본편 0:00부터)
+00:10:46    카드 제목: 오랑캐 옷을 입고 건너온 사내, 어떻게 고조선을 삼켰나 / 대사: 

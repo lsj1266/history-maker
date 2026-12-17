@@ -1,0 +1,303 @@
+{
+  "kind": "히스토리메이커 검수보고",
+  "version": "2.3.19",
+  "id": "2026-12-17_2300_단군 이야기와 고조선 건국",
+  "created": "2026-12-18 00:11:03",
+  "title": "오랑캐 옷을 입고 건너온 사내, 어떻게 고조선을 삼켰나",
+  "titles": [
+    "오랑캐 옷을 입고 건너온 사내, 어떻게 고조선을 삼켰나",
+    "오랑캐 옷 입은 위만, 어떻게 고조선을 삼켰나",
+    "땅 주고 벼슬까지 내준 왕, 왜 통수를 맞았을까",
+    "BC 195년, 1천 무리와 패수 건너 고조선 훔친 사내"
+  ],
+  "mode": "history",
+  "modeLabel": "역사 다큐 (밝은 현대 다큐 일러스트)",
+  "preset": "",
+  "duration": 330,
+  "durationLabel": "5:30",
+  "scenes": 25,
+  "chars": 1557,
+  "charsPerMin": 283.0,
+  "folder": "C:\\히스토리메이커_설치\\히스토리메이커\\영상\\2026-12-17_2300_단군 이야기와 고조선 건국",
+  "video": "본편.mp4",
+  "videoInfo": {
+    "name": "본편.mp4",
+    "bytes": 51591566
+  },
+  "shorts": "쇼츠_예고편.mp4",
+  "shortsSec": 55.0,
+  "thumbnail": "썸네일.png",
+  "subtitle": "",
+  "subsOn": false,
+  "subsNote": "무자막 모드(역사 다큐) — 화면 왼쪽 아래 챕터 카드 7장만 얹었습니다",
+  "chapterCards": 7,
+  "motion": {
+    "seconds": 0.0,
+    "freeClips": 0,
+    "freeErrors": [
+      "무료 AI 움직임 서버가 지금 GPU를 내어주지 않습니다 (무료 GPU 대기열이 찼을 때 나오는 빈 응답)",
+      "무료 AI 움직임 서버가 지금 GPU를 내어주지 않습니다 (무료 GPU 대기열이 찼을 때 나오는 빈 응답)",
+      "무료 AI 움직임 서버가 지금 GPU를 내어주지 않습니다 (무료 GPU 대기열이 찼을 때 나오는 빈 응답)"
+    ],
+    "openingSeconds": 0.0,
+    "note": "움직이는 장면 0초 — 정지 그림 + 느린 줌만 들어갔습니다. 설정 ②의 '오프닝 움직이는 영상'(1컷)을 켜면 첫 장면이 AI로 움직입니다.",
+    "known": true,
+    "ok": false
+  },
+  "uniqueImageCount": 25,
+  "totalSceneCount": 25,
+  "duplicateImageCount": 0,
+  "duplicateImageScenes": [],
+  "actualVoiceEngine": "edge-tts",
+  "renderMode": "kenburns",
+  "renderModeLabel": "고급 렌더(떨림 없는 켄번즈 줌·크로스디졸브)",
+  "qualityGate": {
+    "uniqueImageCount": 25,
+    "totalSceneCount": 25,
+    "duplicateImageCount": 0,
+    "duplicateImageScenes": [],
+    "actualVoiceEngine": "edge-tts",
+    "renderMode": "kenburns",
+    "renderModeLabel": "고급 렌더(떨림 없는 켄번즈 줌·크로스디졸브)",
+    "ok": true,
+    "warnings": []
+  },
+  "hashtags": [
+    "#고조선",
+    "#위만조선",
+    "#한국사",
+    "#역사다큐"
+  ],
+  "chapters": [
+    {
+      "t": 0,
+      "label": "신단수 아래 무리",
+      "scene": 0,
+      "sub": ""
+    },
+    {
+      "t": 43,
+      "label": "기원전 2333년 평양",
+      "scene": 3,
+      "sub": ""
+    },
+    {
+      "t": 92,
+      "label": "고조선 대부 예의 간언",
+      "scene": 7,
+      "sub": ""
+    },
+    {
+      "t": 143,
+      "label": "기원전 209년 혼란",
+      "scene": 11,
+      "sub": ""
+    },
+    {
+      "t": 192,
+      "label": "호복을 입은 사내",
+      "scene": 14,
+      "sub": ""
+    },
+    {
+      "t": 241,
+      "label": "박사 벼슬과 규의 하사",
+      "scene": 17,
+      "sub": ""
+    },
+    {
+      "t": 291,
+      "label": "왕검성을 향한 기습",
+      "scene": 21,
+      "sub": ""
+    }
+  ],
+  "upload": {
+    "status": "done",
+    "action": "unlisted",
+    "videoId": "L8pqxUM2mvQ",
+    "url": "https://youtu.be/L8pqxUM2mvQ",
+    "privacy": "unlisted"
+  },
+  "youtubeUrl": "https://youtu.be/L8pqxUM2mvQ",
+  "shortsUrl": "https://youtu.be/GOF_yA-theI",
+  "narration": {
+    "scenes": 25,
+    "sentences": 56,
+    "avgLen": 27.2,
+    "longSentences": 0,
+    "banned": 0,
+    "sensory": 14,
+    "recordMarkers": 0,
+    "behindMarkers": 0,
+    "attributionSeparated": false
+  },
+  "narrationText": "대본 점검: 문장 56개 · 평균 27자 · 45자 초과 0개 · 상투어 0개 · 감각 묘사 14/25장면 · 기록 0 / 해설 0",
+  "script": "# 오랑캐 옷을 입고 건너온 사내, 어떻게 고조선을 삼켰나\n\n(후킹) 결말은 이미 정해져 있었는데, 왜 고조선 왕은 국경을 넘은 이방인에게 벼슬과 땅을 주었을까요?\n\n[장면: 신단수 환웅 무리 | ancient sacred tree ritual]\n결말은 정해졌는데 왜 땅을 주었을까요? 바람 차가운 신단수 아래 삼천 무리가 섰죠.\n\n[장면: 어두운 굴속 약속 | ancient cave mugwort garlic]\n축축한 동굴에는 알싸한 쑥 냄새만 가득했습니다. 햇볕을 가둔 긴 참음의 시간이었죠.\n\n[장면: 웅녀와 환웅의 만남 | ancient Korean woman king]\n따스한 볕이 단수 나무를 비추던 순간입니다. 이주 세력과 토착민이 손을 잡았죠.\n\n[장면: 기원전 2333년 평양 | ancient Korean king throne]\n기원전 2333년, 평양성에 둥둥 북소리가 울렸습니다. 비로소 고조선의 막이 오른 겁니다.\n\n[장면: 아사달로의 도읍 이동 | ancient Korean village movement]\n젖은 흙 냄새 진한 아사달로 도읍을 다시 옮겼습니다. 더 넓은 터전으로 나아가기 위해서였죠.\n\n[장면: 천오백 년 치세의 기틀 | ancient bronze mirror altar]\n청동 거울이 붉게 반짝이던 제단 위였습니다. 그렇게 천오백 년 기틀을 쌓아 올렸죠.\n\n[장면: 연나라 칭왕 무기 | Yan Kingdom King Weapon]\n기원전 323년, 연나라에 쇠 비린내가 진동했습니다. 이웃이 스스로 왕이라 부르며 동쪽을 넘보자, 고조선 왕도 칼을 빼 들었죠.\n\n[장면: 조선후 대부 예 | Yan State Minister Advice]\n그 칼끝을 가로막은 건 대부 예였습니다. 그는 서쪽으로 넘어가 숨 막히는 침묵 속에 연나라를 설득해 냈습니다.\n\n[장면: 기원전 3세기 초 진개, 갑옷, 진개 침공 무장 | period armor, General Qin Kai Iron Armor]\n그런데 진짜 반전은 기원전 3세기 초에 찾아옵니다. 차가운 쇠갑옷을 입은 연나라 장수 진개가 국경을 기습했죠.\n\n[장면: 만번한 국경 성벽 | Manbeonhan Wall Border]\n매서운 흙먼지 속에서 이천 리 땅이 날아갔습니다. 만번한에 돌성벽을 쌓으며 고조선의 영토는 쪼그라들었죠.\n\n[장면: 고조선 도읍 이동 | Ancient Pyongyang City Gate]\n결국 고조선은 젖은 밤안개를 뚫고 중심지를 옮겼습니다. 서쪽 대신 평양으로 물러나 훗날을 기약한 겁니다.\n\n[장면: 기원전 209년 혼란, 횃불, 진승 항우 난 유이민 | torches]\n그로부터 세월이 흘러 기원전 209년, 중원에 붉은 횃불이 솟았습니다. 쫓겨난 피난민들이 서쪽 국경으로 몰려들기 시작했죠.\n\n[장면: 고조선 유이민 수용 | ancient village refugee camp]\n서쪽 국경에 흙먼지가 뽀얗게 일었습니다. 수십만 피난민이 밀려들자 준왕은 그들을 변방에 품었죠. 이 온정이 훗날 비극이 될 줄은 몰랐습니다.\n\n[장면: 기원전 195년 노관의 도주, 배 | wooden ship, ancient horsemen escape gate]\n기원전 195년, 찬 바람 속에 말발굽 소리가 울렸습니다. 배반을 꾀하던 연왕 노관이 흉노로 도주했죠. 연나라 전체가 흔들렸습니다.\n\n[장면: 호복을 입은 사내 | ancient warrior riverbank]\n이때 낯선 사내 하나가 나타납니다. 상투를 틀고 오랑캐 옷을 입은 위만이었죠. 그런데요, 진짜 반전은 그가 챙겨 온 무기였습니다.\n\n[장면: 패수를 건너는 무리 | ancient army crossing river]\n천여 명의 무리가 차가운 패수 강물을 건넜습니다. 위만은 준왕에게 국경을 지키는 방패가 되겠다고 맹세했죠. 왕의 마음이 크게 흔들렸습니다.\n\n[장면: 준왕의 어전 알현, 궁궐 | royal palace, ancient king bowing guest]\n향 연기 자욱한 궁궐에서 위만이 엎드렸습니다. 서쪽 땅을 주시면 오랑캐를 막아내겠다고 아뢰었죠. 준왕은 그의 당당한 눈빛을 깊이 믿었습니다.\n\n[장면: 박사 벼슬과 규의 하사 | ancient king conferring seal]\n준왕은 위만에게 박사 벼슬과 묵직한 옥신표를 내렸습니다. 백 리 땅까지 떼어주며 서쪽 문을 맡겼죠. 자기 목에 칼을 쥐여준 셈이었습니다.\n\n[장면: 상하장 서방 변경 | ancient frontier wooden fort]\n흙먼지 날리는 상하장 공터에 튼튼한 목책이 들어섰습니다. 위만은 준왕이 떼어준 땅에서 서쪽 국경을 지키기 시작했죠.\n\n[장면: 위만 유이민 결집 | ancient soldier training camp]\n그곳으로 쇠붙이를 든 유이민들이 밤마다 몰려들었습니다. 위만은 이 망명자들을 모아 빠르게 세력을 불려 갔죠.\n\n[장면: 거짓 보고 한군 침공 | ancient messenger messenger king]\n그런데 갑자기 준왕에게 사신이 달려왔습니다. 한나라 군이 쳐들어오니 성을 지키러 들어가겠다는 뜻밖의 거짓 보고였죠.\n\n[장면: 왕검성을 향한 기습, 군대, 위만 정변 기습 | army, ancient army marching road]\n사신의 말이 채 식기도 전에 칼을 쥔 위만의 무리가 들이닥쳤습니다. 자기를 돕겠다던 군대가 왕의 목을 노린 겁니다.\n\n[장면: 준왕 패배 남하 | ancient king boat escape]\n싸움은 오래가지 않았습니다. 준왕은 밤안개 속에서 차가운 강물에 배를 띄우고 남쪽으로 황급히 길을 떠났죠.\n\n[장면: 위만 집권 조선 국호 | ancient new king throne]\n왕검성을 손에 쥐고 새 임금이 된 위만. 그가 왕좌에 올라 내건 나라 이름은 뜻밖에도 여전히 조선이었습니다.\n\n[장면: 고조선 유적 여운 | ancient stone altar sun]\n낡은 사서의 먹향 속엔 그날 패수의 서늘한 바람 소리가 흐릅니다. 벼슬과 땅을 얻고 왕좌를 빼앗은 위만은, 과연 이방인이었을까요?\n",
+  "warnings": [
+    "[검수] 움직이는 장면 0초 — 정지 그림 + 느린 줌만 들어갔습니다. 설정 ②의 '오프닝 움직이는 영상'(1컷)을 켜면 첫 장면이 AI로 움직입니다.",
+    "23:00:46  나무위키 접속 실패(HTTP Error 404: Not Found) — 위키백과로 자동 전환합니다",
+    "23:05:23  제목: 오랑캐 옷을 입고 건너온 사내, 어떻게 고조선을 삼켰나 · 장면 25개",
+    "23:16:37  Z-Image-Turbo (2) 혼잡 (Space 접수 실패 (404)) — 4초 뒤 다시",
+    "23:16:42  Z-Image-Turbo (2) 혼잡 (Space 접수 실패 (404)) — 8초 뒤 다시",
+    "23:16:51  Qwen-Image 혼잡 (Space 접수 실패 (404)) — 4초 뒤 다시",
+    "23:16:55  Qwen-Image 혼잡 (Space 접수 실패 (404)) — 8초 뒤 다시",
+    "23:17:03  무료 고화질 그림을 이어가지 못했습니다: Space 접수 실패 (404)",
+    "23:17:03  0원 고화질 그림이 막혔다 (Space 접수 실패 (404)) — FLUX.1-schnell → 무료 AI 그림으로 넘어갑니다",
+    "23:17:05  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 4초 뒤 다시 시도",
+    "23:17:10  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 8초 뒤 다시 시도",
+    "23:17:19  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 12초 뒤 다시 시도",
+    "23:17:32  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 16초 뒤 다시 시도",
+    "23:17:48  Hugging Face 그림을 그리지 못했습니다: Hugging Face Space 오류: null",
+    "23:17:48  FLUX.1-schnell 보충 실패: Hugging Face Space 오류: null",
+    "23:50:14  무료 AI 움직임 1장 실패 (무료 AI 움직임 서버가 지금 GPU를 내어주지 않습니다 (무료 GPU 대기열이 찼을 때 나오는 빈 응답)) — 정지 이미지로 계속합니다",
+    "23:50:43  무료 AI 움직임 2장 실패 (무료 AI 움직임 서버가 지금 GPU를 내어주지 않습니다 (무료 GPU 대기열이 찼을 때 나오는 빈 응답)) — 정지 이미지로 계속합니다",
+    "23:51:11  무료 AI 움직임 3장 실패 (무료 AI 움직임 서버가 지금 GPU를 내어주지 않습니다 (무료 GPU 대기열이 찼을 때 나오는 빈 응답)) — 정지 이미지로 계속합니다",
+    "23:52:21  Gemini 성우 실패 → 무료 edge-tts 성우로 전환합니다 (Gemini TTS 실패 (400): Speech metadata is not supported for this model.)",
+    "00:10:46    카드 제목: 오랑캐 옷을 입고 건너온 사내, 어떻게 고조선을 삼켰나 / 대사:"
+  ],
+  "logTail": [
+    "23:52:09  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-lite-tts)",
+    "23:52:09  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-lite-tts)",
+    "23:52:09  Gemini TTS gemini-3.1-flash-tts-preview 형식 거부 (400) — 다음 모델로",
+    "23:52:09  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-2.5-pro-preview-tts)",
+    "23:52:10  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-2.5-pro-preview-tts)",
+    "23:52:10  Gemini TTS gemini-2.5-flash-preview-tts 형식 거부 (400) — 다음 모델로",
+    "23:52:10  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "23:52:11  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "23:52:11  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "23:52:11  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "23:52:12  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "23:52:12  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "23:52:15  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "23:52:15  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "23:52:15  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-lite-tts)",
+    "23:52:15  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "23:52:15  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-lite-tts)",
+    "23:52:15  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "23:52:16  Gemini TTS gemini-3.1-flash-tts-preview 형식 거부 (400) — 다음 모델로",
+    "23:52:16  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-2.5-pro-preview-tts)",
+    "23:52:16  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-2.5-pro-preview-tts)",
+    "23:52:16  Gemini TTS gemini-2.5-flash-preview-tts 형식 거부 (400) — 다음 모델로",
+    "23:52:17  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "23:52:17  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "23:52:18  Gemini TTS 무료 한도 — 다음 키로 (모델 gemini-3.8-flash-lite-tts)",
+    "23:52:21  Gemini 성우 실패 → 무료 edge-tts 성우로 전환합니다 (Gemini TTS 실패 (400): Speech metadata is not supported for this model.)",
+    "23:52:21  무료: 문단 56개 (새로 생성 56개, 나머지는 캐시)",
+    "23:53:04  내레이션 완성: 25장면 · 약 5분 29초 (무료 edge-tts)",
+    "23:53:05  Whisper 정밀 분석 시작 (tiny 모델 · CPU int8 · 스레드 4)",
+    "23:55:44  Whisper 정밀 싱크 적용: 장면 23 · 문장 52 · 실측 대비 경계 차이 최대 7.69초 (tiny)",
+    "23:56:14  내레이션 + 첼로 BGM 믹싱 완료 (329초)",
+    "23:56:14  챕터 카드 7장을 화면 왼쪽 아래에 얹습니다 (신단수 아래 무리 · 기원전 2333년 평양 · 고조선 대부 예의 간언 …)",
+    "23:56:14  영상 엔진: ffmpeg version N-129786-g3166f4523b-20261210 Copyright (c) 2000-2026 the FFmpeg developers",
+    "23:56:14  장면 25곳에 대사에 맞춘 카메라 움직임을 씁니다",
+    "23:56:14  영상 묶음 1/7 렌더링 (44초 분량)",
+    "23:57:16  챕터 카드 2장을 영상에 얹습니다",
+    "23:57:16  영상 묶음 2/7 렌더링 (50초 분량)",
+    "23:58:22  챕터 카드 1장을 영상에 얹습니다",
+    "23:58:22  영상 묶음 3/7 렌더링 (52초 분량)",
+    "23:59:33  챕터 카드 1장을 영상에 얹습니다",
+    "23:59:33  영상 묶음 4/7 렌더링 (66초 분량)",
+    "00:01:03  챕터 카드 1장을 영상에 얹습니다",
+    "00:01:03  영상 묶음 5/7 렌더링 (58초 분량)",
+    "00:02:17  챕터 카드 1장을 영상에 얹습니다",
+    "00:02:17  영상 묶음 6/7 렌더링 (50초 분량)",
+    "00:03:26  챕터 카드 1장을 영상에 얹습니다",
+    "00:03:26  영상 묶음 7/7 렌더링 (15초 분량)",
+    "00:03:40  영상 합치는 중 1단계 1/2",
+    "00:04:29  영상 합치는 중 1단계 2/2",
+    "00:04:58  영상 합치는 중 2단계 1/1",
+    "00:06:20  본편 영상 완성: C:\\히스토리메이커_설치\\히스토리메이커\\영상\\2026-12-17_2300_단군 이야기와 고조선 건국\\본편_무음.mp4 (331초 · 1920×1080 · 음성 포함)",
+    "00:06:20  영상 확인: 331초 · 1920×1080 · 음성 포함 (본편.mp4)",
+    "00:06:20  품질 게이트 통과: 그림 25/25 고유 · 중복 0 · 성우 edge-tts · 렌더 kenburns",
+    "00:07:01  무료 Gemini 모델: gemini-3.5-flash, gemini-3.5-flash-lite, gemini-3.6-flash, gemini-3.7-flash",
+    "00:07:39  응답이 길이 한도에서 끊겼습니다 — 출력 한도를 4096로 늘려 다시 받습니다",
+    "00:09:42  썸네일 배경: 얼굴 클로즈업을 뺀 넓은 장면으로 골랐습니다",
+    "00:09:43  썸네일 2종 완성 (A/B 테스트용)",
+    "00:10:46  유입용 카드형 쇼츠 완성 (9:16 · 흰 카드 · 55초 · 본편 0:00부터)",
+    "00:10:46    카드 제목: 오랑캐 옷을 입고 건너온 사내, 어떻게 고조선을 삼켰나 / 대사: ",
+    "00:10:46  완성: C:\\히스토리메이커_설치\\히스토리메이커\\영상\\2026-12-17_2300_단군 이야기와 고조선 건국\\본편.mp4 (약 5분 30초)"
+  ],
+  "settings": {
+    "mode": "history",
+    "storyPreset": "",
+    "imageEngine": "free",
+    "imageFallback": true,
+    "veoOpening": false,
+    "openingClips": 1,
+    "voiceEngine": "free",
+    "voice": "ko-KR-InJoonNeural",
+    "rate": "-8%",
+    "pitch": "-6Hz",
+    "bgmVolume": 0.11,
+    "sceneSec": 12,
+    "storySubs": true,
+    "autoComment": true,
+    "hf": true,
+    "paidImage": true,
+    "eleven": false
+  },
+  "frames": [
+    {
+      "file": "frame_01.jpg",
+      "t": 13.75,
+      "label": "0:13"
+    },
+    {
+      "file": "frame_02.jpg",
+      "t": 41.25,
+      "label": "0:41"
+    },
+    {
+      "file": "frame_03.jpg",
+      "t": 68.75,
+      "label": "1:08"
+    },
+    {
+      "file": "frame_04.jpg",
+      "t": 96.25,
+      "label": "1:36"
+    },
+    {
+      "file": "frame_05.jpg",
+      "t": 123.75,
+      "label": "2:03"
+    },
+    {
+      "file": "frame_06.jpg",
+      "t": 151.25,
+      "label": "2:31"
+    },
+    {
+      "file": "frame_07.jpg",
+      "t": 178.75,
+      "label": "2:58"
+    },
+    {
+      "file": "frame_08.jpg",
+      "t": 206.25,
+      "label": "3:26"
+    },
+    {
+      "file": "frame_09.jpg",
+      "t": 233.75,
+      "label": "3:53"
+    },
+    {
+      "file": "frame_10.jpg",
+      "t": 261.25,
+      "label": "4:21"
+    },
+    {
+      "file": "frame_11.jpg",
+      "t": 288.75,
+      "label": "4:48"
+    },
+    {
+      "file": "frame_12.jpg",
+      "t": 316.25,
+      "label": "5:16"
+    }
+  ],
+  "sheet": "콘택트시트.jpg"
+}
