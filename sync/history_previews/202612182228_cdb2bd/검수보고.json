@@ -1,0 +1,307 @@
+{
+  "kind": "히스토리메이커 검수보고",
+  "version": "2.3.27",
+  "id": "2026-12-18_2228_인경궁",
+  "created": "2026-12-19 00:08:22",
+  "title": "임금이 헐어버린 이상한 궁궐, 인경궁",
+  "titles": [
+    "임금이 헐어버린 이상한 궁궐, 인경궁",
+    "완공하고 바로 헐린 비운의 거대 궁궐, 인경궁의 비밀",
+    "광해군이 전재산을 탕진하며 지은 이상한 궁궐의 비극",
+    "1617년 시작된 광기의 궁궐 공사, 인경궁은 왜 사라졌나"
+  ],
+  "mode": "history",
+  "modeLabel": "역사 다큐 (밝은 현대 다큐 일러스트)",
+  "preset": "",
+  "duration": 294,
+  "durationLabel": "4:54",
+  "scenes": 25,
+  "chars": 1407,
+  "charsPerMin": 287.0,
+  "folder": "C:\\히스토리메이커_설치\\히스토리메이커\\영상\\2026-12-18_2228_인경궁",
+  "video": "본편.mp4",
+  "videoInfo": {
+    "name": "본편.mp4",
+    "bytes": 48644869
+  },
+  "shorts": "쇼츠_예고편.mp4",
+  "shortsSec": 55.0,
+  "thumbnail": "썸네일.png",
+  "subtitle": "",
+  "subsOn": false,
+  "subsNote": "무자막 모드(역사 다큐) — 화면 왼쪽 아래 챕터 카드 7장만 얹었습니다",
+  "chapterCards": 7,
+  "motion": {
+    "seconds": 0.0,
+    "freeClips": 0,
+    "freeErrors": [
+      "무료 AI 움직임 서버가 지금 GPU를 내어주지 않습니다 (무료 GPU 대기열이 찼을 때 나오는 빈 응답)",
+      "무료 AI 움직임 서버가 지금 GPU를 내어주지 않습니다 (무료 GPU 대기열이 찼을 때 나오는 빈 응답)",
+      "무료 AI 움직임 서버가 지금 GPU를 내어주지 않습니다 (무료 GPU 대기열이 찼을 때 나오는 빈 응답)"
+    ],
+    "openingSeconds": 0.0,
+    "note": "움직이는 장면 0초 — 정지 그림 + 느린 줌만 들어갔습니다. 설정 ②의 '오프닝 움직이는 영상'(1컷)을 켜면 첫 장면이 AI로 움직입니다.",
+    "known": true,
+    "ok": false
+  },
+  "uniqueImageCount": 25,
+  "totalSceneCount": 25,
+  "duplicateImageCount": 0,
+  "duplicateImageScenes": [],
+  "similarImageCount": 0,
+  "similarImageScenes": [],
+  "actualVoiceEngine": "gemini",
+  "renderMode": "kenburns",
+  "renderModeLabel": "고급 렌더(떨림 없는 켄번즈 줌·크로스디졸브)",
+  "qualityGate": {
+    "uniqueImageCount": 25,
+    "totalSceneCount": 25,
+    "duplicateImageCount": 0,
+    "duplicateImageScenes": [],
+    "similarImageCount": 0,
+    "similarImageScenes": [],
+    "actualVoiceEngine": "gemini",
+    "renderMode": "kenburns",
+    "renderModeLabel": "고급 렌더(떨림 없는 켄번즈 줌·크로스디졸브)",
+    "ok": true,
+    "warnings": []
+  },
+  "hashtags": [
+    "#인경궁",
+    "#광해군",
+    "#조선역사",
+    "#역사다큐"
+  ],
+  "chapters": [
+    {
+      "t": 0,
+      "label": "1615년 인왕산 아래",
+      "scene": 0,
+      "sub": ""
+    },
+    {
+      "t": 37,
+      "label": "1617년 완도의 소나무",
+      "scene": 2,
+      "sub": ""
+    },
+    {
+      "t": 75,
+      "label": "1618년 도첩의 발행",
+      "scene": 6,
+      "sub": ""
+    },
+    {
+      "t": 120,
+      "label": "1620년 서궁의 가물거림",
+      "scene": 9,
+      "sub": ""
+    },
+    {
+      "t": 166,
+      "label": "1623년 쫓겨난 주인",
+      "scene": 13,
+      "sub": ""
+    },
+    {
+      "t": 213,
+      "label": "1635년 닫힌 성문",
+      "scene": 17,
+      "sub": ""
+    },
+    {
+      "t": 264,
+      "label": "1648년 옮겨지는 대조전",
+      "scene": 21,
+      "sub": ""
+    }
+  ],
+  "upload": {
+    "status": "done",
+    "action": "unlisted",
+    "videoId": "IThStqtnfbQ",
+    "url": "https://youtu.be/IThStqtnfbQ",
+    "privacy": "unlisted"
+  },
+  "youtubeUrl": "https://youtu.be/IThStqtnfbQ",
+  "shortsUrl": "https://youtu.be/qa15DHuMz08",
+  "narration": {
+    "scenes": 25,
+    "sentences": 52,
+    "avgLen": 26.5,
+    "longSentences": 4,
+    "banned": 0,
+    "sensory": 15,
+    "dialogueLines": 18,
+    "dialogueScenes": 18,
+    "dialogueRatio": 0.222,
+    "aiTell": 0,
+    "recordMarkers": 0,
+    "behindMarkers": 3,
+    "attributionSeparated": false
+  },
+  "narrationText": "대본 점검: 문장 52개 · 평균 26자 · 45자 초과 4개 · 상투어 0개 · 감각 묘사 15/25장면 · 기록 0 / 해설 3 · 대사 18줄(18/25장면 · 22%) · AI 상투어 0개",
+  "script": "# 임금이 헐어버린 이상한 궁궐, 인경궁\n\n(후킹) “밖의 적은 막아섰는데, 왜 궁궐 안에서 무너졌을까.” 결말은 이미 정해져 있었는데 짓고 또 부쉈던 왕의 미스터리.\n\n[장면: 인왕산, 궁궐 터, 광해군 | Mount Inwang ridge, Joseon king, royal site selection]\n\"저 골짜기에 왕의 기운이 맺혀 있습니다.\"\n차가운 산바람 깃든 인왕산, 왕은 왜 궁을 지어 무너졌을까요?\n\n[장면: 교서, 경운궁, 왕명 | royal decree, Joseon hall, King Gwanghaegun]\n1617년, 경운궁 편전에서 왕명이 내립니다. \"지나치게 크지 않게 거처 하나를 지어라.\" 시작은 단정한 이궁이었습니다.\n\n[장면: 완도의 소나무, 신하, 1617년 | court officials, 1617]\n젖은 솔향 풍기던 완도에서 신하가 소나무 200그루를 베었습니다.\n\"전하, 이미 잘라낸 재목이옵니다.\"\n\n[장면: 법궁의 야망, 궁궐, 촛불, 신하 | royal palace, candles, court officials, 1617]\n촛불 아래 도면을 펼친 신하가 왕의 야망을 건드렸습니다.\n\"이 재목으로 대궐의 기세를 보여주소서.\"\n\n[장면: 민가 철거, 한양 거리, 백성 | demolished houses, Hanyang street, Joseon peasants]\n흙먼지 날리는 한양 거리, 집을 잃은 백성들의 통곡이 터졌습니다.\n\"우린 이제 어디로 간단 말인가.\"\n\n[장면: 승려 성지, 승려, 1617년 | monks, 1617]\n붉은 가사를 입은 승려 성지가 임금 앞에 섰습니다.\n\"왕의 기운을 누르려면 스님들이 필요합니다.\"\n\n[장면: 도첩, 승군, 궁궐 공사 | monk certificate, stone foundation, Joseon construction]\n먹 냄새 속에 도첩이 쥐어졌습니다. \"이 종이가 너희의 자격증이다.\"\n\n[장면: 강홍립, 승군 출병, 변방 | Joseon army march, border troops, monk soldiers]\n승군이 떨며 물었습니다. \"우리가 갈 곳이 전장입니까.\" 그해 겨울, 도첩을 쥔 이들이 칼바람 부는 부차로 끌려갔다고 전해집니다.\n\n[장면: 공사 지연, 목재, 목수 | idle timber, quiet construction, Joseon yard]\n1619년, 인경궁 공사장은 썩어가는 나무 냄새만 휑했습니다. 목수가 텅 빈 바닥을 치며 탄식했죠. “일할 사람이 모조리 흩어졌습니다.”\n\n[장면: 인목대비, 서궁, 유폐 | Queen Inmok, west palace confinement, Joseon queen]\n서궁의 눅눅한 기름 냄새 속, 대비는 문밖 발소리에 숨을 죽이며 읊조렸다고 전해집니다. “저들이 또 날 죽이러 왔구나.”\n\n[장면: 바닥난 내탕고, 동전, 신하, 1621년 | coins, court officials, 1621]\n1621년, 무리하게 공사를 재개하자 왕실 내탕고가 바닥났습니다. 신하가 텅 빈 궤짝을 두드리며 아뢰었죠. “더는 꺼낼 돈이 없습니다.”\n\n[장면: 경수전, 단청, 인경궁 | Gyeongsujeon hall, dancheong painting, Joseon architecture]\n알싸한 단청 냄새를 풍기며 웅장한 경수전이 솟아올랐습니다.\n\n[장면: 인조반정, 성문, 횃불 | Injo coup, night gate, torches lights]\n매캐한 횃불 연기 속에서 성문이 부서졌습니다.\n\"전하, 도성이 넘어갔습니다.\"\n\n[장면: 쫓겨난 주인, 지도, 궁궐, 1623년 | period map, royal palace, 1623]\n왕은 캄캄한 밤길로 황급히 도망쳤습니다.\n\"새 궁궐엔 들지도 못했거늘…\"\n주인 잃은 인경궁엔 서늘한 정적만 남았다고 전해집니다.\n\n[장면: 이괄의 난, 창덕궁 전소, 재 | burnt palace, ashes, Joseon king ruin]\n붉은 화염이 지붕을 삼켰습니다. 매캐한 탄 냄새만 하늘에 맴돌았죠.\n\n[장면: 경덕궁으로의 거처, 백성, 1624년 | common people, 1624, Gyeongdeokgung hall, King Injo, royal court move]\n인조는 다 지은 인경궁을 두고 경덕궁으로 피했습니다. 백성들이 혀를 찼죠. \"저 넓은 궁을 두고 어디로 가나.\"\n\n[장면: 인목대비, 성벽 구경, 초정 | Queen Inmok, city wall view, hot spring trip]\n1630년, 인목대비가 잡초 우거진 인경궁 담장에 섰습니다. 차디찬 바람 속으로 나인들의 웃음소리가 흘렀죠.\n\n[장면: 닫힌 성문, 성문, 궁궐, 1635년 | fortress gate, royal palace, 1635]\n1635년, 붉은 기둥엔 녹이 슬고 마른 잎만 바스락거렸습니다. 거대한 대궐은 텅 빈 채 버려졌죠.\n\n[장면: 삼전도, 인조, 국치 | Samjeondo, Joseon king humiliation, historical site]\n1636년 겨울, 임금이 삼전도 얼음밭에 무릎을 꿇었습니다. \"세 번 절하고 머리를 조아려라.\" 돌바닥 소리만 울렸죠.\n\n[장면: 저주의 변, 창덕궁 재건, 인조 | palace curse incident, royal inner room, Joseon king]\n1645년, 침실 밑 젖은 흙에서 흉물이 파헤쳐졌습니다. 인조가 떨리는 목소리로 물었죠. \"누가 나를 저주하는가.\"\n\n[장면: 궁궐 해체, 기와 뜯기, 목수 | palace demolition, wooden beam removal, Joseon carpentry]\n요란한 쇠붙이 소리와 함께 전각 기와가 무참히 뜯겨 나갔습니다.\n\n[장면: 대조전 재건, 우마차, 목재 운반 | timber transport, ox cart, Joseon road]\n1648년, 뜯어낸 대들보가 달구지에 실립니다. 삐걱대는 소리와 함께 흙먼지가 날렸죠. \"저 장대한 대궐도 결국 옮겨지는구나.\"\n\n[장면: 궁궐 터, 빈 들판, 돌 초석 | empty palace site, stone plinths, open grassy field]\n휑한 빈터 위로 차디찬 바람이 불었습니다. 돌 초석만 남았죠.\n\n[장면: 사직단, 옛 터, 마을 | Sajikdan stone altar, grassy hill, Joseon village]\n흙 속에 묻힌 기와 조각이 묻습니다. \"그 대궐은 어디로 갔을까.\"\n\n[장면: 필운동, 서촌, 옛 길 | modern Seoul alley, Seochon historic neighborhood, quiet street]\n2026년, 필운동 골목에는 젖은 바람 소리만 맴돕니다. 무너진 인경궁은 과연 이 땅 밑 어디에 잠들어 있을까요.\n",
+  "warnings": [
+    "[검수] 움직이는 장면 0초 — 정지 그림 + 느린 줌만 들어갔습니다. 설정 ②의 '오프닝 움직이는 영상'(1컷)을 켜면 첫 장면이 AI로 움직입니다.",
+    "23:18:25  Z-Image-Turbo (2) 혼잡 (Space 접수 실패 (404)) — 4초 뒤 다시",
+    "23:18:30  Z-Image-Turbo (2) 혼잡 (Space 접수 실패 (404)) — 8초 뒤 다시",
+    "23:18:39  Qwen-Image 혼잡 (Space 접수 실패 (404)) — 4초 뒤 다시",
+    "23:18:44  Qwen-Image 혼잡 (Space 접수 실패 (404)) — 8초 뒤 다시",
+    "23:18:52  무료 고화질 그림을 이어가지 못했습니다: Space 접수 실패 (404)",
+    "23:18:52  0원 고화질 그림이 막혔다 (Space 접수 실패 (404)) — FLUX.1-schnell → 무료 AI 그림으로 넘어갑니다",
+    "23:18:53  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 4초 뒤 다시 시도",
+    "23:18:58  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 8초 뒤 다시 시도",
+    "23:19:07  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 12초 뒤 다시 시도",
+    "23:19:20  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 16초 뒤 다시 시도",
+    "23:19:36  Hugging Face 그림을 그리지 못했습니다: Hugging Face Space 오류: null",
+    "23:19:36  FLUX.1-schnell 보충 실패: Hugging Face Space 오류: null",
+    "23:53:30  무료 AI 움직임 1장 실패 (무료 AI 움직임 서버가 지금 GPU를 내어주지 않습니다 (무료 GPU 대기열이 찼을 때 나오는 빈 응답)) — 정지 이미지로 계속합니다",
+    "23:53:58  무료 AI 움직임 2장 실패 (무료 AI 움직임 서버가 지금 GPU를 내어주지 않습니다 (무료 GPU 대기열이 찼을 때 나오는 빈 응답)) — 정지 이미지로 계속합니다",
+    "23:54:27  무료 AI 움직임 3장 실패 (무료 AI 움직임 서버가 지금 GPU를 내어주지 않습니다 (무료 GPU 대기열이 찼을 때 나오는 빈 응답)) — 정지 이미지로 계속합니다"
+  ],
+  "logTail": [
+    "23:55:01  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "23:55:01  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "23:55:02  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "23:55:04  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "23:55:05  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "23:55:05  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "23:55:07  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "23:55:08  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "23:55:08  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "23:55:10  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "23:55:14  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "23:55:15  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "23:55:15  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "23:55:16  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "23:55:17  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-lite-tts)",
+    "23:55:18  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "23:55:22  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "23:55:22  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "23:55:25  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "23:55:25  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "23:55:25  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-lite-tts)",
+    "23:55:25  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-lite-tts)",
+    "23:55:32  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "23:55:48  내레이션 완성: 25장면 · 약 4분 52초 (Gemini 다큐 성우)",
+    "23:55:48  Whisper 정밀 분석 시작 (base 모델 · CPU int8 · 스레드 4)",
+    "23:56:02  Whisper 정밀 싱크 적용: 장면 25 · 문장 52 · 실측 대비 경계 차이 최대 0.93초 (base)",
+    "23:56:17  내레이션 + 첼로 BGM 믹싱 완료 (293초 · 0원 자체 합성)",
+    "23:56:17  챕터 카드 7장을 화면 왼쪽 아래에 얹습니다 (1615년 인왕산 아래 · 1617년 완도의 소나무 · 1618년 도첩의 발행 …)",
+    "23:56:17  영상 엔진: ffmpeg version N-129786-g3166f4523b-20261210 Copyright (c) 2000-2026 the FFmpeg developers",
+    "23:56:17  장면 25곳에 대사에 맞춘 카메라 움직임을 씁니다",
+    "23:56:17  영상 묶음 1/7 렌더링 (48초 분량)",
+    "23:57:03  챕터 카드 2장을 영상에 얹습니다",
+    "23:57:03  영상 묶음 2/7 렌더링 (44초 분량)",
+    "23:57:44  챕터 카드 1장을 영상에 얹습니다",
+    "23:57:44  영상 묶음 3/7 렌더링 (54초 분량)",
+    "23:58:31  챕터 카드 1장을 영상에 얹습니다",
+    "23:58:31  영상 묶음 4/7 렌더링 (44초 분량)",
+    "23:59:13  챕터 카드 1장을 영상에 얹습니다",
+    "23:59:13  영상 묶음 5/7 렌더링 (55초 분량)",
+    "00:00:05  챕터 카드 1장을 영상에 얹습니다",
+    "00:00:05  영상 묶음 6/7 렌더링 (39초 분량)",
+    "00:00:41  챕터 카드 1장을 영상에 얹습니다",
+    "00:00:41  영상 묶음 7/7 렌더링 (15초 분량)",
+    "00:00:49  영상 합치는 중 1단계 1/2",
+    "00:01:21  영상 합치는 중 1단계 2/2",
+    "00:01:39  영상 합치는 중 2단계 1/1",
+    "00:02:38  본편 영상 완성: C:\\히스토리메이커_설치\\히스토리메이커\\영상\\2026-12-18_2228_인경궁\\본편_무음.mp4 (294초 · 1920×1080 · 음성 포함)",
+    "00:02:38  영상 확인: 294초 · 1920×1080 · 음성 포함 (본편.mp4)",
+    "00:02:39  품질 게이트 통과: 그림 25/25 고유 · 중복 0 · 성우 gemini · 렌더 kenburns",
+    "00:03:35  무료 Gemini 모델: gemini-3.5-flash, gemini-3.5-flash-lite, gemini-3.6-flash, gemini-3.7-flash",
+    "00:03:35  무료 한도(429 · gemini-3.5-flash) — 이 키는 오늘 한도 소진 [GenerateRequestsPerDayPerProjectPerModel-FreeTier]",
+    "00:04:26  응답이 길이 한도에서 끊겼습니다 — 출력 한도를 4096로 늘려 다시 받습니다",
+    "00:05:13  썸네일 후보 13번은 얼굴이 뭉개져 다음 후보로 넘깁니다",
+    "00:06:03  응답이 길이 한도에서 끊겼습니다 — 출력 한도를 4096로 늘려 다시 받습니다",
+    "00:06:03  무료 한도(429 · gemini-3.5-flash) — 이 키는 오늘 한도 소진 [GenerateRequestsPerDayPerProjectPerModel-FreeTier]",
+    "00:07:17  썸네일 배경: 얼굴 클로즈업을 뺀 넓은 장면으로 골랐습니다",
+    "00:07:18  썸네일 2종 완성 (A/B 테스트용)",
+    "00:08:02  유입용 카드형 쇼츠 완성 (9:16 · 흰 카드 · 55초 · 본편 0:00부터)",
+    "00:08:02    카드 제목: 임금이 헐어버린 이상한 궁궐, 인경궁 / 대사: ",
+    "00:08:02  완성: C:\\히스토리메이커_설치\\히스토리메이커\\영상\\2026-12-18_2228_인경궁\\본편.mp4 (약 4분 54초)"
+  ],
+  "settings": {
+    "mode": "history",
+    "storyPreset": "",
+    "imageEngine": "free",
+    "imageFallback": true,
+    "veoOpening": false,
+    "openingClips": 1,
+    "voiceEngine": "gemini",
+    "voice": "ko-KR-HyunsuMultilingualNeural",
+    "rate": "-10%",
+    "pitch": "-8Hz",
+    "bgmVolume": 0.11,
+    "sceneSec": 12,
+    "storySubs": true,
+    "autoComment": true,
+    "hf": true,
+    "paidImage": true,
+    "eleven": false
+  },
+  "frames": [
+    {
+      "file": "frame_01.jpg",
+      "t": 12.25,
+      "label": "0:12"
+    },
+    {
+      "file": "frame_02.jpg",
+      "t": 36.75,
+      "label": "0:36"
+    },
+    {
+      "file": "frame_03.jpg",
+      "t": 61.25,
+      "label": "1:01"
+    },
+    {
+      "file": "frame_04.jpg",
+      "t": 85.75,
+      "label": "1:25"
+    },
+    {
+      "file": "frame_05.jpg",
+      "t": 110.25,
+      "label": "1:50"
+    },
+    {
+      "file": "frame_06.jpg",
+      "t": 134.75,
+      "label": "2:14"
+    },
+    {
+      "file": "frame_07.jpg",
+      "t": 159.25,
+      "label": "2:39"
+    },
+    {
+      "file": "frame_08.jpg",
+      "t": 183.75,
+      "label": "3:03"
+    },
+    {
+      "file": "frame_09.jpg",
+      "t": 208.25,
+      "label": "3:28"
+    },
+    {
+      "file": "frame_10.jpg",
+      "t": 232.75,
+      "label": "3:52"
+    },
+    {
+      "file": "frame_11.jpg",
+      "t": 257.25,
+      "label": "4:17"
+    },
+    {
+      "file": "frame_12.jpg",
+      "t": 281.75,
+      "label": "4:41"
+    }
+  ],
+  "sheet": "콘택트시트.jpg"
+}
