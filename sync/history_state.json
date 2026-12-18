@@ -2,21 +2,25 @@
   "schema": 1,
   "what": "히스토리메이커 실시간 상태 — 프로그램이 자동으로 씁니다 (로이가 바로 읽는 파일)",
   "version": "2.3.27",
-  "updatedAt": "2026-12-19 06:20:38",
-  "updatedAtIso": "2026-12-19T06:20:38+09:00",
+  "updatedAt": "2026-12-19 06:30:01",
+  "updatedAtIso": "2026-12-19T06:30:01+09:00",
   "device": "DESKTOP-JKR3KH6",
-  "status": "idle",
-  "statusNote": "쉬는 중 — 최신 버전 확인됨 (2026-12-19 06:20:22)",
-  "currentTask": null,
-  "lastTask": {
-    "id": "auto261219-040935-639",
+  "status": "running",
+  "statusNote": "제작 중 — 인경궁 — 광해군이 세우고 인조가 헐어버린 비운의 궁궐 · 자료 수집 · 0.8%",
+  "currentTask": {
+    "id": "auto261219-063001-85",
     "kind": "batch",
     "title": "인경궁 — 광해군이 세우고 인조가 헐어버린 비운의 궁궐",
-    "stepName": "완료",
-    "overall": 0.0,
-    "count": 1,
-    "endedAt": "2026-12-19 04:59:56"
+    "step": 1,
+    "stepName": "자료 수집",
+    "message": "나무위키 확인 중…",
+    "overall": 0.8,
+    "percent": 0.8,
+    "stepPct": 10.0,
+    "elapsed": 0,
+    "count": 1
   },
+  "lastTask": null,
   "updater": {
     "enabled": true,
     "version": "2.3.27",
@@ -32,9 +36,9 @@
   "veoOpening": false,
   "openingClips": 1,
   "remote": {
-    "lastCheck": "2026-12-19 06:20:29",
+    "lastCheck": "2026-12-19 06:30:01",
     "lastResult": "ran",
-    "lastId": "2026-12-19-hm-12",
+    "lastId": "2026-12-19-hm-13",
     "lastTitle": "[역사 다큐] 인경궁 — 광해군이 세우고 인조가 헐어버린 ",
     "current": "",
     "lastMessage": "실행 완료"
