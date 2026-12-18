@@ -110,16 +110,19 @@ def _motion(i, n_frames, cam=None):
     return z, x, y
 
 
-def _image_filter(k, frames, dur, w, h, sw, sh, grade, motion=True, sweep=0.0, cam=None):
+def _image_filter(k, frames, dur, w, h, sw, sh, grade, motion=True, sweep=0.0, cam=None,
+                  out_label=None):
     """sweep(초) > 0 이면 그 시간 동안 흑백에서 색이 살아난다 — 옛 사진 '컬러 복원' 연출.
 
     v2.3.8 — cam 이 있으면 그 장면 성격에 맞는 카메라 움직임을 쓴다(scenemap.camera_for).
+    out_label — v2.3.21 기본은 v{k}. 움직임 클립 뒤로 이어받는 정지 그림 꼬리는 다른 라벨을 준다.
     """
+    lab = out_label or ("v%d" % k)
     if not motion:
         # 스틱맨처럼 글씨·선이 중요한 그림은 확대·이동 없이 1:1로 굽는다(재표본 blur 0)
         return ("[%d:v]scale=%d:%d:force_original_aspect_ratio=increase:flags=lanczos,"
                 "crop=%d:%d,setsar=1,fps=%d,%s,trim=duration=%.3f,setpts=PTS-STARTPTS,"
-                "format=yuv420p[v%d]" % (k, w, h, w, h, FPS, grade, dur, k))
+                "format=yuv420p[%s]" % (k, w, h, w, h, FPS, grade, dur, lab))
     z, x, y = _motion(k, frames, cam)
     rev = ""
     try:
@@ -133,15 +136,55 @@ def _image_filter(k, frames, dur, w, h, sw, sh, grade, motion=True, sweep=0.0, c
     return ("[%d:v]scale=%d:%d:force_original_aspect_ratio=increase:flags=lanczos,"
             "crop=%d:%d,setsar=1,"
             "zoompan=z='%s':x='%s':y='%s':d=%d:s=%dx%d:fps=%d,"
-            "%s%s,trim=duration=%.3f,setpts=PTS-STARTPTS,format=yuv420p[v%d]"
-            % (k, sw2, sh2, sw2, sh2, z, x, y, frames, w, h, FPS, grade, rev, dur, k))
+            "%s%s,trim=duration=%.3f,setpts=PTS-STARTPTS,format=yuv420p[%s]"
+            % (k, sw2, sh2, sw2, sh2, z, x, y, frames, w, h, FPS, grade, rev, dur, lab))
 
 
-def _video_filter(k, dur, w, h, sw, sh, grade):
+def _video_tail(dur):
+    """v2.3.21 — 짧은 움직임 클립이 장면 길이보다 짧아도 처음부터 다시 반복하지 않게.
+
+    클립이 끝난 뒤에는 마지막 프레임을 그대로 붙여(clone) 장면 길이까지 채운다.
+    tpad 는 ffmpeg 2.x부터 있는 필터라 구·신 빌드 모두에서 동작한다.
+    stop_duration 에 장면 길이보다 1초 더 넉넉히 주고 뒤의 trim 이 정확히 장면 길이로 자른다.
+    """
+    try:
+        d = max(0.0, float(dur))
+    except Exception:
+        d = 0.0
+    return "tpad=stop_mode=clone:stop_duration=%.3f," % (d + 1.0)
+
+
+def _video_filter(k, dur, w, h, sw, sh, grade, out_label=None):
+    lab = out_label or ("v%d" % k)
     return ("[%d:v]scale=%d:%d:force_original_aspect_ratio=increase:flags=lanczos,"
-            "crop=%d:%d,setsar=1,fps=%d,%s,trim=duration=%.3f,setpts=PTS-STARTPTS,"
-            "scale=%d:%d,format=yuv420p[v%d]"
-            % (k, sw, sh, sw, sh, FPS, grade, dur, w, h, k))
+            "crop=%d:%d,setsar=1,fps=%d,%s,%strim=duration=%.3f,setpts=PTS-STARTPTS,"
+            "scale=%d:%d,format=yuv420p[%s]"
+            % (k, sw, sh, sw, sh, FPS, grade, _video_tail(dur), dur, w, h, lab))
+
+
+def _tail_crossfade(clip_dur, scene_dur, extra=0.08):
+    """v2.3.21 — 짧은 동영상 클립 뒤를 정지 그림 슬로우 줌으로 부드럽게 이어받는 길이들.
+
+    클립은 장면 길이만큼 딱 한 번만 재생한다(반복 없음). 클립이 끝나기 전 마지막 vx초 동안
+    그 장면의 원본 정지 그림(느린 줌)으로 크로스디졸브해, 뚝 멈추지 않고 자연스럽게 이어진다.
+    → (클립부 길이, 정지그림 꼬리 길이, 디졸브 시간, 디졸브 시작점). 이어받을 것이 없으면 None.
+    """
+    try:
+        cd = float(clip_dur)
+        D = float(scene_dur)
+    except Exception:
+        return None
+    if cd <= 0.2 or D - cd <= 0.15:
+        return None
+    clen = cd + float(extra)              # 프레임 반올림 여유 — 디졸브가 모자라지 않게
+    gap = D - cd
+    vx = min(float(XFADE), gap, max(0.05, cd * 0.4))
+    if vx < 0.05:
+        return None
+    rem = D - clen + vx                   # 정지 그림이 이어받는 길이
+    if rem <= vx + 0.05:
+        return None
+    return round(clen, 3), round(rem, 3), round(vx, 3), round(max(0.0, clen - vx), 3)
 
 
 def scene_tail(gap=0.8, xfade=XFADE):
@@ -191,23 +234,64 @@ def _xfade_chain(n, durations, start_label=0, xfade=XFADE):
 
 
 # ---------------------------------------------------------------- 필터 그래프 (인라인)
+def _input_slots(inputs, idxs, stills=None):
+    """장면별 ffmpeg 입력 번호 — (장면 번호, 본 입력 번호, 꼬리 정지그림 번호 또는 None).
+
+    v2.3.21 — 짧은 동영상 장면에는 이어받을 정지 그림 입력이 본 입력 바로 뒤에 하나 더 붙는다.
+    _input_args 와 _scene_graph 가 같은 순서를 쓰도록 한 곳에서 계산한다.
+    """
+    stills = stills or {}
+    slots = []
+    idx = 0
+    for gi in idxs:
+        main_i = idx
+        idx += 1
+        extra_i = None
+        if inputs[gi][0] == "video" and stills.get(gi):
+            extra_i = idx
+            idx += 1
+        slots.append((gi, main_i, extra_i))
+    return slots
+
+
 def _scene_graph(inputs, durs, idxs, w=W, h=H, sw=SW, sh=SH, grade=GRADE, motion=True,
-                 sweeps=None, cams=None):
+                 sweeps=None, cams=None, stills=None, clip_durs=None):
     """묶음 하나의 필터 그래프 문자열(한 줄) + 마지막 라벨 + 길이.
 
     sweeps: {전체 장면 번호: 흑백→컬러 살아나는 시간(초)} — v2.3.7 옛 사진 복원 연출.
     cams  : {전체 장면 번호: 카메라 움직임 이름} — v2.3.8 대사에 맞춘 카메라.
+    stills / clip_durs — v2.3.21: 짧은 동영상 클립이 끝나면(stills[장면]=정지그림)으로
+        클립 끝 무렵 디졸브해 정지 그림 슬로우 줌이 이어받는다. 반복 재생은 하지 않는다.
     """
     sweeps = sweeps or {}
     cams = cams or {}
+    clip_durs = clip_durs or {}
     parts = []
-    for k, gi in enumerate(idxs):
+    for k, (gi, main_i, extra_i) in enumerate(_input_slots(inputs, idxs, stills)):
+        D = durs[gi]
         if inputs[gi][0] == "video":
-            parts.append(_video_filter(k, durs[gi], w, h, sw, sh, grade) + ";")
+            mix = None
+            cd = clip_durs.get(gi)
+            if extra_i is not None and cd:
+                mix = _tail_crossfade(cd, D)
+            if mix:
+                clen, rem, vx, off = mix
+                parts.append(_video_filter(main_i, clen, w, h, sw, sh, grade,
+                                           out_label="c%d" % k) + ";")
+                frames = max(2, int(round(rem * FPS)))
+                parts.append(_image_filter(extra_i, frames, rem, w, h, sw, sh, grade, motion,
+                                           sweep=sweeps.get(gi, 0.0), cam=cams.get(gi),
+                                           out_label="s%d" % k) + ";")
+                parts.append("[c%d][s%d]xfade=transition=fade:duration=%.3f:offset=%.3f[v%d];"
+                             % (k, k, vx, off, k))
+            else:
+                parts.append(_video_filter(main_i, D, w, h, sw, sh, grade,
+                                           out_label="v%d" % k) + ";")
         else:
-            frames = max(2, int(round(durs[gi] * FPS)))
-            parts.append(_image_filter(k, frames, durs[gi], w, h, sw, sh, grade, motion,
-                                       sweep=sweeps.get(gi, 0.0), cam=cams.get(gi)) + ";")
+            frames = max(2, int(round(D * FPS)))
+            parts.append(_image_filter(main_i, frames, D, w, h, sw, sh, grade, motion,
+                                       sweep=sweeps.get(gi, 0.0), cam=cams.get(gi),
+                                       out_label="v%d" % k) + ";")
     chain, last, total = _xfade_chain(len(idxs), [durs[i] for i in idxs])
     text = "".join(parts + chain).rstrip(";")
     return text, last, total
@@ -223,20 +307,29 @@ def _merge_graph(files, bdurs):
     return "".join(parts + chain).rstrip(";"), last, total
 
 
-def _input_args(inputs, idxs):
+def _input_args(inputs, idxs, stills=None):
+    """v2.3.21 — 동영상 클립에 -stream_loop -1 을 주지 않는다.
+
+    전에는 짧은 움직임 클립(5초)·오프닝 클립(7초)을 장면 길이(12~20초)만큼 처음부터 끝까지
+    여러 번 반복 재생해 같은 동작이 2~3번씩 보였다. 이제 클립은 한 번만 재생하고,
+    stills[장면]이 있으면 그 정지 그림을 슬로우 줌 꼬리 입력으로 바로 뒤에 붙인다.
+    """
+    stills = stills or {}
     a = []
-    for gi in idxs:
+    for gi, _main_i, extra_i in _input_slots(inputs, idxs, stills):
         kind, rel = inputs[gi]
         if kind == "video":
-            a += ["-stream_loop", "-1", "-i", rel]
+            a += ["-i", rel]
         else:
             a += ["-loop", "1", "-framerate", str(FPS), "-i", rel]
+        if extra_i is not None:
+            a += ["-loop", "1", "-framerate", str(FPS), "-i", stills[gi]]
     return a
 
 
 def _encode_cmd(ffmpeg, inputs, idxs, text, last, total, out,
-                crf="20", maxrate="6M", bufsize="12M", threads="2"):
-    return ([ffmpeg, "-v", "error", "-y"] + _input_args(inputs, idxs)
+                crf="20", maxrate="6M", bufsize="12M", threads="2", stills=None):
+    return ([ffmpeg, "-v", "error", "-y"] + _input_args(inputs, idxs, stills)
             + filter_complex_args(ffmpeg, text)
             + ["-map", "[%s]" % last, "-t", "%.3f" % total, "-r", str(FPS),
                "-c:v", "libx264", "-preset", "veryfast", "-crf", str(crf),
@@ -305,7 +398,8 @@ def _split2(idxs):
 def _encode_group(ffmpeg, ffprobe, work, inputs, durs, idxs, tag, log, progress,
                   should_stop, base_pct, span_pct,
                   crf="20", maxrate="6M", bufsize="12M", depth=0,
-                  w=W, h=H, sw=SW, sh=SH, grade=GRADE, motion=True, sweeps=None, cams=None):
+                  w=W, h=H, sw=SW, sh=SH, grade=GRADE, motion=True, sweeps=None, cams=None,
+                  stills=None, clip_durs=None):
     """장면 묶음 하나를 mp4로 굽는다.
 
     · 필터는 인라인 -filter_complex (모든 ffmpeg 빌드에 있음)
@@ -313,19 +407,21 @@ def _encode_group(ffmpeg, ffprobe, work, inputs, durs, idxs, tag, log, progress,
       → 장면이 몇 개든 Windows 명령줄 길이 한계에 걸리지 않는다.
     · 그래도 ffmpeg가 실패하면 더 작게 나눠 한 번 더 시도한다(구빌드·특수 빌드 대비).
     · cams(장면별 카메라)는 v2.3.8 — 쪼개 굽을 때도 그대로 넘긴다.
+    · stills/clip_durs(v2.3.21) — 짧은 움직임 클립 뒤를 정지 그림 슬로우 줌으로 부드럽게 잇는다.
     """
     out = tag + ".mp4"
     text, last, total = _scene_graph(inputs, durs, idxs, w=w, h=h, sw=sw, sh=sh,
-                                     grade=grade, motion=motion, sweeps=sweeps, cams=cams)
+                                     grade=grade, motion=motion, sweeps=sweeps, cams=cams,
+                                     stills=stills, clip_durs=clip_durs)
     cmd = _encode_cmd(ffmpeg, inputs, idxs, text, last, total, out,
-                      crf=crf, maxrate=maxrate, bufsize=bufsize)
+                      crf=crf, maxrate=maxrate, bufsize=bufsize, stills=stills)
     if len(idxs) > 1 and cmd_length(cmd) > MAX_CMD:
         log("명령줄이 길어 묶음을 나눠 굽습니다 (%d컷, %d자 → 2묶음)"
             % (len(idxs), cmd_length(cmd)))
         return _encode_split(ffmpeg, ffprobe, work, inputs, durs, idxs, tag, log, progress,
                              should_stop, base_pct, span_pct, crf, maxrate, bufsize, depth,
                              w=w, h=h, sw=sw, sh=sh, grade=grade, motion=motion,
-                             sweeps=sweeps, cams=cams)
+                             sweeps=sweeps, cams=cams, stills=stills, clip_durs=clip_durs)
     try:
         _run_ffmpeg(cmd, work, total, log, progress, should_stop, base_pct, span_pct, ffmpeg)
         return out
@@ -336,21 +432,22 @@ def _encode_group(ffmpeg, ffprobe, work, inputs, durs, idxs, tag, log, progress,
         return _encode_split(ffmpeg, ffprobe, work, inputs, durs, idxs, tag, log, progress,
                              should_stop, base_pct, span_pct, crf, maxrate, bufsize, depth,
                              w=w, h=h, sw=sw, sh=sh, grade=grade, motion=motion,
-                             sweeps=sweeps, cams=cams)
+                             sweeps=sweeps, cams=cams, stills=stills, clip_durs=clip_durs)
 
 
 def _encode_split(ffmpeg, ffprobe, work, inputs, durs, idxs, tag, log, progress,
                   should_stop, base_pct, span_pct, crf, maxrate, bufsize, depth=0,
-                  w=W, h=H, sw=SW, sh=SH, grade=GRADE, motion=True, sweeps=None, cams=None):
+                  w=W, h=H, sw=SW, sh=SH, grade=GRADE, motion=True, sweeps=None, cams=None,
+                  stills=None, clip_durs=None):
     a, b = _split2(idxs)
     fa = _encode_group(ffmpeg, ffprobe, work, inputs, durs, a, tag + "a", log, progress,
                        should_stop, base_pct, span_pct, crf, maxrate, bufsize, depth + 1,
                        w=w, h=h, sw=sw, sh=sh, grade=grade, motion=motion,
-                       sweeps=sweeps, cams=cams)
+                       sweeps=sweeps, cams=cams, stills=stills, clip_durs=clip_durs)
     fb = _encode_group(ffmpeg, ffprobe, work, inputs, durs, b, tag + "b", log, progress,
                        should_stop, base_pct, span_pct, crf, maxrate, bufsize, depth + 1,
                        w=w, h=h, sw=sw, sh=sh, grade=grade, motion=motion,
-                       sweeps=sweeps, cams=cams)
+                       sweeps=sweeps, cams=cams, stills=stills, clip_durs=clip_durs)
     return _xfade_merge(ffmpeg, ffprobe, work, [fa, fb], tag + ".mp4", log, progress,
                         should_stop, base_pct, span_pct * 0.2)
 
@@ -623,13 +720,28 @@ def _render_main(scene_plan, workdir, audio_wav, log=print, progress=None, shoul
     work = os.path.join(workdir, "render")
     os.makedirs(work, exist_ok=True)
 
+    durs = [round(float(s["duration"]), 3) for s in scene_plan]
     inputs = []
+    stills = {}          # v2.3.21 — 짧은 움직임 클립 뒤에 이어받을 정지 그림(장면 번호 → 상대경로)
+    clip_durs = {}        # v2.3.21 — 장면별 동영상 클립 실제 길이(초)
     for i, s in enumerate(scene_plan):
         if s.get("video"):
-            inputs.append(("video", os.path.relpath(s["video"], work).replace("\\", "/")))
+            vpath = s["video"]
+            inputs.append(("video", os.path.relpath(vpath, work).replace("\\", "/")))
+            try:
+                cd = float(_dur(os.path.abspath(vpath), ffprobe) or 0.0)
+            except Exception:
+                cd = 0.0
+            if cd > 0.2:
+                clip_durs[i] = cd
+            img = s.get("image") or s.get("img") or ""
+            if img and os.path.isfile(img) and _tail_crossfade(cd, durs[i]):
+                stills[i] = os.path.relpath(img, work).replace("\\", "/")
         else:
             inputs.append(("image", os.path.relpath(s["image"], work).replace("\\", "/")))
-    durs = [round(float(s["duration"]), 3) for s in scene_plan]
+    if stills:
+        log("짧은 움직임 클립 %d장면 — 클립은 한 번만 재생하고, 끝나기 전에 정지 그림 슬로우 줌으로 "
+            "부드럽게 이어 줍니다" % len(stills))
     # v2.3.7 — 옛 사진 '컬러 복원' 연출: 장면마다 흑백→컬러로 살아나는 시간(초)
     sweeps = {}
     for i, sc in enumerate(scene_plan):
@@ -668,7 +780,7 @@ def _render_main(scene_plan, workdir, audio_wav, log=print, progress=None, shoul
         out = _encode_group(ffmpeg, ffprobe, work, inputs, durs, idxs, "batch_%02d" % bi,
                             log, progress, should_stop, base, span,
                             w=w, h=h, sw=sw, sh=sh, grade=grade, motion=motion,
-                            sweeps=sweeps, cams=cams)
+                            sweeps=sweeps, cams=cams, stills=stills, clip_durs=clip_durs)
         # 이 묶음에 속한 자막을 묶음 시작 기준 시간으로 옮겨 얹는다
         cue_rows, acc = [], 0.0
         for gi in idxs:
@@ -742,12 +854,16 @@ def _render_main(scene_plan, workdir, audio_wav, log=print, progress=None, shoul
 
 
 def _simple_filter(inputs, durs, idxs, w=W, h=H):
-    """기본 렌더 필터 — 줌·디졸브 없이 정지 그림을 순서대로 이어 붙인다(가장 안전한 길)."""
+    """기본 렌더 필터 — 줌·디졸브 없이 정지 그림을 순서대로 이어 붙인다(가장 안전한 길).
+
+    v2.3.21 — 동영상 장면도 한 번만 재생하고, 짧으면 마지막 프레임을 이어 장면 길이를 채운다.
+    """
     parts = []
     for k, gi in enumerate(idxs):
+        pad = _video_tail(durs[gi]) if inputs[gi][0] == "video" else ""
         parts.append("[%d:v]scale=%d:%d:force_original_aspect_ratio=increase:flags=lanczos,"
-                     "crop=%d:%d,setsar=1,fps=%d,trim=duration=%.3f,setpts=PTS-STARTPTS,"
-                     "format=yuv420p[v%d];" % (k, w, h, w, h, FPS, durs[gi], k))
+                     "crop=%d:%d,setsar=1,fps=%d,%strim=duration=%.3f,setpts=PTS-STARTPTS,"
+                     "format=yuv420p[v%d];" % (k, w, h, w, h, FPS, pad, durs[gi], k))
     parts.append("".join("[v%d]" % k for k in range(len(idxs)))
                  + "concat=n=%d:v=1:a=0,format=yuv420p[v]" % len(idxs))
     return "".join(parts)

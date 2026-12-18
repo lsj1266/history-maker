@@ -711,7 +711,9 @@ def run_pipeline(job, plan_override=None, script_override=None):
             cues = (scene_subs[i] if i < len(scene_subs) else [])
             clip = motion_clips.get(i) or ""
             if clip:
-                scene_plan.append({"video": clip, "duration": dur, "cues": cues})
+                # v2.3.21 — 클립이 장면보다 짧으면 원본 정지 그림의 느린 줌으로 부드럽게 잇는다
+                scene_plan.append({"video": clip, "duration": dur, "cues": cues,
+                                   "image": scene_images[i]["path"]})
             else:
                 # v2.3.7 — 옛 사진이 컬러 복원된 장면은 '흑백 → 컬러' 전환 시간을 넘긴다
                 scene_plan.append({"image": scene_images[i]["path"], "duration": dur,
@@ -720,7 +722,8 @@ def run_pipeline(job, plan_override=None, script_override=None):
                                    "camera": (scenes[i].get("camera") if i < len(scenes) else "")})
         if opening:
             scene_plan[0] = {"video": opening["path"], "duration": scene_plan[0]["duration"],
-                             "cues": scene_plan[0].get("cues") or []}
+                             "cues": scene_plan[0].get("cues") or [],
+                             "image": scene_images[0]["path"]}      # v2.3.21 오프닝 꼬리 이어받기
         # v2.3.4 — 챕터를 먼저 계산해 화면 챕터 자막(왼쪽 아래 다큐 스타일)을 장면에 붙인다.
         #  설명란 타임스탬프와 영상 자막이 같은 시각·같은 이름을 쓰게 한 곳에서 만든다.
         chapters = _chapters(scene_plan, plan, scenes)

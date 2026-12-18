@@ -1,9 +1,9 @@
 {
-  "version": "2.3.20",
+  "version": "2.3.21",
   "released": "2026-12-18",
-  "notes": "v2.3.20 — Gemini 성우 400 수리 · 주제 지정 지키기 · 잘듣세 세계사 필터 · 한국사 복식 고증. ① speech_metadata 는 3.8 TTS 전용이라 3.1/2.5 preview 본문에서 빼 400(Speech metadata is not supported for this model)을 고치고, 모델마다 안 쉬는 무료 키 → 유료 키 → 곧 풀리는 키 순으로 시도해 무료 키 한도(429)면 유료 키로 합성합니다. ② 0원 실행이 남긴 freeOnly:true 를 유료 명령(freeOnly:false)이 풀도록 고치고, 원격 명령에서 imageEngine(nano3·flash·free·hf·photo)과 stop/cancel(즉시 중지)을 지원합니다. ③ '인경궁 — 부제' 꼴 주제를 통째로 검색해 1순위 사료(쌍성총관부)가 주제를 덮던 것을 막고(주제어로 검색·관련 사료만·사료 제목이 주제를 바꾸지 않음·설계도에 [주제] 명시), ④ 잘듣세 category '세계사' 같은 한글 분야를 받고 영화·SF·철학 등 비역사 영상을 걸러 세계사/한국사 역사 영상만 고르며, ⑤ 한국사 장면에 한복·전통 머리·한옥을 못 박고 애니풍 소녀·현대 옷·헤어·기모노·한푸·서양 복식을 금지합니다. · 🧪 신규 시험 38개(tests/test_v2320.py) · 전체 1,174개(비-E2E) 통과.",
-  "zip": "https://github.com/lsj1266/history-maker/releases/download/v2.3.20/history-maker-2.3.20.zip",
+  "notes": "v2.3.21 — 움직임 클립은 한 장면에서 딱 한 번만 — 반복 재생 제거 · 끝나면 부드럽게. ① AI 움직임 클립(5초)·오프닝 클립(7~8초)을 장면 길이에 맞춰 -stream_loop -1 로 무한 반복하던 것을 없애 클립이 장면마다 처음부터 끝까지 딱 한 번만 재생되게 고쳤습니다. ② 클립이 장면보다 짧으면 클립 끝 무렵 0.8초 크로스디졸브로 그 장면의 원본 정지 그림이 느린 줌으로 이어받아 뚝 멈추거나 다시 반복하지 않고 자연스럽게 이어집니다(정지 그림이 없으면 마지막 프레임을 그대로 이어 장면 길이를 채웁니다). ③ 기본 렌더(안전 경로)도 클립은 한 번만 재생하고 마지막 프레임으로 장면 길이를 채웁니다. · 🧪 신규 시험 12개(tests/test_v2321.py) · 전체 1,186개(비-E2E) 통과.",
+  "zip": "https://github.com/lsj1266/history-maker/releases/download/v2.3.21/history-maker-2.3.21.zip",
   "zipFallback": "https://codeload.github.com/lsj1266/history-maker/zip/refs/heads/main",
-  "sha256": "e33c8a0accbfc6f4210e0e014885782fea650e82029acde12832cf64439092c7",
-  "size": 774355
+  "sha256": "7d9fffe1895a32fa697862c068dcd1ca463f85f384a17acfa4a5431964647921",
+  "size": 780380
 }
