@@ -1,0 +1,143 @@
+06:30:01  제작 모드: 역사 다큐 (밝은 현대 다큐 일러스트)
+06:30:01  주제: 인경궁 — 광해군이 세우고 인조가 헐어버린 비운의 궁궐
+06:30:01  주제어 '인경궁' 로 자료를 찾습니다 (뒤의 설명은 빼고)
+06:30:01  자동 설치 시도: realesrgan
+06:30:01  나무위키 본문 22980자 확보
+06:30:01  우리역사넷 검색 9건: 한국 문화사 · 한국사 연대기 · 주제로 본 한국사 · 역대 국사교과서
+06:30:02  우리역사넷 본문 3건 확보 (한국 문화사, 한국 문화사, 한국 문화사)
+06:30:03  위키백과 한국어 '인경궁' 23654자
+06:30:05  Wikipedia 'Princess Jeongmyeong' 10344자
+06:30:05  자료 출처: 인경궁(나무위키), 사회적 효용과 불교 시책(우리역사넷(국사편찬위원회)), 외출하는 몸(우리역사넷(국사편찬위원회))
+06:30:05  자동 설치 시도: basicsr
+06:30:05  무료 Gemini 모델: gemini-3.5-flash, gemini-3.5-flash-lite, gemini-3.6-flash, gemini-3.7-flash
+06:32:47  제목: 임금이 쫓겨나고 궁궐도 헐렸다, 사라진 인경궁의 비밀 · 장면 25개
+06:32:48  무료 한도(429 · gemini-3.5-flash) — 이 키는 오늘 한도 소진 [GenerateRequestsPerDayPerProjectPerModel-FreeTier]
+06:32:48  무료 한도(429 · gemini-3.5-flash) — 이 키는 오늘 한도 소진 [GenerateRequestsPerDayPerProjectPerModel-FreeTier]
+06:32:49  무료 한도(429 · gemini-3.5-flash) — 이 키는 오늘 한도 소진 [GenerateRequestsPerDayPerProjectPerModel-FreeTier]
+06:32:50  무료 한도(429 · gemini-3.5-flash) — 이 키는 오늘 한도 소진 [GenerateRequestsPerDayPerProjectPerModel-FreeTier]
+06:32:50  무료 한도(429 · gemini-3.5-flash) — 이 키는 오늘 한도 소진 [GenerateRequestsPerDayPerProjectPerModel-FreeTier]
+06:32:50  무료 한도(429) — gemini-3.5-flash 모델은 지금 못 씁니다. 다음 모델 gemini-3.5-flash-lite 로 넘어갑니다
+06:33:28  대본 1/5 묶음 완료 (누적 806자·6장면)
+06:33:41  대본 2/5 묶음 완료 (누적 1619자·12장면)
+06:33:45  대본 3/5 묶음 완료 (누적 2260자·18장면)
+06:33:53  대본 4/5 묶음 완료 (누적 3066자·24장면)
+06:33:59  대본 5/5 묶음 완료 (누적 3291자·25장면)
+06:33:59  대본이 목표(1450자)보다 1841자 깁니다 — 긴 장면 25개를 58자에 맞춰 압축합니다
+06:34:15  대본이 목표(1450자)보다 257자 깁니다 — 긴 장면 11개를 58자에 맞춰 압축합니다
+06:34:21  대사가 없는 장면 6개 — 그중 5개에 대사·독백을 넣습니다
+06:34:42  대사 점검: 19/25장면에 대사·독백 (보강 0장면)
+06:34:42  대본 완성: 25장면 · 1340자
+06:34:42  대본 점검: 문장 53개 · 평균 25자 · 45자 초과 6개 · 상투어 0개 · 감각 묘사 18/25장면 · 기록 0 / 해설 0 · 대사 19줄(19/25장면 · 22%) · AI 상투어 0개
+06:34:42  대본 점검 통과: 25장면 · 1340자 (목표 1441자 · 최소 1037자) · 예상 4분 40초
+06:34:42  장면 매핑 점검: 25장면 중 14장면의 그림 프롬프트·검색어를 대사에 맞게 다시 썼습니다 (사물누락 7 · 검색어 11 · 추상배경 2)
+06:34:42    장면 2 — object,keyword → 대사에 맞게 다시 씀
+06:34:42    장면 4 — object → 대사에 맞게 다시 씀
+06:34:42    장면 5 — abstract → 대사에 맞게 다시 씀
+06:34:42    장면 8 — keyword → 대사에 맞게 다시 씀
+06:34:42  시네마틱 그림 엔진: Nano Banana 3 (Imagen 후속) · 25장
+06:34:43  그림 1 실패: 이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepayment credits are depleted. Please go to AI Studio at https://aistudio.google.co
+06:34:43  그림 2 실패: 이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepayment credits are depleted. Please go to AI Studio at https://aistudio.google.co
+06:34:43  그림 3 실패: 이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepayment credits are depleted. Please go to AI Studio at https://aistudio.google.co
+06:34:43  그림 5 실패: 이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepayment credits are depleted. Please go to AI Studio at https://aistudio.google.co
+06:34:43  그림 4 실패: 이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepayment credits are depleted. Please go to AI Studio at https://aistudio.google.co
+06:34:43  그림 6 실패: 이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepayment credits are depleted. Please go to AI Studio at https://aistudio.google.co
+06:34:43  그림 8 실패: 이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepayment credits are depleted. Please go to AI Studio at https://aistudio.google.co
+06:34:43  그림 7 실패: 이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepayment credits are depleted. Please go to AI Studio at https://aistudio.google.co
+06:34:43  그림 9 실패: 이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepayment credits are depleted. Please go to AI Studio at https://aistudio.google.co
+06:34:43  그림 10 실패: 이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepayment credits are depleted. Please go to AI Studio at https://aistudio.google.co
+06:34:43  그림 11 실패: 이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepayment credits are depleted. Please go to AI Studio at https://aistudio.google.co
+06:34:43  그림 12 실패: 이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepayment credits are depleted. Please go to AI Studio at https://aistudio.google.co
+06:34:43  그림 13 실패: 이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepayment credits are depleted. Please go to AI Studio at https://aistudio.google.co
+06:34:43  그림 15 실패: 이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepayment credits are depleted. Please go to AI Studio at https://aistudio.google.co
+06:34:44  그림 14 실패: 이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepayment credits are depleted. Please go to AI Studio at https://aistudio.google.co
+06:34:44  그림 17 실패: 이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepayment credits are depleted. Please go to AI Studio at https://aistudio.google.co
+06:34:44  그림 16 실패: 이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepayment credits are depleted. Please go to AI Studio at https://aistudio.google.co
+06:34:44  그림 18 실패: 이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepayment credits are depleted. Please go to AI Studio at https://aistudio.google.co
+06:34:44  그림 19 실패: 이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepayment credits are depleted. Please go to AI Studio at https://aistudio.google.co
+06:34:44  그림 20 실패: 이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepayment credits are depleted. Please go to AI Studio at https://aistudio.google.co
+06:34:44  그림 21 실패: 이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepayment credits are depleted. Please go to AI Studio at https://aistudio.google.co
+06:34:44  그림 22 실패: 이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepayment credits are depleted. Please go to AI Studio at https://aistudio.google.co
+06:34:44  그림 23 실패: 이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepayment credits are depleted. Please go to AI Studio at https://aistudio.google.co
+06:34:44  그림 24 실패: 이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepayment credits are depleted. Please go to AI Studio at https://aistudio.google.co
+06:34:44  그림 25 실패: 이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepayment credits are depleted. Please go to AI Studio at https://aistudio.google.co
+06:34:44  그림 25장을 못 만들어 위키백과 사진으로 대체합니다
+06:40:05  무료 사진 후보 59장 (중복 제거)
+06:40:54  사진 실패 File:Zemplín Museum in Michalovce - Art history pe (HTTP Error 429: Too many requests - please contact noc@wikim)
+06:40:55  사진 실패 File:Water Buffaloes in a Mountain Valley LACMA M. (HTTP Error 429: Too many requests - please contact noc@wikim)
+06:41:04  사진 실패 File:Water Buffaloes in a Mountain Valley LACMA M. (HTTP Error 429: Too many requests - please contact noc@wikim)
+06:41:06  사진 3칸 다시 시도합니다 (1차)
+06:41:12  그림 고유성 확인: 25장면 모두 서로 다른 그림입니다 (25/25)
+06:41:12  그림 준비 완료: AI 생성 0장 · 위키백과 사진 25장
+06:41:12  자동 설치 시도: realesrgan
+06:41:14  무료 AI 움직임 1장째 만드는 중… (Wan 2.2 · 0원 · 1~3분)
+06:41:16  자동 설치 시도: basicsr
+06:41:17  무료 AI 움직임 다시 시도합니다 (2/3): 무료 AI 움직임 서버가 지금 GPU를 내어주지 않습니다 (무료 GPU 대기열이 찼을 때 나오는 빈 응답)
+06:41:26  무료 AI 움직임 다시 시도합니다 (3/3): 무료 AI 움직임 서버가 지금 GPU를 내어주지 않습니다 (무료 GPU 대기열이 찼을 때 나오는 빈 응답)
+06:41:43  무료 AI 움직임 1장 실패 (무료 AI 움직임 서버가 지금 GPU를 내어주지 않습니다 (무료 GPU 대기열이 찼을 때 나오는 빈 응답)) — 정지 이미지로 계속합니다
+06:41:43  무료 AI 움직임 2장째 만드는 중… (Wan 2.2 · 0원 · 1~3분)
+06:41:46  무료 AI 움직임 다시 시도합니다 (2/3): 무료 AI 움직임 서버가 지금 GPU를 내어주지 않습니다 (무료 GPU 대기열이 찼을 때 나오는 빈 응답)
+06:41:54  무료 AI 움직임 다시 시도합니다 (3/3): 무료 AI 움직임 서버가 지금 GPU를 내어주지 않습니다 (무료 GPU 대기열이 찼을 때 나오는 빈 응답)
+06:42:11  무료 AI 움직임 2장 실패 (무료 AI 움직임 서버가 지금 GPU를 내어주지 않습니다 (무료 GPU 대기열이 찼을 때 나오는 빈 응답)) — 정지 이미지로 계속합니다
+06:42:11  무료 AI 움직임 3장째 만드는 중… (Wan 2.2 · 0원 · 1~3분)
+06:42:14  무료 AI 움직임 다시 시도합니다 (2/3): 무료 AI 움직임 서버가 지금 GPU를 내어주지 않습니다 (무료 GPU 대기열이 찼을 때 나오는 빈 응답)
+06:42:22  무료 AI 움직임 다시 시도합니다 (3/3): 무료 AI 움직임 서버가 지금 GPU를 내어주지 않습니다 (무료 GPU 대기열이 찼을 때 나오는 빈 응답)
+06:42:40  무료 AI 움직임 3장 실패 (무료 AI 움직임 서버가 지금 GPU를 내어주지 않습니다 (무료 GPU 대기열이 찼을 때 나오는 빈 응답)) — 정지 이미지로 계속합니다
+06:42:40  움직이는 장면 0초 — 정지 그림 + 느린 줌으로 만들어집니다. 설정 ②의 '오프닝 움직이는 영상'(1컷 약 1,019원)을 켜면 첫 장면이 움직입니다
+06:42:40  성우 엔진: Gemini 다큐 성우 (Aoede · 무료 키 5개 · 유료 키 대기)
+06:42:40  성우 프로파일: 수면 낭독 (낮고 잔잔하게) · ko-KR-HyunsuMultilingualNeural · 속도 -10% · 음높이 -8Hz · 문장 사이 0.44초 쉼
+06:42:40  Gemini 다큐 성우: 문단 53개 (새로 생성 53개, 나머지는 캐시)
+06:42:40  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)
+06:42:40  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)
+06:42:40  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)
+06:42:41  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)
+06:42:41  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)
+06:42:41  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)
+06:42:41  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)
+06:42:41  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)
+06:42:42  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)
+06:42:42  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)
+06:42:42  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)
+06:42:42  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)
+06:42:42  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)
+06:42:42  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)
+06:42:42  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)
+06:42:45  Gemini 성우 실패 → 무료 edge-tts 성우로 전환합니다 (Gemini TTS 실패 (402): Your prepayment credits are depleted. Please go to AI Studio at https://aistudio.google.com/projects to manage your pro)
+06:42:45  무료: 문단 53개 (새로 생성 53개, 나머지는 캐시)
+06:43:59  내레이션 완성: 25장면 · 약 4분 33초 (무료 edge-tts)
+06:43:59  Whisper 정밀 분석 시작 (base 모델 · CPU int8 · 스레드 4)
+06:44:11  Whisper 정밀 싱크 적용: 장면 25 · 문장 53 · 실측 대비 경계 차이 최대 3.77초 (base)
+06:44:25  내레이션 + 첼로 BGM 믹싱 완료 (273초 · 0원 자체 합성)
+06:44:25  챕터 카드 7장을 화면 왼쪽 아래에 얹습니다 (1617년 인왕산 궁터 · 1617년 풍수승 성지 · 1617년 경덕궁 착공 …)
+06:44:25  영상 엔진: ffmpeg version N-129786-g3166f4523b-20261210 Copyright (c) 2000-2026 the FFmpeg developers
+06:44:25  장면 25곳에 대사에 맞춘 카메라 움직임을 씁니다
+06:44:25  영상 묶음 1/7 렌더링 (41초 분량)
+06:45:06  챕터 카드 2장을 영상에 얹습니다
+06:45:06  영상 묶음 2/7 렌더링 (48초 분량)
+06:45:53  챕터 카드 1장을 영상에 얹습니다
+06:45:53  영상 묶음 3/7 렌더링 (46초 분량)
+06:46:39  챕터 카드 1장을 영상에 얹습니다
+06:46:39  영상 묶음 4/7 렌더링 (51초 분량)
+06:47:29  챕터 카드 1장을 영상에 얹습니다
+06:47:29  영상 묶음 5/7 렌더링 (42초 분량)
+06:48:11  챕터 카드 1장을 영상에 얹습니다
+06:48:11  영상 묶음 6/7 렌더링 (39초 분량)
+06:48:51  챕터 카드 1장을 영상에 얹습니다
+06:48:51  영상 묶음 7/7 렌더링 (13초 분량)
+06:48:59  영상 합치는 중 1단계 1/2
+06:49:34  영상 합치는 중 1단계 2/2
+06:49:52  영상 합치는 중 2단계 1/1
+06:50:51  본편 영상 완성: C:\히스토리메이커_설치\히스토리메이커\영상\2026-12-19_0630_인경궁\본편_무음.mp4 (275초 · 1920×1080 · 음성 포함)
+06:50:51  영상 확인: 275초 · 1920×1080 · 음성 포함 (본편.mp4)
+06:50:52  품질 게이트 통과: 그림 25/25 고유 · 중복 0 · 성우 edge-tts · 렌더 kenburns
+06:50:57  무료 Gemini 모델: gemini-3.5-flash, gemini-3.5-flash-lite, gemini-3.6-flash, gemini-3.7-flash
+06:50:58  무료 한도(429 · gemini-3.5-flash) — 이 키는 오늘 한도 소진 [GenerateRequestsPerDayPerProjectPerModel-FreeTier]
+06:50:58  무료 한도(429 · gemini-3.5-flash) — 이 키는 오늘 한도 소진 [GenerateRequestsPerDayPerProjectPerModel-FreeTier]
+06:54:35  응답이 길이 한도에서 끊겼습니다 — 출력 한도를 4096로 늘려 다시 받습니다
+06:54:35  무료 한도(429 · gemini-3.5-flash) — 이 키는 오늘 한도 소진 [GenerateRequestsPerDayPerProjectPerModel-FreeTier]
+06:54:36  무료 한도(429 · gemini-3.5-flash) — 이 키는 오늘 한도 소진 [GenerateRequestsPerDayPerProjectPerModel-FreeTier]
+06:54:36  무료 한도(429 · gemini-3.5-flash) — 이 키는 오늘 한도 소진 [GenerateRequestsPerDayPerProjectPerModel-FreeTier]
+06:54:36  무료 한도(429) — gemini-3.5-flash 모델은 지금 못 씁니다. 다음 모델 gemini-3.5-flash-lite 로 넘어갑니다
+06:54:43  썸네일 배경: 얼굴 클로즈업을 뺀 넓은 장면으로 골랐습니다
+06:54:44  썸네일 2종 완성 (A/B 테스트용)
+06:55:27  유입용 카드형 쇼츠 완성 (9:16 · 흰 카드 · 55초 · 본편 0:00부터)
+06:55:27    카드 제목: 임금이 쫓겨나고 궁궐도 헐렸다, 사라진 인경궁의 비밀 / 대사: 

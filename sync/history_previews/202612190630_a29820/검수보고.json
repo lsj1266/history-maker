@@ -1,0 +1,321 @@
+{
+  "kind": "히스토리메이커 검수보고",
+  "version": "2.3.27",
+  "id": "2026-12-19_0630_인경궁",
+  "created": "2026-12-19 06:55:53",
+  "title": "임금이 쫓겨나고 궁궐도 헐렸다, 사라진 인경궁의 비밀",
+  "titles": [
+    "임금이 쫓겨나고 궁궐도 헐렸다, 사라진 인경궁의 비밀",
+    "광해군이 짓고 헐어버린 사라진 대궐, 인경궁의 비밀",
+    "왜 광해군은 멀쩡한 경복궁을 포기하고 새 궁궐을 지었을까",
+    "9천 명이 죽어 나갔다, 단 15년 만에 사라진 조선의 대궐"
+  ],
+  "mode": "history",
+  "modeLabel": "역사 다큐 (밝은 현대 다큐 일러스트)",
+  "preset": "",
+  "duration": 275,
+  "durationLabel": "4:35",
+  "scenes": 25,
+  "chars": 1340,
+  "charsPerMin": 292.0,
+  "folder": "C:\\히스토리메이커_설치\\히스토리메이커\\영상\\2026-12-19_0630_인경궁",
+  "video": "본편.mp4",
+  "videoInfo": {
+    "name": "본편.mp4",
+    "bytes": 101758421
+  },
+  "shorts": "쇼츠_예고편.mp4",
+  "shortsSec": 55.0,
+  "thumbnail": "썸네일.png",
+  "subtitle": "",
+  "subsOn": false,
+  "subsNote": "무자막 모드(역사 다큐) — 화면 왼쪽 아래 챕터 카드 7장만 얹었습니다",
+  "chapterCards": 7,
+  "motion": {
+    "seconds": 0.0,
+    "freeClips": 0,
+    "freeErrors": [
+      "무료 AI 움직임 서버가 지금 GPU를 내어주지 않습니다 (무료 GPU 대기열이 찼을 때 나오는 빈 응답)",
+      "무료 AI 움직임 서버가 지금 GPU를 내어주지 않습니다 (무료 GPU 대기열이 찼을 때 나오는 빈 응답)",
+      "무료 AI 움직임 서버가 지금 GPU를 내어주지 않습니다 (무료 GPU 대기열이 찼을 때 나오는 빈 응답)"
+    ],
+    "openingSeconds": 0.0,
+    "note": "움직이는 장면 0초 — 정지 그림 + 느린 줌만 들어갔습니다. 설정 ②의 '오프닝 움직이는 영상'(1컷)을 켜면 첫 장면이 AI로 움직입니다.",
+    "known": true,
+    "ok": false
+  },
+  "uniqueImageCount": 25,
+  "totalSceneCount": 25,
+  "duplicateImageCount": 0,
+  "duplicateImageScenes": [],
+  "similarImageCount": 0,
+  "similarImageScenes": [],
+  "actualVoiceEngine": "edge-tts",
+  "renderMode": "kenburns",
+  "renderModeLabel": "고급 렌더(떨림 없는 켄번즈 줌·크로스디졸브)",
+  "qualityGate": {
+    "uniqueImageCount": 25,
+    "totalSceneCount": 25,
+    "duplicateImageCount": 0,
+    "duplicateImageScenes": [],
+    "similarImageCount": 0,
+    "similarImageScenes": [],
+    "actualVoiceEngine": "edge-tts",
+    "renderMode": "kenburns",
+    "renderModeLabel": "고급 렌더(떨림 없는 켄번즈 줌·크로스디졸브)",
+    "ok": true,
+    "warnings": []
+  },
+  "hashtags": [
+    "#인경궁",
+    "#광해군",
+    "#조선역사",
+    "#역사다큐"
+  ],
+  "chapters": [
+    {
+      "t": 0,
+      "label": "1617년 인왕산 궁터",
+      "scene": 0,
+      "sub": ""
+    },
+    {
+      "t": 39,
+      "label": "1617년 풍수승 성지",
+      "scene": 3,
+      "sub": ""
+    },
+    {
+      "t": 87,
+      "label": "1617년 경덕궁 착공",
+      "scene": 7,
+      "sub": ""
+    },
+    {
+      "t": 132,
+      "label": "1622년 화려한 궁궐",
+      "scene": 11,
+      "sub": ""
+    },
+    {
+      "t": 170,
+      "label": "1623년 쫓겨난 국왕",
+      "scene": 14,
+      "sub": ""
+    },
+    {
+      "t": 205,
+      "label": "1630년 초정 온천",
+      "scene": 17,
+      "sub": ""
+    },
+    {
+      "t": 244,
+      "label": "1648년 궁궐 철거",
+      "scene": 21,
+      "sub": ""
+    }
+  ],
+  "upload": {
+    "status": "done",
+    "action": "unlisted",
+    "videoId": "3YucQYVoeIs",
+    "url": "https://youtu.be/3YucQYVoeIs",
+    "privacy": "unlisted"
+  },
+  "youtubeUrl": "https://youtu.be/3YucQYVoeIs",
+  "shortsUrl": "https://youtu.be/sI1OPXesOhY",
+  "narration": {
+    "scenes": 25,
+    "sentences": 53,
+    "avgLen": 24.8,
+    "longSentences": 6,
+    "banned": 0,
+    "sensory": 18,
+    "dialogueLines": 19,
+    "dialogueScenes": 19,
+    "dialogueRatio": 0.222,
+    "aiTell": 0,
+    "recordMarkers": 0,
+    "behindMarkers": 0,
+    "attributionSeparated": false
+  },
+  "narrationText": "대본 점검: 문장 53개 · 평균 25자 · 45자 초과 6개 · 상투어 0개 · 감각 묘사 18/25장면 · 기록 0 / 해설 0 · 대사 19줄(19/25장면 · 22%) · AI 상투어 0개",
+  "script": "# 임금이 쫓겨나고 궁궐도 헐렸다, 사라진 인경궁의 비밀\n\n(후킹) “경복궁을 새로 지을 필요는 없다.” 광해군은 왜 인왕산 아래 대궐을 짓다가 나라를 흔들었을까요.\n\n[장면: 인왕산 궁터 지형 | Joseon mountain landscape site]\n“시간이 정확해야 한다.” 땀 흘리며 톱니바퀴를 맞추던 장인의 손끝에서 물시계가 살아났습니다.\n\n[장면: 경운궁 즉위, 신하, 1608년 | court officials, 1608]\n선조가 눈을 감자마자 광해군이 석어당에 올랐습니다. “전하, 정궁을 어서 복구하셔야 합니다.” 칼을 겨눈 신하들의 목소리가 날카로웠죠.\n\n[장면: 창덕궁 중건 입성 | Changdeokgung entrance gate]\n불길한 기운이 목을 조여왔습니다. “여기는 길이 아니다.”\n\n[장면: 승려 성지 풍수 조언 | Joseon monk reading map]\n흙먼지 날리는 산등성이. “여기가 바로 천하의 명당입니다.”\n\n[장면: 완도 금강송 벌목 | Joseon forest timber harvesting]\n완도 깊은 숲. 쇠붙이가 나무껍질을 찢었습니다. “더 큰 걸로 베어 와라.”\n\n[장면: 목재 집결지 공사 | Joseon construction office timber yard]\n통나무가 볕에 달아오르던 창고. 광해군의 목소리가 떨어졌습니다. “경복궁은 포기한다, 더 크게 지어라.”\n\n[장면: 흠경각 옥루 시계 | Joseon water clock mechanism]\n새로 단장한 전각에 볕이 내리쬐었습니다. 하지만 그 기와는 원래 자리가 아니었죠.\n\n[장면: 경덕궁 착공, 궁궐, 마당, 1617년 | royal palace, courtyard, 1617]\n새문동 정원군의 옛집 마당에 삽질 소리가 울렸습니다. “여기가 세 번째 대궐 자리다.” 술사 김일룡의 말과 함께 궁궐 공사가 시작되었죠.\n\n[장면: 한강 목재 뗏목 운반 | Joseon river log raft transportation]\n볕에 달아오른 통나무 뗏목. “이거 다 인경궁으로 보낸다.”\n\n[장면: 승려 궁궐 석축 공사 | Joseon monk masonry work]\n인왕산 공사판에 거친 흙냄새가 진동했습니다. “여기를 빨리 쌓아야 도첩을 받는다.” 감사의 호령에 망치 소리가 쩌렁하게 울렸죠.\n\n[장면: 부차 전투, 궁궐, 1619년 | royal palace, 1619]\n얼어붙은 만주 벌판에 함성이 터졌습니다. 궁궐 공사를 하던 9천 명의 승군이 칼바람 속에서 눈밭에 쓰러졌죠.\n\n[장면: 화려한 궁궐, 궁궐, 1622년 | royal palace, 1622]\n“거기가 어디요.” 낡은 돌 틈으로 바람이 스쳐 지나갑니다. 이 사라진 궁궐의 자취는 어디에 남아 있을까요.\n\n[장면: 인경궁 경수전 어좌 | Joseon king in new throne hall]\n기외가 차갑게 빛나던 옥좌. 광해군이 텅 빈 대궐을 둘러보며 속삭였습니다. “이 거대한 집을 짓느라 곳간이 다 비었구나.”\n\n[장면: 인조반정, 궁궐, 횃불, 1623년 | royal palace, torches, 1623]\n새 대궐의 문고리가 채 마르기도 전인 밤. 어둠을 뚫고 횃불을 든 무리가 밀려들었습니다. “비켜라! 오늘 밤 주인은 바뀐다.”\n\n[장면: 쫓겨난 국왕, 왕관, 궁궐, 깃발 | royal crown, royal palace, banner, 1623]\n새벽 바람에 깃발이 나부끼던 궁궐. 왕관을 벗은 광해군이 뒤를 돌아보았습니다.\n\n[장면: 이괄의 난 궁궐 화재 | Joseon palace courtyard smoke background]\n반란군이 들이닥친 궁궐. 매캐한 연기 속에 지붕이 무너져 내렸습니다. “불을 지워라!”\n\n[장면: 인조 경덕궁 이어 | Joseon King Injo in court hall]\n불타 버린 대궐을 떠난 인조가 회색 바닥에 주저앉았습니다. “우리가 들어갈 곳은 이제 어디란 말인가.” 떨리는 목소리가 빈 벽에 부딪혔죠.\n\n[장면: 초정 온천, 백성, 1630년 | common people, 1630]\n봄바람 불어오던 온천 길목. 빗장 틈으로 백성들의 수군거림이 흘러나왔습니다.\n\n[장면: 인목대비 궁궐 성벽 관람 | Joseon court women viewing military drill from fortress wall]\n“궁궐은 화려한데 백성은 굶고 있군요.” 푸른 기와 뒤로 파멸의 그림자가 밀려들고 있었습니다.\n\n[장면: 병자호란, 성벽, 성문, 1636년 | fortress wall, fortress gate, 1636]\n쇠가 얼어붙는 겨울밤. “성문을 닫아라.” 임금의 떨리는 목소리가 공기를 갈랐습니다.\n\n[장면: 한국, 저주의 변, 우물, 창덕궁 | Korea, stone well, royal palace, courtyard]\n창덕궁 우물가에 서리가 하얗게 내렸습니다. “이 흉물이 어디서 나왔느냐.” 상궁의 다그침에 마당의 공기가 얼어붙었습니다.\n\n[장면: 궁궐 철거, 궁궐, 1648년 | royal palace, 1648]\n톱질하는 소리가 자락을 채웠습니다. 화려했던 기둥이 하나씩 쓰러졌죠.\n\n[장면: 궁궐 자재 창덕궁 운반 | Joseon ox cart loaded with tiles]\n소달구지가 흙먼지를 일으켰습니다. “이 자재를 그대로 옮겨라.”\n\n[장면: 창덕궁 대조전 중건 완공 | Joseon Changdeokgung Daejojeon hall rebuilt]\n“대비마마께서 성 위에 오르셨다.” 이 귓속말이 온 도성에 퍼지는 데는 하루도 걸리지 않았습니다.\n\n[장면: 오늘날 인경궁터, 궁궐, 거리 | royal palace, street]\n불탄 궁궐 대신 임금이 파기 시작한 곳은 인왕산 밑이었습니다. 나라가 흔들려도 이 거대한 공사는 멈추지 않았죠.\n",
+  "warnings": [
+    "[검수] 움직이는 장면 0초 — 정지 그림 + 느린 줌만 들어갔습니다. 설정 ②의 '오프닝 움직이는 영상'(1컷)을 켜면 첫 장면이 AI로 움직입니다.",
+    "06:34:43  그림 5 실패: 이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepayment credits are depleted. Please go to AI Studio at https://aistudio.google.co",
+    "06:34:43  그림 4 실패: 이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepayment credits are depleted. Please go to AI Studio at https://aistudio.google.co",
+    "06:34:43  그림 6 실패: 이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepayment credits are depleted. Please go to AI Studio at https://aistudio.google.co",
+    "06:34:43  그림 8 실패: 이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepayment credits are depleted. Please go to AI Studio at https://aistudio.google.co",
+    "06:34:43  그림 7 실패: 이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepayment credits are depleted. Please go to AI Studio at https://aistudio.google.co",
+    "06:34:43  그림 9 실패: 이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepayment credits are depleted. Please go to AI Studio at https://aistudio.google.co",
+    "06:34:43  그림 10 실패: 이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepayment credits are depleted. Please go to AI Studio at https://aistudio.google.co",
+    "06:34:43  그림 11 실패: 이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepayment credits are depleted. Please go to AI Studio at https://aistudio.google.co",
+    "06:34:43  그림 12 실패: 이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepayment credits are depleted. Please go to AI Studio at https://aistudio.google.co",
+    "06:34:43  그림 13 실패: 이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepayment credits are depleted. Please go to AI Studio at https://aistudio.google.co",
+    "06:34:43  그림 15 실패: 이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepayment credits are depleted. Please go to AI Studio at https://aistudio.google.co",
+    "06:34:44  그림 14 실패: 이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepayment credits are depleted. Please go to AI Studio at https://aistudio.google.co",
+    "06:34:44  그림 17 실패: 이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepayment credits are depleted. Please go to AI Studio at https://aistudio.google.co",
+    "06:34:44  그림 16 실패: 이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepayment credits are depleted. Please go to AI Studio at https://aistudio.google.co",
+    "06:34:44  그림 18 실패: 이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepayment credits are depleted. Please go to AI Studio at https://aistudio.google.co",
+    "06:34:44  그림 19 실패: 이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepayment credits are depleted. Please go to AI Studio at https://aistudio.google.co",
+    "06:34:44  그림 20 실패: 이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepayment credits are depleted. Please go to AI Studio at https://aistudio.google.co",
+    "06:34:44  그림 21 실패: 이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepayment credits are depleted. Please go to AI Studio at https://aistudio.google.co",
+    "06:34:44  그림 22 실패: 이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepayment credits are depleted. Please go to AI Studio at https://aistudio.google.co",
+    "06:34:44  그림 23 실패: 이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepayment credits are depleted. Please go to AI Studio at https://aistudio.google.co",
+    "06:34:44  그림 24 실패: 이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepayment credits are depleted. Please go to AI Studio at https://aistudio.google.co",
+    "06:34:44  그림 25 실패: 이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepayment credits are depleted. Please go to AI Studio at https://aistudio.google.co",
+    "06:34:44  그림 25장을 못 만들어 위키백과 사진으로 대체합니다",
+    "06:40:54  사진 실패 File:Zemplín Museum in Michalovce - Art history pe (HTTP Error 429: Too many requests - please contact noc@wikim)",
+    "06:40:55  사진 실패 File:Water Buffaloes in a Mountain Valley LACMA M. (HTTP Error 429: Too many requests - please contact noc@wikim)",
+    "06:41:04  사진 실패 File:Water Buffaloes in a Mountain Valley LACMA M. (HTTP Error 429: Too many requests - please contact noc@wikim)",
+    "06:41:43  무료 AI 움직임 1장 실패 (무료 AI 움직임 서버가 지금 GPU를 내어주지 않습니다 (무료 GPU 대기열이 찼을 때 나오는 빈 응답)) — 정지 이미지로 계속합니다",
+    "06:42:11  무료 AI 움직임 2장 실패 (무료 AI 움직임 서버가 지금 GPU를 내어주지 않습니다 (무료 GPU 대기열이 찼을 때 나오는 빈 응답)) — 정지 이미지로 계속합니다",
+    "06:42:40  무료 AI 움직임 3장 실패 (무료 AI 움직임 서버가 지금 GPU를 내어주지 않습니다 (무료 GPU 대기열이 찼을 때 나오는 빈 응답)) — 정지 이미지로 계속합니다"
+  ],
+  "logTail": [
+    "06:42:40  움직이는 장면 0초 — 정지 그림 + 느린 줌으로 만들어집니다. 설정 ②의 '오프닝 움직이는 영상'(1컷 약 1,019원)을 켜면 첫 장면이 움직입니다",
+    "06:42:40  성우 엔진: Gemini 다큐 성우 (Aoede · 무료 키 5개 · 유료 키 대기)",
+    "06:42:40  성우 프로파일: 수면 낭독 (낮고 잔잔하게) · ko-KR-HyunsuMultilingualNeural · 속도 -10% · 음높이 -8Hz · 문장 사이 0.44초 쉼",
+    "06:42:40  Gemini 다큐 성우: 문단 53개 (새로 생성 53개, 나머지는 캐시)",
+    "06:42:40  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "06:42:40  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "06:42:40  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "06:42:41  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "06:42:41  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "06:42:41  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "06:42:41  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "06:42:41  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "06:42:42  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "06:42:42  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "06:42:42  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "06:42:42  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "06:42:42  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "06:42:42  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "06:42:42  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "06:42:45  Gemini 성우 실패 → 무료 edge-tts 성우로 전환합니다 (Gemini TTS 실패 (402): Your prepayment credits are depleted. Please go to AI Studio at https://aistudio.google.com/projects to manage your pro)",
+    "06:42:45  무료: 문단 53개 (새로 생성 53개, 나머지는 캐시)",
+    "06:43:59  내레이션 완성: 25장면 · 약 4분 33초 (무료 edge-tts)",
+    "06:43:59  Whisper 정밀 분석 시작 (base 모델 · CPU int8 · 스레드 4)",
+    "06:44:11  Whisper 정밀 싱크 적용: 장면 25 · 문장 53 · 실측 대비 경계 차이 최대 3.77초 (base)",
+    "06:44:25  내레이션 + 첼로 BGM 믹싱 완료 (273초 · 0원 자체 합성)",
+    "06:44:25  챕터 카드 7장을 화면 왼쪽 아래에 얹습니다 (1617년 인왕산 궁터 · 1617년 풍수승 성지 · 1617년 경덕궁 착공 …)",
+    "06:44:25  영상 엔진: ffmpeg version N-129786-g3166f4523b-20261210 Copyright (c) 2000-2026 the FFmpeg developers",
+    "06:44:25  장면 25곳에 대사에 맞춘 카메라 움직임을 씁니다",
+    "06:44:25  영상 묶음 1/7 렌더링 (41초 분량)",
+    "06:45:06  챕터 카드 2장을 영상에 얹습니다",
+    "06:45:06  영상 묶음 2/7 렌더링 (48초 분량)",
+    "06:45:53  챕터 카드 1장을 영상에 얹습니다",
+    "06:45:53  영상 묶음 3/7 렌더링 (46초 분량)",
+    "06:46:39  챕터 카드 1장을 영상에 얹습니다",
+    "06:46:39  영상 묶음 4/7 렌더링 (51초 분량)",
+    "06:47:29  챕터 카드 1장을 영상에 얹습니다",
+    "06:47:29  영상 묶음 5/7 렌더링 (42초 분량)",
+    "06:48:11  챕터 카드 1장을 영상에 얹습니다",
+    "06:48:11  영상 묶음 6/7 렌더링 (39초 분량)",
+    "06:48:51  챕터 카드 1장을 영상에 얹습니다",
+    "06:48:51  영상 묶음 7/7 렌더링 (13초 분량)",
+    "06:48:59  영상 합치는 중 1단계 1/2",
+    "06:49:34  영상 합치는 중 1단계 2/2",
+    "06:49:52  영상 합치는 중 2단계 1/1",
+    "06:50:51  본편 영상 완성: C:\\히스토리메이커_설치\\히스토리메이커\\영상\\2026-12-19_0630_인경궁\\본편_무음.mp4 (275초 · 1920×1080 · 음성 포함)",
+    "06:50:51  영상 확인: 275초 · 1920×1080 · 음성 포함 (본편.mp4)",
+    "06:50:52  품질 게이트 통과: 그림 25/25 고유 · 중복 0 · 성우 edge-tts · 렌더 kenburns",
+    "06:50:57  무료 Gemini 모델: gemini-3.5-flash, gemini-3.5-flash-lite, gemini-3.6-flash, gemini-3.7-flash",
+    "06:50:58  무료 한도(429 · gemini-3.5-flash) — 이 키는 오늘 한도 소진 [GenerateRequestsPerDayPerProjectPerModel-FreeTier]",
+    "06:50:58  무료 한도(429 · gemini-3.5-flash) — 이 키는 오늘 한도 소진 [GenerateRequestsPerDayPerProjectPerModel-FreeTier]",
+    "06:54:35  응답이 길이 한도에서 끊겼습니다 — 출력 한도를 4096로 늘려 다시 받습니다",
+    "06:54:35  무료 한도(429 · gemini-3.5-flash) — 이 키는 오늘 한도 소진 [GenerateRequestsPerDayPerProjectPerModel-FreeTier]",
+    "06:54:36  무료 한도(429 · gemini-3.5-flash) — 이 키는 오늘 한도 소진 [GenerateRequestsPerDayPerProjectPerModel-FreeTier]",
+    "06:54:36  무료 한도(429 · gemini-3.5-flash) — 이 키는 오늘 한도 소진 [GenerateRequestsPerDayPerProjectPerModel-FreeTier]",
+    "06:54:36  무료 한도(429) — gemini-3.5-flash 모델은 지금 못 씁니다. 다음 모델 gemini-3.5-flash-lite 로 넘어갑니다",
+    "06:54:43  썸네일 배경: 얼굴 클로즈업을 뺀 넓은 장면으로 골랐습니다",
+    "06:54:44  썸네일 2종 완성 (A/B 테스트용)",
+    "06:55:27  유입용 카드형 쇼츠 완성 (9:16 · 흰 카드 · 55초 · 본편 0:00부터)",
+    "06:55:27    카드 제목: 임금이 쫓겨나고 궁궐도 헐렸다, 사라진 인경궁의 비밀 / 대사: ",
+    "06:55:27  완성: C:\\히스토리메이커_설치\\히스토리메이커\\영상\\2026-12-19_0630_인경궁\\본편.mp4 (약 4분 35초)"
+  ],
+  "settings": {
+    "mode": "history",
+    "storyPreset": "",
+    "imageEngine": "nano3",
+    "imageFallback": true,
+    "veoOpening": false,
+    "openingClips": 1,
+    "voiceEngine": "gemini",
+    "voice": "ko-KR-HyunsuMultilingualNeural",
+    "rate": "-10%",
+    "pitch": "-8Hz",
+    "bgmVolume": 0.11,
+    "sceneSec": 12,
+    "storySubs": true,
+    "autoComment": true,
+    "hf": true,
+    "paidImage": true,
+    "eleven": false
+  },
+  "frames": [
+    {
+      "file": "frame_01.jpg",
+      "t": 11.46,
+      "label": "0:11"
+    },
+    {
+      "file": "frame_02.jpg",
+      "t": 34.38,
+      "label": "0:34"
+    },
+    {
+      "file": "frame_03.jpg",
+      "t": 57.29,
+      "label": "0:57"
+    },
+    {
+      "file": "frame_04.jpg",
+      "t": 80.21,
+      "label": "1:20"
+    },
+    {
+      "file": "frame_05.jpg",
+      "t": 103.12,
+      "label": "1:43"
+    },
+    {
+      "file": "frame_06.jpg",
+      "t": 126.04,
+      "label": "2:06"
+    },
+    {
+      "file": "frame_07.jpg",
+      "t": 148.96,
+      "label": "2:28"
+    },
+    {
+      "file": "frame_08.jpg",
+      "t": 171.88,
+      "label": "2:51"
+    },
+    {
+      "file": "frame_09.jpg",
+      "t": 194.79,
+      "label": "3:14"
+    },
+    {
+      "file": "frame_10.jpg",
+      "t": 217.71,
+      "label": "3:37"
+    },
+    {
+      "file": "frame_11.jpg",
+      "t": 240.62,
+      "label": "4:00"
+    },
+    {
+      "file": "frame_12.jpg",
+      "t": 263.54,
+      "label": "4:23"
+    }
+  ],
+  "sheet": "콘택트시트.jpg"
+}
