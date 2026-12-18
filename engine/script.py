@@ -1,6 +1,12 @@
 # -*- coding: utf-8 -*-
 """2단계 — 대본: 무료 Gemini API (여러 키 자동 순환, 429 자동 대기).
 
+v2.3.22 — 성재님 2026-12-18 "스토리대본이 너무 재미없어. 대사같이 만들어야지"(백제 편을 보고).
+  교과서·백과사전·다큐 해설문투를 금지하고 **대사형 스토리텔링**으로 바꾼다:
+  첫 15초를 대사·장면으로 열고, 장면 둘 중 하나에는 큰따옴표 대사·독백이 들리게 하며,
+  사건의 긴장 → 반전 → 여운의 리듬으로 쓴다. 설계도에 장면별 '말하는 사람'(voices)을 넣고,
+  대사가 없는 장면은 제한된 횟수 안에서 대사가 들리는 장면으로 다시 쓴다.
+
 v2.3.18 — 응답 시간 초과(`The read operation timed out`)로 한 편이 통째로 실패하던 문제
   (성재님 2026-12-17 20:36 「인경궁」 편): 읽기 시간 초과·끊김을 '재시도할 수 있는 실패'로
   바꿔 키·모델을 바꿔 가며 다시 받고, 그래도 안 되면 짧은 분할 호출로 넘어가며,
@@ -531,6 +537,11 @@ STYLE = """당신은 한국 유튜브 역사 다큐 채널의 메인 작가입�
 - 한 호흡에 읽히는 길이로 끊고, 쉼표는 숨 쉴 자리에만. 문장 사이 여백을 넉넉히 두어 급하지 않게 들리게 한다.
 - 시청자를 재촉하지 않는다("지금 바로", "놓치지 마세요" 금지). 결론을 서두르지 않고 장면을 쌓아 올린 뒤 담담하게 닿는다.
 
+[대사형 스토리텔링 — v2.3.22 · 성재님 "스토리대본이 너무 재미없어. 대사같이 만들어야지"]
+- 설명하지 말고 말하게 한다. 장면의 중심에 인물의 직접 대사·독백을 둔다. (자세한 규칙은 TALK_RULES)
+- 장면 둘 중 하나에는 큰따옴표("…") 대사나 독백이 들리고, 첫 15초는 대사 한마디나 그 말이 오가던 순간으로 연다.
+- 재미와 함께 의미를 남긴다 — "지루하지 않고 의미가 있어야" 한다. 사실·맥락은 정확하게, 전개는 극적으로.
+
 [절대 규칙]
 - 백과사전 말투 금지. '~였다', '~에 따르면' 같은 건조한 설명 대신 장면과 인물로 보여 준다.
 - '잡학다식한 만물상'처럼 시청자에게 말을 거는 이야기꾼 톤. ("여기서 잠깐", "기억하시나요?", "이 장면에서 모두가 오해합니다") 단, 같은 표현을 반복하지 않는다.
@@ -544,9 +555,9 @@ STYLE = """당신은 한국 유튜브 역사 다큐 채널의 메인 작가입�
 - 장면마다 소리·냄새·온도·빛 같은 감각 묘사를 최소 하나 넣는다. (예: "젖은 흙 냄새", "쇠가 부딪는 소리", "볕에 달아오른 돌")
 - 장면의 마지막 문장은 다음 장면으로 넘기는 질문이나 짧은 여운으로 끝내, 컷이 바뀔 때 호흡이 끊기지 않게 한다. 단, **문장을 중간에서 자르지 않는다** — 모든 문장은 마침표(.)·물음표(?)·느낌표(!)로 끝나야 한다. "~차가", "~속에" 처럼 단어 중간에서 끝나는 대본은 잘못된 대본이다(성우가 그대로 읽고 만다).
 - 상투어 금지: "충격적입니다", "경악을 금치 못합니다", "놀랍게도", "지금부터 알아보겠습니다", "살펴보겠습니다", "여러분".
-- 인물이 말하는 장면은 긴 인용 대신 짧은 한마디와 표정·몸짓으로 보여 준다.
+- 인물이 말하는 장면은 **큰따옴표 안의 짧은 직접 대사**로 들려준다(15자 안팎 한두 마디). 긴 연설은 한두 문장으로 줄이고, 그 말을 한 사람의 표정·몸짓을 곁들인다.
 - 확인되지 않은 것은 단정하지 않고 '~라는 기록이 있다', '~로 추정된다'로 표현한다.
-- 내레이션만 쓴다. 지문·괄호·영어·이모지·마크다운(**, ##) 금지.
+- 내레이션과 큰따옴표("…") 안의 대사만 쓴다. 무대 지문·괄호 설명·영어·이모지·마크다운(**, ##) 금지.
 - 문장은 짧게 끊는다. 한 문장은 45자 이내.
 - 모든 문장을 완결한다. 단어·문장 중간에서 자르지 않는다(마지막 문장도 마침표·물음표로 끝난다).
 - 시청자를 직접 부르지 않는다('여러분' 남용 금지). 영상은 담담하게, 그러나 긴장감 있게.
@@ -616,6 +627,60 @@ MANMUL_RULES = """
 ④ 장면마다 **기록 한 조각 + 사람의 사정 한 조각**을 짝지어, 사료가 딱딱해지지 않게 사람 냄새를 붙인다.
 ⑤ 끝까지 답을 다 주지 않는다 — 에필로그 앞까지 의문 하나를 남겨 두고, 마지막에 그 의문으로 돌아와 닫는다.
 """
+
+# ------------------------------------------------------------------ 대사형 스토리텔링 (v2.3.22)
+# 성재님 2026-12-18 — 유튜브에 올라간 백제 편을 보고 "스토리대본이 너무 재미없어. 대사같이 만들어야지"
+#   그리고 같은 날 기준 — "히스토리는 영상은 수익화때문에 만드는거야. 구독자들이 보고 지루하지않고
+#   의미가있어야해." → 대사로 끌고 가되, 보고 나면 '하나 제대로 배웠다'가 남아야 한다.
+#   이 규칙은 DOC_RULES·BENCH_RULES·MANMUL_RULES 뒤에 붙어 문체 규칙보다 우선한다.
+TALK_RULES = """
+[대사형 스토리텔링 — v2.3.22 · 성재님 지정 · 이 규칙이 위의 문체 규칙보다 우선한다]
+이 대본은 설명문이 아니라 **한 편의 이야기극**이다. 성우 한 명이 여러 사람을 연기하듯 읽고, 시청자는 밤에 듣는 이야기처럼 따라온다. 설명이 재미없으면 아무도 끝까지 보지 않고, 끝까지 보지 않으면 수익도 없다. 두 가지를 같이 잡는다 — **지루할 틈 없는 전개**와 **보고 나면 남는 의미**.
+
+① 첫 15초 — 장면 속 대사 한마디로 문을 연다.
+   · 첫 문장은 큰따옴표("…") 안의 누군가의 말, 또는 그 말이 오가던 순간을 잡은 한 문장이다. (예: "“성을 버려라.” 그 말을 한 사람은 임금이었습니다.")
+   · "그날 밤", "이야기는 ~부터 시작합니다", 연도·정의·"~란 무엇인가"로 열지 않는다.
+   · 15초 안에 ①누가 ②무엇을 잃거나 얻는지 ③왜 그랬는지 중 최소 둘을 보여 주고, 답은 주지 않는다.
+
+② 대사와 독백이 대본의 뼈대다.
+   · 장면 둘 중 하나에는 반드시 누군가의 말이 들린다 — 큰따옴표("…") 안의 직접 대사, 또는 인물의 속마음 독백.
+   · 대사는 15자 안팎의 짧은 한두 마디. ("전하, 성문이 열렸습니다." "…그 아이를 살려 두어라.")
+   · 대사 앞뒤에 누가 어떤 얼굴로 그 말을 했는지 한 조각 붙인다. (예: 신하는 고개를 숙인 채 말끝을 흐렸습니다. "…이미 늦었습니다.")
+   · 대사가 없는 장면은 나레이션으로 상황을 밀고, 다음 장면에서 그 말이 터지게 한다 — 대사 없는 장면을 두 장면 연속 두지 않는다.
+   · 사람마다 말투가 다르게 들린다 — 임금의 말, 신하의 말, 백성의 말, 밀지의 말이 구별되게 쓴다.
+   · 기록에 실제로 남은 말은 그대로 인용하고 "실록에는 이렇게 적혀 있습니다"로 밝힌다. 기록에 없는 대사는 지어내지 않고, 그 시대 사람이 했을 법한 말로 재구성하되 사실처럼 단정하지 않는다("…라고 전해집니다").
+
+③ 극적 리듬 — 긴장 → 반전 → 여운.
+   · 장면마다 '무언가 어긋나는 순간'을 하나씩 심는다. 설명 두 문장보다 사건 한 조각이 낫다.
+   · 3~4장면마다 판이 뒤집힌다(사람이 배신한다, 편지가 도착한다, 성문이 열린다). 반전은 말로 설명하지 않고 장면과 대사로 보여 준다.
+   · 연도·지명·관직 나열은 한 문장에 하나까지만. 나열이 필요하면 인물의 입을 통해 말하게 한다. ("“올해가 몇 년이오?” “1623년입니다.”")
+   · 장면 끝은 다음 장면을 여는 한마디(대사·질문·소리)로 끊는다.
+
+④ 교과서·백과사전·다큐 해설문투 금지.
+   · "~라는 기록이 남아 있습니다", "~에 따르면", "~는 ~였다"를 문장 첫머리에 반복하지 않는다. 사실은 장면과 대사로 드러내고, 근거는 필요할 때 한 번만 밝힌다.
+   · "~했습니다"만으로 끝나는 문장이 세 문장 넘게 이어지지 않게 한다. 짧은 대사·질문·명사형 종결로 호흡을 끊는다.
+   · 요약·평론 금지: "그는 뛰어난 정치가였습니다", "이 사건은 큰 의미가 있습니다" 같은 평가 대신, 그가 무엇을 했고 누가 어떻게 반응했는지 쓴다.
+
+⑤ AI 티 나는 상투어 — 한 번도 쓰지 않는다.
+   · "흥미롭게도", "역사의 아이러니", "결론적으로", "오늘날 우리가 기억해야 할", "오늘날 우리에게 큰 울림을", "역사의 교훈은", "말하자면", "다들 아시다시피", "여기서 중요한 것은".
+   · 감탄·과장("놀랍게도", "경악을 금치 못합니다", "충격적입니다")도 쓰지 않는다. 감정은 사건과 대사가 만들고, 해설자는 담담하게 둔다.
+
+⑥ 소리로 확인한다 — 성우가 소리 내어 읽었을 때 말이 되어야 한다.
+   · 눈으로 읽는 문장(보고서·논문·번역투)은 다시 쓴다. ("~에 대한 논의가 진행되었습니다" → "신하들이 입을 모았습니다. “지금 옮겨야 합니다.”")
+   · 대사는 큰따옴표("…")로만 표시하고 무대 지문·괄호 설명은 쓰지 않는다.
+
+⑦ 의미 — 보고 나서 '하나 제대로 배웠다'가 남아야 한다 (수익화의 바탕).
+   · 재미만 있고 속이 비면 안 된다. 장면마다 사실 하나가 **맥락**과 함께 놓인다: 왜 그랬나(형세·이해관계·돈·권력), 무엇이 바뀌었나, 누가 무엇을 잃었나.
+   · 대사의 말맛은 사실 위에 얹는다. 확인되지 않은 일화·명대사를 사실처럼 꾸며 내지 않는다 — 재미를 위해 기록을 바꾸지 않는다.
+   · 한 편에 **통찰 한 가지**를 심는다: 그 선택이 왜 그 시대에 합리적이었는지, 혹은 무엇을 끝내 알 수 없는지. 설명하지 말고 사건으로 보여 준 뒤, 에필로그에서 한 문장으로만 짚는다.
+   · 에필로그는 감상 유도가 아니라 **질문 하나**로 닫는다 — 그 인물·유물·기록의 이름을 대며, 오늘 그 자리에 무엇이 남았는지와 함께.
+   · 자극만을 위한 선정적 표현·가학적 묘사는 쓰지 않는다(STYLE 의 광고 적합성 규칙 그대로). 긴장은 사건과 사람의 사정에서 나온다.
+"""
+
+# v2.3.22 — AI 티 나는 상투어(성재님: "Ai 티가 안나야돼"). 대본에 남으면 검수보고에 숫자로 적는다.
+AI_TELL = ("흥미롭게도", "역사의 아이러니", "결론적으로", "오늘날 우리가 기억해야",
+           "오늘날 우리에게 큰 울림", "역사의 교훈은", "말하자면", "다들 아시다시피",
+           "여기서 중요한 것은")
 
 # 기록(사료)과 해설(비하인드)을 구분해 썼는지 세는 표시어 — 검수보고에 숫자로 남긴다
 RECORD_MARKERS = ("실록", "사료", "기록에", "연대기", "당시 신문", "신문에는", "승정원일기",
@@ -707,10 +772,20 @@ def chapter_label(heading, *texts):
 
 
 def doc_block(mode=""):
-    """역사 다큐 모드에만 붙는 다큐 해설 규칙(웹툰·스틱맨은 기존 규칙 그대로)."""
+    """역사 다큐 모드에만 붙는 다큐 해설 규칙(웹툰·스틱맨은 기존 규칙 그대로).
+
+    v2.3.22 — 대사형 스토리텔링(TALK_RULES)이 맨 뒤에 붙는다 — 문체 규칙보다 우선한다.
+    """
     if story_mod.is_story(mode) or story_mod.is_stickman(mode):
         return ""
-    return DOC_RULES + BENCH_RULES + MANMUL_RULES
+    return DOC_RULES + BENCH_RULES + MANMUL_RULES + TALK_RULES
+
+
+def talk_block(mode=""):
+    """대사형 스토리텔링 규칙 — 역사 다큐 모드에만 (웹툰·스틱맨은 자기 규칙)."""
+    if story_mod.is_story(mode) or story_mod.is_stickman(mode):
+        return ""
+    return TALK_RULES
 
 
 def attribution_report(text):
@@ -955,7 +1030,7 @@ def _plan_prompt(facts, keyword, minutes, n_scenes, cat, extra_rules, mode, pres
 - 같은 인물이 다시 나오면 같은 외형 묘사(나이·머리·복장·체형)를 그대로 반복한다. 장면마다 얼굴·옷이 바뀌면 안 된다.
 - 자료에 없는 사실·수치를 지어내지 않는다. 자료가 얕으면 "공개되지 않았다"로 쓰고 배경지식으로 보강한다.
 - imagePromptEn에는 피·시체·유혈·상해·총구를 사람에게 겨누는 장면을 넣지 않는다.""" + tail
-    return STYLE + ALGO_RULES + DOC_RULES + BENCH_RULES + MANMUL_RULES + f"""
+    return STYLE + ALGO_RULES + DOC_RULES + BENCH_RULES + MANMUL_RULES + TALK_RULES + f"""
 [임무] 아래 자료로 유튜브 역사 다큐 영상의 설계도를 만든다.
 [주제 — 반드시 이 주제로 만든다] {keyword}
   · 자료에 이 주제와 다른 내용이 섞여 있으면 **이 주제에 관한 것만** 쓴다. 자료에 없다고 다른 주제로 바꾸지 않는다.
@@ -966,13 +1041,14 @@ def _plan_prompt(facts, keyword, minutes, n_scenes, cat, extra_rules, mode, pres
 [출력] JSON 하나만. 다른 말 금지.
 {{
  "title": "클릭하고 싶은 한국어 제목 (28자 이내, 스포일러 없이 궁금증 유발)",
- "hook": "결말은 이미 정해져 있었는데 왜 그랬을까 — 라는 모순·의문 한 문장 (질문형, 연도·정의 나열 금지)",
+ "hook": "결말은 이미 정해져 있었는데 왜 그랬을까 — 라는 모순·의문 한 문장 (질문형, 연도·정의 나열 금지). 가능하면 그 순간 누군가의 말 한마디('…')를 그대로 넣는다.",
  "characters": [
    {{"name": "개로왕", "look": "middle-aged Korean king, thin black beard, black-and-gold Baekje crown, dark red silk robe"}}
  ],
  "scenes": [
    {{"heading": "장면 제목 (한국어 14자 이내)",
      "act": 1,
+     "voices": ["그 장면에서 실제로 입을 여는 인물 1~2명 (자료에 나온 이름·직함)"],
      "polity": "그 장면 그림에 보이는 나라·정권 (백제·고구려·신라·가야·북위·양·수·당·왜·조선 등)",
      "placeEn": "그림에 보이는 장소의 영어 이름 (예: Northern Wei court hall)",
      "keyword_ko": "이미지 검색용 한국어 명사 2~3개",
@@ -981,6 +1057,9 @@ def _plan_prompt(facts, keyword, minutes, n_scenes, cat, extra_rules, mode, pres
      "imagePromptEn": "English visual prompt for a bright, clean modern historical documentary illustration of this scene. No text in image. Describe place, people, natural daylight, clear detail, period-accurate objects."}}
  ]
 }}
+- [대사 — v2.3.22] 장면마다 **voices** 에 그 장면에서 실제로 입을 여는 인물 1~2명을 적는다(자료에 나온 이름·직함, 없으면 '신하'·'백성'·'내레이터'). 절반 이상의 장면에 최소 한 명을 적고, 대사 없는 장면을 두 장면 연속 두지 않는다. 이 명단이 그 장면의 **말하는 사람**이고, 대본이 그 사람의 말을 실제로 들려준다.
+- [대사 — v2.3.22] 장면마다 '무엇이 어긋나는 순간'을 하나씩 잡는다 — 대사가 터지거나 판이 뒤집히는 지점. 연도를 세는 장면보다 사람이 움직이는 장면을 고른다.
+- [의미 — v2.3.22] 장면은 사건만 나열하지 않고 **맥락**을 함께 보여 준다: 왜 그랬나(형세·이해관계·돈·권력), 무엇이 바뀌었나, 누가 무엇을 잃었나. 이 편이 끝나면 시청자에게 남을 통찰 한 가지를 설계도에 심어 둔다.
 - scenes는 정확히 {n_scenes}개. 사건의 시간 순서나 인과 순서를 따라 자연스럽게 이어지게 구성한다.
 - [막 구조 — v2.3.15] 이 편을 2~4개 막으로 나눈다(장면마다 "act": 1~4). 1막은 첫 30초 3단 훅(상상·질문 → 충격적인 장면 3가지 예고 → 본론), 2막부터는 원인·전개·반전을 쌓고, 막이 바뀌는 첫 장면은 이전 막을 다음 막으로 잇는 브리지 훅 문장으로 시작한다. 설명란 타임라인도 [1막]/[2막]으로 묶인다.
 - [나라·장소 — v2.3.11] 장면마다 **polity**에 그 그림에 실제로 보이는 나라·정권을 적는다. 백제 사신이 북위 조정에 간 장면은 '북위', 양나라 궁궐 장면은 '양'이다 — 이야기의 주인공 나라가 아니라 **그 화면에 보이는 나라**를 적는다.
@@ -1194,8 +1273,13 @@ def write_scenes(g: Gemini, plan, facts, minutes, chars_per_scene, log=print, pr
     hi = max(lo, est_sent + 1)
 
     def scene_line(s):
-        return "%d. %s (검색어: %s | %s)%s" % (
-            s["no"], s["heading"], s["keyword_ko"], s["keyword_en"],
+        voices = s.get("voices")
+        if isinstance(voices, str):
+            voices = [voices]
+        voices = [str(v).strip() for v in (voices or []) if str(v).strip()]
+        voice_txt = (" | 말하는 사람: " + ", ".join(voices[:3])) if voices else ""
+        return "%d. %s (검색어: %s | %s)%s%s" % (
+            s["no"], s["heading"], s["keyword_ko"], s["keyword_en"], voice_txt,
             (" | 왼쪽(%s): %s / 오른쪽(%s): %s" % (
                 s.get("leftLabel") or "왼쪽",
                 stick_mod.scene_spec(s, s["no"] - 1, preset)["left"]["caption"],
@@ -1228,6 +1312,14 @@ def write_scenes(g: Gemini, plan, facts, minutes, chars_per_scene, log=print, pr
                  "- 숫자·금액은 [자료]에 있는 값만. 없으면 '공개되지 않았습니다'로 쓰고 지어내지 않는다.\n"
                  "- 대화는 짧게 한두 마디씩, 표정·손짓과 함께 보여 준다."
                  ) if story_mod.is_story(mode) else ""
+        talk = ("\n[대사 — v2.3.22 · 이 묶음의 규칙]\n"
+                "- 설명보다 말이 앞선다. 장면 둘 중 하나에는 큰따옴표(\"…\") 대사나 독백이 들린다.\n"
+                "- 대사는 15자 안팎 한두 마디. 누가 어떤 얼굴로 그 말을 했는지 한 조각 붙인다.\n"
+                "- '말하는 사람'이 적힌 장면은 그 인물이 실제로 입을 연다. 대사 없는 장면을 두 장면 연속 두지 않는다.\n"
+                "- 교과서체 금지: '~라는 기록이 남아 있습니다'·'~에 따르면'을 문장 첫머리에 반복하지 않는다. "
+                "'흥미롭게도', '결론적으로', '역사의 아이러니', '오늘날 우리가 기억해야'는 쓰지 않는다.\n"
+                "- 재미와 함께 의미를 남긴다: 이 장면이 왜 그렇게 되었는지(형세·이해관계·돈·권력) 사람의 사정으로 보여 준다.\n"
+                ) if doc else ""
         bench = ("\n[문체 — v2.3.15 「이상한 역사학」·「달빛 세계사」 결]\n"
                  "- 짧은 구어체로 쓴다. 문어체·AI 보고서체 금지. '근데요', '오늘날로 따지면요 ~', "
                  "'생각해 보세요', '이게 뭐냐면요' 같은 말투를 섞고, 현대 사회 비유(회사·경찰·계약·카톡·기자회견)로 쉽게 설명한다.\n"
@@ -1259,7 +1351,7 @@ def write_scenes(g: Gemini, plan, facts, minutes, chars_per_scene, log=print, pr
 [자료]
 {facts}
 
-[임무] 이번 장면들의 내레이션을 쓴다. 장면당 약 {per}자(±15%), 문장 {lo if not per_scene else 2}~{hi if not per_scene else 4}개.{opening}{middle}{ending}{voice}{bench}
+[임무] 이번 장면들의 내레이션을 쓴다. 장면당 약 {per}자(±15%), 문장 {lo if not per_scene else 2}~{hi if not per_scene else 4}개.{opening}{middle}{ending}{voice}{bench}{talk}
 - 장면 사이가 매끄럽게 이어지게 쓴다. 각 장면 첫 문장은 앞 장면의 마지막 상황을 말하듯 받아 시작한다. ("그런데 그 탑에는…")
 - 연도가 바뀌는 장면은 첫 문장에서 연도를 짧게 밝힌다. ("1418년, 수강궁.") [자료]에 있는 연도만 쓴다.
 - 장면 제목·번호("1장", "첫 번째 장면", "다음 장면에서는")를 읽지 않는다. 이야기가 저절로 이어지듯 넘긴다.
@@ -1399,6 +1491,7 @@ def write_scenes(g: Gemini, plan, facts, minutes, chars_per_scene, log=print, pr
             src = ch[i] if i < len(ch) else ch[-1]
             item["heading"] = src["heading"]
             item["no"] = src["no"]
+            item["voices"] = src.get("voices")      # v2.3.22 — 대사 보강이 그 인물을 부른다
             if not item.get("keyword_ko"):
                 item["keyword_ko"] = src["keyword_ko"]
             if not item.get("keyword_en"):
@@ -1425,7 +1518,7 @@ def write_scenes(g: Gemini, plan, facts, minutes, chars_per_scene, log=print, pr
                     item = {"no": src["no"], "heading": src["heading"],
                             "keyword_ko": src["keyword_ko"], "keyword_en": src["keyword_en"],
                             "text": text, "imagePromptEn": src.get("imagePromptEn", ""),
-                            "shot": src.get("shot", "")}
+                            "shot": src.get("shot", ""), "voices": src.get("voices")}
                     if stick:
                         item.update(stick_mod.plan_extra(src))
                     kept.append(item)
@@ -1449,6 +1542,10 @@ def write_scenes(g: Gemini, plan, facts, minutes, chars_per_scene, log=print, pr
     # v2.3.11 — 마지막 장면이 '여러분은 ~에 가 본 적 있나요' 같은 여행 안내문 질문이면 다시 쓴다
     full = fix_epilogue(g, plan, full, facts, chars_per_scene, log=log,
                         should_stop=should_stop, mode=mode, preset=preset)
+    # v2.3.22 — 대사형 스토리텔링: 대사 없는 장면(특히 첫 15초)을 대사·독백이 들리는 장면으로 다시 쓴다
+    full = ensure_dialogue(g, plan, full, facts, chars_per_scene, log=log,
+                           should_stop=should_stop, mode=mode, preset=preset,
+                           extra_rules=extra_rules)
     return full
 
 
@@ -1485,6 +1582,8 @@ def shorten_prompt(items, prev_tail, facts, per, mode="", preset=""):
                                               s.get("text") or "")
                      for i, s in enumerate(items or []))
     want = max(2, min(3, int(round(float(per or 60) / 32.0))))
+    keep = ("\n- 대사는 살린다 — 큰따옴표(\"…\") 안의 말은 지우지 말고 그대로 두거나 더 짧게 줄인다.\n"
+            ) if talk_block(mode) else ""
     return head + f"""
 [앞 장면 끝부분] {(str(prev_tail or ''))[-160:] or "(없음)"}
 [지금 대본 — 너무 깁니다]
@@ -1493,7 +1592,7 @@ def shorten_prompt(items, prev_tail, facts, per, mode="", preset=""):
 {facts}
 
 [임무] 위 장면들의 내레이션을 **같은 장면·같은 사실**로 다시 쓰되 장면당 **{int(per)}자 이내**(문장 {want}개)로 줄인다.
-- 인물·연도·사건·감각 묘사 중 가장 센 것만 남기고, 설명·반복·수식어를 버린다.
+- 인물·연도·사건·감각 묘사 중 가장 센 것만 남기고, 설명·반복·수식어를 버린다.{keep}
 - 새 사실을 더하지 않는다. 장면 제목·번호를 읽지 않는다. 모든 문장을 마침표·물음표로 끝낸다.
 - 장면 수와 순서를 바꾸지 않는다.
 
@@ -1641,7 +1740,186 @@ def fix_epilogue(g, plan, scenes, facts, per, log=print, should_stop=None,
     return scenes
 
 
+# ------------------------------------------------------------ 대사형 점검 (v2.3.22)
+_DIALOGUE_RE = re.compile(r"[\"“”「『][^\"“”」』\n]{2,}[\"“”」』]")
+DIALOGUE_TARGET = 0.5      # 이 비율 이상의 장면에 대사·독백이 들린다 (장면 둘 중 하나)
+DIALOGUE_LIMIT = 10        # 한 편에서 대사를 넣기 위해 다시 쓰는 장면 수 상한 (무료 한도·시간 고려)
+DIALOGUE_MARK = "[이번 장면 — 대사가 들리는 장면으로 다시 쓰기]"   # 시험에서 묶음 요청과 구분하는 표시
+
+
+def dialogue_lines(text):
+    """큰따옴표·겹낫표 안의 말 — 대사·독백으로 센다. (v2.3.22)"""
+    return _DIALOGUE_RE.findall(str(text or ""))
+
+
+def has_dialogue(text):
+    """이 장면에 누군가의 말(대사·독백)이 들리는가."""
+    return bool(dialogue_lines(text))
+
+
+def dialogue_stats(scenes):
+    """대사·독백 비중 — 검수보고·로그에 숫자로 남긴다. 문장을 고쳐 쓰지는 않는다."""
+    texts = [str((s or {}).get("text") or "") for s in (scenes or [])]
+    lines, with_dlg = [], 0
+    for t in texts:
+        got = dialogue_lines(t)
+        if got:
+            with_dlg += 1
+        lines += got
+    chars = sum(len(t) for t in texts)
+    dchars = sum(max(0, len(x) - 2) for x in lines)
+    return {"scenes": len(texts), "scenesWithDialogue": with_dlg, "lines": len(lines),
+            "dialogueChars": dchars, "chars": chars,
+            "ratio": round(float(dchars) / chars, 3) if chars else 0.0}
+
+
+def _dialogue_prompt(src, prev_tail, facts, chars_per_scene, mode="", preset="",
+                     extra_rules="", cat=""):
+    """대사가 없는 장면 하나를 '대사·독백이 들리는 장면'으로 다시 쓰게 하는 지시 (v2.3.22).
+
+    다시 쓸 때도 원래 묶음에 붙던 규칙(사건·재난 톤, 참고 자료 재창작 규칙)을 그대로 붙인다 —
+    대사를 넣다가 선정적 묘사나 원문 배끼기가 되살아나면 안 된다.
+    """
+    head = story_mod.script_rules(mode, preset) if story_mod.has_presets(mode) else STYLE
+    ko = src.get("keyword_ko") or ""
+    en = src.get("keyword_en") or ""
+    voices = src.get("voices")
+    if isinstance(voices, str):
+        voices = [voices]
+    voice_txt = ", ".join(str(v).strip() for v in (voices or []) if str(v).strip())
+    tone = ("\n" + topics_mod.case_tone() + "\n") if topics_mod.is_case(cat) else ""
+    return head + ALGO_RULES + talk_block(mode) + f"""
+{DIALOGUE_MARK}
+{src.get('no', '')}. {src.get('heading', '')} (검색어: {ko} | {en}){' | 말하는 사람: ' + voice_txt if voice_txt else ''}
+[지금 대본 — 대사가 하나도 없다]
+{str(src.get('text') or '').strip() or '(없음)'}
+[앞 장면 끝부분] {(str(prev_tail or ''))[-200:] or "(없음)"}
+[자료]
+{facts}
+
+[임무] 이 장면 하나를 **대사·독백이 들리는 장면**으로 다시 쓴다. 약 {chars_per_scene}자(±15%), 문장 2~4개.
+- 같은 사실·같은 사건을 유지한다. 새 사실을 더하지 않는다. 장면 제목·번호를 읽지 않는다.
+- 큰따옴표("…") 안의 짧은 대사 한두 마디를 넣는다 — 누가 어떤 얼굴로 했는지 한 조각 붙인다.
+- 그 시대 사람이 했을 법한 말로 쓴다. 기록에 없는 말은 사실처럼 단정하지 않고 "…라고 전해집니다"로 둔다.
+- '흥미롭게도', '결론적으로', '역사의 아이러니' 같은 상투어·교과서체는 쓰지 않는다.
+- 모든 문장을 마침표·물음표로 끝낸다. 단어 중간에서 자르지 않는다.
+
+[출력 형식] 정확히 이 형식만.
+[장면: {ko} | {en}]
+(내레이션과 대사)
+""" + tone + (("\n\n" + str(extra_rules).strip()) if extra_rules else "")
+
+
+def _dialogue_picks(have, n, target=DIALOGUE_TARGET, limit=DIALOGUE_LIMIT, skip=()):
+    """대사를 넣을 장면 번호(0부터) — ①첫 장면 ②두 장면 연속 빈 곳 ③목표 비율 순. (v2.3.22)"""
+    skip = set(skip or ())
+    have = set(have or ())
+    silent = [i for i in range(int(n)) if i not in have and i not in skip]
+    if not silent:
+        return []
+    need = int(math.ceil(int(n) * float(target or 0)))
+    picks = []
+
+    def add(i):
+        if i not in picks and i not in skip:
+            picks.append(i)
+
+    if 0 in silent:
+        add(0)                       # 첫 15초는 대사로 연다
+    # 대사 없는 장면이 두 장면 연속되지 않게 — 앞 장면이 비어 있을 때만 하나씩 메운다
+    covered = set(picks)
+    for i in silent:
+        if (i - 1) not in covered:
+            add(i)
+            covered.add(i)
+    # 목표 비율까지 모자라면 앞뒤가 대사 장면인 곳을 피해 고르게 채운다
+    rest = [i for i in silent if i not in picks]
+    while len(picks) < need and rest:
+        cand = [i for i in rest if (i - 1) not in picks and (i + 1) not in picks]
+        pool = cand or rest
+        take = pool[len(pool) // 2]
+        add(take)
+        rest = [i for i in rest if i != take]
+    picks = sorted(picks)
+    if limit and len(picks) > int(limit):
+        keep_first = 0 in picks
+        pool = [i for i in picks if not (keep_first and i == 0)]
+        room = max(1, int(limit) - (1 if keep_first else 0))
+        step = max(1, int(math.ceil(len(pool) / float(room))))
+        picked = ([0] if keep_first else []) + pool[::step]
+        picks = sorted(picked[:int(limit)])
+    return picks
+
+
+def ensure_dialogue(g, plan, scenes, facts, chars_per_scene, log=print, should_stop=None,
+                    mode="", preset="", extra_rules="", target=DIALOGUE_TARGET,
+                    limit=DIALOGUE_LIMIT):
+    """대사가 없는 장면을 '대사·독백이 들리는 장면'으로 다시 쓴다 (v2.3.22).
+
+    성재님 2026-12-18 "스토리대본이 너무 재미없어. 대사같이 만들어야지" — 지시문만 바꾸면
+    모델이 가끔 모든 장면을 나레이션으로만 써서 다시 지루해진다. 그래서 최종 대본에서
+    실제로 대사가 들리는지 확인하고, 모자란 장면만 **제한된 횟수(기본 10장면)** 안에서 다시 쓴다.
+    · 첫 장면(첫 15초)과 대사 없는 장면이 연속되는 곳을 우선한다.
+    · 같은 사실·같은 길이(0.6~1.25배)일 때만 갈아 끼운다 — 영상 분량·수익화 기준을 흔들지 않는다.
+    · 마지막 장면(에필로그 질문)은 건드리지 않는다.
+    """
+    scenes = list(scenes or [])
+    if not scenes or story_mod.is_story(mode) or story_mod.is_stickman(mode):
+        return scenes
+    have = set(i for i, s in enumerate(scenes) if has_dialogue((s or {}).get("text")))
+    if len(have) >= len(scenes):
+        return scenes
+    cat = plan.get("category") or topics_mod.detect_category(plan.get("title", ""))
+    # 설계도의 '말하는 사람'을 장면 번호로 찾아 둔다 — 대사 보강이 그 인물을 부른다
+    voices_by_no = {}
+    for ps in (plan.get("scenes") or []):
+        if isinstance(ps, dict) and ps.get("no") is not None:
+            voices_by_no[ps["no"]] = ps.get("voices")
+    picks = _dialogue_picks(have, len(scenes), target=target, limit=limit,
+                            skip=(len(scenes) - 1,) if len(scenes) > 2 else ())
+    if not picks:
+        return scenes
+    log("대사가 없는 장면 %d개 — 그중 %d개에 대사·독백을 넣습니다"
+        % (len(scenes) - len(have), len(picks)))
+    done = 0
+    for i in picks:
+        if should_stop and should_stop():
+            raise InterruptedError("사용자가 중지했습니다")
+        src = scenes[i]
+        if not src.get("voices"):
+            src = dict(src, voices=voices_by_no.get(src.get("no")))   # 설계도 목록에서 보탠다
+        old = str(src.get("text") or "")
+        prev = str(scenes[i - 1].get("text") or "") if i > 0 else ""
+        text = ""
+        try:
+            prompt = _dialogue_prompt(src, prev, facts, chars_per_scene, mode=mode, preset=preset,
+                                      extra_rules=extra_rules, cat=cat)
+            raw = _ask(g, prompt, max_tokens=int(float(chars_per_scene or 60) * 2.6) + 600,
+                       temperature=0.85, want_complete=True)
+            got = parse_script(raw)
+            text = (max(got, key=lambda x: len(str(x.get("text") or ""))).get("text") or ""
+                    if got else _clean_narration(raw))
+        except Exception as ex:
+            log("장면 %s 대사 보강을 건너뜁니다: %s"
+                % (src.get("no") or i + 1, str(ex)[:80]))
+            continue
+        text = str(text or "").strip()
+        if not (len(text) >= MIN_SCENE_CHARS and has_dialogue(text) and not is_cut_sentence(text)):
+            continue
+        if old and not (len(old) * 0.6 <= len(text) <= len(old) * 1.25):
+            continue                  # 길이가 크게 달라지면 쓰지 않는다
+        scenes[i] = dict(src, text=text)
+        done += 1
+        log("장면 %s(%s)에 대사를 넣었습니다 (%d자)"
+            % (src.get("no") or i + 1, str(src.get("heading") or "")[:14], len(text)))
+    st = dialogue_stats(scenes)
+    log("대사 점검: %d/%d장면에 대사·독백 (보강 %d장면)"
+        % (st["scenesWithDialogue"], st["scenes"], done))
+    return scenes
+
+
 def script_health(scenes, minutes=5, n_scenes=None, check_chars=True):
+
     """대본이 '완성된 요청 분량'인지 점검한다 (v2.3.3 렌더 전 관문 · v2.3.11 상한 추가).
 
     v2.3.11 — 전에는 '짧은지'만 봤다. 그래서 5분 설정에 9분치 대본이 나가도 통과했고,
@@ -1696,7 +1974,7 @@ def _repair_prompt(src, prev_tail, facts, chars_per_scene, mode, preset):
     head = story_mod.script_rules(mode, preset) if story_mod.has_presets(mode) else STYLE
     ko = src.get("keyword_ko") or ""
     en = src.get("keyword_en") or ""
-    return head + ALGO_RULES + f"""
+    return head + ALGO_RULES + talk_block(mode) + f"""
 [이번 장면] {src.get('no', '')}. {src.get('heading', '')} (검색어: {ko} | {en})
 [앞 장면 끝부분] {(str(prev_tail or ''))[-200:] or "(없음)"}
 [자료]
@@ -1705,6 +1983,7 @@ def _repair_prompt(src, prev_tail, facts, chars_per_scene, mode, preset):
 [임무] 이 장면 하나의 내레이션만 다시 쓴다. 약 {chars_per_scene}자(±15%), 문장 2~4개.
 - 앞 장면에서 이어지게 시작하고, 모든 문장을 마침표·물음표로 끝낸다. 단어 중간에서 자르지 않는다.
 - 장면 제목·번호를 읽지 않는다. 감각 묘사 하나를 넣는다.
+- 설명보다 말이 앞선다 — 큰따옴표("…") 대사나 독백을 한 번 넣는다.
 
 [출력 형식] 정확히 이 형식만.
 [장면: {ko} | {en}]
@@ -1770,8 +2049,12 @@ def narration_report(scenes):
     sensory = sum(1 for t in texts if any(w in t for w in SENSORY_WORDS))
     avg = round(sum(len(s) for s in sents) / len(sents), 1) if sents else 0.0
     att = attribution_report("\n".join(texts))
+    dlg = dialogue_stats(scenes)
+    ai = sum(1 for t in texts for p in AI_TELL if p in t)
     return {"scenes": len(texts), "sentences": len(sents), "avgLen": avg,
             "longSentences": len(long_sents), "banned": banned, "sensory": sensory,
+            "dialogueLines": dlg["lines"], "dialogueScenes": dlg["scenesWithDialogue"],
+            "dialogueRatio": dlg["ratio"], "aiTell": ai,
             "recordMarkers": att["record"], "behindMarkers": att["behind"],
             "attributionSeparated": att["separated"]}
 
@@ -1784,6 +2067,11 @@ def report_text(rep):
               rep.get("banned", 0), rep.get("sensory", 0), rep.get("scenes", 0)))
     if rep.get("recordMarkers") is not None:
         out += (" · 기록 %d / 해설 %d" % (rep.get("recordMarkers", 0), rep.get("behindMarkers", 0)))
+    if rep.get("dialogueLines") is not None:
+        out += (" · 대사 %d줄(%d/%d장면 · %.0f%%) · AI 상투어 %d개"
+                % (rep.get("dialogueLines", 0), rep.get("dialogueScenes", 0),
+                   rep.get("scenes", 0), float(rep.get("dialogueRatio") or 0) * 100,
+                   rep.get("aiTell", 0)))
     return out
 
 

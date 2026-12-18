@@ -110,13 +110,15 @@ class FirstScenePrologueTest(unittest.TestCase):
     def test_prologue_only_on_first_chunk(self):
         g = FakeGemini()
         script_mod.write_scenes(g, self.make_plan(8), "자료", 15, 90, log=lambda *_: None)
-        self.assertEqual(len(g.prompts), 2)
-        self.assertIn("프롤로그", g.prompts[0])
-        self.assertIn("침실", g.prompts[0])
+        # v2.3.22 — 대사가 없는 장면은 '대사 보강' 요청이 따로 나간다. 묶음 집필 요청만 센다.
+        calls = [p for p in g.prompts if script_mod.DIALOGUE_MARK not in p]
+        self.assertEqual(len(calls), 2)
+        self.assertIn("프롤로그", calls[0])
+        self.assertIn("침실", calls[0])
         # v2.3.4 — 다큐 해설 규칙은 모든 묶음에 붙지만, '이번 장면이 프롤로그' 지시는 첫 묶음에만
-        self.assertIn("[이번 장면은 영상의 첫 장면", g.prompts[0])
-        self.assertNotIn("[이번 장면은 영상의 첫 장면", g.prompts[1])
-        self.assertIn("[다큐 해설", g.prompts[1])
+        self.assertIn("[이번 장면은 영상의 첫 장면", calls[0])
+        self.assertNotIn("[이번 장면은 영상의 첫 장면", calls[1])
+        self.assertIn("[다큐 해설", calls[1])
 
     def test_scene_prompt_bans_reading_headings(self):
         g = FakeGemini()

@@ -354,6 +354,11 @@ class SceneWriter:
 class SplitOnTimeoutTest(unittest.TestCase):
     """③ 묶음이 늦으면 장면 하나씩 짧게 나눠 받는다."""
 
+    @staticmethod
+    def _chunk_calls(g):
+        """묶음·장면 집필 요청만 — v2.3.22 대사 보강 요청(DIALOGUE_MARK)은 빼고 센다."""
+        return [p for p in g.prompts if script_mod.DIALOGUE_MARK not in p]
+
     def setUp(self):
         self._old_sleep = script_mod.time.sleep
         script_mod.time.sleep = NoSleep()
@@ -368,8 +373,9 @@ class SplitOnTimeoutTest(unittest.TestCase):
         for s in scenes:
             self.assertGreaterEqual(len(s["text"]), script_mod.MIN_SCENE_CHARS)
         # 묶음이 두 번 늦은 뒤 장면 6개를 하나씩 따로 받았다(같은 묶음을 또 붙잡지 않는다)
-        self.assertEqual(len(g.prompts), 2 + 6)
-        self.assertEqual(sum(1 for p in g.prompts if "장면 1개" in p), 6)
+        calls = self._chunk_calls(g)
+        self.assertEqual(len(calls), 2 + 6)
+        self.assertEqual(sum(1 for p in calls if "장면 1개" in p), 6)
 
     def test_gemini_timeout_splits_without_reasking_same_chunk(self):
         """모든 재시도를 다 쓴 GeminiTimeout 이면 같은 묶음을 또 붙잡지 않고 바로 나눈다."""
@@ -425,7 +431,7 @@ class ResumeTest(unittest.TestCase):
         g2 = SceneWriter()
         again = script_mod.write_scenes(g2, plan, "자료", 5, 60, log=lambda *_: None,
                                         folder=self.tmp)
-        self.assertEqual(g2.prompts, [])
+        self.assertEqual([p for p in g2.prompts if script_mod.DIALOGUE_MARK not in p], [])
         self.assertEqual(len(again), 12)
         self.assertEqual([x["text"] for x in again], [x["text"] for x in first])
 
@@ -456,8 +462,9 @@ class ResumeTest(unittest.TestCase):
                                         folder=self.tmp)
         self.assertEqual(len(again), 12)
         # 첫 묶음(장면 1~6)은 다시 요청하지 않고, 둘째 묶음만 받았다
-        self.assertEqual(len(g2.prompts), 1)
-        self.assertIn("7. 장면 7", g2.prompts[0])
+        calls = [p for p in g2.prompts if script_mod.DIALOGUE_MARK not in p]
+        self.assertEqual(len(calls), 1)
+        self.assertIn("7. 장면 7", calls[0])
         self.assertEqual(again[0]["text"], first[0]["text"])
 
     def test_progress_is_dropped_when_plan_changes(self):
@@ -469,7 +476,8 @@ class ResumeTest(unittest.TestCase):
         again = script_mod.write_scenes(g2, other, "자료", 5, 60, log=lambda *_: None,
                                         folder=self.tmp)
         self.assertEqual(len(again), 6)
-        self.assertEqual(len(g2.prompts), 1)      # 다른 편이므로 새로 쓴다
+        self.assertEqual(len([p for p in g2.prompts if script_mod.DIALOGUE_MARK not in p]), 1)
+        # 다른 편이므로 새로 쓴다
 
 
 class PlanCacheTest(unittest.TestCase):
