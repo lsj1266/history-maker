@@ -1,5 +1,5 @@
 {
-  "id": "cmd-20261218-210100-hm-10",
+  "id": "cmd-20261218-210300-hm-11",
   "action": "youtube_unlisted",
   "publishMode": "youtube_unlisted",
   "mode": "history",
@@ -9,10 +9,10 @@
   "shorts": true,
   "freeOnly": true,
   "voiceEngine": "gemini",
-  "geminiVoice": "Charon",
+  "geminiVoice": "Aoede",
   "veoOpening": false,
   "openingClips": 0,
   "minVersion": "2.3.27",
-  "at": "2026-12-18T12:01:00Z",
-  "note": "🆓 총 0원 정상 다큐 모드(history) · 0원 Charon 성우(정속) · 무료 그림(Z-Image) · 쇼츠 세트"
+  "at": "2026-12-18T12:03:00Z",
+  "note": "🆓 총 0원 정상 다큐 모드(history) · 0원 Aoede 성우(정속) · 무료 그림(Z-Image) · 쇼츠 세트"
 }
