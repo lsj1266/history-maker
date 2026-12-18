@@ -2,24 +2,12 @@
   "schema": 1,
   "what": "히스토리메이커 실시간 상태 — 프로그램이 자동으로 씁니다 (로이가 바로 읽는 파일)",
   "version": "2.3.19",
-  "updatedAt": "2026-12-18 08:35:52",
-  "updatedAtIso": "2026-12-18T08:35:52+09:00",
+  "updatedAt": "2026-12-18 13:16:38",
+  "updatedAtIso": "2026-12-18T13:16:38+09:00",
   "device": "DESKTOP-JKR3KH6",
-  "status": "running",
-  "statusNote": "제작 중 — 영화 《듄: 파트 1》 · 시네마틱 그림 · 56.0%",
-  "currentTask": {
-    "id": "auto261218-075905-942",
-    "kind": "batch",
-    "title": "영화 《듄: 파트 1》",
-    "step": 3,
-    "stepName": "시네마틱 그림",
-    "message": "무료 AI 그림 25장 그리는 중… (약 20분)",
-    "overall": 56.0,
-    "percent": 56.0,
-    "stepPct": 85.0,
-    "elapsed": 2206,
-    "count": 1
-  },
+  "status": "idle",
+  "statusNote": "쉬는 중 — 최신 버전 확인됨 (2026-12-18 07:59:05)",
+  "currentTask": null,
   "lastTask": null,
   "updater": {
     "enabled": true,
@@ -36,12 +24,12 @@
   "veoOpening": true,
   "openingClips": 1,
   "remote": {
-    "lastCheck": "2026-12-18 08:35:41",
-    "lastResult": "ran",
-    "lastId": "2026-12-18-hm-02",
-    "lastTitle": "jaldeutse 채널",
+    "lastCheck": "2026-12-18 13:16:31",
+    "lastResult": "ignored",
+    "lastId": "2026-12-18-hm-05",
+    "lastTitle": "인경궁 — 광해군이 세우고 인조가 헐어버린 비운의 궁궐",
     "current": "",
-    "lastMessage": "실행 완료"
+    "lastMessage": "이 명령은 v2.3.22 이상에서 실행합니다 (지금 v2.3.19) — 자동 업데이트가 끝나면 이어서 실행합니다"
   },
   "stateUrl": "https://raw.githubusercontent.com/lsj1266/history-maker/cmd/sync/history_state.json"
 }
