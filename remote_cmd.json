@@ -1,44 +1,23 @@
 {
   "commands": [
     {
-      "id": "2026-12-18-hm-08",
-      "approved": true,
+      "id": "2026-12-18-hm-11",
       "kind": "auto_batch",
-      "mode": "sleep",
-      "category": "korea_history",
-      "topic": "잠들기 전 듣는 조선 왕실의 조용한 밤 이야기 — 경복궁의 밤과 왕의 하루",
-      "minutes": 60,
-      "count": 1,
-      "freeOnly": true,
-      "paidImage": false,
-      "imageEngine": "free",
-      "voiceEngine": "edge",
-      "veoOpening": false,
-      "openingClips": 0,
-      "publishMode": "youtube_unlisted",
-      "shorts": false,
-      "minVersion": "2.3.25",
-      "note": "🌙 0원 수면용 역사 낭독 60분(1시간) — v2.3.24 429 모델 순환·설계도 분할 + v2.3.25 역사창고 토큰 폴백 수리 뒤 재도전 (hm-07 은 실행 전 유튜브 연결 확인에서 거부됨)"
-    },
-    {
-      "id": "2026-12-18-hm-09",
       "approved": true,
-      "kind": "auto_batch",
+      "minVersion": "2.3.27",
+      "mode": "history",
       "topic": "인경궁 — 광해군이 세우고 인조가 헐어버린 비운의 궁궐",
-      "category": "korea_history",
       "count": 1,
       "minutes": 5,
-      "freeOnly": false,
-      "paidImage": true,
-      "imageEngine": "nano3",
+      "freeOnly": true,
+      "paidImage": false,
+      "veoOpening": false,
+      "openingClips": 0,
       "voiceEngine": "gemini",
-      "veoOpening": true,
-      "openingClips": 1,
-      "imageLook": "cinematic",
+      "geminiVoice": "Aoede",
       "publishMode": "youtube_unlisted",
       "shorts": true,
-      "minVersion": "2.3.27",
-      "note": "성재님 지시(2026-12-18) — 인경궁 유료 그림 재제작: 유료 Gemini 성우 정상 동작(v2.3.27 ko-kr-advisor-1 400 수리) + 같은 화면 반복 없음(앵글 순환·근접 중복 재생성) + 유튜브 일부공개 업로드. hm-08(60분 수면 낭독) 완료 뒤 자동 실행."
+      "note": "🆓 총 0원 정상 다큐 모드(history) · 0원 Aoede 성우(정속) · 무료 그림(Z-Image) · 쇼츠 세트"
     }
   ]
 }
