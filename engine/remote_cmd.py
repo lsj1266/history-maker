@@ -50,8 +50,29 @@ PUBLISH_ACTIONS = {
     "local": "local", "none": "local", "": "local",
 }
 COUNTS = (1, 3, 5)
-MINUTES = (5, 15, 30)
+MINUTES = (5, 15, 30, 60)
 PACES = (18, 12, 8)
+# v2.3.23 — 원격 명령에서 고르는 제작 스타일/모드 (mode 또는 style 키로 받는다)
+SELECT_MODES = ("history", "story", "stickman", "sleep", "chart")
+_MODE_ALIASES = {
+    "sleep": "sleep", "수면": "sleep", "수면낭독": "sleep", "수면 낭독": "sleep",
+    "낭독": "sleep", "잠잘때": "sleep",
+    "chart": "chart", "차트": "chart", "랭킹": "chart", "랭킹차트": "chart",
+    "랭킹 차트": "chart", "차트모드": "chart",
+    "stickman": "stickman", "스틱맨": "stickman", "스틱맨 비교": "stickman", "졸라맨": "stickman",
+    "story": "story", "스토리": "story", "웹툰": "story",
+    "history": "history", "역사": "history", "다큐": "history",
+}
+
+
+def clamp_mode(v):
+    """mode/style 값 → 모드 키. 모르는 값·빈 값은 ''(이번 명령에서는 PC 설정 유지)."""
+    key = str(v or "").strip().lower()
+    if not key:
+        return ""
+    if key in SELECT_MODES:
+        return key
+    return _MODE_ALIASES.get(str(v or "").strip()) or _MODE_ALIASES.get(key) or ""
 
 _LOCK = threading.Lock()
 _STATE = {
@@ -192,7 +213,10 @@ def normalize(raw):
         # v2.3.8 — source: "jaldeutse" 면 잘듣세 채널에서 아직 안 만든 영상을 골라 제작
         "source": str(raw.get("source") or raw.get("channel") or "").strip()[:60],
         "count": clamp_count(raw.get("count")),
-        "minutes": clamp_minutes(raw.get("minutes")),
+        "minutes": (30 if (str(raw.get("mode") or raw.get("style") or "").strip().lower() in ("sleep", "수면", "수면 낭독", "수면낭독") and raw.get("minutes") is None)
+                    else clamp_minutes(raw.get("minutes"))),
+        "mode": clamp_mode(raw.get("mode") or raw.get("style") or raw.get("modeKey")),
+        "preset": str(raw.get("preset") or raw.get("storyPreset") or "").strip()[:40],
         "sceneSec": clamp_scene_sec(raw.get("sceneSec")),
         "action": publish_action(raw.get("publishMode") or raw.get("action") or raw.get("mode")),
         "shorts": bool(raw.get("shorts", True)),
@@ -280,6 +304,11 @@ def build_request(cmd):
         "intervalDays": clamp_interval(cmd.get("intervalDays")),
         "hour": clamp_hour(cmd.get("hour")),
     }
+    # v2.3.23 — 제작 스타일/프리셋 (sleep · chart · stickman …) — 있을 때만 싣는다
+    if cmd.get("mode"):
+        req["mode"] = clamp_mode(cmd.get("mode"))
+    if str(cmd.get("preset") or "").strip():
+        req["preset"] = str(cmd.get("preset")).strip()[:40]
     # v2.3.12 — 값이 있을 때만 싣는다 (생략 = PC 설정 유지)
     if cmd.get("veoOpening") is not None:
         req["veoOpening"] = bool(cmd.get("veoOpening"))
@@ -312,6 +341,12 @@ def command_label(cmd):
     n = clamp_count(cmd.get("count"))
     if not topic and str(cmd.get("source") or "").strip():
         topic = "%s 채널" % str(cmd.get("source")).strip()[:20]
+    if str(cmd.get("mode") or "") in SELECT_MODES:
+        mlab = {"sleep": "수면 낭독", "chart": "랭킹 차트", "stickman": "스틱맨",
+                "story": "웹툰 스토리", "history": "역사 다큐"}[str(cmd.get("mode"))]
+        if topic:
+            return "[%s] %s%s" % (mlab, topic[:24], " · %d편" % n if n > 1 else "")
+        return "[%s] 주제 자동 선정 · %d편" % (mlab, n)
     if topic:
         return "%s · %d편" % (topic[:24], n) if n > 1 else topic[:34]
     return "주제 자동 선정 · %d편" % n

@@ -130,7 +130,17 @@ def _make_doc(seconds, seed=7):
 
 
 def make_bgm(path, seconds, volume=0.11, style="doc", seed=7):
-    """어둡고 깊은 첼로/드론 트랙을 seconds 길이로 반복 저장."""
+    """어둡고 깊은 첼로/드론 트랙을 seconds 길이로 반복 저장.
+
+    v2.3.23 — style 이 sleep/rain/fireplace/night 면 수면용 앰비언트(빗소리·모닥불·밤 공기)로 만든다.
+    수면용은 30~60분 길이에서도 메모리를 적게 쓰도록 30초씩 나눠 쓴다.
+    """
+    st = str(style or "doc").strip().lower()
+    if st in ("sleep", "rain", "fireplace", "night", "ambient", "lofi"):
+        variant = st if st in ("rain", "fireplace", "night") else "rain"
+        loop = _make_sleep_loop(variant, seed)
+        _write_loop_long(path, loop, seconds)
+        return path
     mix, loop_s = _make_doc(seconds, seed)
 
     reps = int(math.ceil(max(1.0, seconds) / loop_s)) + 1
@@ -145,6 +155,114 @@ def make_bgm(path, seconds, volume=0.11, style="doc", seed=7):
         w.setsampwidth(2)
         w.setframerate(SR)
         w.writeframes(data.tobytes())
+    return path
+
+
+# ------------------------------------------------------------------ 수면 앰비언트 (v2.3.23)
+SLEEP_LOOP_SEC = 32.0
+
+
+def _band_noise(n, lo, hi, rng, order=4):
+    x = rng.normal(0.0, 1.0, n)
+    return _lowpass(x, hi, order) - _lowpass(x, lo, order)
+
+
+def _norm(x, peak=1.0):
+    m = float(np.max(np.abs(x))) if len(x) else 0.0
+    return x * (peak / m) if m > 1e-9 else x
+
+
+def _warm_pad(n, prog, seed=0):
+    """따뜻한 저음 패드 — 8초 화음 4개를 한 바퀴로 돌린다(수면용)."""
+    mix = np.zeros(n)
+    chord_dur = n / float(max(1, len(prog)))
+    for i, (root, third, fifth) in enumerate(prog):
+        st = int(i * chord_dur)
+        d = int(min(n - st, chord_dur + 0.35 * SR))
+        if d <= 10:
+            continue
+        t = np.arange(d) / SR
+        sig = np.zeros(d)
+        for name, oc, amp in ((root, 2, 0.32), (third, 3, 0.16), (fifth, 3, 0.14)):
+            f = _note(name, oc)
+            sig += amp * (np.sin(2 * np.pi * f * t) + 0.18 * np.sin(2 * np.pi * f * 2 * t + 0.5))
+        env = np.sin(np.pi * np.clip(t / max(0.01, d / SR), 0, 1)) ** 0.8
+        mix[st:st + d] += sig * env
+    return mix
+
+
+def _make_sleep_loop(variant="rain", seed=7):
+    """수면용 앰비언트 한 바퀴(32초) — 빗소리 / 벽난로 / 밤 공기 + 따뜻한 패드."""
+    rng = np.random.default_rng(int(seed or 7) + (11 if variant == "fireplace" else 0))
+    n = int(SLEEP_LOOP_SEC * SR)
+    t = np.arange(n) / SR
+    prog = [("C", "E", "G"), ("A", "C", "E"), ("F", "A", "C"), ("G", "B", "D")]
+    pad = _warm_pad(n, prog) * 0.18
+    pad = _lowpass(pad, 1100, 3)
+    # 아주 느린 숨쉬기 같은 볼륨 물결
+    pad *= 0.78 + 0.22 * np.sin(2 * np.pi * 0.045 * t)
+    if variant == "rain":
+        # 잔잔한 빗소리 — 중고역 잡음 + 느린 강도 변화 + 드문 빗방울
+        rain = _band_noise(n, 350, 4200, rng) * 0.11
+        rain *= 0.72 + 0.28 * np.sin(2 * np.pi * 0.06 * t + 0.8) * np.sin(2 * np.pi * 0.017 * t)
+        drops = np.zeros(n)
+        for _ in range(95):
+            st = int(rng.integers(0, max(1, n - int(0.08 * SR))))
+            ln = int(rng.uniform(0.01, 0.05) * SR)
+            env = np.exp(-np.linspace(0, 5, ln))
+            drops[st:st + ln] += np.sin(2 * np.pi * rng.uniform(1400, 3600) * np.arange(ln) / SR) * env * rng.uniform(0.005, 0.02)
+        mix = pad + rain + drops
+        mix += _lowpass(rng.normal(0, 1, n), 220, 2) * 0.05      # 방 안 공기
+    elif variant == "fireplace":
+        # 벽난로 — 낮은 불꽃 소리 + 드문드문 톡톡 튀는 장작 소리
+        rumble = _lowpass(rng.normal(0, 1, n), 180, 3) * 0.12
+        rumble *= 0.7 + 0.3 * np.sin(2 * np.pi * 0.11 * t) * np.sin(2 * np.pi * 0.027 * t + 1.3)
+        hiss = _band_noise(n, 900, 4500, rng) * 0.022
+        crackle = np.zeros(n)
+        for _ in range(70):
+            st = int(rng.integers(0, max(1, n - int(0.06 * SR))))
+            ln = int(rng.uniform(0.004, 0.03) * SR)
+            env = np.exp(-np.linspace(0, 8, ln))
+            crackle[st:st + ln] += rng.normal(0, 1, ln) * env * rng.uniform(0.02, 0.08)
+        mix = pad + rumble + hiss + _lowpass(crackle, 2800, 2)
+    else:
+        # 밤 공기 — 깊은 드론 + 은은한 고음 반짝임
+        drone = (np.sin(2 * np.pi * _note("C", 1) * t) * 0.12
+                 + np.sin(2 * np.pi * _note("G", 1) * t + 0.7) * 0.08)
+        drone *= 0.75 + 0.25 * np.sin(2 * np.pi * 0.03 * t)
+        air = _band_noise(n, 200, 1600, rng) * 0.035
+        air *= 0.6 + 0.4 * np.sin(2 * np.pi * 0.021 * t + 2.0)
+        mix = pad + drone + air
+    mix = _reverb(mix)
+    mix = _norm(mix, 0.55)
+    # 처음/끝을 크로스피드해 이어 붙일 때 딱딱하게 끊기지 않게 한다
+    fade = int(1.5 * SR)
+    if n > fade * 2:
+        ramp = np.linspace(0, 1, fade)
+        mix[:fade] = mix[:fade] * ramp + mix[-fade:] * (1 - ramp)
+        mix = mix[:-fade]
+    return mix
+
+
+def _write_loop_long(path, loop, seconds):
+    """반복 루프를 seconds 길이로 30초씩 나눠 스테레오 WAV로 쓴다(긴 수면 영상에서도 메모리 안전)."""
+    sr = SR
+    L = len(loop)
+    n_total = int(max(1.0, float(seconds)) * sr)
+    chunk = 30 * sr
+    with wave.open(path, "wb") as w:
+        w.setnchannels(2)
+        w.setsampwidth(2)
+        w.setframerate(sr)
+        written = 0
+        while written < n_total:
+            m = min(chunk, n_total - written)
+            idx = (written + np.arange(m)) % L
+            right = loop[(idx - 337) % L] * 0.97
+            stereo = np.stack([loop[idx], right], axis=1)
+            data = (np.clip(stereo, -1, 1) * 32767).astype("<i2")
+            w.writeframes(data.tobytes())
+            written += m
     return path
 
 

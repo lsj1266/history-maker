@@ -30,6 +30,8 @@ from . import cost as cost_mod
 from . import sources as sources_mod
 from . import stickman as stick_mod
 from . import story as story_mod
+from . import sleep as sleep_mod
+from . import chart as chart_mod
 from . import topics as topics_mod
 
 API = "https://generativelanguage.googleapis.com/v1beta/models/"
@@ -772,18 +774,21 @@ def chapter_label(heading, *texts):
 
 
 def doc_block(mode=""):
-    """역사 다큐 모드에만 붙는 다큐 해설 규칙(웹툰·스틱맨은 기존 규칙 그대로).
+    """역사 다큐 모드에만 붙는 다큐 해설 규칙(웹툰·스틱맨·수면·차트는 기존 규칙 그대로).
 
     v2.3.22 — 대사형 스토리텔링(TALK_RULES)이 맨 뒤에 붙는다 — 문체 규칙보다 우선한다.
+    v2.3.23 — 수면 낭독·랭킹 차트는 각자의 규칙(engine/sleep.py · engine/chart.py)만 쓴다.
     """
-    if story_mod.is_story(mode) or story_mod.is_stickman(mode):
+    if story_mod.is_story(mode) or story_mod.is_stickman(mode) \
+            or story_mod.is_sleep(mode) or story_mod.is_chart(mode):
         return ""
     return DOC_RULES + BENCH_RULES + MANMUL_RULES + TALK_RULES
 
 
 def talk_block(mode=""):
-    """대사형 스토리텔링 규칙 — 역사 다큐 모드에만 (웹툰·스틱맨은 자기 규칙)."""
-    if story_mod.is_story(mode) or story_mod.is_stickman(mode):
+    """대사형 스토리텔링 규칙 — 역사 다큐 모드에만 (웹툰·스틱맨·수면·차트는 자기 규칙)."""
+    if story_mod.is_story(mode) or story_mod.is_stickman(mode) \
+            or story_mod.is_sleep(mode) or story_mod.is_chart(mode):
         return ""
     return TALK_RULES
 
@@ -892,6 +897,8 @@ def plan_scenes(g: Gemini, facts, keyword, minutes, n_scenes, log=print, categor
         log("이미 만든 설계도를 그대로 씁니다 — 장면 %d개" % len(cached.get("scenes") or []))
         return cached
     prompt = _plan_prompt(facts, keyword, minutes, n_scenes, cat, extra_rules, mode, preset)
+    chart_mode = story_mod.is_chart(mode)
+    sleep_mode = story_mod.is_sleep(mode)
     # 1) JSON 그대로 → 2) 형식 지시를 붙여 재요청 → 3) 그래도 안 되면 줄글 설계도
     d = None
     best = None
@@ -902,6 +909,15 @@ def plan_scenes(g: Gemini, facts, keyword, minutes, n_scenes, log=print, categor
         temp = (0.85, 0.5, 0.25)[attempt]
         try:
             got = _plan_call(g, ask, temp, log)
+            if chart_mode:
+                # v2.3.23 — 차트 모드: scenes 대신 chart 스펙(periods·items·values)이 핵심이다
+                cs = chart_mod.normalize_chart(got.get("chart"), keyword, n_scenes, preset)
+                if cs and len(cs.get("periods") or []) >= 2:
+                    got["_chart"] = cs
+                    d = got
+                    break
+                log("차트 데이터가 없거나 부족합니다 (%d/3) — 다시 요청합니다" % (attempt + 1))
+                continue
             if got.get("scenes"):
                 if len(got["scenes"]) >= need:
                     d = got
@@ -915,7 +931,7 @@ def plan_scenes(g: Gemini, facts, keyword, minutes, n_scenes, log=print, categor
         except TruncatedOutput as ex:
             log("설계도 응답이 길이 한도에서 끊겼습니다(%s) (%d/3) — 다시 요청합니다"
                 % (ex.finish or "MAX_TOKENS", attempt + 1))
-            if ex.text:
+            if ex.text and not chart_mode:
                 try:
                     part = _extract_json(ex.text)
                     if isinstance(part, dict) and part.get("scenes"):
@@ -927,20 +943,38 @@ def plan_scenes(g: Gemini, facts, keyword, minutes, n_scenes, log=print, categor
             log("설계도 JSON 해석 실패 (%d/3): %s — 다시 요청합니다" % (attempt + 1, str(ex)[:90]))
     if d is None:
         d = best
+    if d is None and chart_mode:
+        cs = chart_mod.fallback_chart(keyword, preset, n_scenes)
+        log("차트 데이터를 받지 못해 예시 수치 차트로 계속합니다 (설명란에 예시라고 밝힙니다)")
+        d = {"title": cs.get("title") or keyword, "hook": "", "_chart": cs}
     if d is None and story_mod.is_stickman(mode):
         log("스틱맨 설계도 JSON을 받지 못해 프리셋 기본 비교 장면으로 계속합니다")
         d = stick_mod.fallback_plan(keyword, n_scenes, preset)
+    if d is None and sleep_mode:
+        # v2.3.23 — 수면 낭독: 설계도가 깨졌을 때도 조용한 장면 목록으로 이어 간다
+        log("수면 낭독 설계도를 받지 못해 기본 장면 구성으로 계속합니다")
+        d = {"title": keyword, "hook": "", "scenes": [
+            {"heading": "%s — 이야기 %d" % (keyword[:12] or "수면", i + 1),
+             "keyword_ko": keyword, "keyword_en": "",
+             "imagePromptEn": "calm night landscape, no people, no faces, no text"}
+            for i in range(n_scenes)]}
     if d is None:
         log("설계도 JSON을 세 번 받지 못해 줄글 설계도로 계속합니다")
         d = _plan_from_lines_safe(g, facts, keyword, minutes, n_scenes, log=log, cat=cat)
-    scenes = list(d.get("scenes") or [])
+    if chart_mode:
+        cs = d.get("_chart") or chart_mod.normalize_chart(d.get("chart"), keyword, n_scenes, preset) \
+            or chart_mod.fallback_chart(keyword, preset, n_scenes)
+        scenes = [{"heading": str(p), "keyword_ko": str(p), "keyword_en": "",
+                   "imagePromptEn": "", "shot": ""} for p in cs["periods"]]
+    else:
+        scenes = list(d.get("scenes") or [])
     if not scenes:
         raise GeminiError("장면 설계를 만들지 못했습니다.")
     # v2.3.3 — 모자란 장면은 빈 장면으로 채우지 않고 이어서 더 받는다
-    if len(scenes) < n_scenes and not story_mod.is_stickman(mode):
+    if len(scenes) < n_scenes and not story_mod.is_stickman(mode) and not chart_mode:
         scenes = _plan_fill(g, scenes, facts, keyword, minutes, n_scenes, log=log,
                             cat=cat, mode=mode, preset=preset)
-    if len(scenes) < need:
+    if len(scenes) < need and not chart_mode:
         raise GeminiError("장면 설계를 %d개 중 %d개밖에 받지 못했습니다. 대본을 쓰지 않고 멈췄습니다"
                           " — 잠시 뒤 다시 시작해 주세요." % (n_scenes, len(scenes)))
     out = []
@@ -966,13 +1000,16 @@ def plan_scenes(g: Gemini, facts, keyword, minutes, n_scenes, log=print, categor
         if stick:
             item.update(stick_mod.plan_extra(s))
         out.append(item)
-    while len(out) < n_scenes:
+    while len(out) < n_scenes and not chart_mode:
         out.append({"no": len(out) + 1, "heading": "이어가는 이야기" if not stick else "마지막 비교",
                     "keyword_ko": keyword, "keyword_en": "", "imagePromptEn": "",
                     "shot": "", "category": cat})
     title = topics_mod.guard_title(d.get("title") or keyword, 60, fallback=keyword)
     plan = {"title": title, "hook": (d.get("hook") or "").strip(),
             "category": cat, "scenes": out, "mode": mode, "preset": preset}
+    if chart_mode:
+        plan["chart"] = d.get("_chart") or chart_mod.normalize_chart(
+            d.get("chart"), keyword, n_scenes, preset) or chart_mod.fallback_chart(keyword, preset, n_scenes)
     chars = [c for c in (d.get("characters") or []) if isinstance(c, dict) and c.get("name")]
     if chars:
         plan["characters"] = [{"name": str(c.get("name") or "").strip()[:20],
@@ -999,12 +1036,22 @@ def _plan_from_lines_safe(g, facts, keyword, minutes, n_scenes, log=print, cat="
 
 
 def _plan_prompt(facts, keyword, minutes, n_scenes, cat, extra_rules, mode, preset):
-    """설계도 프롬프트 — 역사 다큐 / 웹툰·실화 스토리(v2.3.0)."""
-    tone = ("\n" + topics_mod.case_tone() + "\n") if topics_mod.is_case(cat) else ""
+    """설계도 프롬프트 — 역사 다큐 / 웹툰·실화 스토리(v2.3.0) / 스틱맨 / 수면 낭독 / 랭킹 차트."""
+    ctone = topics_mod.category_tone(cat)
+    tone = ("\n" + ctone + "\n") if ctone else ""
     tail = tone + (("\n\n" + str(extra_rules).strip()) if extra_rules else "")
     if story_mod.is_stickman(mode):
+        extra = (str(extra_rules).strip() + tone.strip()) if (extra_rules or tone) else ""
         return stick_mod.plan_prompt(facts, keyword, minutes, n_scenes, preset=preset,
-                                     extra_rules=(str(extra_rules).strip() + tone.strip()) if (extra_rules or tone) else "")
+                                     extra_rules=extra)
+    if story_mod.is_sleep(mode):
+        extra = (str(extra_rules).strip() + tone.strip()) if (extra_rules or tone) else ""
+        return sleep_mod.plan_prompt(facts, keyword, minutes, n_scenes, preset=preset,
+                                     extra_rules=extra)
+    if story_mod.is_chart(mode):
+        extra = (str(extra_rules).strip() + tone.strip()) if (extra_rules or tone) else ""
+        return chart_mod.plan_prompt(facts, keyword, minutes, n_scenes, preset=preset,
+                                     extra_rules=extra)
     if story_mod.is_story(mode):
         return story_mod.script_rules(mode, preset) + ALGO_RULES + f"""
 [임무] 아래 자료로 유튜브 '웹툰·실화 스토리' 영상의 설계도를 만든다. 화자 한 명의 1인칭 시점으로 사건을 따라간다.
@@ -1254,10 +1301,13 @@ def write_scenes(g: Gemini, plan, facts, minutes, chars_per_scene, log=print, pr
     cat = plan.get("category") or topics_mod.detect_category(plan.get("title", ""))
     mode = story_mod.normalize_mode(mode or plan.get("mode"))
     preset = story_mod.normalize_preset(preset or plan.get("preset"), mode)
+    sleep = story_mod.is_sleep(mode)
+    chart_mode = story_mod.is_chart(mode)
     head = story_mod.script_rules(mode, preset) if story_mod.has_presets(mode) else STYLE
     stick = story_mod.is_stickman(mode)
     doc = doc_block(mode)            # v2.3.4 — 역사 다큐 모드 전용 다큐 해설 규칙
-    tone = ("\n" + topics_mod.case_tone() + "\n") if topics_mod.is_case(cat) else ""
+    ctone = topics_mod.category_tone(cat)
+    tone = ("\n" + ctone + "\n") if ctone else ""
     chunks = [scenes[i:i + 6] for i in range(0, len(scenes), 6)]
     heads = " / ".join("%d. %s" % (s["no"], s["heading"]) for s in scenes)
     folder = str(folder or plan.get("_folder") or "")
@@ -1288,6 +1338,42 @@ def write_scenes(g: Gemini, plan, facts, minutes, chars_per_scene, log=print, pr
 
     def build_prompt(ch, ci, prev_tail, per_scene=None):
         body = "\n".join(scene_line(s) for s in ch)
+        per = per_scene or chars_per_scene
+        want = len(ch) if not per_scene else 1
+        budget = ("\n[분량 — 이번 묶음] 장면 %d개 · 합계 약 %d자. 묶음 합계가 %d자를 넘으면 "
+                  "너무 긴 대본이다(영상이 요청한 분량보다 길어진다).\n"
+                  % (want, int(per) * want, int(int(per) * want * 1.15)))
+        if sleep or chart_mode:
+            # v2.3.23 — 수면 낭독·랭킹 차트: 후킹·반전·대사 보강 지시 없이 각자의 규칙만 쓴다
+            hint = (sleep_mod.narration_hint(preset) if sleep
+                    else chart_mod.narration_hint(preset))
+            kicker = "수면 낭독" if sleep else "랭킹·차트 해설"
+            return head + budget + f"""
+[영상 제목] {plan["title"]}
+[전체 장면 목록] {heads}
+[지난 내레이션 끝부분] {prev_tail[-260:] or "(없음)"}
+
+[이번에 쓸 장면]
+{body}
+
+[자료]
+{facts}
+
+[임무] 이번 장면들의 {kicker} 내레이션을 쓴다. 장면당 약 {per}자(±15%), 문장 {lo if not per_scene else 2}~{hi if not per_scene else 4}개.
+{hint}
+- 장면 사이가 매끄럽게 이어지게 쓴다. 각 장면 첫 문장은 앞 장면의 마지막 상황을 말하듯 받아 시작한다.
+- 장면 제목·번호("1장", "다음 장면에서는")를 읽지 않는다. 이야기가 저절로 이어지듯 넘긴다.
+- 각 장면은 **완결된 문장**으로 끝낸다. 모든 문장은 마침표(.)·물음표(?)로 끝나야 하며, 단어·문장을 중간에서 자르지 않는다.
+- "~에 따르면", "~로 알려져 있다", "따라서", "즉", "또한", "지금부터", "살펴보겠습니다", "충격적입니다", "놀랍게도", "경악을 금지 못합니다"를 쓰지 않는다.
+- AI 상투어("흥미롭게도", "결론적으로", "역사의 아이러니", "오늘날 우리가 기억해야 할", "역사의 교훈은")를 쓰지 않는다.
+
+[출력 형식] 정확히 이 형식만. 다른 말 금지. 장면 {want}개를 빠짐없이 쓴다.
+[장면: {ch[0]["keyword_ko"]} | Romanized or English image keywords]
+(내레이션 문장들)
+
+[장면: ...]
+(내레이션 문장들)
+""" + tone + (("\n\n" + str(extra_rules).strip()) if extra_rules else "")
         # 첫 장면은 프롤로그 — 연도·정의 대신 그날의 장면·역설로 연다 (v2.2.5 · v2.3.4)
         opening = ("\n" + PROLOGUE_RULES) if (ci == 0 and doc) else (
                    "\n[이번 장면은 영상의 첫 장면 — 프롤로그]\n"
@@ -1540,12 +1626,13 @@ def write_scenes(g: Gemini, plan, facts, minutes, chars_per_scene, log=print, pr
                       should_stop=should_stop, mode=mode, preset=preset,
                       ask_one=ask_one, extra_rules=extra_rules)
     # v2.3.11 — 마지막 장면이 '여러분은 ~에 가 본 적 있나요' 같은 여행 안내문 질문이면 다시 쓴다
-    full = fix_epilogue(g, plan, full, facts, chars_per_scene, log=log,
-                        should_stop=should_stop, mode=mode, preset=preset)
-    # v2.3.22 — 대사형 스토리텔링: 대사 없는 장면(특히 첫 15초)을 대사·독백이 들리는 장면으로 다시 쓴다
-    full = ensure_dialogue(g, plan, full, facts, chars_per_scene, log=log,
-                           should_stop=should_stop, mode=mode, preset=preset,
-                           extra_rules=extra_rules)
+    if not (sleep or chart_mode):
+        full = fix_epilogue(g, plan, full, facts, chars_per_scene, log=log,
+                            should_stop=should_stop, mode=mode, preset=preset)
+        # v2.3.22 — 대사형 스토리텔링: 대사 없는 장면(특히 첫 15초)을 대사·독백이 들리는 장면으로 다시 쓴다
+        full = ensure_dialogue(g, plan, full, facts, chars_per_scene, log=log,
+                               should_stop=should_stop, mode=mode, preset=preset,
+                               extra_rules=extra_rules)
     return full
 
 
@@ -1702,7 +1789,8 @@ def fix_epilogue(g, plan, scenes, facts, per, log=print, should_stop=None,
     475년 한성 함락을 다룬 영상에 갑자기 등산 권유가 붙었다 —모델이 예시 문장을 그대로 배껴 쓴 것이다.
     """
     scenes = list(scenes or [])
-    if not scenes or story_mod.is_stickman(mode) or story_mod.is_story(mode):
+    if not scenes or story_mod.is_stickman(mode) or story_mod.is_story(mode) \
+            or story_mod.is_sleep(mode) or story_mod.is_chart(mode):
         return scenes
     last = scenes[-1]
     text = str(last.get("text") or "")
@@ -1787,7 +1875,8 @@ def _dialogue_prompt(src, prev_tail, facts, chars_per_scene, mode="", preset="",
     if isinstance(voices, str):
         voices = [voices]
     voice_txt = ", ".join(str(v).strip() for v in (voices or []) if str(v).strip())
-    tone = ("\n" + topics_mod.case_tone() + "\n") if topics_mod.is_case(cat) else ""
+    ctone = topics_mod.category_tone(cat)
+    tone = ("\n" + ctone + "\n") if ctone else ""
     return head + ALGO_RULES + talk_block(mode) + f"""
 {DIALOGUE_MARK}
 {src.get('no', '')}. {src.get('heading', '')} (검색어: {ko} | {en}){' | 말하는 사람: ' + voice_txt if voice_txt else ''}
@@ -1864,7 +1953,8 @@ def ensure_dialogue(g, plan, scenes, facts, chars_per_scene, log=print, should_s
     · 마지막 장면(에필로그 질문)은 건드리지 않는다.
     """
     scenes = list(scenes or [])
-    if not scenes or story_mod.is_story(mode) or story_mod.is_stickman(mode):
+    if not scenes or story_mod.is_story(mode) or story_mod.is_stickman(mode) \
+            or story_mod.is_sleep(mode) or story_mod.is_chart(mode):
         return scenes
     have = set(i for i, s in enumerate(scenes) if has_dialogue((s or {}).get("text")))
     if len(have) >= len(scenes):

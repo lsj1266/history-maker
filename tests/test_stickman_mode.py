@@ -65,7 +65,8 @@ class _Resp:
 
 class ModeTest(unittest.TestCase):
     def test_modes_three_and_text_mode(self):
-        self.assertEqual(story_mod.MODES, ("history", "story", "stickman"))
+        # v2.3.23 — 🌙 수면 낭독(sleep) · 📊 랭킹 차트(chart) 모드가 나란히 붙었다
+        self.assertEqual(story_mod.MODES, ("history", "story", "stickman", "sleep", "chart"))
         self.assertEqual(story_mod.normalize_mode("stickman"), "stickman")
         self.assertEqual(story_mod.normalize_mode("STICKMAN"), "stickman")
         self.assertTrue(story_mod.is_stickman("stickman"))
@@ -77,7 +78,7 @@ class ModeTest(unittest.TestCase):
     def test_token_and_folder_are_separate(self):
         self.assertEqual(story_mod.MODE_TOKEN["stickman"], "youtube_token_stickman.json")
         self.assertEqual(story_mod.MODE_DIR["stickman"], "스틱맨")
-        self.assertEqual(len(set(story_mod.MODE_TOKEN.values())), 3)
+        self.assertEqual(len(set(story_mod.MODE_TOKEN.values())), 5)   # v2.3.23: sleep · chart 추가
         self.assertEqual(story_mod.MODE_EMOJI["stickman"], "🏃")
 
     def test_presets_at_least_three(self):

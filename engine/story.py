@@ -12,23 +12,33 @@
 import re
 
 from . import stickman as stick_mod
+from . import sleep as sleep_mod
+from . import chart as chart_mod
 
 MODE_HISTORY = "history"
 MODE_STORY = "story"
 MODE_STICKMAN = "stickman"
-MODES = (MODE_HISTORY, MODE_STORY, MODE_STICKMAN)
+MODE_SLEEP = "sleep"
+MODE_CHART = "chart"
+MODES = (MODE_HISTORY, MODE_STORY, MODE_STICKMAN, MODE_SLEEP, MODE_CHART)
 MODE_LABEL = {MODE_HISTORY: "역사 다큐 (밝은 현대 다큐 일러스트)",
               MODE_STORY: "웹툰·실화 스토리 (1인칭)",
-              MODE_STICKMAN: "스틱맨 비교·설명 (0원 벡터)"}
+              MODE_STICKMAN: "스틱맨 비교·설명 (0원 벡터)",
+              MODE_SLEEP: "수면 낭독 (0원 잠잘 때 듣는 긴 이야기)",
+              MODE_CHART: "랭킹·비교 차트 (0원 움직이는 그래프)"}
 MODE_SHORT = {MODE_HISTORY: "역사 다큐", MODE_STORY: "웹툰·실화 스토리",
-              MODE_STICKMAN: "스틱맨 비교"}
-MODE_EMOJI = {MODE_HISTORY: "🏛️", MODE_STORY: "🏢", MODE_STICKMAN: "🏃"}
+              MODE_STICKMAN: "스틱맨 비교", MODE_SLEEP: "수면 낭독", MODE_CHART: "랭킹 차트"}
+MODE_EMOJI = {MODE_HISTORY: "🏛️", MODE_STORY: "🏢", MODE_STICKMAN: "🏃",
+              MODE_SLEEP: "🌙", MODE_CHART: "📊"}
 # 모드별 출력 폴더(영상 폴더 아래) — 결과물이 섞이지 않게
-MODE_DIR = {MODE_HISTORY: "", MODE_STORY: "웹툰스토리", MODE_STICKMAN: "스틱맨"}
+MODE_DIR = {MODE_HISTORY: "", MODE_STORY: "웹툰스토리", MODE_STICKMAN: "스틱맨",
+            MODE_SLEEP: "수면낭독", MODE_CHART: "랭킹차트"}
 # 모드별 유튜브 채널 슬롯(토큰 파일) — 채널이 섞이지 않게 1:1로 묶는다
 MODE_TOKEN = {MODE_HISTORY: "youtube_token_history.json",
               MODE_STORY: "youtube_token_story.json",
-              MODE_STICKMAN: "youtube_token_stickman.json"}
+              MODE_STICKMAN: "youtube_token_stickman.json",
+              MODE_SLEEP: "youtube_token_sleep.json",
+              MODE_CHART: "youtube_token_chart.json"}
 LEGACY_TOKEN = "youtube_token.json"
 
 
@@ -45,6 +55,21 @@ def is_stickman(mode):
     return normalize_mode(mode) == MODE_STICKMAN
 
 
+def is_sleep(mode):
+    """v2.3.23 — 🌙 0원 수면 낭독 모드."""
+    return normalize_mode(mode) == MODE_SLEEP
+
+
+def is_chart(mode):
+    """v2.3.23 — 📊 0원 랭킹·비교 차트 모드."""
+    return normalize_mode(mode) == MODE_CHART
+
+
+def is_zero_cost(mode):
+    """AI 그림을 쓰지 않는 0원 모드(스틱맨·수면 낭독·랭킹 차트)."""
+    return normalize_mode(mode) in (MODE_STICKMAN, MODE_SLEEP, MODE_CHART)
+
+
 def is_text_mode(mode):
     """하단 핵심 단어 자막을 쓰는 모드(웹툰 스토리·스틱맨)."""
     return normalize_mode(mode) in (MODE_STORY, MODE_STICKMAN)
@@ -52,7 +77,7 @@ def is_text_mode(mode):
 
 def has_presets(mode):
     """모드에 고를 프리셋이 있는지(역사 다큐만 없음)."""
-    return normalize_mode(mode) in (MODE_STORY, MODE_STICKMAN)
+    return normalize_mode(mode) in (MODE_STORY, MODE_STICKMAN, MODE_SLEEP, MODE_CHART)
 
 
 def label(mode):
@@ -81,13 +106,17 @@ PRESET_LABEL = {k: v["label"] for k, v in PRESETS.items()}
 
 
 def normalize_preset(preset, mode=None):
-    """역사 모드는 프리셋 없음(''), 스토리·스틱맨은 각자의 기본 프리셋."""
+    """역사 모드는 프리셋 없음(''), 스토리·스틱맨·수면·차트는 각자의 기본 프리셋."""
     m = normalize_mode(mode)
     if mode is not None:
         if m == MODE_HISTORY:
             return ""
         if m == MODE_STICKMAN:
             return stick_mod.normalize_preset(preset)
+        if m == MODE_SLEEP:
+            return sleep_mod.normalize_preset(preset)
+        if m == MODE_CHART:
+            return chart_mod.normalize_preset(preset)
     p = str(preset or "").strip().lower()
     if p in stick_mod.PRESETS and m == MODE_STICKMAN:
         return p
@@ -95,8 +124,13 @@ def normalize_preset(preset, mode=None):
 
 
 def preset_label(preset, mode=None):
-    if normalize_mode(mode) == MODE_STICKMAN:
+    m = normalize_mode(mode)
+    if m == MODE_STICKMAN:
         return stick_mod.preset_label(preset)
+    if m == MODE_SLEEP:
+        return sleep_mod.preset_label(preset)
+    if m == MODE_CHART:
+        return chart_mod.preset_label(preset)
     p = normalize_preset(preset, mode)
     return PRESET_LABEL.get(p, PRESET_LABEL["issue"])
 
@@ -105,19 +139,30 @@ def preset_list(mode):
     """화면에 보여 줄 프리셋 목록 [{key,label,desc,hints}] — 모드별로 다르다."""
     m = normalize_mode(mode)
     if m == MODE_STICKMAN:
-        src = stick_mod.PRESETS
-    elif m == MODE_STORY:
-        src = PRESETS
-    else:
-        return []
+        return stick_mod_preset_list()
+    if m == MODE_SLEEP:
+        return sleep_mod.preset_list()
+    if m == MODE_CHART:
+        return chart_mod.preset_list()
+    if m == MODE_STORY:
+        return [{"key": k, "label": v["label"], "desc": v["desc"], "hints": v["topicHints"]}
+                for k, v in PRESETS.items()]
+    return []
+
+
+def stick_mod_preset_list():
     return [{"key": k, "label": v["label"], "desc": v["desc"], "hints": v["topicHints"]}
-            for k, v in src.items()]
+            for k, v in stick_mod.PRESETS.items()]
 
 
 def topic_hints(mode, preset=""):
     m = normalize_mode(mode)
     if m == MODE_STICKMAN:
         return stick_mod.preset_topic_hints(preset)
+    if m == MODE_SLEEP:
+        return sleep_mod.preset_topic_hints(preset)
+    if m == MODE_CHART:
+        return chart_mod.preset_topic_hints(preset)
     if m == MODE_STORY:
         p = normalize_preset(preset, m)
         return list(PRESETS[p]["topicHints"])
@@ -280,6 +325,10 @@ def script_rules(mode, preset=""):
     m = normalize_mode(mode)
     if m == MODE_STICKMAN:
         return stick_mod.script_rules(preset)
+    if m == MODE_SLEEP:
+        return sleep_mod.script_rules(preset)
+    if m == MODE_CHART:
+        return chart_mod.script_rules(preset)
     if m != MODE_STORY:
         return ""
     p = normalize_preset(preset, MODE_STORY)
@@ -295,6 +344,13 @@ def image_prompt_rules(mode, preset=""):
     if m == MODE_STICKMAN:
         return ("- [스틱맨 모드] 그림을 그리지 않는다. imagePromptEn은 비우거나 장면을 설명하는 짧은 한국어로 써도 된다. "
                 "대신 leftCaption·rightCaption·leftFace·rightFace·게이지 값이 화면을 이룬다.")
+    if m == MODE_SLEEP:
+        return ("- [수면 낭독 모드] 장면 그림은 장면마다 그리지 않고 **고화질 배경 1~3장만** 만든다. "
+                "imagePromptEn은 풍경·건축·우주·바다·서재·불빛 같은 분위기 배경 전용으로 쓴다 — "
+                "사람 얼굴 클로즈업·인물 클로즈업·군중은 절대 넣지 않는다(no people, no faces). 어둡고 잔잔한 톤.")
+    if m == MODE_CHART:
+        return ("- [랭킹 차트 모드] AI 그림을 그리지 않는다. imagePromptEn은 비워 둔다. "
+                "화면은 움직이는 막대그래프(랭킹 레이스)로 그려진다.")
     if m != MODE_STORY:
         return ""
     base = ("- [웹툰 화풍] imagePromptEn은 한국 웹툰(2D 디지털 일러스트)으로 그릴 **한 장면**을 영어 20~35단어로 쓴다. "
@@ -321,6 +377,10 @@ def notices(mode):
     m = normalize_mode(mode)
     if m == MODE_STICKMAN:
         return stick_mod.notices()
+    if m == MODE_SLEEP:
+        return sleep_mod.notices()
+    if m == MODE_CHART:
+        return chart_mod.notices()
     if m != MODE_STORY:
         return []
     return [FICTION_NOTICE, STORY_AI_NOTICE]
@@ -328,8 +388,13 @@ def notices(mode):
 
 def ai_notice(mode):
     """영상 속 그림·목소리 안내 — 스틱맨은 'AI 이미지'가 아니다."""
-    if normalize_mode(mode) == MODE_STICKMAN:
+    m = normalize_mode(mode)
+    if m == MODE_STICKMAN:
         return stick_mod.STICKMAN_AI_NOTICE
+    if m == MODE_SLEEP:
+        return sleep_mod.SLEEP_AI_NOTICE
+    if m == MODE_CHART:
+        return chart_mod.CHART_AI_NOTICE
     return ""
 
 
@@ -340,6 +405,10 @@ TITLE_TYPES = ("호기심형", "숫자형", "반전형")
 def alt_title_hint(mode):
     if is_stickman(mode):
         return stick_mod.alt_title_hint()
+    if is_sleep(mode):
+        return sleep_mod.alt_title_hint()
+    if is_chart(mode):
+        return chart_mod.alt_title_hint()
     if is_story(mode):
         return ("titles는 4개: 첫 번째가 메인 제목, 나머지 3개는 대체 제목(호기심형·숫자형·반전형). "
                 "숫자형은 실제 수치를 제목 앞에, 반전형은 '그런데'로 뒤집는 구조. 각 32자 이내, 낚시 금지.")
@@ -350,6 +419,10 @@ def alt_title_hint(mode):
 def thumbnail_hint(mode):
     if is_stickman(mode):
         return stick_mod.thumbnail_hint()
+    if is_sleep(mode):
+        return sleep_mod.thumbnail_hint()
+    if is_chart(mode):
+        return chart_mod.thumbnail_hint()
     if is_story(mode):
         return ("thumbnail_lines는 2~4어절의 굵은 카피 1~2줄(각 10자 이내). 모바일에서도 한눈에 읽히게. "
                 "숫자나 대비가 들어가면 더 좋다. thumbnail_alt_lines에는 결이 다른 대체 카피 1~2줄.")
@@ -362,6 +435,10 @@ def first_comment(mode, title="", url="", preset=""):
     """업로드 직후 채널 주인이 다는 따뜻한 첫 댓글(질문·응원). 어뷰징 아님."""
     if is_stickman(mode):
         return stick_mod.first_comment(title, url, preset)
+    if is_sleep(mode):
+        return sleep_mod.first_comment(title, url, preset)
+    if is_chart(mode):
+        return chart_mod.first_comment(title, url, preset)
     if is_story(mode):
         if normalize_preset(preset, MODE_STORY) == "business":
             body = ("이 영상에 나온 장부 숫자, 여러분 가게나 회사와 비슷한가요? "
@@ -375,6 +452,44 @@ def first_comment(mode, title="", url="", preset=""):
         body = ("영상 끝까지 봐 주셔서 고맙습니다. "
                 "이 이야기에서 가장 궁금한 점은 무엇인가요? 댓글로 남겨 주시면 다음 편에서 이어가겠습니다.")
     return body.strip()
+
+
+def hashtags(mode, preset=""):
+    """모드별 기본 해시태그."""
+    m = normalize_mode(mode)
+    if m == MODE_STICKMAN:
+        return stick_mod.hashtags()
+    if m == MODE_SLEEP:
+        return sleep_mod.hashtags(preset)
+    if m == MODE_CHART:
+        return chart_mod.hashtags(preset)
+    if m == MODE_STORY:
+        return ["#웹툰", "#실화", "#이슈"]
+    return ["#역사", "#다큐"]
+
+
+def playlist(mode, preset=""):
+    """모드별 기본 재생목록."""
+    m = normalize_mode(mode)
+    if m == MODE_STICKMAN:
+        return stick_mod.playlist()
+    if m == MODE_SLEEP:
+        return sleep_mod.playlist(preset)
+    if m == MODE_CHART:
+        return chart_mod.playlist(preset)
+    if m == MODE_STORY:
+        return "실화 스토리"
+    return "역사 미스터리"
+
+
+def meta_extra(mode, preset=""):
+    """메타 프롬프트에 덧붙일 모드별 키워드 지침."""
+    m = normalize_mode(mode)
+    if m == MODE_SLEEP:
+        return sleep_mod.meta_prompt_extra()
+    if m == MODE_CHART:
+        return chart_mod.meta_prompt_extra()
+    return ""
 
 
 def shorts_comment(main_url="", main_title=""):

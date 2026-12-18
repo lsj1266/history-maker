@@ -36,9 +36,17 @@ CATEGORIES = [
     {"key": CASE_KEY, "label": CASE_LABEL,
      "desc": "개항기·일제강점기·해방·6·25부터 1960~2000년대까지 실제 사건·재난·미제 사건을 "
              "공식 기록과 보도로 재구성 (다큐 톤)"},
+    # v2.3.23 — 우주·심해·사라진 문명 미스터리 (노딱 피하면서 CTR 높이는 수면 미스터리)
+    {"key": "mystery", "label": "우주·심해·사라진 문명 미스터리",
+     "desc": "우주·심해·사라진 문명의 수수께끼를 자극·낚시 없이 사실과 추정을 구분해 다룬다 (수면 낭독에 좋음)"},
+    # v2.3.23 — 기업·재벌·경제사 흥망 (RPM 높은 성인·직장인 타깃)
+    {"key": "economy", "label": "기업·재벌·경제사 흥망스토리",
+     "desc": "기업·재벌·금융·경제사의 흥망을 구조와 숫자로 풀어낸다 (광고 단가 높은 성인·직장인 타깃)"},
 ]
 CATEGORY_KEYS = tuple(c["key"] for c in CATEGORIES)
 CATEGORY_LABEL = {c["key"]: c["label"] for c in CATEGORIES}
+MYSTERY_KEY = "mystery"
+ECONOMY_KEY = "economy"
 
 # 한국 근대·현대 사건·재난·미스터리 — 공식 조사·판결·보도로 확인 가능한 사건만
 CASE_TOPICS = [
@@ -122,6 +130,43 @@ MAJOR_EVENTS = [
 ]
 MAJOR_TITLES = tuple(t["title"] for t in MAJOR_EVENTS)
 
+# v2.3.23 — 우주·심해·사라진 문명 미스터리 내장 주제 (수면 낭독·다큐 공용)
+MYSTERY_TOPICS = [
+    {"title": "보이저 1호와 금빛 레코드", "hook": "성간 우주로 떠난 인류의 인사말"},
+    {"title": "마리아나 해구 깊이의 바다", "hook": "빛이 닿지 않는 곳에도 삶은 있었다"},
+    {"title": "사라진 크메르의 수도 앙코르", "hook": "정글에 묻힌 100만 명의 도시"},
+    {"title": "마야 문명이 사라진 이유", "hook": "달력과 피라미드를 남기고 숲으로 돌아간 사람들"},
+    {"title": "아틀란티스 전설의 출처", "hook": "플라톤의 대화 두 편에서 시작된 2,400년의 질문"},
+    {"title": "화성의 말라 포스", "hook": "한때 물이 흐르던 붉은 계곡"},
+    {"title": "심해 열수구의 생명", "hook": "햇빛 없이 살아가는 생물들의 세계"},
+    {"title": "이스터섬 모아이의 비밀", "hook": "돌상은 어떻게 섬 끝까지 옮겨졌나"},
+    {"title": "페루 나스카의 그림들", "hook": "하늘에서만 보이는 거대한 선"},
+    {"title": "사라진 나바호의 고대 도시·차코", "hook": "도로는 있는데 바퀴가 없던 도시"},
+    {"title": "블랙홀의 첫 사진", "hook": "지구 크기 망원경이 잡은 그림자"},
+    {"title": "심해 탐사선의 침묵", "hook": "빛도 소리도 닿지 않는 지구의 마지막 미지"},
+    {"title": "세계 심해의 심연 — 유리해파리와 심해 생물", "hook": "잠자리에서 듣는 깊은 바다 이야기"},
+    {"title": "고대 이집트 피라미드의 건축기", "hook": "수천 년 전 돌을 쌓아 올린 기술"},
+]
+
+# v2.3.23 — 기업·재벌·경제사 흥망스토리 내장 주제 (RPM 높은 성인·직장인 타깃)
+ECONOMY_TOPICS = [
+    {"title": "조선 후기 보부상과 장시 경제", "hook": "전국 8도를 이어 준 보따리 상인들의 네트워크"},
+    {"title": "1930년대 경성의 백화점 전쟁", "hook": "근대 소비 시장을 먼저 연 세 회사"},
+    {"title": "네덜란드 동인도회사 200년", "hook": "주식회사의 원형은 어떻게 만들어졌나"},
+    {"title": "1929년 대공황과 뉴딜", "hook": "세계 경제가 무너진 가을"},
+    {"title": "1960년대 한국 재벌의 탄생", "hook": "수출 장려금이 만든 대기업의 얼굴"},
+    {"title": "IMF 외환위기와 한국 기업의 재편", "hook": "1997년 겨울, 달러가 바닥난 나라"},
+    {"title": "일본 버블 경제와 잃어버린 30년", "hook": "땅값이 오르면 나라가 부유해진다는 믿음"},
+    {"title": "코닥 — 필름 제국의 몰락", "hook": "세계 최대 필름 회사가 디지털을 먼저 발명하고도 무너진 이유"},
+    {"title": "미국 철도 재벌들의 시대", "hook": "대륙을 가로지른 철길에 돈이 쏠렸다"},
+    {"title": "동인도 회사의 주식 투기와 남해 거품", "hook": "18세기 초 런던의 첫 주식 열풍"},
+    {"title": "한국 반도체 산업의 출발", "hook": "반도체가 한국의 대표 수출품이 되기까지"},
+    {"title": "석유 재벌 록펠러의 스탠더드 오일", "hook": "정유 하나로 미국 산업을 흔든 사람"},
+    {"title": "전후 일본 상사와 한국 경제", "hook": "전후 무역이 나라를 세운 이야기"},
+    {"title": "저축은행·제2금융 위기", "hook": "고금리가 부른 그림자 금융"},
+    {"title": "알리바바·아마존의 플랫폼 경제", "hook": "가게 없는 시장이 세계를 바꿨다"},
+]
+
 
 # 기존 내장 주제 — 분야 표시를 붙여 그대로 유지 (화면·추천 순서도 그대로)
 _BASE_TOPICS = [
@@ -161,7 +206,9 @@ _BASE_TOPICS = [
 
 CURATED_TOPICS = ([dict(t) for t in MAJOR_EVENTS]
                   + [{"title": t, "hook": h, "category": c} for t, h, c in _BASE_TOPICS]
-                  + [dict(t, category=CASE_KEY) for t in CASE_TOPICS])
+                  + [dict(t, category=CASE_KEY) for t in CASE_TOPICS]
+                  + [dict(t, category=MYSTERY_KEY) for t in MYSTERY_TOPICS]
+                  + [dict(t, category=ECONOMY_KEY) for t in ECONOMY_TOPICS])
 
 
 # ------------------------------------------------------------------ 안전 가드
@@ -197,6 +244,55 @@ CASE_TONE = """
 CASE_IMAGE_NEGATIVE = ("restrained documentary reconstruction, respectful and somber mood, "
                        "no blood, no gore, no visible injury, no corpses, no weapons aimed at people, "
                        "no graphic violence, no sensational reenactment, no distressed faces in close-up")
+
+# v2.3.23 — 우주·심해·사라진 문명 미스터리 전용 지침 (노딱 방지 + CTR)
+MYSTERY_TONE = """
+[우주·심해·사라진 문명 미스터리 편 — 노딱 회피 + 신뢰]
+- 우주·심해·고대 문명의 수수께끼를 다룬다. 확인된 과학 사실과 학계의 추정을 분명히 구분한다.
+- 추정은 '학자들은 ~로 추정합니다', '아직 밝혀지지 않았습니다', '~라는 해석이 있습니다'로만 말하고 사실처럼 단정하지 않는다.
+- 외계인·음모론 같은 미검증 주장은 소개만 하고 사실로 말하지 않는다.
+- 노란딱지·수익 제한을 부르는 자극 표현('충격', '경악', '소름', '섬뜩', '공포', '미스터리 과몰입')을 제목·썸네일·대본에 쓰지 않는다. 호기심은 구체적인 사실과 숫자로 만든다.
+- 잠자리에서 듣기 좋은 잔잔한 톤과 감정을 섞을 수 있다(수면 낭독 모드). 폭력·재난의 참혹한 묘사는 금지한다.
+""".strip()
+
+# v2.3.23 — 기업·재벌·경제사 흥망스토리 전용 지침 (RPM 높은 성인·직장인 타깃)
+ECONOMY_TONE = """
+[기업·재벌·경제사 흥망스토리 편 — 성인·직장인 타깃]
+- 기업·재벌·금융·산업·경제사의 흥망을 사건·숫자·구조로 풀어낸다.
+- 연도·금액·규모·점유율·고용은 [자료]에 있는 값만 쓴다. 없으면 '당시 기록으로는 정확한 액수를 확인하기 어렵습니다'로 쓴고, 계산 구조로 설명한다.
+- 특정 기업·개인을 명예훼손하는 단정('횡령했다', '사기쳤다')은 쓰지 않는다. 확정된 판결·보도·공식 발표 범위 안에서만 평가한다.
+- 성공과 몰락의 이유를 같게 설명하고, 조롱·선동·정치 편향을 피한다. 경제 용어는 처음 나올 때 짧게 풀어 쓴다.
+- 제목·썸네일에 '기업', '재벌', '경제사', '시가총액', '흥망' 같은 검색어를 자연스럽게 쓸 수 있다. 자극 낚시는 금지한다.
+""".strip()
+
+# v2.3.23 — 분야별 지침 (수면·다큐 대본·메타 프롬프트에 공통으로 붙는다)
+MYSTERY_HINTS = ("우주", "심해", "마리아나", "블랙홀", "외계", "보이저", "화성", "달 탐사",
+                 "사라진 문명", "앙코르", "마야", "아즈텍", "이스터섬", "나스카", "아틀란티스",
+                 "피라미드", "심연", "블랙홀", "은하", "우주선", "심해 생물", "고대 문명")
+ECONOMY_HINTS = ("기업", "재벌", "시가총액", "시총", "주가", "경제", "경제사", "금융", "은행",
+                 "금리", "환율", "물가", "인플레이션", "부동산", "아파트 값", "세금", "재정",
+                 "무역", "수출", "반도체", "대기업", "벤처", "스타트업", "주식", "채권", "보험",
+                 "파산", "부도", "흥망", "재벌가", "회장", "그룹", "백화점", "공장", "산업화")
+
+
+def mystery_tone():
+    return MYSTERY_TONE
+
+
+def economy_tone():
+    return ECONOMY_TONE
+
+
+def category_tone(category=""):
+    """분야별 대본 지침 — 사건·미스터리, 우주·심해 미스터리, 기업·재벌·경제사."""
+    cat = str(category or "").strip()
+    if cat == CASE_KEY:
+        return CASE_TONE
+    if cat == MYSTERY_KEY:
+        return MYSTERY_TONE
+    if cat == ECONOMY_KEY:
+        return ECONOMY_TONE
+    return ""
 
 CASE_HINTS = ("삼풍", "성수대교", "와우아파트", "실미도", "아웅산", "KAL 858", "KAL 858기",
               "KAL 007", "1·21", "1.21", "화성 연쇄", "개구리 소년", "박종철", "전태일",
@@ -320,7 +416,14 @@ _CATEGORY_ALIASES = {
     "한국사": "korea_history", "국내사": "korea_history", "한국역사": "korea_history",
     "한국 대하소설·명작": "korea_novel", "한국 대하소설": "korea_novel", "대하소설": "korea_novel",
     "한국 도시사": "korea_city", "도시사": "korea_city",
-    CASE_LABEL: CASE_KEY, "한국 근대·현대": CASE_KEY, "사건": CASE_KEY, "미스터리": CASE_KEY,
+    CASE_LABEL: CASE_KEY, "한국 근대·현대": CASE_KEY, "사건": CASE_KEY,
+    "사건·미스터리": CASE_KEY, "근현대 사건": CASE_KEY,
+    # v2.3.23 — 새 분야 별칭
+    "미스터리": MYSTERY_KEY, "우주": MYSTERY_KEY, "심해": MYSTERY_KEY, "사라진 문명": MYSTERY_KEY,
+    "우주 미스터리": MYSTERY_KEY, "우주·심해": MYSTERY_KEY, "우주·심해·사라진 문명": MYSTERY_KEY,
+    "경제": ECONOMY_KEY, "경제사": ECONOMY_KEY, "기업": ECONOMY_KEY, "재벌": ECONOMY_KEY,
+    "기업사": ECONOMY_KEY, "기업·재벌": ECONOMY_KEY, "기업·재벌·경제사": ECONOMY_KEY,
+    "기업·재벌·경제사 흥망스토리": ECONOMY_KEY,
 }
 
 
@@ -377,6 +480,12 @@ def detect_category(title, explicit=""):
     for h in CASE_HINTS:
         if _norm(h) and _norm(h) in key:
             return CASE_KEY
+    for h in MYSTERY_HINTS:
+        if _norm(h) and _norm(h) in key:
+            return MYSTERY_KEY
+    for h in ECONOMY_HINTS:
+        if _norm(h) and _norm(h) in key:
+            return ECONOMY_KEY
     for h in KOREA_HISTORY_HINTS:
         if _norm(h) and _norm(h) in key:
             return "korea_history"
@@ -450,7 +559,6 @@ def case_tone():
 
 def image_guard(category=""):
     return CASE_IMAGE_NEGATIVE if is_case(category) else ""
-
 
 def audit(text):
     """남아 있는 자극적 금지어 목록."""

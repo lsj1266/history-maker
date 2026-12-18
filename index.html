@@ -232,7 +232,9 @@ code{background:#10151f;border:1px solid #414d66;border-radius:5px;padding:2px 6
     <div class="modeseg" id="modeSeg">
       <button data-v="history" class="on" onclick="setMode('history')">🏛️ 역사 다큐<small>밝은 다큐 일러스트 · 무자막 · 전용 채널</small></button>
       <button data-v="story" onclick="setMode('story')">🏢 웹툰·실화 스토리<small>1인칭 · 웹툰 · 하단 자막 · 전용 채널</small></button>
-      <button data-v="stickman" onclick="setMode('stickman')">🏃 스틱맨 비교·설명<small>A vs B 2분할 · AI 그림 0% · 0원 · 전용 채널</small></button>
+      <button data-v="stickman" onclick="setMode('stickman')">🏃 스틱맨 비교·설명<small>A vs B 2분할 · 경제·심리·생활 썰 · AI 그림 0% · 0원</small></button>
+      <button data-v="sleep" onclick="setMode('sleep')">🌙 수면 낭독<small>배경 1~3장 · 빗소리/벽난로 · 경제사/세계사 · 0원</small></button>
+      <button data-v="chart" onclick="setMode('chart')">📊 랭킹·비교 차트<small>움직이는 막대그래프 · AI 그림 0% · 0원</small></button>
     </div>
     <div class="hero-topic">
       <input type="text" id="oneClickTopic" placeholder="주제 한 줄 또는 기사·유튜브 URL — 비우면 AI가 새 주제를 고릅니다">
@@ -401,6 +403,7 @@ code{background:#10151f;border:1px solid #414d66;border-radius:5px;padding:2px 6
       <button data-v="5" class="on"><b>5분</b><small>쇼츠보다 긴 몰입형</small></button>
       <button data-v="15"><b>15분</b><small>수익형 롱폼 표준</small></button>
       <button data-v="30"><b>30분</b><small>광고 수익 극대화</small></button>
+      <button data-v="60"><b>60분</b><small>수면 낭독 1시간</small></button>
     </div>
 
     <label class="blk">장면 전환 속도</label>
@@ -697,7 +700,7 @@ code{background:#10151f;border:1px solid #414d66;border-radius:5px;padding:2px 6
         </details>
       </div>
       <div class="hint">영상은 <b>지금 고른 모드의 전용 채널</b>에만 올라갑니다. 역사 다큐와 웹툰·실화 스토리는 토큰 파일이 따로 저장됩니다
-        (<code>youtube_token_history.json</code> · <code>youtube_token_story.json</code> · <code>youtube_token_stickman.json</code>). 폴더를 남에게 줄 때는 이 파일과
+        (<code>youtube_token_history.json</code> · <code>youtube_token_story.json</code> · <code>youtube_token_stickman.json</code> · <code>youtube_token_sleep.json</code> · <code>youtube_token_chart.json</code>). 폴더를 남에게 줄 때는 이 파일과
         <code>client_secrets.json</code>을 꼭 지우세요. 댓글 자동 작성에는 <code>youtube.force-ssl</code> 권한이 필요해, 예전에 연결한 채널은
         한 번 <b>다시 연결</b>하면 켜집니다. (댓글 상단 고정은 유튜브 API에 없어 스튜디오에서 1클릭)</div>
     </section>
@@ -814,8 +817,12 @@ async function boot(){
 function currentMode(){ return S.mode || (S.st && S.st.mode) || 'history'; }
 function isStory(){ return currentMode()==='story'; }
 function isStickman(){ return currentMode()==='stickman'; }
+function isSleep(){ return currentMode()==='sleep'; }
+function isChart(){ return currentMode()==='chart'; }
 function modeLabel(m){
   const k = m || currentMode();
+  if(k==='sleep') return '🌙 수면 낭독';
+  if(k==='chart') return '📊 랭킹·비교 차트';
   if(k==='stickman') return '🏃 스틱맨 비교·설명';
   if(k==='story') return '🏢 웹툰·실화 스토리';
   return '🏛️ 역사 다큐';
@@ -823,6 +830,8 @@ function modeLabel(m){
 function currentPreset(){
   const m = currentMode();
   if(m==='stickman') return ((document.getElementById('storyPresetSel')||{}).value)||'habit';
+  if(m==='sleep') return ((document.getElementById('storyPresetSel')||{}).value)||'economy';
+  if(m==='chart') return ((document.getElementById('storyPresetSel')||{}).value)||'wealth';
   if(m==='story') return ((document.getElementById('storyPresetSel')||{}).value)||'issue';
   return '';
 }
@@ -834,6 +843,8 @@ function modePresets(m){
   const by = ((S.st||{}).modePresets)||{};
   const list = by[m||currentMode()];
   if(list && list.length) return list;
+  if((m||currentMode())==='sleep') return (S.st&&S.st.sleep&&S.st.sleep.presets)||[];
+  if((m||currentMode())==='chart') return (S.st&&S.st.chart&&S.st.chart.presets)||[];
   if((m||currentMode())==='stickman') return (S.st&&S.st.stickman&&S.st.stickman.presets)||[];
   return (S.st&&S.st.storyPresets)||[];
 }
@@ -844,6 +855,10 @@ async function setMode(m){
       const r = await api('/api/settings', {mode:m});
       if(r.state) S.st = Object.assign(S.st||{}, r.state);
     }catch(e){ toast(e.message); }
+  }
+  if(m==='sleep' && S.minutes < 30){
+    S.minutes = 30;
+    document.querySelectorAll('#seg button').forEach(x=>x.classList.toggle('on', x.dataset.v==='30'));
   }
   renderModeUI();
   renderYt((((S.st||{}).youtubeByMode)||{})[m] || (S.st||{}).youtube);
@@ -865,14 +880,17 @@ function renderModeUI(){
   const m = currentMode();
   document.querySelectorAll('#modeSeg button').forEach(b=>b.classList.toggle('on', b.dataset.v===m));
   const so = document.getElementById('storyOpts');
-  if(so) so.style.display = (isStory() || isStickman()) ? 'block' : 'none';
+  if(so) so.style.display = (isStory() || isStickman() || isSleep() || isChart()) ? 'block' : 'none';
   const pl = document.getElementById('presetLabel');
-  if(pl) pl.textContent = isStickman() ? '비교 프리셋' : '스토리 프리셋';
+  if(pl) pl.textContent = isStickman() ? '비교 프리셋' : (isSleep() ? '수면 프리셋' : (isChart() ? '차트 프리셋' : '스토리 프리셋'));
   const ps = document.getElementById('storyPresetSel');
   const list = modePresets(m);
   if(ps && list.length){
-    const want = (S.st && S.st.mode === m && S.st.storyPreset) ? S.st.storyPreset : list[0].key;
-    fillPresetSelect(ps, list, want);
+    const curVal = ps.value;
+    const want = (S.st && S.st.mode === m && S.st.storyPreset) ? S.st.storyPreset : (list.some(p=>p.key===curVal) ? curVal : list[0].key);
+    if(!(ps.options.length === list.length && Array.from(ps.options).every((o,i)=>o.value===list[i].key))){
+      fillPresetSelect(ps, list, want);
+    } else { ps.value = want; }
   }
   const cur = (list.find(p=>p.key===(ps||{}).value) || {});
   const d = document.getElementById('presetDesc');
@@ -880,26 +898,38 @@ function renderModeUI(){
   const sub = document.getElementById('subsOpt');
   if(sub) sub.checked = !(S.st && S.st.storySubs === false);
   const t = document.getElementById('oneClickTopic');
-  if(t) t.placeholder = isStickman()
-    ? '비교 주제 한 줄 — 예: 매일 화내는 사람 vs 웃어넘기는 사람, 10년 뒤 (비우면 AI가 프리셋에서 고릅니다)'
-    : (isStory()
-      ? '이슈·실화 한 줄 또는 기사 URL — 예: 이삭토스트 본사 직원이 본 가맹점 정산'
-      : '주제 한 줄 또는 기사·유튜브 URL — 비우면 AI가 새 주제를 고릅니다');
+  if(t) t.placeholder = isSleep()
+    ? '수면 낭독 주제 — 예: 잠 잘 때 듣는 조선 보부상 이야기 (비우면 프리셋에서 고릅니다)'
+    : (isChart()
+      ? '차트 주제 — 예: 한국 기업 시가총액 순위 1990~2025 (비우면 프리셋에서 고릅니다)'
+      : (isStickman()
+        ? '비교 주제 한 줄 — 예: 월급 300 벌어 다 쓰는 사람 vs 50만 원 모으는 사람'
+        : (isStory()
+          ? '이슈·실화 한 줄 또는 기사 URL — 예: 이삭토스트 본사 직원이 본 가맹점 정산'
+          : '주제 한 줄 또는 기사·유튜브 URL — 비우면 AI가 새 주제를 고릅니다')));
   const go = document.getElementById('go');
-  if(go) go.textContent = isStickman() ? '🎬 스틱맨 비교 영상 만들기' : (isStory() ? '🎬 스토리 영상 만들기' : '🎬 다큐 영상 만들기');
+  if(go) go.textContent = isSleep() ? '🎬 수면 낭독 만들기' : (isChart() ? '🎬 랭킹 차트 만들기' : (isStickman() ? '🎬 스틱맨 비교 영상 만들기' : (isStory() ? '🎬 스토리 영상 만들기' : '🎬 다큐 영상 만들기')));
   const tp = document.getElementById('topic');
-  if(tp) tp.placeholder = isStickman()
-    ? '비교 주제 키워드 (예: 월세 vs 자가 10년 뒤)'
-    : (isStory() ? '이슈·실화 키워드 또는 기사 URL (예: 이삭토스트 가맹점 정산)'
-                 : '주제 키워드 · 나무위키/위키백과 주소 · 유튜브 낭독 영상 주소  (예: 경주 신라 로마 유리잔)');
+  if(tp) tp.placeholder = isSleep()
+    ? '수면 낭독 주제 (예: 밤에 듣는 실크로드 이야기)'
+    : (isChart()
+      ? '차트 주제 (예: 세계 GDP 순위 변화 1980~2025)'
+      : (isStickman()
+        ? '비교 주제 키워드 (예: 월세 vs 자가 10년 뒤)'
+        : (isStory() ? '이슈·실화 키워드 또는 기사 URL (예: 이삭토스트 가맹점 정산)'
+                     : '주제 키워드 · 나무위키/위키백과 주소 · 유튜브 낭독 영상 주소  (예: 경주 신라 로마 유리잔)')));
   const n = document.getElementById('oneClickNote');
-  if(n) n.textContent = isStickman()
-    ? `지금 고른 모드로 · ${S.minutes}분 · 스틱맨 2분할(좌우 롱폼·상하 쇼츠) · AI 그림 0% · 하단 자막 · 썸네일 2종 · 전용 채널 업로드 + 첫 댓글까지`
-    : (isStory()
-      ? `지금 고른 모드로 · ${S.minutes}분 · 웹툰 그림 · 1인칭 대본 · 하단 자막 · 썸네일 2종 · 전용 채널 업로드 + 첫 댓글까지`
-      : `지금 고른 모드로 · ${S.minutes}분 다큐 1편 · 밝은 다큐 일러스트 · 썸네일 2종 · 전용 채널 업로드 + 첫 댓글까지`);
+  if(n) n.textContent = isSleep()
+    ? `지금 고른 모드로 · ${S.minutes}분 · 고화질 배경 1~3장 순환 · 빗소리/벽난로 앰비언트 · 낮고 느린 0원 성우 · 썸네일 2종 · 전용 채널 업로드 + 첫 댓글까지`
+    : (isChart()
+      ? `지금 고른 모드로 · ${S.minutes}분 · 움직이는 막대그래프(0원) · ${S.minutes>=15?S.minutes:'5'}분 차트 레이스 · 썸네일 2종 · 전용 채널 업로드 + 첫 댓글까지`
+      : (isStickman()
+        ? `지금 고른 모드로 · ${S.minutes}분 · 스틱맨 2분할(좌우 롱폼·상하 쇼츠) · AI 그림 0% · 하단 자막 · 썸네일 2종 · 전용 채널 업로드 + 첫 댓글까지`
+        : (isStory()
+          ? `지금 고른 모드로 · ${S.minutes}분 · 웹툰 그림 · 1인칭 대본 · 하단 자막 · 썸네일 2종 · 전용 채널 업로드 + 첫 댓글까지`
+          : `지금 고른 모드로 · ${S.minutes}분 다큐 1편 · 밝은 다큐 일러스트 · 썸네일 2종 · 전용 채널 업로드 + 첫 댓글까지`)));
   const bh = document.getElementById('bigHint');
-  if(bh && isStickman()) bh.textContent = '자료 수집 → 대본 → 스틱맨 직접 렌더링(0원·장당 1초 미만) → 성우·BGM → 영상 조립까지 한 번에. (5분 영상 약 8~12분)';
+  if(bh && isSleep()) bh.textContent = '자료 수집 → 잔잔한 30분 대본 → 고화질 배경 1~3장 → 낮고 느린 0원 성우 + 빗소리/벽난로 앰비언트 → 영상 조립까지 한 번에. (0원 · 수면 낭독)';
   renderChannel();
 }
 function channelOf(m){
@@ -924,7 +954,7 @@ function renderChannel(){
 async function saveStoryPreset(force){
   const m = currentMode();
   const el = document.getElementById('storyPresetSel');
-  const v = (el && el.value) || (m === 'stickman' ? 'habit' : 'issue');
+  const v = (el && el.value) || (m === 'stickman' ? 'habit' : (m === 'sleep' ? 'economy' : (m === 'chart' ? 'wealth' : 'issue')));
   try{
     const r = await api('/api/settings', {mode:m, storyPreset:v});
     if(r.state) S.st = Object.assign(S.st||{}, r.state);
@@ -1342,7 +1372,15 @@ function updateTimeHint(){
   const paid = S.minutes===5?'5~9':S.minutes===15?'12~18':'20~30';
   const ai   = S.minutes===5?'25~35':S.minutes===15?'55~70':'110~130';
   const stick = isStickman();
-  const fast = eng === 'hf' || stick;
+  if(isSleep()){
+    bh.textContent = '자료 수집 → 잔잔한 30분 대본 → 고화질 배경 1~3장 → 낮고 느린 0원 성우 + 빗소리/벽난로 앰비언트 → 영상 조립까지 한 번에. (0원 · 수면 낭독)';
+    return;
+  }
+  if(isChart()){
+    bh.textContent = '자료 수집 → 대본 → 움직이는 랭킹 차트 직접 렌더링(0원·AI 그림 0%) → 성우·BGM → 영상 조립까지 한 번에. (5분 영상 약 6~10분)';
+    return;
+  }
+  const fast = eng === 'hf' || stick || isSleep() || isChart();
   const photo = eng === 'photo';
   const photoMin = S.minutes===5?'10~18':(S.minutes===15?'22~32':'40~55');
   const bh = document.getElementById('bigHint');

@@ -83,6 +83,11 @@ STYLE_DOC = ("calm, low-pitched Korean history documentary narrator for quiet la
 STYLE_DOC_KO = ("잠들기 전 듣기 좋은 차분하고 잔잔한 한국어 역사 다큐멘터리 내레이터처럼, "
                 "급하지 않고 여유 있는 호흡으로 또박또박 읽으세요.")
 
+# v2.3.23 — 🌙 수면 낭독: 더 낮고 느리게, 잠자리에서 속삭이듯 차분하게
+STYLE_SLEEP = ("very calm, low, soft Korean sleep-story narrator for bedtime listening; "
+               "slow unhurried pace with long gentle pauses, soothing and lulling, "
+               "no excitement, no emphasis, no melodrama, no salesy or robotic delivery")
+
 TIMEOUT = 90          # 문단 하나(6~10초 분량) 기다리는 시간
 TRIES_PER_MODEL = 2   # (예전 이름 유지) 한 모델에서 먼저 시도할 '안 쉬는 무료 키' 수
 FREE_TRY_PER_MODEL = TRIES_PER_MODEL
@@ -134,10 +139,14 @@ def voice_for_profile(profile, settings=None):
 
 
 def style_text(settings=None):
-    """말투 지시 — 설정에서 직접 바꿀 수 있고, 기본은 잘듣세 결의 잔잔한 다큐."""
+    """말투 지시 — 설정에서 직접 바꿀 수 있고, 기본은 잘듣세 결의 잔잔한 다큐(수면 모드는 더 낮게)."""
     s = settings or {}
     custom = str(s.get("geminiStyle") or "").strip()
-    return custom or STYLE_DOC
+    if custom:
+        return custom
+    if str(s.get("mode") or "").strip().lower() == "sleep":
+        return STYLE_SLEEP
+    return STYLE_DOC
 
 
 def model_chain(settings=None):

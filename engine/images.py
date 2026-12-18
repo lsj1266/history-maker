@@ -364,6 +364,11 @@ def _scene_prompt_core(scene, i=0, category="", mode="", preset="", engine="free
     p = (scene.get("imagePromptEn") or "").strip()
     if not p:
         p = (scene.get("imagePromptEn") or scene.get("keyword_en") or scene.get("heading") or "").strip()
+    if story_mod.is_chart(mode):
+        return ""
+    if story_mod.is_sleep(mode):
+        # v2.3.23 — 수면 낭독 배경은 인물 클로즈업 없이 풍경·건축·분위기 전용 프롬프트를 그대로 쓴다
+        return p[:760]
     shot = (scene.get("shot") or SHOTS[i % len(SHOTS)]).strip()
     cat = category or scene.get("category") or ""
     if story_mod.is_story(mode):
@@ -893,6 +898,14 @@ def free_ai_prompt(scene, i=0, category="", mode="", preset="", strict=False, no
 def _free_ai_prompt_core(scene, i=0, category="", mode="", preset="", strict=False, no_people=False):
     if story_mod.is_story(mode):
         return story_mod.webtoon_prompt(scene, i, preset)
+    if story_mod.is_chart(mode):
+        return ""
+    if story_mod.is_sleep(mode):
+        # v2.3.23 — 수면 배경 전용: 역사·인물 고증 문구를 붙이지 않고 완성된 프롬프트를 그대로 쓴다
+        base = re.sub(r"\s+", " ", (scene.get("imagePromptEn") or "").strip())
+        if not base:
+            base = "calm night landscape, soft moonlight, mist, no people, no faces, no text"
+        return base[:760]
     base = re.sub(r"\s+", " ", (scene.get("imagePromptEn") or "").strip())
     if not base:
         base = re.sub(r"\s+", " ", str(scene.get("keyword_en") or scene.get("heading") or "historical scene")).strip()
@@ -2419,22 +2432,96 @@ def repair_unique_records(records, scenes, img_dir, data=None, log=print, should
         return [result.get(i) or {} for i in range(n)], {"total": n, "unique": n, "duplicates": 0}
 
 
+def _sleep_images(scenes, workdir, settings, stats, log, progress, should_stop, plan):
+    """v2.3.23 — 🌙 수면 낭독: 고화질 배경 1~3장만 0원으로 만들고 장면에 순환 적용한다.
+
+    ① Hugging Face 무료 고화질(토큰 있으면) → ② 무료 AI(Pollinations) → ③ 실패한 배경은
+    0원 절차적 밤 풍경(engine/sleep.py make_fallback_background)으로 반드시 채운다.
+    인물 클로즈업 없음 — 얼굴이 망가질 일이 없다. 유료 그림 엔진은 쓰지 않는다(0원).
+    """
+    from . import sleep as sleep_mod
+    settings = settings or {}
+    stats = stats if stats is not None else {}
+    img_dir = ensure_dir(os.path.join(workdir, "images"))
+    preset = settings.get("storyPreset") or plan.get("preset") or ""
+    title = str(plan.get("title") or "").strip()
+    n_scenes = max(1, len(scenes or []))
+    n_bg = sleep_mod.bg_count(plan.get("minutes") or settings.get("minutes") or 30, n_scenes)
+    prompts = sleep_mod.background_scenes(title, preset, n_bg)
+    hf_token = str(settings.get("hfToken") or "").strip()
+    got = {}
+    if hf_token and settings.get("hfPreferred", True):
+        try:
+            got = _hf_images(prompts, img_dir, hf_token, log, progress, should_stop,
+                             mode="sleep", preset=preset) or {}
+        except Exception as ex:
+            log("수면 배경 고화질 생성을 건너뜁니다: %s" % str(ex)[:110])
+            got = {}
+    missing = [i for i in range(len(prompts)) if i not in got]
+    if missing:
+        try:
+            more = _free_ai_images([prompts[i] for i in missing], {}, img_dir, log, progress,
+                                   should_stop, indices=missing, span=(30, 50), mode="sleep",
+                                   preset=preset) or {}
+            got.update(more)
+        except Exception as ex:
+            log("수면 배경 무료 AI 생성을 건너뜁니다: %s" % str(ex)[:110])
+    paths = []
+    for i in range(len(prompts)):
+        rec = got.get(i)
+        p = (rec or {}).get("path") or ""
+        if not p or not os.path.isfile(p):
+            p = os.path.join(img_dir, "sleep_bg_%02d.jpg" % (i + 1))
+            try:
+                sleep_mod.make_fallback_background(p, variant=i, seed=sum(ord(c) for c in title) or 3)
+                log("수면 배경 %d — 0원 절차적 밤 풍경으로 채웠습니다" % (i + 1))
+            except Exception as ex:
+                log("수면 배경 %d 절차적 생성 실패: %s" % (i + 1, str(ex)[:100]))
+                continue
+        paths.append(p)
+    if not paths:
+        p = os.path.join(img_dir, "sleep_bg_01.jpg")
+        sleep_mod.make_fallback_background(p, variant=0, seed=3)
+        paths = [p]
+    stats["sleep_backgrounds"] = len(paths)
+    stats["image_engine"] = "free"
+    stats["mode"] = "sleep"
+    out = []
+    for i in range(n_scenes):
+        p = paths[i % len(paths)]
+        out.append({"path": p, "source": "sleep_bg",
+                    "credit": "수면 배경 AI 일러스트 (0원)", "license": "AI generated",
+                    "title": "수면 배경 %d" % ((i % len(paths)) + 1), "page": "",
+                    "bgIndex": i % len(paths)})
+    log("수면 배경 %d장 완성 — %d장면에 잔잔하게 순환 적용 (0원 · 인물 클로즈업 없음)"
+        % (len(paths), n_scenes))
+    if progress:
+        progress(100, "수면 배경 준비 완료")
+    return out
+
+
 def build_image_plan(scenes, data, workdir, log=print, progress=None, should_stop=None,
-                     settings=None, stats=None):
+                     settings=None, stats=None, plan=None):
     """장면마다 쓸 그림/사진을 준비한다.
 
     settings["imageEngine"]: free | photo | hf | nano3 | flash
     settings["imageFallback"]: 유료 실패 시 위키백과 사진으로 대체
     settings["freeImageFallback"]: "wiki" 면 무료 AI 그림이 실패한 칸을 위키백과 사진으로
-        (기본은 양피지 대체 카드 — 무료 모드에 엉뚱한 현대 사진이 섞이지 않게)
+        (기본은 양피지 대체 카드 — 무료 모드에 엉뚱한 현실 사진이 섞이지 않게)
+    v2.3.23 — sleep 모드는 고화질 배경 1~3장만(0원), chart 모드는 서버가 chart.build_stills 로
+        직접 그린다(여기서는 빈 목록).
     """
     settings = settings or {}
     stats = stats if stats is not None else {}
+    mode = story_mod.normalize_mode(settings.get("mode"))
+    preset = story_mod.normalize_preset(settings.get("storyPreset"), mode)
+    if story_mod.is_chart(mode):
+        return []
+    if story_mod.is_sleep(mode):
+        return _sleep_images(scenes, workdir, settings, stats, log, progress, should_stop, plan or {})
     engine = settings.get("imageEngine") or "free"
     if engine not in IMAGE_MODELS:
         engine = "free"
-    mode = story_mod.normalize_mode(settings.get("mode"))
-    preset = story_mod.normalize_preset(settings.get("storyPreset"), mode)
     # v2.3.1 — 웹툰·실화 스토리 모드에서 무료 그림을 고르면, HF 토큰이 있을 때
     # Hugging Face FLUX.1-schnell 을 먼저 쓴다(선이 훨씬 또렷). 없으면 Pollinations 로 그대로.
     hf_token = str(settings.get("hfToken") or "").strip()

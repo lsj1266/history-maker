@@ -34,6 +34,8 @@ BATCH = 4          # 한 번에 굽는 컷 수 (메모리 4GB PC에서도 안전
 # v2.3.6 — 밝고 선명한 화면. 비네트(가장자리 어둡게)·채도 감소·음수 밝기는 '어둡고 올드'의 원인이라 뺐다.
 #   대신 살짝 밝게(+0.025)·채도 올림(1.10)·미세한 선명도(무료 그림 1024×576 확대 보정).
 GRADE = "eq=contrast=1.035:saturation=1.10:brightness=0.025,unsharp=3:3:0.45:3:3:0.0"
+# v2.3.23 — 수면 낭독 화면: 조금 어둡고 차분한 밤 톤 + 은은한 비네트(가장자리 완만하게 어둡게)
+SLEEP_GRADE = "eq=contrast=0.98:brightness=-0.02:saturation=0.93,vignette=PI/6"
 W, H, SW, SH = 1920, 1080, 2048, 1152
 # v2.3.15 — zoompan 떨림 제거: zoompan 에 넣기 전에 입력을 3배(6144×3456)로 업스케일한다.
 #   zoompan 의 x/y 는 입력 픽셀 단위 정수로 반올림돼 느린 패닝에서 화면이 한 픽셀씩 튀었다.
@@ -60,14 +62,15 @@ def _set_render_mode(mode):
 
 
 def camera_kind(cam, i=0):
-    """v2.3.8 — 장면에 정해 둔 카메라(camera) 이름 → _motion 종류 번호(0~7).
+    """v2.3.8 — 장면에 정해 둔 카메라(camera) 이름 → _motion 종류 번호(0~8).
 
     scenemap.py 가 대사 성격으로 정한다 — 문서·유물=옆으로 훑기, 장소=느린 패닝,
     인물=줌인, 군중·전투=줌아웃. 정해진 값이 없으면 예전처럼 순서대로 돌아가며 쓴다.
+    v2.3.23 — "breathe": 수면 낭독용 아주 느린 숨쉬기 같은 줌.
     """
     name = str(cam or "").strip().lower()
     kinds = {"zoom_in": 0, "zoom_out": 1, "pan_right": 2, "pan_left": 3,
-             "drift_left": 4, "diagonal": 5, "pan_down": 6, "pan_up": 7}
+             "drift_left": 4, "diagonal": 5, "pan_down": 6, "pan_up": 7, "breathe": 8}
     if name in kinds:
         return kinds[name]
     try:
@@ -107,6 +110,10 @@ def _motion(i, n_frames, cam=None):
         z, x, y = "%.3f-%.3f*%s" % (1 + d, d, e), cx, "(ih-ih/zoom)*%s" % e
     else:                                     # 줌인 + 아래→위
         z, x, y = "1+%.3f*%s" % (d, e), cx, "(ih-ih/zoom)*(1-%s)" % e
+    if kind == 8:                             # 숨쉬기 — 아주 느린 사인파 줌(수면 낭독)
+        period = max(120.0, float(FPS) * 14.0)     # 14초에 한 번 숨 쉬듯
+        z = "1.035+0.02*sin(2*PI*on/%.0f)" % period
+        x, y = cx, cy
     return z, x, y
 
 

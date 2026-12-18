@@ -94,6 +94,10 @@ VOICE_PROFILES = {
     "doc_female_calm": {"label": "차분한 다큐 여성", "voice": "ko-KR-SunHiNeural",
                         "rate": "-4%", "pitch": "-1Hz", "sentencePause": 0.32, "gap": 0.9,
                         "desc": "차분한 여성 내레이터 · 0원"},
+    # v2.3.23 — 🌙 수면 낭독: 낮고 잔잔하게 · 약간 느리게(-10%) · 문장 사이 0.55초 쉼 · 장면 여백 1.5초
+    "sleep_narration": {"label": "수면 낭독 (낮고 잔잔하게)", "voice": "ko-KR-HyunsuMultilingualNeural",
+                        "rate": "-10%", "pitch": "-8Hz", "sentencePause": 0.55, "gap": 1.5,
+                        "desc": "잠자리에서 듣는 낮고 느린 목소리 · 문장 사이 0.55초 쉼 · 0원"},
     "custom": {"label": "직접 설정 (목소리·속도·음높이)",
                "voice": "ko-KR-InJoonNeural", "rate": "-4%", "pitch": "-2Hz",
                "sentencePause": 0.2, "gap": 0.8, "desc": "직접 고른 목소리와 속도"},
@@ -122,6 +126,9 @@ def normalize_voice(settings):
     """
     s = dict(settings or {})
     key = str(s.get("voiceProfile") or "").strip()
+    if str(s.get("mode") or "").strip().lower() == "sleep" and key != "custom":
+        # v2.3.23 — 수면 낭독 모드는 언제나 낮고 느린 수면 톤을 기본으로 쓴다(0원)
+        key = "sleep_narration"
     if key not in VOICE_PROFILES:
         key = DEFAULT_VOICE_PROFILE
     p = dict(VOICE_PROFILES[key])
@@ -292,8 +299,9 @@ def build_narration(scenes, workdir, settings, log=print, progress=None, should_
     audio_dir = ensure_dir(os.path.join(workdir, "audio"))
     cache_dir = ensure_dir(os.path.join(workdir, ".tts_cache"))
     gap = v["gap"]
-    log("성우 프로파일: %s · %s · 속도 %s · 음높이 %s · 문장 사이 %.2f초 쉼"
-        % (v["label"], voice, rate, pitch, sentence_pause))
+    log("성우 프로파일: %s · %s · 속도 %s · 음높이 %s · 문장 사이 %.2f초 쉼%s"
+        % (v["label"], voice, rate, pitch, sentence_pause,
+           " · 수면 낭독(3문장마다 더 긴 쉼)" if str((settings or {}).get("mode") or "") == "sleep" else ""))
     sil = os.path.join(cache_dir, "_sil_empty.wav")
     if not os.path.isfile(sil):
         _silence(sil, 0.01, ffmpeg)
@@ -396,6 +404,9 @@ def build_narration(scenes, workdir, settings, log=print, progress=None, should_
     if sentence_pause > 0 and not os.path.isfile(pause_file):
         _silence(pause_file, sentence_pause, ffmpeg)
 
+    # v2.3.23 — 수면 낭독: 문단처럼 3문장마다 조금 더 긴 쉼(0.55초 + 0.45초)을 넣는다
+    sleep_mode = str((settings or {}).get("mode") or "").strip().lower() == "sleep"
+
     # 장면별 이어 붙이기
     scene_audio = []
     for si, s in enumerate(scenes):
@@ -406,10 +417,17 @@ def build_narration(scenes, workdir, settings, log=print, progress=None, should_
         with open(lst, "w", encoding="utf-8") as f:
             for k, j in enumerate(parts):
                 f.write("file '%s'\n" % os.path.abspath(j[1]["wav"]).replace("\\", "/"))
-                if k < len(parts) - 1 and sentence_pause > 0:
-                    f.write("file '%s'\n" % os.path.abspath(pause_file).replace("\\", "/"))
-                elif k < len(parts) - 1:
-                    f.write("file '%s'\n" % os.path.abspath(sil).replace("\\", "/"))
+                if k < len(parts) - 1:
+                    use_pause = sentence_pause
+                    if sleep_mode and (k + 1) % 3 == 0:
+                        use_pause = min(1.2, sentence_pause + 0.45)
+                    if use_pause > 0:
+                        pf = os.path.join(cache_dir, "_pause%03d.wav" % int(round(use_pause * 100)))
+                        if not os.path.isfile(pf):
+                            _silence(pf, use_pause, ffmpeg)
+                        f.write("file '%s'\n" % os.path.abspath(pf).replace("\\", "/"))
+                    else:
+                        f.write("file '%s'\n" % os.path.abspath(sil).replace("\\", "/"))
         out = os.path.join(audio_dir, "scene_%03d.wav" % (si + 1))
         _concat_wav(lst, out, ffmpeg)
         dur = probe_duration(out, ffprobe)

@@ -140,6 +140,12 @@ def estimate(minutes=5, image_engine="free", veo_opening=False, voice_engine="fr
     if str(mode) == "stickman":
         # 스틱맨은 AI 그림을 쓰지 않는다 — Pillow 로 직접 그리므로 언제나 0원
         img_usd, kind, label = 0.0, "스틱맨 그림 (직접 렌더링)", "0원 · AI 그림 0%"
+    elif str(mode) == "chart":
+        # v2.3.23 — 랭킹·비교 차트: Pillow+FFmpeg 로 직접 그리는 움직이는 그래프(0원)
+        img_usd, kind, label = 0.0, "랭킹 차트 (직접 렌더링)", "0원 · AI 그림 0%"
+    elif str(mode) == "sleep":
+        # v2.3.23 — 수면 낭독: 고화질 배경 1~3장만 만들어 장면에 순환(0원)
+        img_usd, kind, label = 0.0, "수면 배경 (1~3장 순환)", "0원 · AI 그림 최소"
     elif str(mode) == "story":
         kind = "웹툰 그림"
         label = label.replace("다큐 일러스트", "웹툰").replace("실사 사극", "웹툰")
