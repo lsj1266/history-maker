@@ -2,8 +2,8 @@
   "schema": 1,
   "what": "히스토리메이커 실시간 상태 — 프로그램이 자동으로 씁니다 (로이가 바로 읽는 파일)",
   "version": "2.3.23",
-  "updatedAt": "2026-12-18 16:16:23",
-  "updatedAtIso": "2026-12-18T16:16:23+09:00",
+  "updatedAt": "2026-12-18 16:26:26",
+  "updatedAtIso": "2026-12-18T16:26:26+09:00",
   "device": "DESKTOP-JKR3KH6",
   "status": "running",
   "statusNote": "제작 중 — 잠들기 전 듣는 조선 왕실의 조용한 밤 이야기 — 경복궁의 밤과 왕의 하루 · 대본 작성 · 10.5%",
@@ -17,7 +17,7 @@
     "overall": 10.5,
     "percent": 10.5,
     "stepPct": 10.0,
-    "elapsed": 1159,
+    "elapsed": 1762,
     "count": 1
   },
   "lastTask": null,
@@ -36,7 +36,7 @@
   "veoOpening": false,
   "openingClips": 1,
   "remote": {
-    "lastCheck": "2026-12-18 16:16:22",
+    "lastCheck": "2026-12-18 16:26:24",
     "lastResult": "ran",
     "lastId": "2026-12-18-hm-06",
     "lastTitle": "[수면 낭독] 잠들기 전 듣는 조선 왕실의 조용한 밤 이야",
