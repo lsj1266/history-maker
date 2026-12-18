@@ -1,7 +1,7 @@
 {
   "commands": [
     {
-      "id": "2026-12-18-hm-07",
+      "id": "2026-12-18-hm-08",
       "approved": true,
       "kind": "auto_batch",
       "mode": "sleep",
@@ -17,8 +17,8 @@
       "openingClips": 0,
       "publishMode": "youtube_unlisted",
       "shorts": false,
-      "minVersion": "2.3.24",
-      "note": "🌙 0원 수면용 역사 낭독 60분(1시간) — v2.3.24 429 모델 순환·설계도 10장면 분할 수리 뒤 재도전"
+      "minVersion": "2.3.25",
+      "note": "🌙 0원 수면용 역사 낭독 60분(1시간) — v2.3.24 429 모델 순환·설계도 분할 + v2.3.25 역사창고 토큰 폴백 수리 뒤 재도전 (hm-07 은 실행 전 유튜브 연결 확인에서 거부됨)"
     }
   ]
 }
