@@ -2,25 +2,21 @@
   "schema": 1,
   "what": "히스토리메이커 실시간 상태 — 프로그램이 자동으로 씁니다 (로이가 바로 읽는 파일)",
   "version": "2.3.27",
-  "updatedAt": "2026-12-18 20:16:41",
-  "updatedAtIso": "2026-12-18T20:16:41+09:00",
+  "updatedAt": "2026-12-18 20:16:53",
+  "updatedAtIso": "2026-12-18T20:16:53+09:00",
   "device": "DESKTOP-JKR3KH6",
-  "status": "running",
-  "statusNote": "제작 중 — 인경궁 — 광해군이 세우고 인조가 헐어버린 비운의 궁궐 · 완료",
-  "currentTask": {
+  "status": "idle",
+  "statusNote": "쉬는 중 — v2.3.27 로 업데이트됨 (2026-12-18 19:59:27)",
+  "currentTask": null,
+  "lastTask": {
     "id": "auto261218-195937-770",
     "kind": "batch",
     "title": "인경궁 — 광해군이 세우고 인조가 헐어버린 비운의 궁궐",
-    "step": 6,
     "stepName": "완료",
-    "message": "완성!",
     "overall": 0.0,
-    "percent": 0.0,
-    "stepPct": 100.0,
-    "elapsed": 1023,
-    "count": 1
+    "count": 1,
+    "endedAt": "2026-12-18 20:16:41"
   },
-  "lastTask": null,
   "updater": {
     "enabled": true,
     "version": "2.3.27",
