@@ -1,9 +1,9 @@
 {
-  "version": "2.3.26",
+  "version": "2.3.27",
   "released": "2026-12-18",
-  "notes": "v2.3.26 — v2.3.25 마무리: 원격 명령 유튜브 연결 확인이 시험용 대역(인자 없는 is_connected/status)과도 호환되게 서버의 `_yt_connected(cmd_mode)` 를 쓰도록 정리. 기능 변화 없음(수면 낭독→역사창고 토큰 폴백·명령 mode 연결 확인은 v2.3.25 그대로).",
-  "zip": "https://raw.githubusercontent.com/lsj1266/history-maker/dist/history-maker-2.3.26.zip",
-  "zipFallback": "https://github.com/lsj1266/history-maker/raw/refs/heads/dist/history-maker-2.3.26.zip",
-  "sha256": "53b6daee5e5af460acb7fe2a957a4dec190c8723940c6b2ec57d2d04c8b3af45",
-  "size": 854530
+  "notes": "v2.3.27 — 🎙️ Gemini 다큐 성우 정상 동작(확장 보이스 ko-kr-advisor-1 400 거부 → prebuilt 성우만 쓰고 400 이면 기본 성우로 재시도) · 🖼️ 비슷한 그림(같은 화면 반복) 차단(유료 그림 앵글·시점 순환 + 지각해시 근접 중복 재생성 + 검수보고 similarImageCount 경고)",
+  "zip": "https://raw.githubusercontent.com/lsj1266/history-maker/dist/history-maker-2.3.27.zip",
+  "zipFallback": "https://github.com/lsj1266/history-maker/raw/refs/heads/dist/history-maker-2.3.27.zip",
+  "sha256": "56f67a89d5b4a22aaa2ca75f4fbf7bc97b6fb91aba65fabe0e0f25332b90e6ab",
+  "size": 863197
 }

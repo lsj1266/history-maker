@@ -1385,6 +1385,8 @@ def _plan_prompt(facts, keyword, minutes, n_scenes, cat, extra_rules, mode, pres
 - [한국사 복식 — v2.3.20] 한국사 장면의 인물은 **모두** 시대에 맞는 한국 전통 복식(한복 저고리·치마·두루마기·갓·투구)과 전통 머리(땋은 머리·쪽머리)로 쓰고, **현대 옷·현대 헤어(앞머리·염색)·애니풍 소녀·아이돌 얼굴·일본 기모노·중국 한푸·서양 복식을 섞지 않는다.** (예: "Joseon court lady in a traditional hanbok jeogori and chima, hair in a braided bun, hanok giwa tiled roof")
 - [세계사 주제] 그 나라·시대를 문장 **맨 앞**에 밝힌다. (예: 'ancient Egyptian tomb chamber', 'ancient Roman forum', 'medieval Chinese palace', 'medieval European castle', 'ancient Persian bazaar') 인물의 얼굴·피부·머리·복장·건축·소품을 그 지역·시대의 것으로 구체적으로 쓴다. (이집트=린넨 킬트·콜 화장·네메스, 로마=토가·로리카, 중국=한푸·칠기 전각, 유럽=사슬갑옷·석성) **한국 사극·한복·동양 갑옷·동양 얼굴은 절대 넣지 않는다** — 지역이 섞이면 잘못된 그림이 나온다.
 - [구도] wide establishing shot / medium shot / over-the-shoulder shot / close-up / low angle을 장면마다 교차한다. 인물 얼굴만 계속 나오지 않게 넓은 풍경컷을 섞는다.
+- [반복 금지 — v2.3.27] 같은 인물·같은 궁궐이 여러 장면에 나와도 **구도·시점·배경을 매번 다르게** 쓴다: 어떤 장면은 원경, 어떤 장면은 측면·뒷모습, 어떤 장면은 문가·실내·유물 클로즈업. 같은 인물이 계속 정면 클로즈업으로 나오지 않게 하고, 장면마다 **다른 장소·사물·행동**을 imagePromptEn에 하나씩 꼭 넣는다.
+- [반복 금지 — v2.3.27] placeEn·keyword_en 을 장면마다 다른 장소·사물로 적는다. 'royal palace'·'court officials' 처럼 뭉뚱그린 같은 검색어를 여러 장면에 되풀이하지 않는다(그러면 그림이 비슷하게 반복된다). imagePromptEn 이 앞 장면과 비슷해지지 않게 새 장면마다 다른 시각 요소를 넣는다.
 - 자료에 없는 사실을 지어내지 않는다. 자료가 얕으면 배경지식으로 보강하되 연도·인물·수치는 자료와 일치시킨다.""" + tail + """
 - imagePromptEn에는 피(blood)·시체(corpse)·유혈(gore)·상해(graphic injury)·총구를 사람에게 겨누는 장면(gun pointing at a person)을 넣지 않는다. 긴장감은 시대 배경·실루엣·얼굴의 표정·신문 호외·어두운 거리·사건 전후의 공기로 만든다."""
 

@@ -1000,6 +1000,8 @@ def run_pipeline(job, plan_override=None, script_override=None):
             "totalSceneCount": int(qgate.get("totalSceneCount") or len(scenes)),
             "duplicateImageCount": int(qgate.get("duplicateImageCount") or 0),
             "duplicateImageScenes": qgate.get("duplicateImageScenes") or [],
+            "similarImageCount": int(qgate.get("similarImageCount") or 0),
+            "similarImageScenes": qgate.get("similarImageScenes") or [],
             "qualityGate": qgate,
             "whisperSync": job.result.get("whisperSync") or {},
         }
@@ -1009,6 +1011,7 @@ def run_pipeline(job, plan_override=None, script_override=None):
                 "version": version_mod.VERSION, "at": time.strftime("%Y-%m-%d %H:%M:%S"),
                 **{k: qgate.get(k) for k in ("uniqueImageCount", "totalSceneCount",
                                              "duplicateImageCount", "duplicateImageScenes",
+                                             "similarImageCount", "similarImageScenes",
                                              "actualVoiceEngine", "renderMode", "renderModeLabel",
                                              "ok", "warnings")},
                 "qualityGate": qgate,
@@ -1676,8 +1679,17 @@ def _quality_gate(job, scene_images, narration):
     q = {"uniqueImageCount": int(st.get("unique") or 0), "totalSceneCount": int(total or 0),
          "duplicateImageCount": int(st.get("duplicates") or 0),
          "duplicateImageScenes": st.get("duplicateScenes") or [],
+         "similarImageCount": 0, "similarImageScenes": [],
          "actualVoiceEngine": voice, "renderMode": rmode or "unknown",
          "renderModeLabel": rlabel, "ok": True, "warnings": []}
+    # v2.3.27 — 서로 다른 파일이지만 '비슷한 구도'라 같은 화면처럼 보이는 그림 점검
+    if not (story_mod.is_sleep(qmode) or story_mod.is_chart(qmode)):
+        try:
+            simp = img_mod.similar_stats_records(scene_images)
+            q["similarImageCount"] = int(simp.get("count") or 0)
+            q["similarImageScenes"] = [int(x) + 1 for x in (simp.get("scenes") or [])]
+        except Exception:
+            pass
     try:
         if q["duplicateImageCount"] > 0:
             msg = ("[품질 게이트] 같은 그림이 %d장면에 중복 사용됨 (장면 %s) — 자동 차단/경고"
@@ -1690,6 +1702,12 @@ def _quality_gate(job, scene_images, narration):
             job.log("품질 게이트 통과: 그림 %d/%d 고유 · 중복 0 · 성우 %s · 렌더 %s"
                     % (q["uniqueImageCount"], q["totalSceneCount"], q["actualVoiceEngine"],
                        q["renderMode"]))
+        if q.get("similarImageCount"):
+            msg = ("[품질 게이트] 비슷한 구도의 그림 %d쌍 (장면 %s) — 같은 화면처럼 보일 수 있음"
+                   % (q["similarImageCount"],
+                      ", ".join(str(x) for x in q["similarImageScenes"][:8])))
+            q["warnings"].append(msg)
+            job.log(msg)
         if not rmode:
             q["ok"] = False
             q["warnings"].append("[품질 게이트] 렌더 방식(renderMode) 기록 없음")

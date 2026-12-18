@@ -205,6 +205,64 @@ def uniqueness_stats_records(records):
     return uniqueness_stats(paths)
 
 
+# ================================================================== v2.3.27 — '비슷한 그림' 반복 차단
+# 성재님(2026-12-18 인경궁 유료 그림): "유료라 화질이다르네. 근데 같은화면반복되는게있어."
+#   검수보고상 25장 모두 서로 다른 파일(해시 중복 0)이었고 영상 프레임 지각해시에도 같은 그림 재사용은
+#   없었다. 그러나 붉은 곤룡포 왕·궁궐 전각·목재 공사 같은 비슷한 키워드가 여러 장면에 반복돼
+#   유료 그림이 **구도가 매우 비슷한 그림**을 여러 장 만들어 '같은 화면이 반복'처럼 보였다.
+#   ① 유료 그림은 장면마다 앵글·시점(전경·배경)을 돌려 프롬프트를 다르게 하고
+#   ② 나온 그림들의 지각해시가 너무 가까우면(PAID_SIM_DHASH_MAX 이하) 뒤 장면을 다른 구도로 다시 그린다.
+PAID_SIM_DHASH_MAX = 10     # 64비트 지각 해시 다른 비트 수 — 이 이하면 '비슷한 그림(같은 화면 반복)'
+
+PAID_SHOTS = (
+    "wide establishing shot",
+    "medium side-view shot",
+    "over-the-shoulder shot",
+    "high wide shot",
+    "low angle shot",
+    "wide shot from behind the figures",
+    "close detail shot on a period object",
+)
+PAID_STAGING = (
+    "wide view of the whole site, small figures in the distance, one clear foreground landmark",
+    "side view of the main action, figures in profile, a distinct foreground object",
+    "view past a doorway or over a shoulder toward the key detail, layered depth",
+    "high angle view over rooftops and terrain, showing the wider setting and sky",
+    "low angle view with a strong foreground element and open sky, figures small",
+    "figures seen from behind facing the landmark, wide open background",
+    "close view of one period object or document, the place softly out of focus behind",
+)
+
+
+def similar_stats_records(records, max_dist=None):
+    """v2.3.27 — 지각해시가 아주 가까운(같은 화면처럼 보이는) 그림 쌍을 찾는다.
+
+    같은 파일/거의 같은 그림(거리 <= max_dist)을 찾아 {pairs: [(a, b, dist)], scenes: [b...], count}.
+    인덱스는 0-based 장면 번호다.
+    """
+    md = PAID_SIM_DHASH_MAX if max_dist is None else int(max_dist)
+    items = []
+    for i, r in enumerate(records or []):
+        p = (r or {}).get("path") if isinstance(r, dict) else str(r or "")
+        if not p or not os.path.isfile(p):
+            continue
+        sha, dh = image_fingerprint(p)
+        if sha:
+            items.append((i, sha, dh))
+    pairs = []
+    for a in range(len(items)):
+        for b in range(a + 1, len(items)):
+            i, sa, da = items[a]
+            j, sb, db = items[b]
+            if not da or not db:
+                continue
+            dist = _dhash_distance(da, db)
+            if sa == sb or dist <= md:
+                pairs.append((i, j, dist))
+    scenes = sorted({j for _i, j, _d in pairs})
+    return {"pairs": pairs, "scenes": scenes, "count": len(pairs)}
+
+
 # v2.3.6 — 화풍을 '밝고 선명한 현대 역사 다큐 일러스트'로 바꾼다.
 #   성재님(2026-12-15 07:53): "히스토리 작업사진 봤는데 너무 어둡고 올드" · "예시준거대로안나"
 #   레퍼런스 = 글로비TV 「서울 창경궁」(밝은 자연광 · 맑은 채광 · 선명한 색 · 깔끔한 구도).
@@ -2147,12 +2205,30 @@ def _generate_paid(scenes, img_dir, model, key, indices, log, progress, stats, s
     done = [0]
     out = {}
 
+    # v2.3.27 — 같은 왕·궁궐이 여러 장면에 나와도 구도가 반복되지 않게 앵글을 장면마다 돌린다.
+    #   계획의 shot 이 바로 앞 장면과 같으면 다음 앵글로 바꿔 준다.
+    shots = []
+    for pos in range(len(indices)):
+        gi = indices[pos]
+        sc = scenes[pos] if pos < len(scenes) else {}
+        s0 = str((sc or {}).get("shot") or "").strip()
+        if not s0 or (shots and s0.lower() == shots[-1].lower()):
+            s0 = PAID_SHOTS[int(gi) % len(PAID_SHOTS)]
+            if shots and s0.lower() == shots[-1].lower():
+                s0 = PAID_SHOTS[(int(gi) + 1) % len(PAID_SHOTS)]
+        shots.append(s0)
+
     def work(pos):
         gi = indices[pos]
         if should_stop and should_stop():
             return
         path = os.path.join(img_dir, "scene_%03d.jpg" % (gi + 1))
-        prompt = scene_prompt(scenes[pos], gi, mode=mode, preset=preset)
+        sc = dict(scenes[pos] or {})
+        sc["shot"] = shots[pos]
+        prompt = scene_prompt(sc, gi, mode=mode, preset=preset)
+        prompt = (prompt.rstrip(" .,") + ", " + PAID_STAGING[int(gi) % len(PAID_STAGING)]
+                  + ", unique framing for scene %d only — never repeat the framing or background of another scene"
+                  % (int(gi) + 1))
         try:
             media.generate_image(prompt, path, key, model=model, aspect=aspect, log=log)
             with lock:
@@ -2175,6 +2251,100 @@ def _generate_paid(scenes, img_dir, model, key, indices, log, progress, stats, s
     with ThreadPoolExecutor(max_workers=workers) as ex:
         list(ex.map(work, range(len(indices))))
     return out
+
+
+def _regenerate_paid_similar(scenes, img_dir, model, key, out, log=print, should_stop=None,
+                             max_dist=None, max_tries=2, aspect="16:9", mode="", preset="",
+                             stats=None):
+    """v2.3.27 — 유료 그림 중 지각해시가 너무 가까운(같은 화면처럼 보이는) 장면을 다른 구도로 다시 그린다.
+
+    쌍마다 뒤(나중) 장면을 variant_prompt(다른 카메라·구도) 로 최대 max_tries 번 다시 그린다.
+    새 그림이 다른 장면들과 충분히 다르면 바꿔 끼우고, 아니면 원래 그림을 그대로 둔다.
+    """
+    out = out if out is not None else {}
+    stats = stats if stats is not None else {}
+    md = PAID_SIM_DHASH_MAX if max_dist is None else int(max_dist)
+    fixed = 0
+    for attempt in range(max(1, int(max_tries or 0))):
+        pairs = []
+        items = []
+        for gi in sorted(out):
+            p = (out[gi] or {}).get("path")
+            if not p or not os.path.isfile(p):
+                continue
+            sha, dh = image_fingerprint(p)
+            if sha:
+                items.append((gi, sha, dh))
+        for a in range(len(items)):
+            for b in range(a + 1, len(items)):
+                i, sa, da = items[a]
+                j, sb, db = items[b]
+                if not da or not db:
+                    continue
+                dist = _dhash_distance(da, db)
+                if sa == sb or dist <= md:
+                    pairs.append((i, j))
+        if not pairs:
+            break
+        targets = sorted({b for _a, b in pairs})
+        log("비슷한 구도의 그림 %d장면(장면 %s) — 다른 구도로 다시 그립니다"
+            % (len(targets), ", ".join(str(t + 1) for t in targets[:8])))
+        for gi in targets:
+            if should_stop and should_stop():
+                break
+            rec = out.get(gi) or {}
+            target = rec.get("path") or os.path.join(img_dir, "scene_%03d.jpg" % (gi + 1))
+            tmp = os.path.join(img_dir, "_fix_%03d.jpg" % (gi + 1))
+            sc = dict(scenes[gi] if gi < len(scenes) else {})
+            sc["shot"] = PAID_SHOTS[(int(gi) + attempt + 2) % len(PAID_SHOTS)]
+            base = scene_prompt(sc, gi, mode=mode, preset=preset)
+            prompt = variant_prompt(base, attempt + 1)
+            prompt = (prompt.rstrip(" .,") + ", " + PAID_STAGING[(int(gi) + attempt + 2) % len(PAID_STAGING)]
+                      + ", different composition from the other scenes — new camera angle, foreground and background")
+            try:
+                media.generate_image(prompt, tmp, key, model=model, aspect=aspect, log=log)
+            except Exception as ex:
+                log("그림 %d 비슷한 구도 다시 그리기 실패: %s" % (gi + 1, str(ex)[:120]))
+                try:
+                    if os.path.isfile(tmp):
+                        os.remove(tmp)
+                except Exception:
+                    pass
+                continue
+            sha, dh = image_fingerprint(tmp)
+            clash = False
+            if sha and dh:
+                for oj in sorted(out):
+                    if oj == gi:
+                        continue
+                    p2 = (out.get(oj) or {}).get("path")
+                    if not p2 or not os.path.isfile(p2):
+                        continue
+                    sha2, dh2 = image_fingerprint(p2)
+                    if sha2 == sha or (dh2 and _dhash_distance(dh, dh2) <= md):
+                        clash = True
+                        break
+            if not sha or clash:
+                try:
+                    os.remove(tmp)
+                except Exception:
+                    pass
+                continue
+            try:
+                os.replace(tmp, target)
+            except Exception:
+                import shutil
+                shutil.copyfile(tmp, target)
+                try:
+                    os.remove(tmp)
+                except Exception:
+                    pass
+            rec["path"] = target
+            out[gi] = rec
+            fixed += 1
+            stats["paid_similar_fixed"] = fixed
+            log("그림 %d 을 다른 구도로 다시 그려 비슷한 반복을 없앴습니다" % (gi + 1))
+    return fixed
 
 
 def placeholder(path, seed=0):
@@ -2640,6 +2810,13 @@ def build_image_plan(scenes, data, workdir, log=print, progress=None, should_sto
         result = _generate_paid(scenes, img_dir, model, key, list(range(n)), log, progress, stats,
                                 should_stop, span=(0, 100), aspect=aspect,
                                 mode=mode, preset=preset)
+        # v2.3.27 — 구도가 너무 비슷한 그림(같은 화면 반복)은 다른 앵글로 다시 그린다
+        try:
+            _regenerate_paid_similar(scenes, img_dir, model, key, result, log=log,
+                                     should_stop=should_stop, aspect=aspect, mode=mode,
+                                     preset=preset, stats=stats)
+        except Exception as ex:
+            log("비슷한 구도 그림 다시 그리기를 건너뜁니다: %s" % str(ex)[:100])
         missing = [i for i in range(n) if i not in result]
         if missing:
             if settings.get("imageFallback", True):

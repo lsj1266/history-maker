@@ -66,6 +66,34 @@ VOICES = (
 )
 VOICE_NAMES = tuple(v[0] for v in VOICES)
 
+# v2.3.27 — TTS 모델이 실제로 받는 prebuilt 성우 이름(영문 소문자 기준).
+#   확장 보이스 라이브러리(/voices?language_code=ko-KR)에서 발견한 'ko-kr-advisor-1' 같은 id 는
+#   TTS 모델이 `400 Voice name ko-kr-advisor-1 is not supported. Allowed voice names are: ...` 로
+#   거부한다(2026-12-18 인경궁 실측 — 그래서 Gemini 성우가 통째로 edge-tts 로 폴백됐다).
+PREBUILT_VOICE_NAMES = tuple(sorted(set(
+    [n.lower() for n in VOICE_NAMES] +
+    ["achernar", "achird", "algenib", "algieba", "alnilam", "aoede", "autonoe", "callirrhoe",
+     "charon", "despina", "enceladus", "erinome", "fenrir", "gacrux", "iapetus", "kore",
+     "laomedeia", "leda", "orus", "puck", "pulcherrima", "rasalgethi", "sadachbia",
+     "sadaltager", "schedar", "sulafat", "umbriel", "vindemiatrix", "zephyr",
+     "zubenelgenubi"])))
+
+
+def is_prebuilt_voice(name):
+    """v2.3.27 — TTS 모델이 받아 주는 prebuilt 성우 이름인가(대소문자 무관)."""
+    return str(name or "").strip().lower() in PREBUILT_VOICE_NAMES
+
+
+def canonical_voice(name):
+    """받아 주는 이름이면 VOICES 표기의 이름으로 돌려준다(모르는 이름이면 '')."""
+    low = str(name or "").strip().lower()
+    if not low:
+        return ""
+    for n in VOICE_NAMES:
+        if n.lower() == low:
+            return n
+    return low if low in PREBUILT_VOICE_NAMES else ""
+
 # 프로파일별 기본 성우 (engine/speech.VOICE_PROFILES 와 짝)
 PROFILE_VOICE = {
     "doc_male_calm": "Charon",
@@ -132,8 +160,8 @@ def available(settings, free_only=False):
 def voice_for_profile(profile, settings=None):
     """설정의 geminiVoice > 프로파일 기본 > DEFAULT_VOICE."""
     s = settings or {}
-    pick = str(s.get("geminiVoice") or "").strip()
-    if pick in VOICE_NAMES:
+    pick = canonical_voice(s.get("geminiVoice"))
+    if pick:
         return pick
     return PROFILE_VOICE.get(str(profile or ""), DEFAULT_VOICE)
 
@@ -342,14 +370,19 @@ def discover_korean_voice(key, timeout=15):
 
 
 def korean_voice_or_default(settings, key):
+    """v2.3.27 — 확장 보이스 라이브러리에서 찾은 이름이라도 TTS 모델이 받는 prebuilt 만 쓴다.
+
+    'ko-kr-advisor-1' 처럼 TTS 에서 400 으로 거부되는 id 를 그대로 쓰면 문단 전부가 실패해
+    성우 전체가 edge-tts 로 폴백된다 → 받지 않는 이름은 버리고 기본 성우(Charon 등)를 쓴다.
+    """
     s = settings or {}
     if not bool(s.get("geminiUseKoVoice", True)):
         return ""
-    cached = str(s.get("geminiKoVoice") or "").strip()
+    cached = canonical_voice(s.get("geminiKoVoice"))
     if cached:
         return cached
     try:
-        return discover_korean_voice(key)
+        return canonical_voice(discover_korean_voice(key))
     except Exception:
         return ""
 
@@ -408,34 +441,60 @@ def synthesize(text, out_path, settings=None, ffmpeg=None, log=None, free_only=F
     paid_key = "" if free_only else str(s.get("paidGeminiKey") or "").strip()
     if paid_key not in keys:
         paid_key = ""
-    voice = str(voice or "").strip() or voice_for_profile(s.get("voiceProfile"), s)
+    fallback_voice = voice_for_profile(s.get("voiceProfile"), s)
+    voice = str(voice or "").strip() or fallback_voice
+    if not is_prebuilt_voice(voice):
+        # v2.3.27 — 확장 라이브러리 이름(ko-kr-advisor-1 등)을 모델이 400 으로 거부한다
+        log("Gemini TTS 가 받지 않는 성우 이름 '%s' — 기본 성우 '%s' 로 씁니다" % (voice, fallback_voice))
+        voice = fallback_voice
     style = style_text(s)
     last = None
+
+    def _call_once(model, key, v):
+        if model in INTERACTION_MODELS:
+            try:
+                resp = _post("/interactions", interaction_body(text, v, style, model), key)
+            except GeminiTTSError as ex0:
+                if ex0.status != 400:
+                    raise
+                # 형식이 다른 판이면 한 번 더 (말투 annotations 없이 — 본문만)
+                resp = _post("/interactions", interaction_body_minimal(text, v, style, model), key)
+        else:
+            path = "/models/%s:generateContent" % urllib.parse.quote(model)
+            resp = _post(path, speech_body(text, v, style, model), key)
+        raw = audio_bytes(resp)
+        if len(raw) < 1200:
+            raise GeminiTTSError("Gemini 소리가 너무 짧습니다 (%d bytes)" % len(raw))
+        return raw
+
     for model in model_chain(s):
         # v2.3.20 — 모델마다: 안 쉬는 무료 키(최대 2개) → 유료 키 → (다 쉬는 중이면) 곧 풀리는 키 1개.
         #   유료 키가 무료 키 목록 맨 뒤에 묻혀 한 번도 쓰이지 못하던 문제를 고친다.
         for key in _keys_for_try(keys, paid_key):
             is_paid = bool(paid_key) and key == paid_key
             try:
-                if model in INTERACTION_MODELS:
-                    try:
-                        resp = _post("/interactions", interaction_body(text, voice, style, model), key)
-                    except GeminiTTSError as ex0:
-                        if ex0.status != 400:
-                            raise
-                        # 형식이 다른 판이면 한 번 더 (말투 annotations 없이 — 본문만)
-                        resp = _post("/interactions", interaction_body_minimal(text, voice, style, model), key)
-                else:
-                    path = "/models/%s:generateContent" % urllib.parse.quote(model)
-                    resp = _post(path, speech_body(text, voice, style, model), key)
-                raw = audio_bytes(resp)
-                if len(raw) < 1200:
-                    raise GeminiTTSError("Gemini 소리가 너무 짧습니다 (%d bytes)" % len(raw))
+                raw = _call_once(model, key, voice)
                 if is_paid:
                     log("Gemini TTS 유료 키로 합성했습니다 (모델 %s)" % model)
                 return save_audio(raw, out_path, ffmpeg)
             except GeminiTTSError as ex:
                 last = ex
+                low_msg = str(ex).lower()
+                if (ex.status == 400 and "voice" in low_msg
+                        and ("not supported" in low_msg or "allowed voice" in low_msg)
+                        and voice != fallback_voice):
+                    # v2.3.27 — 이 모델이 그 성우 이름만 거부한 것 → 기본 성우로 한 번 더
+                    log("Gemini TTS 성우 '%s' 를 이 모델이 받지 않습니다 — 기본 성우 '%s' 로 다시 부릅니다"
+                        % (voice, fallback_voice))
+                    voice = fallback_voice
+                    try:
+                        raw = _call_once(model, key, voice)
+                        if is_paid:
+                            log("Gemini TTS 유료 키로 합성했습니다 (모델 %s)" % model)
+                        return save_audio(raw, out_path, ffmpeg)
+                    except GeminiTTSError as ex2:
+                        last = ex2
+                        ex = ex2
                 if ex.rate_limited:
                     _COOL[key] = time.time() + COOL_SEC
                     log("Gemini TTS 한도(429) — 다음 키로 (모델 %s%s)"

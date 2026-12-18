@@ -611,6 +611,8 @@ def build_report(result=None, folder=None, upload=None, logs=None, settings=None
         "totalSceneCount": total_scene,
         "duplicateImageCount": int(img_uni.get("duplicates") or 0),
         "duplicateImageScenes": img_uni.get("duplicateScenes") or [],
+        "similarImageCount": int(((qfile.get("qualityGate") or {}).get("similarImageCount")) or 0),
+        "similarImageScenes": ((qfile.get("qualityGate") or {}).get("similarImageScenes")) or [],
         "actualVoiceEngine": actual_voice,
         "renderMode": render_mode,
         "renderModeLabel": render_label,
@@ -638,6 +640,12 @@ def build_report(result=None, folder=None, upload=None, logs=None, settings=None
         rep["warnings"] = (["[검수] 같은 그림이 %d장면에 중복 사용됨 (장면 %s)" % (
             int(rep.get("duplicateImageCount") or 0),
             ", ".join(str(x) for x in (rep.get("duplicateImageScenes") or [])[:8]) or "?")]
+            + list(rep.get("warnings") or []))[:30]
+    # v2.3.27 — 서로 다른 파일이지만 구도가 비슷한 그림(같은 화면 반복처럼 보임)도 경고로 남긴다
+    if int(rep.get("similarImageCount") or 0) > 0:
+        rep["warnings"] = (["[검수] 비슷한 구도의 그림 %d쌍 (장면 %s)" % (
+            int(rep.get("similarImageCount") or 0),
+            ", ".join(str(x) for x in (rep.get("similarImageScenes") or [])[:8]) or "?")]
             + list(rep.get("warnings") or []))[:30]
     # v2.3.11 — 움직임 0초는 '사람이 봐야 할 것'으로 맨 위에 남긴다
     if motion.get("known") and not motion.get("ok"):
