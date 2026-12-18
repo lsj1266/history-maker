@@ -1,9 +1,9 @@
 {
-  "version": "2.3.25",
+  "version": "2.3.26",
   "released": "2026-12-18",
-  "notes": "v2.3.25 — 🌙 수면 낭독은 역사창고(역사 다큐 채널)로 · 원격 명령 연결 확인은 명령의 mode 로. ① 수면 낭독 전용 토큰(youtube_token_sleep.json)이 없으면 역사 다큐 슬롯의 역사창고 토큰을 그대로 쓴다(나중에 수면 전용 채널을 따로 연결하면 그 토큰을 우선). 토큰 갱신도 읽고 있던 파일에 그대로 쓴다. ② 원격 명령의 유튜브 연결 확인을 현재 설정 mode 가 아니라 그 명령의 mode 로 한다 — 2026-12-18 hm-07(sleep 60분)이\"유튜브가 연결되어 있지 않습니다\"로 거부되던 문제 수리. · 🧪 신규 시험 tests/test_v2325.py · 전체 통과.",
-  "zip": "https://raw.githubusercontent.com/lsj1266/history-maker/dist/history-maker-2.3.25.zip",
-  "zipFallback": "https://github.com/lsj1266/history-maker/raw/refs/heads/dist/history-maker-2.3.25.zip",
-  "sha256": "065675de50e1869a71da7f434066ff8ff17bc8d3b33ac247a47f55624eda1b51",
-  "size": 854315
+  "notes": "v2.3.26 — v2.3.25 마무리: 원격 명령 유튜브 연결 확인이 시험용 대역(인자 없는 is_connected/status)과도 호환되게 서버의 `_yt_connected(cmd_mode)` 를 쓰도록 정리. 기능 변화 없음(수면 낭독→역사창고 토큰 폴백·명령 mode 연결 확인은 v2.3.25 그대로).",
+  "zip": "https://raw.githubusercontent.com/lsj1266/history-maker/dist/history-maker-2.3.26.zip",
+  "zipFallback": "https://github.com/lsj1266/history-maker/raw/refs/heads/dist/history-maker-2.3.26.zip",
+  "sha256": "53b6daee5e5af460acb7fe2a957a4dec190c8723940c6b2ec57d2d04c8b3af45",
+  "size": 854530
 }

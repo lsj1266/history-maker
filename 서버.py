@@ -1590,8 +1590,11 @@ def _remote_execute(cmd):
     req = remote_mod.build_request(cmd)
     # v2.3.25 — 연결 확인을 명령의 mode 로 한다 (전판: 현재 설정 mode 로 봐서 수면 낭독 명령이 거부됨)
     cmd_mode = story_mod.normalize_mode(req.get("mode") or (util.load_settings() or {}).get("mode"))
-    if req.get("action") != "local" and not yt_mod.is_connected(cmd_mode):
-        st = yt_mod.status(cmd_mode)
+    if req.get("action") != "local" and not _yt_connected(cmd_mode):
+        try:
+            st = yt_mod.status(cmd_mode)
+        except TypeError:
+            st = yt_mod.status()
         if st.get("needsReconnect"):
             return {"ok": False, "error": "유튜브 재연결이 필요합니다 — "
                                           + (st.get("reason") or "설정 ④에서 다시 연결해 주세요.")}
