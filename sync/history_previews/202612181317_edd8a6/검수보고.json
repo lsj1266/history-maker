@@ -1,0 +1,283 @@
+{
+  "kind": "히스토리메이커 검수보고",
+  "version": "2.3.22",
+  "id": "2026-12-18_1317_인경궁",
+  "created": "2026-12-18 15:50:08",
+  "title": "왕이 헐어버린 왕의 궁궐, 인경궁의 비극",
+  "titles": [
+    "왕이 헐어버린 왕의 궁궐, 인경궁의 비극"
+  ],
+  "mode": "history",
+  "modeLabel": "역사 다큐 (밝은 현대 다큐 일러스트)",
+  "preset": "",
+  "duration": 332,
+  "durationLabel": "5:32",
+  "scenes": 25,
+  "chars": 1537,
+  "charsPerMin": 278.0,
+  "folder": "C:\\히스토리메이커_설치\\히스토리메이커\\영상\\2026-12-18_1317_인경궁",
+  "video": "본편.mp4",
+  "videoInfo": {
+    "name": "본편.mp4",
+    "bytes": 148274100
+  },
+  "shorts": "쇼츠_예고편.mp4",
+  "shortsSec": 55.0,
+  "thumbnail": "썸네일.png",
+  "subtitle": "",
+  "subsOn": false,
+  "subsNote": "무자막 모드(역사 다큐) — 화면 왼쪽 아래 챕터 카드 7장만 얹었습니다",
+  "chapterCards": 7,
+  "motion": {
+    "seconds": 7.0,
+    "freeClips": 0,
+    "freeErrors": [
+      "무료 AI 움직임 서버가 지금 GPU를 내어주지 않습니다 (무료 GPU 대기열이 찼을 때 나오는 빈 응답)",
+      "무료 AI 움직임 서버가 지금 GPU를 내어주지 않습니다 (무료 GPU 대기열이 찼을 때 나오는 빈 응답)",
+      "무료 AI 움직임 서버가 지금 GPU를 내어주지 않습니다 (무료 GPU 대기열이 찼을 때 나오는 빈 응답)"
+    ],
+    "openingSeconds": 7.0,
+    "note": "움직이는 장면 약 7초 (무료 AI 클립 0장 + 오프닝)",
+    "known": true,
+    "ok": true
+  },
+  "uniqueImageCount": 25,
+  "totalSceneCount": 25,
+  "duplicateImageCount": 0,
+  "duplicateImageScenes": [],
+  "actualVoiceEngine": "edge-tts",
+  "renderMode": "kenburns",
+  "renderModeLabel": "고급 렌더(떨림 없는 켄번즈 줌·크로스디졸브)",
+  "qualityGate": {
+    "uniqueImageCount": 25,
+    "totalSceneCount": 25,
+    "duplicateImageCount": 0,
+    "duplicateImageScenes": [],
+    "actualVoiceEngine": "edge-tts",
+    "renderMode": "kenburns",
+    "renderModeLabel": "고급 렌더(떨림 없는 켄번즈 줌·크로스디졸브)",
+    "ok": true,
+    "warnings": []
+  },
+  "hashtags": [
+    "#역사",
+    "#다큐"
+  ],
+  "chapters": [
+    {
+      "t": 0,
+      "label": "1617년 인왕산",
+      "scene": 0,
+      "sub": ""
+    },
+    {
+      "t": 55,
+      "label": "1592년 잿더미",
+      "scene": 3,
+      "sub": ""
+    },
+    {
+      "t": 99,
+      "label": "1611년 창덕궁",
+      "scene": 6,
+      "sub": ""
+    },
+    {
+      "t": 156,
+      "label": "1617년 거대한자재",
+      "scene": 10,
+      "sub": ""
+    },
+    {
+      "t": 205,
+      "label": "1619년 부차전투",
+      "scene": 14,
+      "sub": ""
+    },
+    {
+      "t": 254,
+      "label": "1636년 병자호란",
+      "scene": 18,
+      "sub": ""
+    },
+    {
+      "t": 305,
+      "label": "인왕산 아래 터",
+      "scene": 22,
+      "sub": ""
+    }
+  ],
+  "upload": {
+    "status": "done",
+    "action": "unlisted",
+    "videoId": "xc7bZk2tFQA",
+    "url": "https://youtu.be/xc7bZk2tFQA",
+    "privacy": "unlisted"
+  },
+  "youtubeUrl": "https://youtu.be/xc7bZk2tFQA",
+  "shortsUrl": "https://youtu.be/QBbs8k2U4ZM",
+  "narration": {
+    "scenes": 25,
+    "sentences": 58,
+    "avgLen": 25.9,
+    "longSentences": 2,
+    "banned": 1,
+    "sensory": 18,
+    "dialogueLines": 20,
+    "dialogueScenes": 20,
+    "dialogueRatio": 0.18,
+    "aiTell": 0,
+    "recordMarkers": 0,
+    "behindMarkers": 0,
+    "attributionSeparated": false
+  },
+  "narrationText": "대본 점검: 문장 58개 · 평균 26자 · 45자 초과 2개 · 상투어 1개 · 감각 묘사 18/25장면 · 기록 0 / 해설 0 · 대사 20줄(20/25장면 · 18%) · AI 상투어 0개",
+  "script": "# 왕이 헐어버린 왕의 궁궐, 인경궁의 비극\n\n(후킹) “인왕산 아래 새 대궐을 지어라.” 정궁도 아닌 이궁으로 시작한 건물이 어떻게 조선 전체를 흔들었을까요.\n\n[장면: 인왕산 궁궐 터 광해군 | Joseon king mountain site]\n\"새 대궐을 지어라.\" 광해군 말에 바위산이 울렸습니다. 하지만 진짜는 지금부터입니다.\n\n[장면: 비운의 대궐, 신하, 1617년 | court officials, 1617, palace construction site wooden beams]\n1617년 젖은 흙 냄새 속에 나무들이 베어졌습니다. 신하가 말했죠. \"법궁 재목까지 쓰시다니요.\"\n\n[장면: 한국, 세 개의 궁궐, 궁궐, 백성 | Korea, royal palace, common people, 1617]\n1617년 한양엔 쇠소리가 끊이지 않았습니다. 궁궐 세 개를 한꺼번에 짓자 백성이 탄식했죠. \"궁 짓다 나라 망하겠소.\"\n\n[장면: 임진왜란 궁궐 잿더미 주징 | ruined palace ruins post war Joseon]\n1592년, 매케한 연기 속에 200년 대궐이 불탔죠. 도망치는 임금을 보며 노비들이 울부짖었습니다. \"임금이 우리를 버렸다!\"\n\n[장면: 선조 행궁 석어당 | King Seonjo temporary palace hall]\n1593년, 돌아온 선조는 묵은 짚 냄새 나는 사가로 들어갔죠. 머물 궁이 없어 얹혀살며 중얼거렸습니다. \"여기가 내 궁이구나.\"\n\n[장면: 광해군 즉위 석어당 임금 | King Gwanghaegun coronation hall]\n1608년, 석어당의 서늘한 돌바닥에서 광해군이 즉위했죠. 좁은 별궁에서 면류관을 쓰며 읊조렸습니다. \"내 반드시 큰 궁을 세우리라.\"\n\n[장면: 창덕궁 인정전 광해군 | Changdeokgung palace hall Joseon]\n1611년 서늘한 전각 아래 광해군이 읊조렸습니다. \"이곳은 흉하다.\" 두 달 만에 떠났죠.\n\n[장면: 교하 천도 답사 신하 지도 | Joseon officials examining river map]\n차가운 강바람 속에 지도를 펼친 신하들이 고개를 저었습니다.\n\"도읍을 옮길 곳이 아닙니다.\"\n\n[장면: 풍수 승려 성지 인왕산 | Buddhist monk geomancer Joseon site]\n1617년, 승려 성지가 인왕산의 젖은 흙 냄새를 맡으며 무릎을 쳤습니다. \"여기가 왕기가 서린 터입니다.\" 광해군의 눈빛이 흔들렸죠.\n\n[장면: 남쪽담장, 궁궐, 신하, 1617년 | royal palace, court officials, 1617]\n그런데 사직단 돌담이 신궐 남쪽을 막아섰습니다. 신하가 흙먼지를 뒤집어쓴 채 아뢰었죠. \"종묘사직의 담을 허물 수는 없습니다.\"\n\n[장면: 이충 영건도감 목재 검수 | Joseon minister timber oversight]\n진짜 반전은 그다음이었습니다. 감독관 이충이 산속의 정적을 깨며 붉은 먹을 칠했죠. \"이왕 지을 것, 작은 이궁으로 끝낼 순 없다.\"\n\n[장면: 완도변산, 궁궐, 1617년 | royal palace, 1617]\n거친 톱소리와 함께 베인 거목 수천 그루가 강물에 떠올랐습니다.\n궁궐 공사가 거대해지기 시작했죠.\n\n[장면: 셋째대궐, 신하, 1617년 | court officials, 1617]\n새문동에 독한 단청 냄새가 진동하자 신하들이 혀를 찼습니다.\n\"나랏창고가 텅 비어 갑니다.\"\n\n[장면: 강홍립 만주 출병 광해군 | Joseon army troops march dispatch]\n1618년 찬 바람 속에 강홍립이 떠났습니다. 광해군이 밀지를 건넸죠. \"형세를 보고 움직이라.\"\n\n[장면: 부차전투, 궁궐, 1619년 | royal palace, 1619]\n얼어붙은 골짜기에서 군사 구천 명이 전사하고 강홍립은 투항했습니다.\n일손을 잃자 궁궐 공사도 멈춰 섰죠.\n\n[장면: 인조반정, 성문, 궁궐, 횃불 | fortress gate, royal palace, torches, 1623]\n1623년 매캐한 횃불 연기가 덮쳤습니다. 신하들이 소리쳤죠. \"궁궐을 지어 나라를 망쳤다!\"\n\n[장면: 이괄의 난 인조 경덕궁 | King Injo hall sanctuary Joseon]\n잿더미가 된 창덕궁을 뒤로한 인조가 인경궁에 들어서며 탄식했습니다.\n\"남은 대궐이 이것뿐이구나.\"\n\n[장면: 인목대비, 신하, 1630년 | court officials, 1630, Queen Dowager Inmok viewing city wall]\n\"대비마마, 체통을 지키소서.\"\n담장 너머를 훔쳐보던 인목대비에게 신하들이 펄쩍 뛴 볕 좋은 날이었죠.\n\n[장면: 병자호란, 승려, 1636년 | monks, 1636, Namhansanseong fortress mountain winter]\n1636년 겨울, 남한산성에 매서운 칼바람이 몰아쳤죠.\n\"임금을 구하러 가자.\" 승려 3천 명이 꽁꽁 언 산길을 밟았습니다.\n\n[장면: 인경궁 해체 기와 목재 철거 | palace dismantling roof tiles timber Joseon]\n근데요, 더 허망한 일이 벌어집니다.\n1648년 인조가 나직하게 명령했죠. \"인경궁을 헐어라.\" 기와 뜯는 쇠소리가 서촌에 울렸습니다.\n\n[장면: 한국, 대조전중건, 수레, 창덕궁 | Korea, wooden cart, royal palace, 1648]\n\"창덕궁 대조전을 다시 지어라.\"\n뜯어낸 들보와 붉은 기와가 수레에 실려 가며 매쾌한 흙먼지를 피웠죠.\n\n[장면: 인경궁 빈 터 돌기단 잡초 | vacant stone foundations empty field Joseon]\n궁을 헐어 다른 궁을 세운 겁니다.\n기둥이 빠져나간 주춧돌 사이엔 스산한 바람과 잡초 냄새만 가득했죠.\n\n[장면: 서촌 사직동 필운동 골목 | traditional Seoul alleyway stone wall]\n오늘날 인왕산 아래 고즈넉한 골목길입니다.\n볕에 달아오른 옛 돌담 아래로 거대했던 대궐의 흔적이 조용히 묻혀 있죠.\n\n[장면: 인경궁 지도 사료 고지도 | ancient Korean map document Joseon]\n지도 위엔 긴 먹선 하나만 남았습니다. 인경궁의 기와 소리를 기억하는 이가 과연 있을까요.\n\n[장면: 인왕산 정상 서울 시가지 | Inwangsan mountain sunset view Seoul]\n\"어디에도 없구나.\" 노을 젖은 인왕산 아래, 서늘한 바람만 붑니다.\n왕이 직접 헐어버린 인경궁의 전각을, 인왕산은 기억하고 있을까요?\n",
+  "warnings": [
+    "15:19:34  Gemini 성우 실패 → 무료 edge-tts 성우로 전환합니다 (Gemini TTS 실패 (400): Voice name ko-kr-advisor-1 is not supported. Allowed voice names are: achernar, achird, algenib, algieba, alnilam, aoed)"
+  ],
+  "logTail": [
+    "15:38:44  무료 한도(429) — 다음 키로 넘어갑니다",
+    "15:38:44  무료 한도(429) — 다음 키로 넘어갑니다",
+    "15:38:44  무료 한도(429) — 다음 키로 넘어갑니다",
+    "15:38:45  무료 한도(429) — 다음 키로 넘어갑니다",
+    "15:38:45  무료 한도 대기 60초…",
+    "15:39:45  무료 한도(429) — 다음 키로 넘어갑니다",
+    "15:39:45  무료 한도 대기 28초…",
+    "15:40:14  무료 한도(429) — 다음 키로 넘어갑니다",
+    "15:40:15  무료 한도(429) — 다음 키로 넘어갑니다",
+    "15:40:15  무료 한도(429) — 다음 키로 넘어갑니다",
+    "15:40:16  무료 한도(429) — 다음 키로 넘어갑니다",
+    "15:40:16  무료 한도 대기 60초…",
+    "15:41:16  무료 한도(429) — 다음 키로 넘어갑니다",
+    "15:41:16  무료 한도 대기 28초…",
+    "15:41:45  무료 한도(429) — 다음 키로 넘어갑니다",
+    "15:41:45  무료 한도(429) — 다음 키로 넘어갑니다",
+    "15:41:46  무료 한도(429) — 다음 키로 넘어갑니다",
+    "15:41:46  무료 한도(429) — 다음 키로 넘어갑니다",
+    "15:41:46  무료 한도 대기 60초…",
+    "15:42:46  무료 한도(429) — 다음 키로 넘어갑니다",
+    "15:42:46  무료 한도 대기 29초…",
+    "15:43:15  무료 한도(429) — 다음 키로 넘어갑니다",
+    "15:43:15  무료 한도 대기 1초…",
+    "15:43:17  무료 한도(429) — 다음 키로 넘어갑니다",
+    "15:43:17  무료 한도(429) — 다음 키로 넘어갑니다",
+    "15:43:18  무료 한도(429) — 다음 키로 넘어갑니다",
+    "15:43:18  무료 한도 대기 59초…",
+    "15:44:17  무료 한도(429) — 다음 키로 넘어갑니다",
+    "15:44:17  무료 한도 대기 29초…",
+    "15:44:46  무료 한도(429) — 다음 키로 넘어갑니다",
+    "15:44:46  무료 한도 대기 1초…",
+    "15:44:47  무료 한도(429) — 다음 키로 넘어갑니다",
+    "15:44:48  무료 한도(429) — 다음 키로 넘어갑니다",
+    "15:44:48  무료 한도(429) — 다음 키로 넘어갑니다",
+    "15:44:48  무료 한도 대기 59초…",
+    "15:45:47  무료 한도(429) — 다음 키로 넘어갑니다",
+    "15:45:47  무료 한도 대기 28초…",
+    "15:46:16  무료 한도(429) — 다음 키로 넘어갑니다",
+    "15:46:16  무료 한도 대기 1초…",
+    "15:46:18  무료 한도(429) — 다음 키로 넘어갑니다",
+    "15:46:18  무료 한도 대기 1초…",
+    "15:46:19  무료 한도(429) — 다음 키로 넘어갑니다",
+    "15:46:19  무료 한도(429) — 다음 키로 넘어갑니다",
+    "15:46:19  무료 한도 대기 58초…",
+    "15:47:18  무료 한도(429) — 다음 키로 넘어갑니다",
+    "15:47:18  무료 한도 대기 28초…",
+    "15:47:47  무료 한도(429) — 다음 키로 넘어갑니다",
+    "15:47:47  무료 한도 대기 1초…",
+    "15:47:48  무료 한도(429) — 다음 키로 넘어갑니다",
+    "15:47:48  무료 한도 대기 1초…",
+    "15:47:49  무료 한도(429) — 다음 키로 넘어갑니다",
+    "15:47:50  무료 한도(429) — 다음 키로 넘어갑니다",
+    "15:47:50  무료 한도 대기 58초…",
+    "15:48:48  무료 한도(429) — 다음 키로 넘어갑니다",
+    "15:48:48  그림 자동 검수를 접습니다(제작은 계속): Gemini 무료 한도를 다 썼습니다(429 You exceeded your current quota, please check your plan and billing details. For more information on this error, hea). 잠시 뒤 다시 시작해 주세요.",
+    "15:48:48  썸네일 배경: 얼굴 클로즈업을 뺀 넓은 장면으로 골랐습니다",
+    "15:48:48  썸네일 2종 완성 (A/B 테스트용)",
+    "15:49:37  유입용 카드형 쇼츠 완성 (9:16 · 흰 카드 · 55초 · 본편 0:00부터)",
+    "15:49:37    카드 제목: 왕이 헐어버린 왕의 궁궐, 인경궁의 비극 / 대사: ",
+    "15:49:37  완성: C:\\히스토리메이커_설치\\히스토리메이커\\영상\\2026-12-18_1317_인경궁\\본편.mp4 (약 5분 32초)"
+  ],
+  "settings": {
+    "mode": "history",
+    "storyPreset": "",
+    "imageEngine": "nano3",
+    "imageFallback": true,
+    "veoOpening": true,
+    "openingClips": 1,
+    "voiceEngine": "gemini",
+    "voice": "ko-KR-InJoonNeural",
+    "rate": "-8%",
+    "pitch": "-6Hz",
+    "bgmVolume": 0.11,
+    "sceneSec": 12,
+    "storySubs": true,
+    "autoComment": true,
+    "hf": true,
+    "paidImage": true,
+    "eleven": false
+  },
+  "frames": [
+    {
+      "file": "frame_01.jpg",
+      "t": 13.83,
+      "label": "0:13"
+    },
+    {
+      "file": "frame_02.jpg",
+      "t": 41.5,
+      "label": "0:41"
+    },
+    {
+      "file": "frame_03.jpg",
+      "t": 69.17,
+      "label": "1:09"
+    },
+    {
+      "file": "frame_04.jpg",
+      "t": 96.83,
+      "label": "1:36"
+    },
+    {
+      "file": "frame_05.jpg",
+      "t": 124.5,
+      "label": "2:04"
+    },
+    {
+      "file": "frame_06.jpg",
+      "t": 152.17,
+      "label": "2:32"
+    },
+    {
+      "file": "frame_07.jpg",
+      "t": 179.83,
+      "label": "2:59"
+    },
+    {
+      "file": "frame_08.jpg",
+      "t": 207.5,
+      "label": "3:27"
+    },
+    {
+      "file": "frame_09.jpg",
+      "t": 235.17,
+      "label": "3:55"
+    },
+    {
+      "file": "frame_10.jpg",
+      "t": 262.83,
+      "label": "4:22"
+    },
+    {
+      "file": "frame_11.jpg",
+      "t": 290.5,
+      "label": "4:50"
+    },
+    {
+      "file": "frame_12.jpg",
+      "t": 318.17,
+      "label": "5:18"
+    }
+  ],
+  "sheet": "콘택트시트.jpg"
+}
