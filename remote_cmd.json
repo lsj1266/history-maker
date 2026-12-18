@@ -19,6 +19,26 @@
       "shorts": false,
       "minVersion": "2.3.25",
       "note": "🌙 0원 수면용 역사 낭독 60분(1시간) — v2.3.24 429 모델 순환·설계도 분할 + v2.3.25 역사창고 토큰 폴백 수리 뒤 재도전 (hm-07 은 실행 전 유튜브 연결 확인에서 거부됨)"
+    },
+    {
+      "id": "2026-12-18-hm-09",
+      "approved": true,
+      "kind": "auto_batch",
+      "topic": "인경궁 — 광해군이 세우고 인조가 헐어버린 비운의 궁궐",
+      "category": "korea_history",
+      "count": 1,
+      "minutes": 5,
+      "freeOnly": false,
+      "paidImage": true,
+      "imageEngine": "nano3",
+      "voiceEngine": "gemini",
+      "veoOpening": true,
+      "openingClips": 1,
+      "imageLook": "cinematic",
+      "publishMode": "youtube_unlisted",
+      "shorts": true,
+      "minVersion": "2.3.27",
+      "note": "성재님 지시(2026-12-18) — 인경궁 유료 그림 재제작: 유료 Gemini 성우 정상 동작(v2.3.27 ko-kr-advisor-1 400 수리) + 같은 화면 반복 없음(앵글 순환·근접 중복 재생성) + 유튜브 일부공개 업로드. hm-08(60분 수면 낭독) 완료 뒤 자동 실행."
     }
   ]
 }
