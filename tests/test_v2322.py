@@ -73,11 +73,15 @@ class TalkRulesTest(unittest.TestCase):
         self.assertIn("첫 15초", t)
         self.assertIn('"…"', t)                      # 큰따옴표 대사
         self.assertIn("두 장면 연속", t)              # 대사 없는 장면을 연속 두지 않는다
-        self.assertIn(script_mod.TALK_RULES, script_mod.doc_block("history"))
+        # v2.3.28 — 다큐/인포그래픽은 대사 주고받기 금지 · 1인 내레이터 설명체로 전환 (TALK_RULES 대신 NARRATOR_RULES)
+        self.assertIn(script_mod.NARRATOR_RULES, script_mod.doc_block("history"))
+        self.assertNotIn(script_mod.TALK_RULES, script_mod.doc_block("history"))
         self.assertEqual(script_mod.doc_block("story"), "")
         self.assertEqual(script_mod.doc_block("stickman"), "")
         self.assertEqual(script_mod.talk_block("story"), "")
-        self.assertEqual(script_mod.talk_block("history"), script_mod.TALK_RULES)
+        self.assertEqual(script_mod.talk_block("history"), script_mod.NARRATOR_RULES)
+        self.assertIn("대사 주고받기 금지", script_mod.NARRATOR_RULES)
+        self.assertIn("한 명의 다큐 내레이터", script_mod.NARRATOR_RULES)
 
     def test_rules_ban_textbook_and_ai_cliches(self):
         t = script_mod.TALK_RULES
@@ -128,12 +132,12 @@ class PlanVoiceTest(unittest.TestCase):
         g.generate = lambda prompt, **kw: (g.prompts.append(prompt) or reply)
         script_mod.plan_scenes(g, "자료", "인경궁", 5, 3, log=lambda *_: None)
         p = g.prompts[0]
-        self.assertIn("\"voices\"", p)
-        self.assertIn("말하는 사람", p)
-        self.assertIn("절반 이상의 장면", p)
+        # v2.3.28 — voices/말하는 사람 대신 1인 내레이터 규칙
+        self.assertIn("1인 내레이터", p)
+        self.assertIn(script_mod.NARRATOR_RULES, p)
         self.assertIn("연도·정의 나열 금지", p)        # 기존 훅 규칙 유지
         self.assertIn("통찰", p)                       # 의미 규칙도 설계도에 들어간다
-        self.assertIn(script_mod.TALK_RULES, p)
+        self.assertNotIn("절반 이상의 장면", p)
 
     def test_scene_line_shows_who_speaks(self):
         g = Quiet()
@@ -153,13 +157,15 @@ class PlanVoiceTest(unittest.TestCase):
 
 # ------------------------------------------------------------------ 3. 집필 프롬프트
 class WritePromptTest(unittest.TestCase):
-    def test_chunk_prompt_carries_dialogue_rules(self):
+    def test_chunk_prompt_carries_narrator_rules(self):
         g = Quiet()
         script_mod.write_scenes(g, plan_of(3), "자료", 5, 60, log=lambda *_: None)
         p = g.prompts[0]
-        self.assertIn("[대사 — v2.3.22", p)
-        self.assertIn("장면 둘 중 하나", p)
-        self.assertIn(script_mod.TALK_RULES, p)
+        # v2.3.28 — 대사 주고받기 없이 1인 내레이터 설명체
+        self.assertIn("[1인 내레이터 설명체 — v2.3.28", p)
+        self.assertIn("대사 주고받기 금지", p)
+        self.assertIn(script_mod.NARRATOR_RULES, p)
+        self.assertNotIn(script_mod.TALK_RULES, p)
         self.assertIn("흥미롭게도", p)                 # 금지어가 지시문에 있다
 
     def test_story_mode_does_not_get_dialogue_rules(self):
@@ -170,11 +176,11 @@ class WritePromptTest(unittest.TestCase):
         self.assertNotIn(script_mod.TALK_RULES, p)
         self.assertNotIn("[대사 — v2.3.22", p)
 
-    def test_repair_prompt_keeps_dialogue_demand(self):
+    def test_repair_prompt_keeps_narrator_rules(self):
         p = script_mod._repair_prompt({"no": 2, "heading": "장면", "keyword_ko": "인경궁",
                                        "keyword_en": "palace"}, "앞", "자료", 60, "history", "")
-        self.assertIn(script_mod.TALK_RULES, p)
-        self.assertIn("큰따옴표", p)
+        self.assertIn(script_mod.NARRATOR_RULES, p)
+        self.assertIn("대사 주고받기 금지", p)
 
     def test_shorten_prompt_keeps_dialogue_lines(self):
         p = script_mod.shorten_prompt([{"no": 1, "heading": "장면", "text": WITH_DIALOGUE}],
@@ -365,15 +371,16 @@ class EnsureDialogueTest(unittest.TestCase):
 
 # ------------------------------------------------------------------ 7. write_scenes 전체
 class WriteScenesDialogueTest(unittest.TestCase):
-    def test_full_pipeline_adds_dialogue_and_reports_it(self):
+    def test_full_pipeline_uses_single_narrator_without_dialogue(self):
         g = FakeRewrite()
         logs = []
         got = script_mod.write_scenes(g, plan_of(6), "자료", 5, 60, log=logs.append)
         self.assertEqual(len(got), 6)
         st = script_mod.dialogue_stats(got)
-        self.assertGreaterEqual(st["scenesWithDialogue"], 3)
-        self.assertTrue(any(script_mod.DIALOGUE_MARK in p for p in g.prompts))
-        self.assertTrue(any("대사 점검:" in m for m in logs))
+        self.assertEqual(st["scenesWithDialogue"], 0)     # v2.3.28 — 대사 주고받기 없음
+        self.assertFalse(any(script_mod.DIALOGUE_MARK in p for p in g.prompts))
+        self.assertTrue(any("1인 내레이터 설명체" in p for p in g.prompts))
+        self.assertFalse(any("대사 점검:" in m for m in logs))
 
     def test_progress_callback_still_runs(self):
         seen = []

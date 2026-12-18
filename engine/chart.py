@@ -128,7 +128,9 @@ PRESET_RULES = {
 
 def script_rules(preset=""):
     p = normalize_preset(preset)
-    return CHART_RULES + "\n" + (PRESET_RULES.get(p) or "")
+    return (CHART_RULES + "\n" + (PRESET_RULES.get(p) or "") +
+            "\n[시리즈·습관형 마무리 — v2.3.28] 마지막 1문장은 차트의 결론을 오늘날 시청자의 삶·돈·습관과 연결하고, "
+            "다음 편 예고(또는 이 시리즈의 다른 이야기)로 자연스럽게 닫는다. 억지 '구독과 좋아요'는 쓰지 않는다.")
 
 
 def narration_hint(preset=""):

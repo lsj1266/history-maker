@@ -242,16 +242,18 @@ class VoiceToneTest(unittest.TestCase):
         v = speech_mod.normalize_voice({})
         self.assertEqual(v["profile"], "doc_male_calm")
         self.assertEqual(v["voice"], "ko-KR-InJoonNeural")
-        self.assertEqual(v["rate"], "-8%")
-        self.assertEqual(v["pitch"], "-6Hz")
-        self.assertAlmostEqual(v["sentencePause"], 0.36, places=2)
+        # v2.3.28 — 일반 다큐는 정속(+0% · +0Hz) · 문장 사이 0.18초로 강제
+        self.assertEqual(v["rate"], "+0%")
+        self.assertEqual(v["pitch"], "+0Hz")
+        self.assertAlmostEqual(v["sentencePause"], 0.18, places=2)
         self.assertGreaterEqual(v["gap"], 0.9)
 
     def test_old_settings_get_new_tone(self):
         v = speech_mod.normalize_voice({"voiceProfile": "doc_male_calm", "rate": "-6%",
                                         "pitch": "-2Hz", "sentencePause": 0.34})
-        self.assertEqual(v["rate"], "-8%")
-        self.assertEqual(v["pitch"], "-6Hz")
+        self.assertEqual(v["rate"], "+0%")
+        self.assertEqual(v["pitch"], "+0Hz")
+        self.assertAlmostEqual(v["sentencePause"], 0.18, places=2)
 
     def test_profiles_are_available_edge_voices(self):
         """ko-KR-GookMinNeural 은 edge-tts 목록에서 사라졌다(연결 1007) — 쓰면 안 된다."""
@@ -291,9 +293,9 @@ class VoiceToneTest(unittest.TestCase):
 
     def test_settings_and_cost_follow_new_tone(self):
         s = util.DEFAULT_SETTINGS
-        self.assertEqual(s["rate"], "-8%")
-        self.assertEqual(s["pitch"], "-6Hz")
-        self.assertAlmostEqual(s["sentencePause"], 0.36, places=2)
+        self.assertEqual(s["rate"], "+0%")
+        self.assertEqual(s["pitch"], "+0Hz")
+        self.assertAlmostEqual(s["sentencePause"], 0.18, places=2)
         self.assertAlmostEqual(cost_mod.SCENE_GAP_SEC, 0.95, places=2)
         self.assertAlmostEqual(cost_mod.CHARS_PER_SEC, 5.2, places=1)
 

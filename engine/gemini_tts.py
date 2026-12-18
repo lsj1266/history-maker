@@ -104,12 +104,13 @@ PROFILE_VOICE = {
 
 # 다큐 내레이션 톤 — 잠들기 전 듣는 세계사(잘듣세) 결.
 #   3.8 모델은 text 를 '읽을 대본'으로만 쓰므로, 말투 지시는 style 로만 보낸다.
-STYLE_DOC = ("calm, low-pitched Korean history documentary narrator for quiet late-night "
-             "listening; unhurried and gentle, natural breathing, steady slow pace, "
-             "clear pronunciation, warm but factual, no excitement, no melodrama, "
-             "no salesy or robotic delivery")
-STYLE_DOC_KO = ("잠들기 전 듣기 좋은 차분하고 잔잔한 한국어 역사 다큐멘터리 내레이터처럼, "
-                "급하지 않고 여유 있는 호흡으로 또박또박 읽으세요.")
+# v2.3.28 — "목소리가 너무느려"(hm-12) — 감속을 지시하지 않고 정속으로.
+#   "톤이 낭독톤이어야해. 낮게" (신비한 지식도서관) — deep, calm, low-pitched documentary narration.
+STYLE_DOC = ("deep, calm, low-pitched Korean history documentary narrator; steady natural pace, "
+             "natural breathing, clear pronunciation, warm but factual, no excitement, "
+             "no melodrama, no salesy or robotic delivery")
+STYLE_DOC_KO = ("잠들기 전 듣기 좋은 낮고 차분하며 안정적인 한국어 다큐 낭독톤으로, "
+                "빠르지도 느리지도 않은 정속으로 또박또박 읽으세요.")
 
 # v2.3.23 — 🌙 수면 낭독: 더 낮고 느리게, 잠자리에서 속삭이듯 차분하게
 STYLE_SLEEP = ("very calm, low, soft Korean sleep-story narrator for bedtime listening; "

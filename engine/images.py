@@ -427,6 +427,11 @@ def _scene_prompt_core(scene, i=0, category="", mode="", preset="", engine="free
     if story_mod.is_sleep(mode):
         # v2.3.23 — 수면 낭독 배경은 인물 클로즈업 없이 풍경·건축·분위기 전용 프롬프트를 그대로 쓴다
         return p[:760]
+    if story_mod.is_infographic(mode):
+        # v2.3.28 — 인포그래픽 다큐는 장면마다 튀지 않도록 고정 웹툰/다큐 화풍 문장을 붙인다
+        from . import infographic as info_mod
+        return info_mod.paid_prompt(p, (scene.get("shot") or SHOTS[i % len(SHOTS)]),
+                                    category or scene.get("category") or "")
     shot = (scene.get("shot") or SHOTS[i % len(SHOTS)]).strip()
     cat = category or scene.get("category") or ""
     if story_mod.is_story(mode):
@@ -964,6 +969,10 @@ def _free_ai_prompt_core(scene, i=0, category="", mode="", preset="", strict=Fal
         if not base:
             base = "calm night landscape, soft moonlight, mist, no people, no faces, no text"
         return base[:760]
+    if story_mod.is_infographic(mode):
+        # v2.3.28 — 인포그래픽 다큐: 고정 웹툰/다큐 일러스트 화풍을 맨 앞에 박은 프롬프트
+        from . import infographic as info_mod
+        return info_mod.free_prompt(scene, i)
     base = re.sub(r"\s+", " ", (scene.get("imagePromptEn") or "").strip())
     if not base:
         base = re.sub(r"\s+", " ", str(scene.get("keyword_en") or scene.get("heading") or "historical scene")).strip()

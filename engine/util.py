@@ -84,13 +84,19 @@ DEFAULT_SETTINGS = {
     "elevenVoiceId": "",
     "elevenModel": "eleven_multilingual_v2",
     # v2.3.4 — 레퍼런스(글로비TV 창경궁) 목소리 기준: 차분한 다큐 남성 · 문장 사이 쉼
-    # v2.3.17 — 「잡학다식한 만물상」 기준으로 -8% / -6Hz / 0.36초로 미세 조정
+    # v2.3.28 — 일반 다큐는 정속(+0% · +0Hz) · 문장 사이 0.18초. 느린 프로파일은 수면 낭독(sleep)만.
     "voiceProfile": "doc_male_calm",   # engine/speech.VOICE_PROFILES
     "voice": "ko-KR-InJoonNeural",
-    "rate": "-8%",
-    "pitch": "-6Hz",
-    "sentencePause": 0.36,        # 문장 사이 쉼(초) — 또박또박한 다큐 호흡
+    "rate": "+0%",
+    "pitch": "+0Hz",
+    "sentencePause": 0.18,        # 문장 사이 쉼(초) — 일반 다큐는 0.2초 이하
     "gap": 0.95,                  # 장면 사이 쉼(초)
+    # v2.3.28 — 인포그래픽 저비용: 긴 영상·유료 그림에서 그림을 몇 장만 만들어 줌/패닝·오버레이로 재활용
+    "infoLowCost": True,
+    "infoImageCap": 0,            # 0=자동 (유료 5장 · 20분 이상 8장 · 15분 이상 12장)
+    # v2.3.28 — 인포그래픽 화면: 기본은 깔끔 모드(워터마크+큰 자막만). 카드·노란 배지는 선택.
+    "infoCards": False,
+    "channelName": "역사창고",       # 우상단 채널 워터마크
     "bgmVolume": 0.11,
     "sceneSec": 12,
     # v2.3.0 — 제작 모드: history(역사 다큐·밝은 다큐 일러스트) | story(웹툰·실화 스토리 1인칭)

@@ -82,11 +82,15 @@ class BodyTest(unittest.TestCase):
 
     def test_style_says_quiet_bedtime_narrator(self):
         low = gemini_tts.STYLE_DOC.lower()
+        # v2.3.28 — 감속 지시를 빼고 낮고 차분한 정속 낭독톤(deep, calm, low-pitched · steady natural pace)
+        self.assertIn("low-pitched", low)
         self.assertIn("calm", low)
         self.assertIn("documentary", low)
+        self.assertIn("steady natural pace", low)
         self.assertIn("no excitement", low)
-        self.assertIn("잔잔", gemini_tts.STYLE_DOC_KO)
-        self.assertIn("여유 있는 호흡", gemini_tts.STYLE_DOC_KO)
+        self.assertNotIn("slow", low)
+        self.assertIn("낮고 차분", gemini_tts.STYLE_DOC_KO)
+        self.assertIn("정속", gemini_tts.STYLE_DOC_KO)
 
 
 class AudioExtractTest(unittest.TestCase):

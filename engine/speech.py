@@ -83,26 +83,44 @@ def resolve_engine(settings):
 #   예전처럼 -12%/-8Hz 로 확 누르면 "목소리 너무이상해"(실제 반려) — -10% 아래로는 내리지 않는다.
 VOICE_PROFILES = {
     "doc_male_calm": {"label": "차분한 다큐 남성 (기본)", "voice": "ko-KR-InJoonNeural",
-                      "rate": "-8%", "pitch": "-6Hz", "sentencePause": 0.36, "gap": 0.95,
-                      "desc": "낮고 담담한 만물상 결 다큐 내레이터 · 문장 사이 0.36초 쉼 · 0원"},
+                      "rate": "+0%", "pitch": "+0Hz", "sentencePause": 0.18, "gap": 0.95,
+                      "desc": "정속(+0% · +0Hz) 담담한 다큐 내레이터 · 문장 사이 0.18초 쉼 · 0원"},
     "doc_male_deep": {"label": "낮고 묵직한 다큐 남성", "voice": "ko-KR-HyunsuMultilingualNeural",
-                      "rate": "-8%", "pitch": "-8Hz", "sentencePause": 0.38, "gap": 1.0,
-                      "desc": "더 낮고 무게 있는 목소리 · 장엄한 사건편 · 0원"},
+                      "rate": "+0%", "pitch": "+0Hz", "sentencePause": 0.18, "gap": 1.0,
+                      "desc": "더 낮고 무게 있는 목소리 · 정속 · 장엄한 사건편 · 0원"},
     "doc_male_soft": {"label": "부드러운 다큐 남성", "voice": "ko-KR-HyunsuMultilingualNeural",
-                      "rate": "-5%", "pitch": "-1Hz", "sentencePause": 0.32, "gap": 0.9,
-                      "desc": "조금 더 자연스럽고 부드러운 남성 · 0원"},
+                      "rate": "+0%", "pitch": "+0Hz", "sentencePause": 0.18, "gap": 0.9,
+                      "desc": "조금 더 자연스럽고 부드러운 남성 · 정속 · 0원"},
     "doc_female_calm": {"label": "차분한 다큐 여성", "voice": "ko-KR-SunHiNeural",
-                        "rate": "-4%", "pitch": "-1Hz", "sentencePause": 0.32, "gap": 0.9,
-                        "desc": "차분한 여성 내레이터 · 0원"},
+                        "rate": "+0%", "pitch": "+0Hz", "sentencePause": 0.18, "gap": 0.9,
+                        "desc": "차분한 여성 내레이터 · 정속 · 0원"},
     # v2.3.23 — 🌙 수면 낭독: 낮고 잔잔하게 · 약간 느리게(-10%) · 문장 사이 0.55초 쉼 · 장면 여백 1.5초
     "sleep_narration": {"label": "수면 낭독 (낮고 잔잔하게)", "voice": "ko-KR-HyunsuMultilingualNeural",
                         "rate": "-10%", "pitch": "-8Hz", "sentencePause": 0.55, "gap": 1.5,
                         "desc": "잠자리에서 듣는 낮고 느린 목소리 · 문장 사이 0.55초 쉼 · 0원"},
     "custom": {"label": "직접 설정 (목소리·속도·음높이)",
-               "voice": "ko-KR-InJoonNeural", "rate": "-4%", "pitch": "-2Hz",
-               "sentencePause": 0.2, "gap": 0.8, "desc": "직접 고른 목소리와 속도"},
+               "voice": "ko-KR-InJoonNeural", "rate": "+0%", "pitch": "+0Hz",
+               "sentencePause": 0.18, "gap": 0.8, "desc": "직접 고른 목소리 (일반 다큐는 정속 고정)"},
 }
 DEFAULT_VOICE_PROFILE = "doc_male_calm"
+# v2.3.28 — 일반 다큐(역사·인포그래픽·스토리…)는 PC에 무슨 프로파일이 저장돼 있든 정속으로 강제한다.
+#   수면 낭독(sleep)만 느린 프로파일(-10% · -8Hz · 0.55초 쉼)을 쓴다.
+NORMAL_RATE = "+0%"
+NORMAL_PITCH = "+0Hz"
+NORMAL_PAUSE = 0.18
+NORMAL_PAUSE_MAX = 0.20
+# v2.3.28 — 구독 전환 기준 '일관된 채널 톤': 다큐/인포그래픽은 매 편 같은 성우(Charon · 0원 InJoon)로 고정
+FIXED_DOC_MODES = ("history", "infographic")
+FIXED_DOC_GEMINI_VOICE = "Charon"
+FIXED_DOC_EDGE_VOICE = "ko-KR-InJoonNeural"
+
+
+def fixed_doc_voice(mode=""):
+    """다큐/인포그래픽 고정 성우 + 정속 — 다른 모드는 None."""
+    if str(mode or "").strip().lower() in FIXED_DOC_MODES:
+        return {"gemini": FIXED_DOC_GEMINI_VOICE, "edge": FIXED_DOC_EDGE_VOICE,
+                "rate": NORMAL_RATE, "pitch": NORMAL_PITCH}
+    return None
 
 
 def voice_profiles():
@@ -125,17 +143,31 @@ def normalize_voice(settings):
     'custom'을 고르면 그때만 설정의 voice/rate/pitch를 그대로 쓴다.
     """
     s = dict(settings or {})
+    mode = str(s.get("mode") or "").strip().lower()
     key = str(s.get("voiceProfile") or "").strip()
-    if str(s.get("mode") or "").strip().lower() == "sleep" and key != "custom":
-        # v2.3.23 — 수면 낭독 모드는 언제나 낮고 느린 수면 톤을 기본으로 쓴다(0원)
-        key = "sleep_narration"
-    if key not in VOICE_PROFILES:
-        key = DEFAULT_VOICE_PROFILE
+    if mode == "sleep":
+        if key != "custom":
+            # v2.3.23 — 수면 낭독 모드는 언제나 낮고 느린 수면 톤을 기본으로 쓴다(0원)
+            key = "sleep_narration"
+    else:
+        # v2.3.28 — PC에 수면 프로파일이 저장돼 있어도 일반 다큐 모드에는 절대 덮지 않는다
+        if key == "sleep_narration" or key not in VOICE_PROFILES:
+            key = DEFAULT_VOICE_PROFILE
     p = dict(VOICE_PROFILES[key])
     voice = str(s.get("voice") or "").strip() if key == "custom" else p["voice"]
     rate = str(s.get("rate") or "").strip() if key == "custom" else p["rate"]
     pitch = str(s.get("pitch") or "").strip() if key == "custom" else p["pitch"]
-    # 속도 제한 — 너무 느리면 "목소리 이상해"(실제 반려), 너무 빠르면 급해 보인다
+    if mode != "sleep":
+        # v2.3.28 — 일반 다큐는 정속 강제. 어떤 프로파일·저장값이 와도 +0% / +0Hz · 짧은 쉼.
+        try:
+            gap = float(s.get("gap", p["gap"]))
+        except Exception:
+            gap = p["gap"]
+        gap = max(0.4, min(1.0, gap))
+        return {"profile": key, "label": p["label"], "voice": voice or p["voice"],
+                "rate": NORMAL_RATE, "pitch": NORMAL_PITCH,
+                "sentencePause": round(NORMAL_PAUSE, 3), "gap": round(gap, 3)}
+    # 속도 제한 — 수면 낭독만 느린 톤 허용 (너무 느리면 "목소리 이상해")
     rate_num = max(-10.0, min(6.0, _pct(rate, _pct(p["rate"]))))
     rate = ("%+.0f%%" % rate_num) if rate_num else "+0%"
     try:
@@ -272,6 +304,10 @@ def build_narration(scenes, workdir, settings, log=print, progress=None, should_
     from .util import find_ffmpeg
     ffmpeg, ffprobe = find_ffmpeg(log)
     v = normalize_voice(settings or {})
+    mode_key = str((settings or {}).get("mode") or "").strip().lower()
+    fix = fixed_doc_voice(mode_key)
+    if fix:
+        v = dict(v, voice=fix["edge"], rate=fix["rate"], pitch=fix["pitch"])
     voice, rate, pitch = v["voice"], v["rate"], v["pitch"]
     sentence_pause = v["sentencePause"]
     engine = resolve_engine(settings or {})
@@ -279,19 +315,27 @@ def build_narration(scenes, workdir, settings, log=print, progress=None, should_
     el_key = settings.get("elevenKey") or ""
     el_voice = settings.get("elevenVoiceId") or ""
     el_model = settings.get("elevenModel") or "eleven_multilingual_v2"
-    gem_voice = gemini_tts.voice_for_profile(v.get("profile"), settings)
+    gem_voice = (fix["gemini"] if fix
+                 else gemini_tts.voice_for_profile(v.get("profile"), settings))
     if engine == "gemini":
         # 무료 키로도 0원. 확장 라이브러리에 한국어 남성 낭독 voice 가 있으면 먼저 쓴다
         keys = gemini_tts.key_pool(settings or {}, free_only=free_only)
         pick = gemini_tts.korean_voice_or_default(settings or {}, keys[0] if keys else "")
+        if pick and not fix:
+            gem_voice = pick
         if pick:
             gem_voice = pick
             log("Gemini 한국어 목소리: %s" % pick)
         log("성우 엔진: Gemini 다큐 성우 (%s · 무료 키 %d개%s)"
             % (gem_voice, len(gemini_tts.key_pool(settings or {}, free_only=True)),
                "" if free_only else (" · 유료 키 대기" if str((settings or {}).get("paidGeminiKey") or "").strip() else "")))
-        # Gemini 는 호흡이 길어 문장 사이 쉼을 조금 더 (급하지 않게)
-        sentence_pause = narration_pause(sentence_pause, "gemini")
+        # v2.3.28 — Gemini 에도 일반 다큐는 감속·과도한 무음(0.44초)을 넣지 않는다. 수면 낭독만 느린 호흡.
+        if str((settings or {}).get("mode") or "").strip().lower() == "sleep":
+            sentence_pause = narration_pause(sentence_pause, "gemini")
+        else:
+            sentence_pause = min(NORMAL_PAUSE_MAX, float(sentence_pause or NORMAL_PAUSE))
+    if str((settings or {}).get("mode") or "").strip().lower() != "sleep":
+        sentence_pause = min(NORMAL_PAUSE_MAX, float(sentence_pause or NORMAL_PAUSE))
     if engine == "elevenlabs" and not (el_key and el_voice):
         log("ElevenLabs 키/Voice ID가 없어 무료 성우로 진행합니다")
         engine = "free"

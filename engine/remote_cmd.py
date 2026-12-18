@@ -53,7 +53,7 @@ COUNTS = (1, 3, 5)
 MINUTES = (5, 15, 30, 60)
 PACES = (18, 12, 8)
 # v2.3.23 — 원격 명령에서 고르는 제작 스타일/모드 (mode 또는 style 키로 받는다)
-SELECT_MODES = ("history", "story", "stickman", "sleep", "chart")
+SELECT_MODES = ("history", "story", "stickman", "sleep", "chart", "infographic")
 _MODE_ALIASES = {
     "sleep": "sleep", "수면": "sleep", "수면낭독": "sleep", "수면 낭독": "sleep",
     "낭독": "sleep", "잠잘때": "sleep",
@@ -62,6 +62,10 @@ _MODE_ALIASES = {
     "stickman": "stickman", "스틱맨": "stickman", "스틱맨 비교": "stickman", "졸라맨": "stickman",
     "story": "story", "스토리": "story", "웹툰": "story",
     "history": "history", "역사": "history", "다큐": "history",
+    # v2.3.28 — 📋 인포그래픽 다큐 (요약카드·핵심라벨)
+    "infographic": "infographic", "info": "infographic", "인포그래픽": "infographic",
+    "인포그래픽 다큐": "infographic", "인포그래픽다큐": "infographic", "요약카드": "infographic",
+    "핵심라벨": "infographic", "방구석인류": "infographic", "방구석": "infographic",
 }
 
 
@@ -217,6 +221,10 @@ def normalize(raw):
                     else clamp_minutes(raw.get("minutes"))),
         "mode": clamp_mode(raw.get("mode") or raw.get("style") or raw.get("modeKey")),
         "preset": str(raw.get("preset") or raw.get("storyPreset") or "").strip()[:40],
+        # v2.3.28 — 저비용 그림 재활용 옵션(없으면 None = PC 설정 유지)
+        "lowCost": (bool(raw.get("lowCost")) if raw.get("lowCost") is not None else None),
+        "rate": str(raw.get("rate") or "").strip()[:12],
+        "pitch": str(raw.get("pitch") or "").strip()[:12],
         "sceneSec": clamp_scene_sec(raw.get("sceneSec")),
         "action": publish_action(raw.get("publishMode") or raw.get("action") or raw.get("mode")),
         "shorts": bool(raw.get("shorts", True)),
@@ -307,6 +315,14 @@ def build_request(cmd):
     # v2.3.23 — 제작 스타일/프리셋 (sleep · chart · stickman …) — 있을 때만 싣는다
     if cmd.get("mode"):
         req["mode"] = clamp_mode(cmd.get("mode"))
+    # v2.3.28 — 일반 다큐 모드(역사·인포그래픽 등)는 정속(+0% / +0Hz) 기본값을 명시해 내려 보낸다.
+    #   수면 낭독만 느린 프로파일(-10% · -8Hz)을 쓴다.
+    _m = req.get("mode") or ""
+    if _m and _m != "sleep":
+        req["rate"] = str(cmd.get("rate") or "").strip() or "+0%"
+        req["pitch"] = str(cmd.get("pitch") or "").strip() or "+0Hz"
+    if cmd.get("lowCost") is not None:
+        req["lowCost"] = bool(cmd.get("lowCost"))
     if str(cmd.get("preset") or "").strip():
         req["preset"] = str(cmd.get("preset")).strip()[:40]
     # v2.3.12 — 값이 있을 때만 싣는다 (생략 = PC 설정 유지)
@@ -343,7 +359,7 @@ def command_label(cmd):
         topic = "%s 채널" % str(cmd.get("source")).strip()[:20]
     if str(cmd.get("mode") or "") in SELECT_MODES:
         mlab = {"sleep": "수면 낭독", "chart": "랭킹 차트", "stickman": "스틱맨",
-                "story": "웹툰 스토리", "history": "역사 다큐"}[str(cmd.get("mode"))]
+                "story": "웹툰 스토리", "history": "역사 다큐", "infographic": "인포그래픽 다큐"}[str(cmd.get("mode"))]
         if topic:
             return "[%s] %s%s" % (mlab, topic[:24], " · %d편" % n if n > 1 else "")
         return "[%s] 주제 자동 선정 · %d편" % (mlab, n)

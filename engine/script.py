@@ -32,6 +32,7 @@ from . import stickman as stick_mod
 from . import story as story_mod
 from . import sleep as sleep_mod
 from . import chart as chart_mod
+from . import infographic as info_mod
 from . import topics as topics_mod
 
 API = "https://generativelanguage.googleapis.com/v1beta/models/"
@@ -839,6 +840,19 @@ TALK_RULES = """
    · 자극만을 위한 선정적 표현·가학적 묘사는 쓰지 않는다(STYLE 의 광고 적합성 규칙 그대로). 긴장은 사건과 사람의 사정에서 나온다.
 """
 
+# v2.3.28 — 성재님 "대사를 주고받듯이 말고 한 사람이 쭉 설명해야 해"
+#   다큐/인포그래픽은 등장인물 대사 주고받기 없이, 한 명의 다큐 내레이터가 처음부터 끝까지
+#   차분하고 논리적으로 설명해 내려가는 단정한 1인 해설 문체로 쓴다 (TALK_RULES 를 대신한다).
+NARRATOR_RULES = """
+[1인 내레이터 설명체 — v2.3.28 · 이 규칙이 위의 문체 규칙보다 우선한다]
+- 처음부터 끝까지 **한 명의 다큐 내레이터(설명자)**가 차분하고 논리적으로 쭉 설명해 내려간다. (「신비한 지식도서관」·「방구석인류」처럼)
+- **대사 주고받기 금지**: 등장인물끼리 말을 주고받는 대사(\"이리 비키거라\", \"전하, …\" 같은 큰따옴표 대화)를 넣지 않는다. 인물의 말을 대역으로 연기시키는 형식도 쓰지 않는다.
+- 인물의 생각·말은 필요하면 내레이터가 간접화법으로 전한다. (\"그는 성문이 열렸다고 보고했습니다.\")
+- 질문 → 답 → 근거(기록·수치)의 호름으로 조리 있게 풀어 낸다. 과장·감탄·예능식 몸짓은 쓰지 않는다.
+- 설명은 추상적인 수치로 끝내지 않고 일상에서 바로 체감되는 비교로 바꿔 말한다.
+- 사실은 [자료]에 있는 기록·수치만 쓰고, 추정은 추정이라고 밝힌다.
+"""
+
 # v2.3.22 — AI 티 나는 상투어(성재님: "Ai 티가 안나야돼"). 대본에 남으면 검수보고에 숫자로 적는다.
 AI_TELL = ("흥미롭게도", "역사의 아이러니", "결론적으로", "오늘날 우리가 기억해야",
            "오늘날 우리에게 큰 울림", "역사의 교훈은", "말하자면", "다들 아시다시피",
@@ -940,17 +954,20 @@ def doc_block(mode=""):
     v2.3.23 — 수면 낭독·랭킹 차트는 각자의 규칙(engine/sleep.py · engine/chart.py)만 쓴다.
     """
     if story_mod.is_story(mode) or story_mod.is_stickman(mode) \
-            or story_mod.is_sleep(mode) or story_mod.is_chart(mode):
+            or story_mod.is_sleep(mode) or story_mod.is_chart(mode) \
+            or story_mod.is_infographic(mode):
         return ""
-    return DOC_RULES + BENCH_RULES + MANMUL_RULES + TALK_RULES
+    # v2.3.28 — 대사 주고받기 없이 1인 다큐 내레이터 설명체 + 시리즈·습관형 마무리 + 오늘 삶·돈·습관 연결
+    return DOC_RULES + BENCH_RULES + MANMUL_RULES + NARRATOR_RULES + "\n" + story_mod.SERIES_RULES
 
 
 def talk_block(mode=""):
     """대사형 스토리텔링 규칙 — 역사 다큐 모드에만 (웹툰·스틱맨·수면·차트는 자기 규칙)."""
     if story_mod.is_story(mode) or story_mod.is_stickman(mode) \
-            or story_mod.is_sleep(mode) or story_mod.is_chart(mode):
+            or story_mod.is_sleep(mode) or story_mod.is_chart(mode) \
+            or story_mod.is_infographic(mode):
         return ""
-    return TALK_RULES
+    return NARRATOR_RULES
 
 
 def attribution_report(text):
@@ -1144,6 +1161,7 @@ def plan_scenes(g: Gemini, facts, keyword, minutes, n_scenes, log=print, categor
                           " — 잠시 뒤 다시 시작해 주세요." % (n_scenes, len(scenes)))
     out = []
     stick = story_mod.is_stickman(mode)
+    info_mode = story_mod.is_infographic(mode)
     for i, s in enumerate(scenes[:n_scenes]):
         ko = str(s.get("keyword_ko") or keyword).strip()
         en = str(s.get("keyword_en") or "").strip()
@@ -1165,11 +1183,17 @@ def plan_scenes(g: Gemini, facts, keyword, minutes, n_scenes, log=print, categor
         }
         if stick:
             item.update(stick_mod.plan_extra(s))
+        if info_mode:
+            # v2.3.28 — 노란 핵심라벨(pointLabel) · 챕터명(chapter) · 요약카드(summaryCard)
+            item.update(info_mod.plan_extra(s, i, n_scenes, keyword))
         out.append(item)
     while len(out) < n_scenes and not chart_mode:
-        out.append({"no": len(out) + 1, "heading": "이어가는 이야기" if not stick else "마지막 비교",
-                    "keyword_ko": keyword, "keyword_en": "", "imagePromptEn": "",
-                    "shot": "", "category": cat})
+        filler = {"no": len(out) + 1, "heading": "이어가는 이야기" if not stick else "마지막 비교",
+                  "keyword_ko": keyword, "keyword_en": "", "imagePromptEn": "",
+                  "shot": "", "category": cat}
+        if info_mode:
+            filler.update(info_mod.plan_extra(filler, len(out), n_scenes, keyword))
+        out.append(filler)
     title = topics_mod.guard_title(d.get("title") or keyword, 60, fallback=keyword)
     plan = {"title": title, "hook": (d.get("hook") or "").strip(),
             "category": cat, "scenes": out, "mode": mode, "preset": preset}
@@ -1309,6 +1333,10 @@ def _plan_prompt(facts, keyword, minutes, n_scenes, cat, extra_rules, mode, pres
         extra = (str(extra_rules).strip() + tone.strip()) if (extra_rules or tone) else ""
         return chart_mod.plan_prompt(facts, keyword, minutes, n_scenes, preset=preset,
                                      extra_rules=extra)
+    if story_mod.is_infographic(mode):
+        extra = (str(extra_rules).strip() + tone.strip()) if (extra_rules or tone) else ""
+        return info_mod.plan_prompt(facts, keyword, minutes, n_scenes, preset=preset,
+                                    extra_rules=extra)
     if story_mod.is_story(mode):
         return story_mod.script_rules(mode, preset) + ALGO_RULES + f"""
 [임무] 아래 자료로 유튜브 '웹툰·실화 스토리' 영상의 설계도를 만든다. 화자 한 명의 1인칭 시점으로 사건을 따라간다.
@@ -1334,7 +1362,7 @@ def _plan_prompt(facts, keyword, minutes, n_scenes, cat, extra_rules, mode, pres
 - 같은 인물이 다시 나오면 같은 외형 묘사(나이·머리·복장·체형)를 그대로 반복한다. 장면마다 얼굴·옷이 바뀌면 안 된다.
 - 자료에 없는 사실·수치를 지어내지 않는다. 자료가 얕으면 "공개되지 않았다"로 쓰고 배경지식으로 보강한다.
 - imagePromptEn에는 피·시체·유혈·상해·총구를 사람에게 겨누는 장면을 넣지 않는다.""" + tail
-    return STYLE + ALGO_RULES + DOC_RULES + BENCH_RULES + MANMUL_RULES + TALK_RULES + f"""
+    return STYLE + ALGO_RULES + DOC_RULES + BENCH_RULES + MANMUL_RULES + NARRATOR_RULES + f"""
 [임무] 아래 자료로 유튜브 역사 다큐 영상의 설계도를 만든다.
 [주제 — 반드시 이 주제로 만든다] {keyword}
   · 자료에 이 주제와 다른 내용이 섞여 있으면 **이 주제에 관한 것만** 쓴다. 자료에 없다고 다른 주제로 바꾸지 않는다.
@@ -1361,8 +1389,8 @@ def _plan_prompt(facts, keyword, minutes, n_scenes, cat, extra_rules, mode, pres
      "imagePromptEn": "English visual prompt for a bright, clean modern historical documentary illustration of this scene. No text in image. Describe place, people, natural daylight, clear detail, period-accurate objects."}}
  ]
 }}
-- [대사 — v2.3.22] 장면마다 **voices** 에 그 장면에서 실제로 입을 여는 인물 1~2명을 적는다(자료에 나온 이름·직함, 없으면 '신하'·'백성'·'내레이터'). 절반 이상의 장면에 최소 한 명을 적고, 대사 없는 장면을 두 장면 연속 두지 않는다. 이 명단이 그 장면의 **말하는 사람**이고, 대본이 그 사람의 말을 실제로 들려준다.
-- [대사 — v2.3.22] 장면마다 '무엇이 어긋나는 순간'을 하나씩 잡는다 — 대사가 터지거나 판이 뒤집히는 지점. 연도를 세는 장면보다 사람이 움직이는 장면을 고른다.
+- [1인 내레이터 — v2.3.28] voices 를 쓰지 않는다. 등장인물끼리 말을 주고받는 대사(\"전하, …\" 같은 큰따옴표 대화) 없이, 한 명의 다큐 내레이터가 그 장면을 차분히 설명한다.
+- [반전 — v2.3.28] 장면마다 '무엇이 어긋나는 순간'을 하나씩 잡는다 — 질문·가설이 뒤집히거나 판이 바뀌는 지점. 연도를 세는 장면보다 사람이 움직이는 장면을 고른다.
 - [의미 — v2.3.22] 장면은 사건만 나열하지 않고 **맥락**을 함께 보여 준다: 왜 그랬나(형세·이해관계·돈·권력), 무엇이 바뀌었나, 누가 무엇을 잃었나. 이 편이 끝나면 시청자에게 남을 통찰 한 가지를 설계도에 심어 둔다.
 - scenes는 정확히 {n_scenes}개. 사건의 시간 순서나 인과 순서를 따라 자연스럽게 이어지게 구성한다.
 - [막 구조 — v2.3.15] 이 편을 2~4개 막으로 나눈다(장면마다 "act": 1~4). 1막은 첫 30초 3단 훅(상상·질문 → 충격적인 장면 3가지 예고 → 본론), 2막부터는 원인·전개·반전을 쌓고, 막이 바뀌는 첫 장면은 이전 막을 다음 막으로 잇는 브리지 훅 문장으로 시작한다. 설명란 타임라인도 [1막]/[2막]으로 묶인다.
@@ -1598,6 +1626,7 @@ def write_scenes(g: Gemini, plan, facts, minutes, chars_per_scene, log=print, pr
     preset = story_mod.normalize_preset(preset or plan.get("preset"), mode)
     sleep = story_mod.is_sleep(mode)
     chart_mode = story_mod.is_chart(mode)
+    info_mode = story_mod.is_infographic(mode)
     head = story_mod.script_rules(mode, preset) if story_mod.has_presets(mode) else STYLE
     stick = story_mod.is_stickman(mode)
     doc = doc_block(mode)            # v2.3.4 — 역사 다큐 모드 전용 다큐 해설 규칙
@@ -1623,13 +1652,20 @@ def write_scenes(g: Gemini, plan, facts, minutes, chars_per_scene, log=print, pr
             voices = [voices]
         voices = [str(v).strip() for v in (voices or []) if str(v).strip()]
         voice_txt = (" | 말하는 사람: " + ", ".join(voices[:3])) if voices else ""
-        return "%d. %s (검색어: %s | %s)%s%s" % (
+        info_txt = ""
+        if info_mode:
+            card = info_mod.normalize_card(s.get("summaryCard"))
+            info_txt = " | 노란배지: %s | 챕터: %s" % (s.get("pointLabel") or "", s.get("chapter") or "")
+            if card:
+                info_txt += " | 요약카드(%s): %s" % (card["title"], " / ".join(card["items"]))
+        return "%d. %s (검색어: %s | %s)%s%s%s" % (
             s["no"], s["heading"], s["keyword_ko"], s["keyword_en"], voice_txt,
             (" | 왼쪽(%s): %s / 오른쪽(%s): %s" % (
                 s.get("leftLabel") or "왼쪽",
                 stick_mod.scene_spec(s, s["no"] - 1, preset)["left"]["caption"],
                 s.get("rightLabel") or "오른쪽",
-                stick_mod.scene_spec(s, s["no"] - 1, preset)["right"]["caption"])) if stick else "")
+                stick_mod.scene_spec(s, s["no"] - 1, preset)["right"]["caption"])) if stick else "",
+            info_txt)
 
     def build_prompt(ch, ci, prev_tail, per_scene=None):
         body = "\n".join(scene_line(s) for s in ch)
@@ -1669,6 +1705,37 @@ def write_scenes(g: Gemini, plan, facts, minutes, chars_per_scene, log=print, pr
 [장면: ...]
 (내레이션 문장들)
 """ + tone + (("\n\n" + str(extra_rules).strip()) if extra_rules else "")
+        if info_mode:
+            # v2.3.28 — 인포그래픽 다큐: 질문→가설→반전→기록/수치 + 일상 비유, 배지·요약카드와 말을 맞춘다
+            return head + budget + f"""
+[영상 제목] {plan["title"]}
+[첫 30초 후킹] {plan["hook"]}
+[전체 장면 목록] {heads}
+[지난 내레이션 끝부분] {prev_tail[-260:] or "(없음)"}
+
+[이번에 쓸 장면 — | 노란배지(pointLabel) · 챕터 · 요약카드(summaryCard) 메타 포함]
+{body}
+
+[자료]
+{facts}
+
+[임무] 이번 장면들의 인포그래픽 다큐 내레이션을 쓴다. 장면당 약 {per}자(±15%), 문장 {lo if not per_scene else 2}~{hi if not per_scene else 4}개.
+{info_mod.narration_hint(preset)}
+{"" if ci != len(chunks) - 1 else "- [마지막 묶음 — 시리즈 클로징] 마지막 장면은 이 편의 질문을 정리하면서 오늘날 시청자의 삶·돈·습관과 연결하는 한 줄('그래서 오늘 우리도 ~')을 넣고, **다음 편 예고 또는 이 시리즈의 다른 이야기**로 자연스럽게 잇는 1문장으로 끝낸다. 억지 '구독과 좋아요' 홍보는 쓰지 않는다."}
+- 첫 장면에는 오늘날 시청자의 삶·습관과 연결되는 한 줄('여러분도 ~해 본 적 있죠?')을 질문과 함께 자연스럽게 넣는다.
+- 장면 사이가 매끄럽게 이어지게 쓴다. 각 장면 첫 문장은 앞 장면의 마지막 상황을 말하듯 받아 시작한다.
+- 장면 제목·번호("1장", "다음 장면에서는")를 읽지 않는다. 이야기가 저절로 이어지듯 넘긴다.
+- 각 장면은 **완결된 문장**으로 끝낸다. 모든 문장은 마침표(.)·물음표(?)로 끝나야 하며, 단어·문장을 중간에서 자르지 않는다.
+- 숫자·금액은 [자료]에 있는 값만 쓴다. 없으면 지어내지 말고 구조를 설명한다.
+- "지금부터", "살펴보겠습니다", "충격적입니다", "놀랍게도", "경악을 금치 못합니다", "결론적으로", "역사의 교훈은" 같은 상투어를 쓰지 않는다.
+
+[출력 형식] 정확히 이 형식만. 다른 말 금지. 장면 {want}개를 빠짐없이 쓴다.
+[장면: {ch[0]["keyword_ko"]} | Romanized or English image keywords]
+(내레이션 문장들)
+
+[장면: ...]
+(내레이션 문장들)
+""" + tone + (("\n\n" + str(extra_rules).strip()) if extra_rules else "")
         # 첫 장면은 프롤로그 — 연도·정의 대신 그날의 장면·역설로 연다 (v2.2.5 · v2.3.4)
         opening = ("\n" + PROLOGUE_RULES) if (ci == 0 and doc) else (
                    "\n[이번 장면은 영상의 첫 장면 — 프롤로그]\n"
@@ -1693,10 +1760,10 @@ def write_scenes(g: Gemini, plan, facts, minutes, chars_per_scene, log=print, pr
                  "- 숫자·금액은 [자료]에 있는 값만. 없으면 '공개되지 않았습니다'로 쓰고 지어내지 않는다.\n"
                  "- 대화는 짧게 한두 마디씩, 표정·손짓과 함께 보여 준다."
                  ) if story_mod.is_story(mode) else ""
-        talk = ("\n[대사 — v2.3.22 · 이 묶음의 규칙]\n"
-                "- 설명보다 말이 앞선다. 장면 둘 중 하나에는 큰따옴표(\"…\") 대사나 독백이 들린다.\n"
-                "- 대사는 15자 안팎 한두 마디. 누가 어떤 얼굴로 그 말을 했는지 한 조각 붙인다.\n"
-                "- '말하는 사람'이 적힌 장면은 그 인물이 실제로 입을 연다. 대사 없는 장면을 두 장면 연속 두지 않는다.\n"
+        talk = ("\n[1인 내레이터 설명체 — v2.3.28 · 이 묶음의 규칙]\n"
+                "- 처음부터 끝까지 한 명의 다큐 내레이터가 차분하고 논리적으로 쭉 설명해 내려간다.\n"
+                "- 등장인물끼리 말을 주고받는 대사(큰따옴표 대화)를 넣지 않는다. 인물의 말은 내레이터가 간접화법으로 전한다.\n"
+                "- 질문 → 답 → 근거(기록·수치)의 흐름으로 조리 있게 풀고, 수치는 일상 체감 비교로 바꿔 말한다.\n"
                 "- 교과서체 금지: '~라는 기록이 남아 있습니다'·'~에 따르면'을 문장 첫머리에 반복하지 않는다. "
                 "'흥미롭게도', '결론적으로', '역사의 아이러니', '오늘날 우리가 기억해야'는 쓰지 않는다.\n"
                 "- 재미와 함께 의미를 남긴다: 이 장면이 왜 그렇게 되었는지(형세·이해관계·돈·권력) 사람의 사정으로 보여 준다.\n"
@@ -1907,6 +1974,9 @@ def write_scenes(g: Gemini, plan, facts, minutes, chars_per_scene, log=print, pr
             item["shot"] = src.get("shot", "")
             if stick:
                 item.update(stick_mod.plan_extra(src))
+            if info_mode:
+                # v2.3.28 — 노란 핵심라벨 · 챕터 · 요약카드 메타를 대본 결과까지 그대로 나른다
+                item.update(info_mod.plan_extra(src, i, len(ch), plan.get("title") or ""))
         kept = [x for x in got if len(str(x.get("text") or "").strip()) >= MIN_SCENE_CHARS]
         kept = kept[:len(ch)]        # 요청보다 많이 와도 묶음 수만큼만 쓴다
         # 빠진 장면은 그 장면만 따로 받아 자리에 끼운다
@@ -1928,6 +1998,9 @@ def write_scenes(g: Gemini, plan, facts, minutes, chars_per_scene, log=print, pr
                             "shot": src.get("shot", ""), "voices": src.get("voices")}
                     if stick:
                         item.update(stick_mod.plan_extra(src))
+                    if info_mode:
+                        item.update(info_mod.plan_extra(src, src.get("no", 1) - 1, len(ch),
+                                                        plan.get("title") or ""))
                     kept.append(item)
                     log("빠진 장면 %d(%s)을 따로 받았습니다" % (src["no"], src["heading"][:16]))
         full.extend(kept)
@@ -1947,13 +2020,14 @@ def write_scenes(g: Gemini, plan, facts, minutes, chars_per_scene, log=print, pr
                       should_stop=should_stop, mode=mode, preset=preset,
                       ask_one=ask_one, extra_rules=extra_rules)
     # v2.3.11 — 마지막 장면이 '여러분은 ~에 가 본 적 있나요' 같은 여행 안내문 질문이면 다시 쓴다
-    if not (sleep or chart_mode):
+    if not (sleep or chart_mode or info_mode):
         full = fix_epilogue(g, plan, full, facts, chars_per_scene, log=log,
                             should_stop=should_stop, mode=mode, preset=preset)
-        # v2.3.22 — 대사형 스토리텔링: 대사 없는 장면(특히 첫 15초)을 대사·독백이 들리는 장면으로 다시 쓴다
-        full = ensure_dialogue(g, plan, full, facts, chars_per_scene, log=log,
-                               should_stop=should_stop, mode=mode, preset=preset,
-                               extra_rules=extra_rules)
+        # v2.3.28 — 다큐/인포그래픽은 대사 주고받기 없이 1인 내레이터 설명체 (대사 보강 ensure_dialogue 사용 안 함)
+        if story_mod.is_story(mode):
+            full = ensure_dialogue(g, plan, full, facts, chars_per_scene, log=log,
+                                   should_stop=should_stop, mode=mode, preset=preset,
+                                   extra_rules=extra_rules)
     return full
 
 
@@ -2111,7 +2185,8 @@ def fix_epilogue(g, plan, scenes, facts, per, log=print, should_stop=None,
     """
     scenes = list(scenes or [])
     if not scenes or story_mod.is_stickman(mode) or story_mod.is_story(mode) \
-            or story_mod.is_sleep(mode) or story_mod.is_chart(mode):
+            or story_mod.is_sleep(mode) or story_mod.is_chart(mode) \
+            or story_mod.is_infographic(mode):
         return scenes
     last = scenes[-1]
     text = str(last.get("text") or "")
@@ -2275,7 +2350,8 @@ def ensure_dialogue(g, plan, scenes, facts, chars_per_scene, log=print, should_s
     """
     scenes = list(scenes or [])
     if not scenes or story_mod.is_story(mode) or story_mod.is_stickman(mode) \
-            or story_mod.is_sleep(mode) or story_mod.is_chart(mode):
+            or story_mod.is_sleep(mode) or story_mod.is_chart(mode) \
+            or story_mod.is_infographic(mode):
         return scenes
     have = set(i for i, s in enumerate(scenes) if has_dialogue((s or {}).get("text")))
     if len(have) >= len(scenes):
@@ -2523,6 +2599,14 @@ def script_to_text(plan, scenes):
         lines += ["(후킹) " + plan["hook"], ""]
     for s in scenes:
         lines.append("[장면: %s | %s]" % (s.get("keyword_ko", ""), s.get("keyword_en", "")))
+        if s.get("pointLabel"):
+            lines.append("  (노란 배지) %s%s" % (
+                s.get("pointLabel"), (" · 챕터: " + s["chapter"]) if s.get("chapter") else ""))
+        card = s.get("summaryCard") if isinstance(s.get("summaryCard"), dict) else None
+        if card and card.get("items"):
+            lines.append("  (요약카드: %s) %s" % (
+                card.get("title") or "정리",
+                " / ".join("%d. %s" % (k, it) for k, it in enumerate(card.get("items") or [], 1))))
         lines.append(s["text"].strip())
         lines.append("")
     return "\n".join(lines).strip() + "\n"

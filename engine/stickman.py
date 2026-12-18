@@ -39,6 +39,16 @@ GREEN = (46, 125, 50)
 
 SS = 2                        # 슈퍼샘플링 배수(2배로 그린 뒤 줄인다)
 SIDE_COLOR = {"left": RED, "right": BLUE}
+# v2.3.28 — 구독 전환 기준: 스틱맨/경제 모드도 매 편 같은 마스터 캐릭터 톤·브랜드 색감을 고정
+BRAND_COLORS = {"left": RED, "right": BLUE, "ink": INK, "background": BG,
+                "card": CARD, "accent": YELLOW, "good": GREEN}
+MASTER_STICKMAN = ("굵은 검정 선의 둥근 머리 스틱맨 · 표정 6종(화남·웃음·지침·놀람·집중·성공) · "
+                   "빨강(왼쪽/위) vs 파랑(오른쪽/아래) 카드 · 노랑 포인트 · 따뜻한 흰 바탕")
+
+
+def brand_palette():
+    """스틱맨 브랜드 색 — 매 편 같은 빨강/파랑 대비와 노랑 포인트."""
+    return dict(BRAND_COLORS)
 
 # 표정 6종 (+ 기본) — brief: 화남·웃음·지침·놀람·집중·성공
 FACES = ("angry", "smile", "tired", "surprised", "focus", "success")
@@ -948,7 +958,11 @@ PRESET_LIST_ORDER = ("habit", "money", "boss", "asset", "economy", "psychology",
 def script_rules(preset=""):
     p = normalize_preset(preset)
     extra = PRESET_RULE.get(p) or ""
-    return STICKMAN_SCRIPT + ("\n" + extra if extra else "")
+    return (STICKMAN_SCRIPT + ("\n" + extra if extra else "") +
+            "\n[브랜드 톤 고정 — v2.3.28] 한 편 내내 같은 마스터 스틱맨 캐릭터와 같은 브랜드 색(" + MASTER_STICKMAN + ")으로 간다.\n"
+            "[시리즈·습관형 마무리 — 구독 전환 기준] 마지막 1문장은 억지 '구독과 좋아요'가 아니라 "
+            "**다음 편 예고 또는 이 시리즈의 다른 이야기**로 자연스럽게 잇는다. (예: '다음 편에서는 ~을 다룹니다.')\n"
+            "- 도입부와 마무리에서 오늘날 시청자의 삶·돈·습관과 연결되는 한 줄('그래서 오늘 우리도 ~')을 자연스럽게 넣는다.")
 
 
 def plan_prompt(facts, keyword, minutes, n_scenes, preset="", extra_rules=""):

@@ -235,6 +235,7 @@ code{background:#10151f;border:1px solid #414d66;border-radius:5px;padding:2px 6
       <button data-v="stickman" onclick="setMode('stickman')">🏃 스틱맨 비교·설명<small>A vs B 2분할 · 경제·심리·생활 썰 · AI 그림 0% · 0원</small></button>
       <button data-v="sleep" onclick="setMode('sleep')">🌙 수면 낭독<small>배경 1~3장 · 빗소리/벽난로 · 경제사/세계사 · 0원</small></button>
       <button data-v="chart" onclick="setMode('chart')">📊 랭킹·비교 차트<small>움직이는 막대그래프 · AI 그림 0% · 0원</small></button>
+      <button data-v="infographic" onclick="setMode('infographic')">📋 인포그래픽 다큐<small>수채화·펜화 다큐 일러스트 · 워터마크 · 큰 자막 · 0원 오버레이</small></button>
     </div>
     <div class="hero-topic">
       <input type="text" id="oneClickTopic" placeholder="주제 한 줄 또는 기사·유튜브 URL — 비우면 AI가 새 주제를 고릅니다">
@@ -252,6 +253,14 @@ code{background:#10151f;border:1px solid #414d66;border-radius:5px;padding:2px 6
       <label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-size:15px;font-weight:700;color:#e2e8f0;cursor:pointer">
         <input type="checkbox" id="subsOpt" checked style="width:18px;height:18px" onchange="saveSubsOpt()">
         하단 핵심 단어 강조 자막 (어두운 박스 · 흰 글씨 · 숫자 노란색)
+      </label>
+      <label id="infoLowCostWrap" style="display:none;gap:8px;align-items:center;margin-top:10px;font-size:15px;font-weight:700;color:#e2e8f0;cursor:pointer">
+        <input type="checkbox" id="infoLowCostOpt" checked style="width:18px;height:18px" onchange="saveInfoLowCost()">
+        인포그래픽 저비용 그림 재활용 (긴 영상·유료 그림은 몇 장만 그리고 줌/패닝·오버레이로 재사용)
+      </label>
+      <label id="infoCardsWrap" style="display:none;gap:8px;align-items:center;margin-top:10px;font-size:15px;font-weight:700;color:#e2e8f0;cursor:pointer">
+        <input type="checkbox" id="infoCardsOpt" style="width:18px;height:18px" onchange="saveInfoCards()">
+        인포그래픽 카드·노란 배지 표시 (기본 꺼짐 — 켜면 노란 핵심라벨·챕터 배지·요약카드가 함께 나옵니다)
       </label>
     </div>
     <div class="chanline" id="modeChannel"></div>
@@ -629,13 +638,13 @@ code{background:#10151f;border:1px solid #414d66;border-radius:5px;padding:2px 6
         <div class="small" id="voiceProfileDesc" style="margin-top:6px;line-height:1.7"></div>
         <div id="customVoiceFields" class="row" style="display:none;margin-top:8px;gap:10px;flex-wrap:wrap">
           <label class="small" style="flex:1;min-width:150px">속도 (%)
-            <input type="number" id="voiceRate" min="-10" max="6" step="1" value="-6" style="width:100%">
+            <input type="number" id="voiceRate" min="-10" max="6" step="1" value="0" style="width:100%">
           </label>
           <label class="small" style="flex:1;min-width:150px">음높이 (Hz)
-            <input type="number" id="voicePitch" min="-8" max="4" step="1" value="-2" style="width:100%">
+            <input type="number" id="voicePitch" min="-8" max="4" step="1" value="0" style="width:100%">
           </label>
           <label class="small" style="flex:1;min-width:150px">문장 사이 쉼 (초)
-            <input type="number" id="sentencePause" min="0" max="0.8" step="0.02" value="0.34" style="width:100%">
+            <input type="number" id="sentencePause" min="0" max="0.8" step="0.02" value="0.18" style="width:100%">
           </label>
         </div>
       </div>
@@ -819,11 +828,13 @@ function isStory(){ return currentMode()==='story'; }
 function isStickman(){ return currentMode()==='stickman'; }
 function isSleep(){ return currentMode()==='sleep'; }
 function isChart(){ return currentMode()==='chart'; }
+function isInfographic(){ return currentMode()==='infographic'; }
 function modeLabel(m){
   const k = m || currentMode();
   if(k==='sleep') return '🌙 수면 낭독';
   if(k==='chart') return '📊 랭킹·비교 차트';
   if(k==='stickman') return '🏃 스틱맨 비교·설명';
+  if(k==='infographic') return '📋 인포그래픽 다큐';
   if(k==='story') return '🏢 웹툰·실화 스토리';
   return '🏛️ 역사 다큐';
 }
@@ -832,6 +843,7 @@ function currentPreset(){
   if(m==='stickman') return ((document.getElementById('storyPresetSel')||{}).value)||'habit';
   if(m==='sleep') return ((document.getElementById('storyPresetSel')||{}).value)||'economy';
   if(m==='chart') return ((document.getElementById('storyPresetSel')||{}).value)||'wealth';
+  if(m==='infographic') return ((document.getElementById('storyPresetSel')||{}).value)||'science';
   if(m==='story') return ((document.getElementById('storyPresetSel')||{}).value)||'issue';
   return '';
 }
@@ -860,6 +872,10 @@ async function setMode(m){
     S.minutes = 30;
     document.querySelectorAll('#seg button').forEach(x=>x.classList.toggle('on', x.dataset.v==='30'));
   }
+  if(m==='infographic' && S.minutes > 30){
+    S.minutes = 30;
+    document.querySelectorAll('#seg button').forEach(x=>x.classList.toggle('on', x.dataset.v==='30'));
+  }
   renderModeUI();
   renderYt((((S.st||{}).youtubeByMode)||{})[m] || (S.st||{}).youtube);
   renderHeroStatus();
@@ -880,9 +896,9 @@ function renderModeUI(){
   const m = currentMode();
   document.querySelectorAll('#modeSeg button').forEach(b=>b.classList.toggle('on', b.dataset.v===m));
   const so = document.getElementById('storyOpts');
-  if(so) so.style.display = (isStory() || isStickman() || isSleep() || isChart()) ? 'block' : 'none';
+  if(so) so.style.display = (isStory() || isStickman() || isSleep() || isChart() || isInfographic()) ? 'block' : 'none';
   const pl = document.getElementById('presetLabel');
-  if(pl) pl.textContent = isStickman() ? '비교 프리셋' : (isSleep() ? '수면 프리셋' : (isChart() ? '차트 프리셋' : '스토리 프리셋'));
+  if(pl) pl.textContent = isStickman() ? '비교 프리셋' : (isSleep() ? '수면 프리셋' : (isChart() ? '차트 프리셋' : (isInfographic() ? '인포그래픽 프리셋' : '스토리 프리셋')));
   const ps = document.getElementById('storyPresetSel');
   const list = modePresets(m);
   if(ps && list.length){
@@ -897,6 +913,14 @@ function renderModeUI(){
   if(d) d.textContent = cur.desc || '';
   const sub = document.getElementById('subsOpt');
   if(sub) sub.checked = !(S.st && S.st.storySubs === false);
+  const lcw = document.getElementById('infoLowCostWrap');
+  if(lcw) lcw.style.display = isInfographic() ? 'flex' : 'none';
+  const lco = document.getElementById('infoLowCostOpt');
+  if(lco) lco.checked = !(S.st && S.st.infoLowCost === false);
+  const icw = document.getElementById('infoCardsWrap');
+  if(icw) icw.style.display = isInfographic() ? 'flex' : 'none';
+  const ico = document.getElementById('infoCardsOpt');
+  if(ico) ico.checked = !!(S.st && S.st.infoCards);
   const t = document.getElementById('oneClickTopic');
   if(t) t.placeholder = isSleep()
     ? '수면 낭독 주제 — 예: 잠 잘 때 듣는 조선 보부상 이야기 (비우면 프리셋에서 고릅니다)'
@@ -904,11 +928,13 @@ function renderModeUI(){
       ? '차트 주제 — 예: 한국 기업 시가총액 순위 1990~2025 (비우면 프리셋에서 고릅니다)'
       : (isStickman()
         ? '비교 주제 한 줄 — 예: 월급 300 벌어 다 쓰는 사람 vs 50만 원 모으는 사람'
-        : (isStory()
-          ? '이슈·실화 한 줄 또는 기사 URL — 예: 이삭토스트 본사 직원이 본 가맹점 정산'
-          : '주제 한 줄 또는 기사·유튜브 URL — 비우면 AI가 새 주제를 고릅니다')));
+        : (isInfographic()
+          ? '인포그래픽 주제 — 예: 왜 겨울에 창문 성에가 안쪽에 끼나 / 산 없는 나라 vs 산 많은 나라'
+          : (isStory()
+            ? '이슈·실화 한 줄 또는 기사 URL — 예: 이삭토스트 본사 직원이 본 가맹점 정산'
+            : '주제 한 줄 또는 기사·유튜브 URL — 비우면 AI가 새 주제를 고릅니다'))));
   const go = document.getElementById('go');
-  if(go) go.textContent = isSleep() ? '🎬 수면 낭독 만들기' : (isChart() ? '🎬 랭킹 차트 만들기' : (isStickman() ? '🎬 스틱맨 비교 영상 만들기' : (isStory() ? '🎬 스토리 영상 만들기' : '🎬 다큐 영상 만들기')));
+  if(go) go.textContent = isSleep() ? '🎬 수면 낭독 만들기' : (isChart() ? '🎬 랭킹 차트 만들기' : (isStickman() ? '🎬 스틱맨 비교 영상 만들기' : (isInfographic() ? '🎬 인포그래픽 다큐 만들기' : (isStory() ? '🎬 스토리 영상 만들기' : '🎬 다큐 영상 만들기'))));
   const tp = document.getElementById('topic');
   if(tp) tp.placeholder = isSleep()
     ? '수면 낭독 주제 (예: 밤에 듣는 실크로드 이야기)'
@@ -916,8 +942,10 @@ function renderModeUI(){
       ? '차트 주제 (예: 세계 GDP 순위 변화 1980~2025)'
       : (isStickman()
         ? '비교 주제 키워드 (예: 월세 vs 자가 10년 뒤)'
-        : (isStory() ? '이슈·실화 키워드 또는 기사 URL (예: 이삭토스트 가맹점 정산)'
-                     : '주제 키워드 · 나무위키/위키백과 주소 · 유튜브 낭독 영상 주소  (예: 경주 신라 로마 유리잔)')));
+        : (isInfographic()
+          ? '인포그래픽 주제 (예: 왜 겨울에 창문 성에가 끼나 / 조선 임금 vs 백성 하루) — 비우면 프리셋에서 고릅니다'
+          : (isStory() ? '이슈·실화 키워드 또는 기사 URL (예: 이삭토스트 가맹점 정산)'
+                       : '주제 키워드 · 나무위키/위키백과 주소 · 유튜브 낭독 영상 주소  (예: 경주 신라 로마 유리잔)'))));
   const n = document.getElementById('oneClickNote');
   if(n) n.textContent = isSleep()
     ? `지금 고른 모드로 · ${S.minutes}분 · 고화질 배경 1~3장 순환 · 빗소리/벽난로 앰비언트 · 낮고 느린 0원 성우 · 썸네일 2종 · 전용 채널 업로드 + 첫 댓글까지`
@@ -925,11 +953,14 @@ function renderModeUI(){
       ? `지금 고른 모드로 · ${S.minutes}분 · 움직이는 막대그래프(0원) · ${S.minutes>=15?S.minutes:'5'}분 차트 레이스 · 썸네일 2종 · 전용 채널 업로드 + 첫 댓글까지`
       : (isStickman()
         ? `지금 고른 모드로 · ${S.minutes}분 · 스틱맨 2분할(좌우 롱폼·상하 쇼츠) · AI 그림 0% · 하단 자막 · 썸네일 2종 · 전용 채널 업로드 + 첫 댓글까지`
-        : (isStory()
-          ? `지금 고른 모드로 · ${S.minutes}분 · 웹툰 그림 · 1인칭 대본 · 하단 자막 · 썸네일 2종 · 전용 채널 업로드 + 첫 댓글까지`
-          : `지금 고른 모드로 · ${S.minutes}분 다큐 1편 · 밝은 다큐 일러스트 · 썸네일 2종 · 전용 채널 업로드 + 첫 댓글까지`)));
+        : (isInfographic()
+          ? `지금 고른 모드로 · ${S.minutes}분 · 수채화/펜화 다큐 일러스트 + 깔끔 모드(워터마크·큰 자막, 카드 선택) · AI 동영상 0초 · 저비용 그림 재활용 · 썸네일 2종 · 전용 채널 업로드 + 첫 댓글까지`
+          : (isStory()
+            ? `지금 고른 모드로 · ${S.minutes}분 · 웹툰 그림 · 1인칭 대본 · 하단 자막 · 썸네일 2종 · 전용 채널 업로드 + 첫 댓글까지`
+            : `지금 고른 모드로 · ${S.minutes}분 다큐 1편 · 밝은 다큐 일러스트 · 썸네일 2종 · 전용 채널 업로드 + 첫 댓글까지`))));
   const bh = document.getElementById('bigHint');
   if(bh && isSleep()) bh.textContent = '자료 수집 → 잔잔한 30분 대본 → 고화질 배경 1~3장 → 낮고 느린 0원 성우 + 빗소리/벽난로 앰비언트 → 영상 조립까지 한 번에. (0원 · 수면 낭독)';
+  if(bh && isInfographic()) bh.textContent = '자료 수집 → 질문·가설·반전·기록/수치 대본 → 수채화·펜화 다큐 일러스트(긴 영상은 저비용 재활용) → 깔끔 모드(우상단 워터마크 + 하단 큰 자막 · 카드/노란 배지는 선택) → 성우·BGM → 영상 조립까지 한 번에. (AI 동영상 0초)';
   renderChannel();
 }
 function channelOf(m){
@@ -954,7 +985,7 @@ function renderChannel(){
 async function saveStoryPreset(force){
   const m = currentMode();
   const el = document.getElementById('storyPresetSel');
-  const v = (el && el.value) || (m === 'stickman' ? 'habit' : (m === 'sleep' ? 'economy' : (m === 'chart' ? 'wealth' : 'issue')));
+  const v = (el && el.value) || (m === 'stickman' ? 'habit' : (m === 'sleep' ? 'economy' : (m === 'chart' ? 'wealth' : (m === 'infographic' ? 'science' : 'issue'))));
   try{
     const r = await api('/api/settings', {mode:m, storyPreset:v});
     if(r.state) S.st = Object.assign(S.st||{}, r.state);
@@ -970,6 +1001,18 @@ async function saveSubsOpt(){
   const el = document.getElementById('subsOpt');
   const v = el ? el.checked : true;
   try{ const r = await api('/api/settings', {storySubs:v}); if(r.state) S.st = Object.assign(S.st||{}, r.state); }
+  catch(e){ toast(e.message); }
+}
+async function saveInfoLowCost(){
+  const el = document.getElementById('infoLowCostOpt');
+  const v = el ? el.checked : true;
+  try{ const r = await api('/api/settings', {infoLowCost:v}); if(r.state) S.st = Object.assign(S.st||{}, r.state); }
+  catch(e){ toast(e.message); }
+}
+async function saveInfoCards(){
+  const el = document.getElementById('infoCardsOpt');
+  const v = el ? el.checked : false;
+  try{ const r = await api('/api/settings', {infoCards:v}); if(r.state) S.st = Object.assign(S.st||{}, r.state); }
   catch(e){ toast(e.message); }
 }
 async function saveImgReview(){
@@ -1378,6 +1421,10 @@ function updateTimeHint(){
   }
   if(isChart()){
     bh.textContent = '자료 수집 → 대본 → 움직이는 랭킹 차트 직접 렌더링(0원·AI 그림 0%) → 성우·BGM → 영상 조립까지 한 번에. (5분 영상 약 6~10분)';
+    return;
+  }
+  if(isInfographic()){
+    bh.textContent = '자료 수집 → 질문·가설·반전·기록/수치 대본 → 수채화·펜화 다큐 일러스트(긴 영상은 저비용 재활용) → 깔끔 모드(우상단 워터마크 + 하단 큰 자막 · 카드/노란 배지는 선택) → 성우·BGM → 영상 조립까지 한 번에. (AI 동영상 0초)';
     return;
   }
   const fast = eng === 'hf' || stick || isSleep() || isChart();
@@ -1926,7 +1973,7 @@ function renderYt(yt){
   if(!yt.mode || yt.mode === currentMode()){
     const dot = document.getElementById('ytDot'), txt = document.getElementById('ytTxt');
     if(dot && txt){
-      const short = isStickman() ? '스틱맨' : (isStory() ? '웹툰' : '역사');
+      const short = isStickman() ? '스틱맨' : (isInfographic() ? '인포그래픽' : (isStory() ? '웹툰' : '역사'));
       // v2.3.8 — 세 곳(알약·채널줄·작업결과)이 같은 판정을 쓴다: 만료·댓글권한없음 = 재연결 필요(빨강)
       const st = yt.state || (yt.connected ? 'ok' : 'none');
       if(st === 'ok'){ dot.className = 'dot on'; txt.textContent = short + ' · ' + (ch || '유튜브 연결됨'); }
@@ -2174,9 +2221,9 @@ function onVoiceProfile(s){
   const box = document.getElementById('customVoiceFields');
   if(box) box.style.display = key === 'custom' ? 'flex' : 'none';
   if(key === 'custom'){
-    const r = document.getElementById('voiceRate'); if(r && !r.dataset.init){ r.value = (st.rate||'-4%').replace('%',''); r.dataset.init='1'; }
-    const pi = document.getElementById('voicePitch'); if(pi && !pi.dataset.init){ pi.value = (st.pitch||'-2Hz').replace('Hz',''); pi.dataset.init='1'; }
-    const sp = document.getElementById('sentencePause'); if(sp && !sp.dataset.init){ sp.value = st.sentencePause != null ? st.sentencePause : 0.2; sp.dataset.init='1'; }
+    const r = document.getElementById('voiceRate'); if(r && !r.dataset.init){ r.value = (st.rate||'+0%').replace('%',''); r.dataset.init='1'; }
+    const pi = document.getElementById('voicePitch'); if(pi && !pi.dataset.init){ pi.value = (st.pitch||'+0Hz').replace('Hz',''); pi.dataset.init='1'; }
+    const sp = document.getElementById('sentencePause'); if(sp && !sp.dataset.init){ sp.value = st.sentencePause != null ? st.sentencePause : 0.18; sp.dataset.init='1'; }
   }
 }
 
@@ -2353,7 +2400,7 @@ async function saveSettings(){
     voiceAuto: chosen('voice','free') === 'free',
     geminiVoice: (document.getElementById('geminiVoice')||{}).value || '',
     voiceProfile: (document.getElementById('voiceProfile')||{}).value || 'doc_male_calm',
-    sentencePause: parseFloat((document.getElementById('sentencePause')||{}).value||0.34),
+    sentencePause: parseFloat((document.getElementById('sentencePause')||{}).value||0.18),
     elevenVoiceId: document.getElementById('elevenVoice').value.trim(),
     bgmVolume: parseInt(document.getElementById('bgmRange').value)/100,
     autoUpdate: document.getElementById('autoUpdateOpt').checked,

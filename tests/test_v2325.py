@@ -82,7 +82,9 @@ class SleepChannelFallbackTest(unittest.TestCase):
             json.dump(d, f, ensure_ascii=False)
 
     def test_fallback_map_only_sleep_to_history(self):
-        self.assertEqual(story_mod.MODE_TOKEN_FALLBACK, {"sleep": "history"})
+        # v2.3.28 — 인포그래픽 다큐도 같은 역사창고 채널을 기본으로 쓴다
+        self.assertEqual(story_mod.MODE_TOKEN_FALLBACK,
+                         {"sleep": "history", "infographic": "history"})
 
     def test_sleep_uses_history_token_when_no_sleep_token(self):
         tok = yt_mod.load_token("sleep")

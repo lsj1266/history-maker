@@ -213,25 +213,28 @@ class VoiceTest(unittest.TestCase):
         v = speech_mod.normalize_voice({})
         self.assertEqual(v["profile"], "doc_male_calm")
         self.assertEqual(v["voice"], "ko-KR-InJoonNeural")
-        self.assertEqual(v["rate"], "-8%")          # v2.3.17 「만물상」 톤
-        self.assertEqual(v["pitch"], "-6Hz")
-        self.assertGreaterEqual(v["sentencePause"], 0.25)     # 문장 사이 쉼
+        # v2.3.28 — 일반 다큐는 정속(+0% · +0Hz) · 0.18초 쉼
+        self.assertEqual(v["rate"], "+0%")
+        self.assertEqual(v["pitch"], "+0Hz")
+        self.assertLessEqual(v["sentencePause"], 0.20)     # 문장 사이 짧은 쉼
         self.assertGreaterEqual(v["gap"], 0.8)
 
     def test_old_settings_without_profile_follow_new_default(self):
-        """자동 업데이트가 설정.json을 보존해도 새 다큐 톤이 기본이 된다."""
+        """자동 업데이트가 설정.json을 보존해도 일반 다큐는 정속으로 돈다."""
         v = speech_mod.normalize_voice({"voice": "ko-KR-InJoonNeural", "rate": "-4%",
                                         "pitch": "-2Hz"})
         self.assertEqual(v["profile"], "doc_male_calm")
-        self.assertEqual(v["rate"], "-8%")
+        self.assertEqual(v["rate"], "+0%")
+        self.assertEqual(v["pitch"], "+0Hz")
 
-    def test_custom_profile_keeps_user_values_but_clamps_speed(self):
+    def test_custom_profile_keeps_voice_but_normal_speed(self):
         v = speech_mod.normalize_voice({"voiceProfile": "custom", "voice": "ko-KR-SunHiNeural",
                                         "rate": "-12%", "pitch": "-3Hz", "sentencePause": 0.5})
         self.assertEqual(v["voice"], "ko-KR-SunHiNeural")
-        self.assertEqual(v["rate"], "-10%")        # 반려됐던 -12% 는 허용하지 않는다
-        self.assertEqual(v["pitch"], "-3Hz")
-        self.assertAlmostEqual(v["sentencePause"], 0.5, places=3)
+        # v2.3.28 — 어떤 프로파일이 저장돼 있어도 일반 다큐는 정속·짧은 쉼을 강제한다
+        self.assertEqual(v["rate"], "+0%")
+        self.assertEqual(v["pitch"], "+0Hz")
+        self.assertAlmostEqual(v["sentencePause"], 0.18, places=3)
 
     def test_profiles_are_all_korean_free_voices(self):
         for key, p in speech_mod.VOICE_PROFILES.items():
@@ -244,8 +247,9 @@ class VoiceTest(unittest.TestCase):
         s = util.DEFAULT_SETTINGS
         self.assertEqual(s["voiceProfile"], "doc_male_calm")
         self.assertEqual(s["voice"], "ko-KR-InJoonNeural")
-        self.assertEqual(s["rate"], "-8%")
-        self.assertAlmostEqual(s["sentencePause"], 0.36, places=2)
+        self.assertEqual(s["rate"], "+0%")
+        self.assertEqual(s["pitch"], "+0Hz")
+        self.assertAlmostEqual(s["sentencePause"], 0.18, places=2)
 
     def test_settings_ui_lists_profiles_and_default(self):
         html = io.open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
@@ -309,8 +313,9 @@ class NarrationPauseTest(unittest.TestCase):
         self.assertEqual(got["gap"], 0.95)          # v2.3.17 — 만물상 톤
         scene_list = [txt for name, txt in lists if name.startswith("scene_")]
         self.assertTrue(scene_list)
-        self.assertIn("_pause036.wav", scene_list[0])
-        self.assertEqual(scene_list[0].count("_pause036.wav"), 2)   # 3문장 → 쉼 2번
+        # v2.3.28 — 일반 다큐는 정속 · 짧은 문장 사이 쉼(0.18초)
+        self.assertIn("_pause018.wav", scene_list[0])
+        self.assertEqual(scene_list[0].count("_pause018.wav"), 2)   # 3문장 → 쉼 2번
 
 
 # ------------------------------------------------------------------ 6. 그림 고증
