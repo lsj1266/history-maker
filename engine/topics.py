@@ -206,6 +206,16 @@ CASE_HINTS = ("삼풍", "성수대교", "와우아파트", "실미도", "아웅�
               "관동대지진", "윤봉길", "제주 4·3", "여순", "여운형", "인천상륙", "흥남",
               "노근리", "한국전쟁", "6·25")
 
+# v2.3.20 — 내장 주제 목록에 없는 한국사 주제(인경궁·쌍성총관부…)도 분야를 한국사로 잡는다.
+#   (분야가 비어 있으면 그림 프롬프트가 한국사 고증 가드 없이 돌아, 현대·애니풍 그림이 섞였다)
+KOREA_HISTORY_HINTS = ("고구려", "백제", "신라", "가야", "발해", "고려", "조선", "한양", "한성",
+                       "임진왜란", "병자호란", "광개토", "을지문덕", "의자왕", "계백", "왕건",
+                       "공민왕", "세종대왕", "정조", "영조", "광해군", "인조반정", "인경궁",
+                       "경복궁", "창덕궁", "창경궁", "경희궁", "훈민정음", "조선왕조실록",
+                       "삼국시대", "고조선", "단군", "주몽", "온조", "박혁거세", "김유신",
+                       "장보고", "견훤", "궁예", "이순신", "정약용", "동학농민", "갑오개혁",
+                       "한국사", "쌍성총관부", "조선시대", "고려시대")
+
 
 def _norm(t):
     return re.sub(r"[\s\W_]+", "", str(t or "")).lower()
@@ -303,8 +313,39 @@ def norm_title(t):
 _INDEX = {_norm(t["title"]): t["category"] for t in CURATED_TOPICS}
 
 
+# v2.3.20 — 원격 명령·화면이 분야를 한글 이름으로 보내도 받아 준다 (“세계사” → world).
+#   hm-02 가 category:"세계사" 를 보냈는데 is_category 가 키만 받아 분야가 통째로 버려졌다.
+_CATEGORY_ALIASES = {
+    "세계사": "world", "세계": "world", "세계역사": "world", "world_history": "world",
+    "한국사": "korea_history", "국내사": "korea_history", "한국역사": "korea_history",
+    "한국 대하소설·명작": "korea_novel", "한국 대하소설": "korea_novel", "대하소설": "korea_novel",
+    "한국 도시사": "korea_city", "도시사": "korea_city",
+    CASE_LABEL: CASE_KEY, "한국 근대·현대": CASE_KEY, "사건": CASE_KEY, "미스터리": CASE_KEY,
+}
+
+
+def normalize_category(value):
+    """분야 표기 → 분야 키(world · korea_history · …). 모르면 빈 문자열."""
+    v = str(value or "").strip()
+    if not v:
+        return ""
+    if v in CATEGORY_KEYS:
+        return v
+    if v in _CATEGORY_ALIASES:
+        return _CATEGORY_ALIASES[v]
+    low = v.lower().replace(" ", "")
+    for k in CATEGORY_KEYS:
+        if low == k.lower().replace(" ", ""):
+            return k
+    for c in CATEGORIES:
+        lab = str(c["label"]).replace(" ", "")
+        if low and (low == lab or low in lab or lab in low):
+            return c["key"]
+    return ""
+
+
 def is_category(key):
-    return str(key or "").strip() in CATEGORY_KEYS
+    return bool(normalize_category(key))
 
 
 def is_case(key):
@@ -326,8 +367,8 @@ def category_of(title):
 
 def detect_category(title, explicit=""):
     """제목·키워드로 분야를 알아낸다. 화면에서 고른 분야가 있으면 그것을 먼저 쓴다."""
-    explicit = str(explicit or "").strip()
-    if is_category(explicit):
+    explicit = normalize_category(explicit)
+    if explicit:
         return explicit
     cat = category_of(title)
     if cat:
@@ -336,6 +377,9 @@ def detect_category(title, explicit=""):
     for h in CASE_HINTS:
         if _norm(h) and _norm(h) in key:
             return CASE_KEY
+    for h in KOREA_HISTORY_HINTS:
+        if _norm(h) and _norm(h) in key:
+            return "korea_history"
     return ""
 
 

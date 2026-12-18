@@ -59,6 +59,43 @@ def split_keywords(text, limit=6):
     return out[:limit] or ([t.strip()] if t.strip() else [])
 
 
+def primary_subject(text):
+    """주제 문자열에서 '주제어'만 — '인경궁 — 광해군이 세우고…' → '인경궁'.
+
+    v2.3.20 — 성재님이 보낸 주제는 '주제 — 부제' 꼴이 많다(hm-01 인경궁).
+    긴 문장을 그대로 검색하면 엉뚱한 사료가 걸려(2026-12-18 쌍성총관부 사고)
+    대본 주제까지 바뀌었다. 검색·폴더 이름에는 대시(—, –, ―)와 ' - ' 앞의 주제어를 쓴다.
+    """
+    t = str(text or "").strip()
+    if not t:
+        return ""
+    head = re.split(r"\s*(?:—|–|―)\s*|\s+-\s+", t, 1)[0].strip(" \t·:;,.\"'“”‘’")
+    if len(head) >= 2:
+        return head
+    return t
+
+
+def relevance_terms(text, limit=6):
+    """검색 결과가 '이 주제와 관련 있는지' 가릴 말 — 주제어(부제 뺀 앞부분)에서 뽑는다."""
+    head = primary_subject(text) or str(text or "")
+    out = []
+    for q in [head] + split_keywords(head, limit):
+        q = str(q or "").strip()
+        if len(q) >= 2 and q not in out:
+            out.append(q)
+    return out
+
+
+def is_relevant_hit(item, terms):
+    """검색 결과(제목·발췌)가 주제어 중 하나를 담고 있는가 (공백·‘궁’ 띄어쓰기 차이 무시)."""
+    blob = re.sub(r"\s+", "", str((item or {}).get("title") or "") + str((item or {}).get("snippet") or ""))
+    for t in terms or []:
+        tt = re.sub(r"\s+", "", str(t or ""))
+        if tt and tt in blob:
+            return True
+    return False
+
+
 def meaningful_query(text):
     """자료가 없어도 AI 지식으로 시도해 볼 만한 문자열인가 (명백한 기호·한 글자 제외)."""
     return bool(re.search(r"[가-힣]{2,}|[A-Za-z]{2,}", str(text or "")))
@@ -391,31 +428,43 @@ def fetch_historynet(query, log=None, limit=3, budget=12000):
     """우리역사넷 검색 → 본문 수집. 실패하면 빈 목록(예외 없음).
 
     본문을 스크립트로 그리는 페이지는 검색 발췌(snippet)만 남긴다.
+    v2.3.20 — 검색 결과에서 **주제어와 관련된 것만** 남긴다. 전에는 점수만 보고 위 3건을
+      가져와, '인경궁' 검색에 '쌍성총관부의 설치와 수복'이 1순위로 들어와 주제를 덮었다.
+      검색어도 부제를 뺀 주제어로 먼저 찾는다.
     """
     q = str(query or "").strip()
     if not q:
         return []
-    try:
-        page = _get(HN_SEARCH + urllib.parse.quote(q), timeout=HN_TIMEOUT, browser=True)
-    except Exception as ex:
-        if log:
-            log("우리역사넷 검색 실패(%s) — 위키백과·나무위키로 계속합니다" % str(ex)[:60])
-        return []
-    items = [it for it in parse_historynet_search(page)
-             if not any(s in it["label"] for s in HN_SKIP_LABELS)]
+    terms = relevance_terms(q)
+    head = primary_subject(q)
+    tries = []
+    for cand in (head, q):
+        cand = str(cand or "").strip()
+        if cand and cand not in tries:
+            tries.append(cand)
+    if head and len(tries) < 3:
+        for k in [x for x in split_keywords(head, 2) if len(x) >= 2 and x not in tries][:1]:
+            tries.append(k)
+    items = []
+    err = ""
+    for qi in tries:
+        try:
+            page = _get(HN_SEARCH + urllib.parse.quote(qi), timeout=HN_TIMEOUT, browser=True)
+        except Exception as ex:
+            err = str(ex)[:60]
+            continue
+        got = [it for it in parse_historynet_search(page)
+               if not any(s in it["label"] for s in HN_SKIP_LABELS)]
+        got = [it for it in got if is_relevant_hit(it, terms)]
+        if got:
+            items = got
+            break
     if not items:
-        # 긴 제목은 그대로는 안 걸린다 — 핵심어로 한 번만 다시 찾는다
-        alt = [k for k in split_keywords(q, 2) if len(k) >= 2 and k != q]
-        if alt:
-            try:
-                page = _get(HN_SEARCH + urllib.parse.quote(alt[0]), timeout=HN_TIMEOUT, browser=True)
-                items = [it for it in parse_historynet_search(page)
-                         if not any(s in it["label"] for s in HN_SKIP_LABELS)]
-            except Exception:
-                items = []
-    if not items:
         if log:
-            log("우리역사넷에서 '%s' 자료를 찾지 못했습니다" % q[:24])
+            if err and not tries:
+                log("우리역사넷 검색 실패(%s) — 위키백과·나무위키로 계속합니다" % err)
+            else:
+                log("우리역사넷에서 '%s' 자료를 찾지 못했습니다" % q[:24])
         return []
     if log:
         labels = []
@@ -624,8 +673,14 @@ def collect(user_input, log=print, progress=None, keywords=None):
         if progress:
             progress(p, msg)
 
+    # v2.3.20 — '주제 — 부제' 꼴이면 검색·제목에는 부제를 뺀 주제어를 먼저 쓴다
+    subject = primary_subject(kw) or kw
+    search = subject if info["kind"] == "keyword" else kw
+    if search != kw and log:
+        log("주제어 '%s' 로 자료를 찾습니다 (뒤의 설명은 빼고)" % search)
+
     result = {"input": user_input, "keyword": kw, "pages": [], "namu": None,
-              "ko": "", "en": "", "title": kw, "image_queries": [],
+              "ko": "", "en": "", "title": search, "image_queries": [],
               "historynet": [],
               "keywords": list(keywords or []) or split_keywords(kw)}
 
@@ -633,7 +688,7 @@ def collect(user_input, log=print, progress=None, keywords=None):
     namu = None
     if info["kind"] in ("namu", "keyword"):
         prog(10, "나무위키 확인 중…")
-        namu = fetch_namu(kw, log)
+        namu = fetch_namu(search, log)
         if namu:
             result["namu"] = {"title": namu["title"], "url": namu["url"], "len": len(namu["text"])}
             result["pages"].append({"site": "나무위키", "title": namu["title"], "url": namu["url"]})
@@ -644,7 +699,7 @@ def collect(user_input, log=print, progress=None, keywords=None):
     if info["kind"] in ("namu", "wiki", "keyword"):
         prog(25, "우리역사넷(국사편찬위원회) 찾는 중…")
         try:
-            hn = fetch_historynet(kw, log)
+            hn = fetch_historynet(search, log)
         except Exception as ex:            # 사이트 구조·시간초과 — 조용히 건너뛴다
             hn = []
             if log:
@@ -653,8 +708,8 @@ def collect(user_input, log=print, progress=None, keywords=None):
             result["historynet"] = hn
             for d in hn:
                 result["pages"].append({"site": d["site"], "title": d["title"], "url": d["url"]})
-            if (not result.get("title") or result["title"] == kw) and hn[0].get("title"):
-                result["title"] = hn[0]["title"]
+            # v2.3.20 — 우리역사넷은 '자료'일 뿐이다. 검색 1순위 문서 제목으로 주제를 바꾸지 않는다
+            #   (전에는 '인경궁' 검색 1순위 '쌍성총관부의 설치와 수복'이 제목을 덮었다)
 
     # 2) 위키백과 한국어
     prog(35, "위키백과 한국어 자료 찾는 중…")
@@ -664,7 +719,9 @@ def collect(user_input, log=print, progress=None, keywords=None):
     elif info["kind"] == "wiki" and info.get("lang") == "en":
         ko_titles = wiki_search("ko", info["value"], 3)
     else:
-        ko_titles = wiki_search("ko", kw, 4)
+        ko_titles = wiki_search("ko", search, 4)
+        if not ko_titles and search != kw:
+            ko_titles = wiki_search("ko", kw, 4)
     ko_best = None
     for t in ko_titles[:3]:
         ex = wiki_extract("ko", t)
@@ -688,7 +745,9 @@ def collect(user_input, log=print, progress=None, keywords=None):
     if not en_title and info["kind"] == "wiki" and info.get("lang") == "en":
         en_title = info["value"]
     if not en_title:
-        cands = wiki_search("en", kw, 3)
+        cands = wiki_search("en", search, 3)
+        if not cands and search != kw:
+            cands = wiki_search("en", kw, 3)
         en_title = cands[0] if cands else None
     if en_title:
         ex = wiki_extract("en", en_title)
@@ -700,7 +759,7 @@ def collect(user_input, log=print, progress=None, keywords=None):
 
     if not result["ko"] and not result["en"] and not namu and not result.get("historynet"):
         prog(60, "전체 문장으로 찾지 못했습니다 — 핵심어로 다시 찾는 중…")
-        _fallback_collect(kw, keywords, result, log, prog)
+        _fallback_collect(search, keywords, result, log, prog)
     if not result["ko"] and not result["en"] and not namu and not result.get("historynet"):
         raise RuntimeError("자료를 찾지 못했습니다. 주제를 더 구체적으로 적거나 위키백과 주소를 넣어 주세요.")
 

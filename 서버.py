@@ -502,7 +502,10 @@ def run_pipeline(job, plan_override=None, script_override=None):
 
             # 2) 대본
             job.set_step(2, 2, "설계도(장면 구성) 만드는 중…")
-            plan = script_mod.plan_scenes(g, facts, data["title"], job.minutes, n_scenes,
+            # v2.3.20 — 주제는 사용자가 준 job.input 을 최우선으로 쓴다.
+            #   (전에는 자료 수집이 바꿔 버린 data['title'] 을 썼다 — 쌍성총관부 사고)
+            topic_text = str(job.input or data.get("title") or "").strip()
+            plan = script_mod.plan_scenes(g, facts, topic_text, job.minutes, n_scenes,
                                           log=job.log, category=cat, extra_rules=extra_rules,
                                           mode=mode, preset=preset, folder=job.folder)
             plan["_data"] = data
@@ -1180,13 +1183,15 @@ def _free_override(settings, req=None):
 
     유료 그림·유료 오프닝 영상을 켜 둔 채로 무료로 돌리면 카드값이 나간다.
     freeOnly 면 ① 유료 그림 엔진을 무료로 내리고 ② 오프닝 영상을 끈다.
+
+    v2.3.20 — 예전 0원 실행이 남긴 `freeOnly: true` 가 설정에 그대로 남아,
+      다음 명령에 `freeOnly: false` (유료) 를 보내도 유료 키가 계속 막히던 문제를 고친다.
+      이번 명령이 0원 고정이 아니라고 분명히 말하면 설정의 freeOnly 도 꾸는다.
     """
     s = settings or {}
     b = req or {}
-    free_only = b.get("freeOnly")
-    if free_only is None:
-        free_only = s.get("freeOnly")
-    free_only = bool(free_only)
+    explicit = b.get("freeOnly")
+    free_only = bool(explicit) if explicit is not None else bool(s.get("freeOnly"))
     paid_ok = b.get("paidImage")
     if paid_ok is None:
         paid_ok = not free_only
@@ -1196,7 +1201,26 @@ def _free_override(settings, req=None):
         s["veoOpening"] = False
     if free_only:
         s["freeOnly"] = True
+    elif explicit is False or paid_ok is True:
+        s["freeOnly"] = False
     return free_only, bool(paid_ok)
+
+
+def _image_engine_override(settings, req=None):
+    """v2.3.20 — 원격 명령에서 그림 엔진을 직접 고른다 (nano3 · flash · free · hf · photo).
+
+    hm-01 처럼 paidImage:true 만 보내고 imageEngine 을 생략하면 PC 에 남아 있던
+    무료 그림(free)으로 돌아, '유료 Gemini 키로 제작' 선택이 반영되지 않는다.
+    """
+    s = settings or {}
+    b = req or {}
+    eng = str(b.get("imageEngine") or "").strip().lower()
+    if eng and eng in cost_mod.IMAGE_MODELS:
+        s["imageEngine"] = eng
+        if eng not in ("free", "photo"):
+            s["freeOnly"] = False
+        return eng
+    return ""
 
 
 def start_auto_batch(b):
@@ -1222,6 +1246,10 @@ def start_auto_batch(b):
     veo_on, veo_clips = _veo_override(s, b)
     # v2.3.14 — 0원 고정·성우 엔진도 이번 실행에 바로 반영
     free_only, paid_ok = _free_override(s, b)
+    # v2.3.20 — 원격 명령에서 그림 엔진을 고를 수 있다 (유료 nano3/flash 면 0원 고정도 풀림)
+    chosen_engine = _image_engine_override(s, b)
+    if chosen_engine and chosen_engine not in ("free", "photo"):
+        free_only = False
     if free_only or b.get("paidImage") is False:
         veo_on, veo_clips = False, veo_clips
     if b.get("voiceEngine") is not None or str(b.get("geminiVoice") or "").strip():
@@ -1262,9 +1290,8 @@ def start_auto_batch(b):
     if sc not in util.PACES:
         sc = 12
     given = str(b.get("input") or "").strip()[:200]
-    category = str(b.get("category") or "").strip()
-    if category and not topics_mod.is_category(category):
-        category = ""
+    # v2.3.20 — '세계사'·'한국사' 같은 한글 이름도 분야 키로 받아 준다 (전에는 버려졌다)
+    category = topics_mod.normalize_category(b.get("category") or "")
     exclude = auto_mod.history_titles() + [str(x) for x in (b.get("exclude") or [])]
     if given:
         exclude.append(given)
@@ -1275,8 +1302,10 @@ def start_auto_batch(b):
     except Exception:
         ch_req = {"channel": False, "keyword": ""}
     if ch_req.get("channel") and not ytstory_mod.video_id(given):
+        # v2.3.20 — 분야(세계사·한국사)를 넘겨 역사 영상만 고르게 한다 (영화·SF·철학 제외)
         pick = ytstory_mod.request_url(given, b.get("source") or "",
-                                       log=lambda m: jdt_logs.append(str(m)))
+                                       log=lambda m: jdt_logs.append(str(m)),
+                                       category=category)
         if not pick.get("ok"):
             return 400, {"error": pick.get("error") or "잘듣세 영상을 고르지 못했습니다."}
         given = pick.get("url") or given
@@ -1377,9 +1406,42 @@ def start_auto_batch(b):
                  "slots": plan["slots"], "action": action, "warning": yt_warn}
 
 
+def _stop_running_all():
+    """v2.3.20 — 원격 stop/cancel 명령: 지금 돌고 있는 자동 배치·수동 작업을 모두 멈춘다.
+
+    로컬 화면의 [중지](/api/auto/stop) 와 같은 동작을 원격에서도 할 수 있게 한다.
+    (v2.3.19 까지는 중지 종류 자체가 없어 원격으로 멈출 수 없었다.)
+    """
+    stopped = []
+    for b in list(BATCHES.values()):
+        if str(getattr(b, "status", "") or "") in ("running", "uploading"):
+            try:
+                b.stop()
+            except Exception:
+                pass
+            stopped.append("배치 " + str(getattr(b, "id", "") or ""))
+    for j in list(JOBS.values()):
+        if str(getattr(j, "status", "") or "") == "running":
+            try:
+                j.stop.set()
+            except Exception:
+                pass
+            stopped.append("작업 " + str(getattr(j, "input", "") or getattr(j, "id", "") or "")[:40])
+    return stopped
+
+
 def _remote_execute(cmd):
     """원격 명령 1건 → 자동 제작 큐 또는 불량 영상 정리. 실패 이유를 상태에 그대로 남긴다."""
     kind = str((cmd or {}).get("kind") or "auto_batch")
+    if kind in ("stop", "cancel"):
+        # v2.3.20 — 지금 도는 제작을 원격으로 즉시 멈춘다
+        try:
+            stopped = _stop_running_all()
+        except Exception as ex:
+            return {"ok": False, "error": "중지하지 못했습니다: %s" % str(ex)[:160]}
+        msg = ("중지했습니다: " + ", ".join(stopped)) if stopped else "지금 돌고 있는 작업이 없습니다"
+        print("[원격] " + msg, flush=True)
+        return {"ok": True, "batchId": "stop", "topics": [msg]}
     if kind == "clean_previews":
         # v2.3.9 — confirm=true 일 때만 실제로 옮긴다(기본은 미리보기). 지우지 않고 백업으로.
         try:

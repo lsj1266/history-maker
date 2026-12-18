@@ -84,7 +84,8 @@ STYLE_DOC_KO = ("잠들기 전 듣기 좋은 차분하고 잔잔한 한국어 �
                 "급하지 않고 여유 있는 호흡으로 또박또박 읽으세요.")
 
 TIMEOUT = 90          # 문단 하나(6~10초 분량) 기다리는 시간
-TRIES_PER_MODEL = 2   # 모델마다 시도 횟수
+TRIES_PER_MODEL = 2   # (예전 이름 유지) 한 모델에서 먼저 시도할 '안 쉬는 무료 키' 수
+FREE_TRY_PER_MODEL = TRIES_PER_MODEL
 COOL_SEC = 90.0       # 429(분당 한도) 키 쉬는 시간
 MAX_INPUT_CHARS = 1200  # 8,192 토큰 한도 안쪽으로 넉넉히
 
@@ -173,11 +174,14 @@ def interaction_body_minimal(text, voice, style, model=PRIMARY_MODEL):
     }
 
 
-def speech_body(text, voice, style, model=""):
-    """generateContent 본문 (3.1 · 2.5 preview 계열)."""
+def speech_body(text, voice, style="", model=""):
+    """generateContent 본문 (3.1 · 2.5 preview 계열).
+
+    v2.3.20 — `speech_metadata` 는 **3.8 모델 전용**이다. 3.1/2.5 preview 에 넣으면
+    `400 Speech metadata is not supported for this model` 로 거부된다(실측 2026-12-18).
+    그래서 generateContent 본문에는 말투 지시(style)를 넣지 않는다 — 글(text)만 그대로 보낸다.
+    """
     part = {"text": str(text or "")}
-    if style:
-        part["speech_metadata"] = {"style": str(style)}
     return {
         "contents": [{"role": "user", "parts": [part]}],
         "generationConfig": {
@@ -218,7 +222,7 @@ def _error(status, body):
         msg = str(body)[:200]
     low = msg.lower()
     if status == 429 or "quota" in low or "resource_exhausted" in low:
-        return GeminiTTSError("무료 한도(429) — 다음 키로 넘어갑니다 (%s)" % msg[:120],
+        return GeminiTTSError("한도(429) — 다음 키로 넘어갑니다 (%s)" % msg[:120],
                               status=status, rate_limited=True)
     if status == 400 and ("api key not valid" in low or "api_key_invalid" in low):
         return GeminiTTSError("Gemini 키가 올바르지 않습니다", fatal=True, status=status)
@@ -342,15 +346,41 @@ def korean_voice_or_default(settings, key):
 
 
 # ------------------------------------------------------------------ 합성
-def _order_keys(keys):
-    """지금 안 쉬는 키부터. 다 쉬고 있으면 가장 빨리 풀리는 키."""
+def _order_keys(keys, paid_key=""):
+    """지금 안 쉬는 무료 키 → (다음에) 유료 키 → 쉬는 키(곧 풀리는 순).
+
+    v2.3.20 — 유료 키(마지막)가 무료 키 뒤에 묻혀 영영 차례가 오지 않던 문제를 고친다:
+      무료 키가 전부 쉬는 중이면 유료 키를 **맨 앞**에 둔다(무료 키가 한도일 때만 쓴다).
+    """
     now = time.time()
-    ready = [k for k in keys if k not in _DEAD and _COOL.get(k, 0) <= now]
-    if ready:
-        return ready
     alive = [k for k in keys if k not in _DEAD]
-    alive.sort(key=lambda k: _COOL.get(k, 0))
-    return alive
+    paid = str(paid_key or "").strip()
+    if paid not in alive:
+        paid = ""
+    ready_free = [k for k in alive if k != paid and _COOL.get(k, 0) <= now]
+    cooled_free = [k for k in alive if k != paid and _COOL.get(k, 0) > now]
+    cooled_free.sort(key=lambda k: _COOL.get(k, 0))
+    ready_paid = [paid] if (paid and _COOL.get(paid, 0) <= now) else []
+    cooled_paid = [paid] if (paid and _COOL.get(paid, 0) > now) else []
+    return ready_free + ready_paid + cooled_free + cooled_paid
+
+
+def _keys_for_try(keys, paid_key=""):
+    """이번 모델에서 시도할 키 — 안 쉬는 무료 키(최대 2개) → 유료 키 → (다 쉬는 중이면) 곧 풀리는 키 1개."""
+    now = time.time()
+    alive = [k for k in keys if k not in _DEAD]
+    paid = str(paid_key or "").strip()
+    if paid not in alive:
+        paid = ""
+    ready_free = [k for k in alive if k != paid and _COOL.get(k, 0) <= now]
+    cooled_free = [k for k in alive if k != paid and _COOL.get(k, 0) > now]
+    cooled_free.sort(key=lambda k: _COOL.get(k, 0))
+    out = list(ready_free[:max(1, int(FREE_TRY_PER_MODEL))])
+    if paid and _COOL.get(paid, 0) <= now:
+        out.append(paid)
+    if not out and cooled_free:
+        out.append(cooled_free[0])
+    return out
 
 
 def synthesize(text, out_path, settings=None, ffmpeg=None, log=None, free_only=False,
@@ -366,15 +396,17 @@ def synthesize(text, out_path, settings=None, ffmpeg=None, log=None, free_only=F
     keys = key_pool(s, free_only=free_only)
     if not keys:
         raise GeminiTTSError("Gemini 키가 없습니다", fatal=True)
+    paid_key = "" if free_only else str(s.get("paidGeminiKey") or "").strip()
+    if paid_key not in keys:
+        paid_key = ""
     voice = str(voice or "").strip() or voice_for_profile(s.get("voiceProfile"), s)
     style = style_text(s)
     last = None
     for model in model_chain(s):
-        for attempt in range(TRIES_PER_MODEL):
-            ks = _order_keys(keys)
-            if not ks:
-                break
-            key = ks[attempt % len(ks)]
+        # v2.3.20 — 모델마다: 안 쉬는 무료 키(최대 2개) → 유료 키 → (다 쉬는 중이면) 곧 풀리는 키 1개.
+        #   유료 키가 무료 키 목록 맨 뒤에 묻혀 한 번도 쓰이지 못하던 문제를 고친다.
+        for key in _keys_for_try(keys, paid_key):
+            is_paid = bool(paid_key) and key == paid_key
             try:
                 if model in INTERACTION_MODELS:
                     try:
@@ -382,7 +414,7 @@ def synthesize(text, out_path, settings=None, ffmpeg=None, log=None, free_only=F
                     except GeminiTTSError as ex0:
                         if ex0.status != 400:
                             raise
-                        # 형식이 다른 판이면 한 번 더 (media.py 와 같은 단순 input)
+                        # 형식이 다른 판이면 한 번 더 (말투 annotations 없이 — 본문만)
                         resp = _post("/interactions", interaction_body_minimal(text, voice, style, model), key)
                 else:
                     path = "/models/%s:generateContent" % urllib.parse.quote(model)
@@ -390,12 +422,15 @@ def synthesize(text, out_path, settings=None, ffmpeg=None, log=None, free_only=F
                 raw = audio_bytes(resp)
                 if len(raw) < 1200:
                     raise GeminiTTSError("Gemini 소리가 너무 짧습니다 (%d bytes)" % len(raw))
+                if is_paid:
+                    log("Gemini TTS 유료 키로 합성했습니다 (모델 %s)" % model)
                 return save_audio(raw, out_path, ffmpeg)
             except GeminiTTSError as ex:
                 last = ex
                 if ex.rate_limited:
                     _COOL[key] = time.time() + COOL_SEC
-                    log("Gemini TTS 무료 한도 — 다음 키로 (모델 %s)" % model)
+                    log("Gemini TTS 한도(429) — 다음 키로 (모델 %s%s)"
+                        % (model, ", 유료 키" if is_paid else ""))
                     continue
                 if ex.status == 400 and "키" in str(ex):
                     _DEAD.add(key)
@@ -407,8 +442,13 @@ def synthesize(text, out_path, settings=None, ffmpeg=None, log=None, free_only=F
                     # 본문 형식이 이 키/모델과 맞지 않는다 → 다음 모델로 (제작은 edge-tts 폴백)
                     log("Gemini TTS %s 형식 거부 (400) — 다음 모델로" % model)
                     break
+                if ex.status in (401, 403):
+                    # 이 키로는 못 쓴다 — 다음 키로 (유료 키면 키를 바꿔도 같다)
+                    if is_paid:
+                        break
+                    continue
                 if ex.status in (0, 500, 502, 503, 504):
-                    time.sleep(1.5 * (attempt + 1))
+                    time.sleep(1.5)
                     continue
                 raise
     if last:

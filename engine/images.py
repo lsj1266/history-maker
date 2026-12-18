@@ -293,7 +293,13 @@ KOREA_NEGATIVE_WORDS = ("kimono", "yukata", "samurai", "tatami",
                         "european medieval castle", "gothic fortress",
                         "modern apartment", "modern window",
                         # v2.3.9 — 백제 성벽이 유럽 돔·로마 기둥으로 나오던 것도 막는다
-                        "european dome", "roman columns", "marble rotunda")
+                        "european dome", "roman columns", "marble rotunda",
+                        # v2.3.20 — 성재님 2026-12-18 "이상혜": 인경궁 편으로 쌍성총관부에서
+                        #   현대풍·애니풍 소녀와 현대 한복 퓨전 얼굴이 섞여 나왔다.
+                        #   애니·웹툰풍, 현대 의상·헤어, 아이돌, 기모노·한푸·서구 복식 혼합 금지.
+                        "anime girl", "anime style",
+                        "modern clothes", "modern hairstyle", "idol",
+                        "western dress", "chinese hanfu")
 # 모든 장면 — AI 얼굴 뭉개짐·기괴한 손가락·증명사진 구도·글자/워터마크
 FACE_NEGATIVE_WORDS = ("distorted face", "ugly face", "deformed face", "uncanny valley",
                        "melted features", "extra fingers", "close-up portrait",
@@ -371,6 +377,9 @@ def _scene_prompt_core(scene, i=0, category="", mode="", preset="", engine="free
     kor = korea_negative(era, "", cat)
     if kor:
         neg = kor + ", " + neg
+        # v2.3.20 — 유료 그림도 한국사 고대·중세 장면에는 한복·전통 복식·한옥을 명시한다
+        if era == "ancient" and "hanbok" not in p.lower():
+            p = (p.rstrip(" .,") + ", " + KOREA_LOOK_SHORT)
     extra = topics_mod.image_guard(cat)
     if extra:
         neg = neg + ", " + extra
@@ -484,12 +493,17 @@ FREE_GUARD_WORLD = ("authentic ancient armor and period costumes, "
                     "no cars, no firearms, no modern objects, " + FACE_NEGATIVE + ", "
                     "no text, no watermark, no CGI, no cartoon")
 KOREA_HINTS = ("korea", "korean", "joseon", "goguryeo", "goryeo", "silla", "baekje",
-               "balhae", "gaya", "hanseong", "hanyang", "seoul", "gyeongju", "pyongyang")
-KOREA_LOOK = ("authentic pre-modern Korean setting "
+               "balhae", "gaya", "hanseong", "hanyang", "seoul", "gyeongju", "pyongyang",
+               # v2.3.20 — 한국어 장면 설명·검색어도 한국사 신호로 본다
+               #   (전에는 영문만 봤다 → 한글만 있는 장면이 세계사 취급을 받았다)
+               "한국", "조선", "고구려", "백제", "신라", "가야", "고려", "발해", "한양", "한성",
+               "경성", "궁궐", "사극", "한복", "임진", "병자", "세종", "이순신", "광개토",
+               "을지문덕", "광해군", "인조", "인경궁", "경복궁", "창덕궁", "창경궁", "경희궁")
+KOREA_LOOK = ("authentic pre-modern Korean historical drama setting "
               "(Goguryeo, Silla, Baekje, Goryeo, Joseon), East Asian Korean faces, "
-              "Korean lamellar armor and hanbok robes, "
-              "only traditional Korean architecture: tiled roofs, stone walls, dirt roads, "
-              "open countryside without any modern city, highway, vehicle or power line")
+              "Korean lamellar armor and hanbok robes, period Korean hairstyle, "
+              "only traditional Korean hanok architecture: giwa tiled roofs, wooden columns, "
+              "stone walls, dirt roads, open countryside, no modern city or power line")
 WORLD_LOOK = ("authentic ancient historical setting, period-accurate costumes, "
               "architecture and objects of that exact era and region")
 # v2.3.3 — 세계사 지역별 고증. 전에는 세계사에도 'East Asian historical drama'·'Korean'·
@@ -629,7 +643,8 @@ NO_PERSON_FRAMING = ("wide view of the place itself, architecture, landscape and
                      "no portraits, clean editorial documentary composition")
 PERSON_LEAD = "wide documentary illustration of this historical scene: %s"
 PERSON_LEAD_MEDIUM = "medium-shot documentary illustration of this historical scene: %s"
-KOREA_LOOK_SHORT = "authentic ancient Korean armor and hanbok, traditional Korean setting"
+KOREA_LOOK_SHORT = ("authentic pre-modern Korean historical drama setting, traditional Korean hanbok "
+                    "(jeogori and chima), period Korean hairstyle, hanok giwa tiled roof")
 WORLD_LOOK_SHORT = "authentic ancient armor and period costumes"
 FREE_STYLE_SHORT = ("clear detailed documentary illustration, soft natural shadows, "
                     "clean readable composition")
@@ -646,7 +661,7 @@ FREE_GUARD_MODERN_SHORT = ("period-accurate 20th century detail, no fantasy armo
                            "no text, no watermark, no cartoon")
 FREE_STYLE_SHORT_KOREA = ("clean editorial Korean documentary illustration, natural proportions")
 FREE_STYLE_SHORT_EDITORIAL = ("clean editorial documentary illustration, natural proportions")
-PERSON_PROMPT_LIMIT = 900      # v2.3.9 — 금지 문구를 넣느라 700 → 900(얼굴·시대 고증은 끝까지 보존)
+PERSON_PROMPT_LIMIT = 1250     # v2.3.20 — 한복·전통 복식·금지 문구 보강으로 900 → 1250(금지·복식 문구는 끝까지 보존)
 # 인물 성별 — 주인공 이름만으로는 FLUX 가 여성 얼굴을 자주 그린다(장수·왕이 여성으로 나옴)
 FEMALE_WORDS = ("queen", "princess", "empress", "woman", "women", "girl", "lady", "mother",
                 "wife", "daughter", "sister")
@@ -955,7 +970,8 @@ def _free_ai_prompt_core(scene, i=0, category="", mode="", preset="", strict=Fal
         # v2.3.9 — 원경 인물은 얼굴을 묘사하지 않는다(무료 모델이 뭉갠다).
         #   얼굴은 뒤·4분의3 각도로 두고, 얼굴 묘사 문구는 가까운 컷에만 넣는다.
         framing = PERSON_FRAMING_WIDE if close else PERSON_FRAMING
-        bits = [framing, light_p, look_short]
+        # v2.3.20 — 시대·복식(look_short)을 주인공 바로 뒤에 둔다(줄일 때 마지막까지 남게)
+        bits = [look_short, framing, light_p]
         if close:
             bits.append(faces)
         face = ". ".join(x for x in bits if x)

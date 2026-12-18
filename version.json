@@ -1,9 +1,9 @@
 {
-  "version": "2.3.19",
-  "released": "2026-12-17",
-  "notes": "v2.3.19 — v2.3.18 마무리. 같은 하루에 들어간 수리라 한 판으로 묶어 둡니다. v2.3.18에서 대본 작성의 `The read operation timed out`을 재시도·분할·이어 쓰기로 고쳤고, 이 판은 그 위에 ① 한 번의 요청이 **10분(CALL_BUDGET)**을 넘으면 더 붙잡지 않고 짧은 분할로 넘어가고 ② 재시도 호출은 **120초(RETRY_TIMEOUT)**만 기다려 멈춘 응답을 빨리 끊고 다음 모델·키로 넘어가며 ③ 모든 재시도를 다 쓴 실패는 **GeminiTimeout**으로 따로 표시해 같은 묶음을 또 요청하지 않고 곧바로 장면 하나씩 짧게 받습니다(묶음 하나에 20분씩 쓰던 것을 줄임). 새 버튼·설정은 그대로입니다. · 🧪 신규 시험 31개(tests/test_v2318.py) · 전체 1,136개(비-E2E) 통과.",
-  "zip": "https://github.com/lsj1266/history-maker/releases/download/v2.3.19/history-maker-2.3.19.zip",
+  "version": "2.3.20",
+  "released": "2026-12-18",
+  "notes": "v2.3.20 — Gemini 성우 400 수리 · 주제 지정 지키기 · 잘듣세 세계사 필터 · 한국사 복식 고증. ① speech_metadata 는 3.8 TTS 전용이라 3.1/2.5 preview 본문에서 빼 400(Speech metadata is not supported for this model)을 고치고, 모델마다 안 쉬는 무료 키 → 유료 키 → 곧 풀리는 키 순으로 시도해 무료 키 한도(429)면 유료 키로 합성합니다. ② 0원 실행이 남긴 freeOnly:true 를 유료 명령(freeOnly:false)이 풀도록 고치고, 원격 명령에서 imageEngine(nano3·flash·free·hf·photo)과 stop/cancel(즉시 중지)을 지원합니다. ③ '인경궁 — 부제' 꼴 주제를 통째로 검색해 1순위 사료(쌍성총관부)가 주제를 덮던 것을 막고(주제어로 검색·관련 사료만·사료 제목이 주제를 바꾸지 않음·설계도에 [주제] 명시), ④ 잘듣세 category '세계사' 같은 한글 분야를 받고 영화·SF·철학 등 비역사 영상을 걸러 세계사/한국사 역사 영상만 고르며, ⑤ 한국사 장면에 한복·전통 머리·한옥을 못 박고 애니풍 소녀·현대 옷·헤어·기모노·한푸·서양 복식을 금지합니다. · 🧪 신규 시험 38개(tests/test_v2320.py) · 전체 1,174개(비-E2E) 통과.",
+  "zip": "https://github.com/lsj1266/history-maker/releases/download/v2.3.20/history-maker-2.3.20.zip",
   "zipFallback": "https://codeload.github.com/lsj1266/history-maker/zip/refs/heads/main",
-  "sha256": "12c776a81a2f085ca6ae7a8cb93528be04f3cf8c21780106828463e7a84421ac",
-  "size": 759069
+  "sha256": "e33c8a0accbfc6f4210e0e014885782fea650e82029acde12832cf64439092c7",
+  "size": 774355
 }

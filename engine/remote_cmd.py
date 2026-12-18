@@ -38,7 +38,9 @@ TIMEOUT = 12                  # 요청 제한 시간
 MAX_BYTES = 256 * 1024        # 256KB 넘는 파일은 읽지 않는다
 SEEN_MAX = 200                # 기억할 명령 id 수
 MAX_BUSY_POLLS = 1440         # 작업 중이라 기다리는 최대 횟수 (15초 × 1440 = 6시간)
-KINDS = ("auto_batch", "clean_previews")
+KINDS = ("auto_batch", "clean_previews", "stop", "cancel")
+# v2.3.20 — 원격 명령에서 그림 엔진 고르기 (유료 nano3/flash · 무료 free/hf/photo)
+IMAGE_ENGINES = ("free", "photo", "hf", "nano3", "flash")
 UA = "HistoryMaker-Remote/2.3.12 (python-urllib)"
 
 # publishMode → 기존 자동 모드 action
@@ -125,6 +127,12 @@ def clamp_image_look(v):
     return "editorial" if key in ("editorial", "illustration", "illust", "paint") else "cinematic"
 
 
+def clamp_image_engine(v):
+    """그림 엔진 — v2.3.20. 모르는 값·빈 값은 ''(생략)."""
+    key = str(v or "").strip().lower()
+    return key if key in IMAGE_ENGINES else ""
+
+
 def clamp_voice_engine(v):
     """성우 엔진 — v2.3.14. gemini(0원 다큐 성우) | free(0원 자동) | edge(edge-tts 고정) | elevenlabs | auto"""
     key = str(v or "").strip().lower()
@@ -206,6 +214,8 @@ def normalize(raw):
         # v2.3.16 — 그림 화풍 (없으면 None = 이 PC 설정 그대로)
         "imageLook": (clamp_image_look(raw.get("imageLook"))
                       if raw.get("imageLook") is not None else None),
+        # v2.3.20 — 그림 엔진 (free · photo · hf · nano3 · flash, 없으면 '' = 이번 명령에서는 바꾸지 않음)
+        "imageEngine": clamp_image_engine(raw.get("imageEngine") or raw.get("image")),
     }
 
 
@@ -286,12 +296,16 @@ def build_request(cmd):
         req["paidImage"] = bool(cmd.get("paidImage"))
     if cmd.get("imageLook"):                     # v2.3.16 — 화풍
         req["imageLook"] = clamp_image_look(cmd.get("imageLook"))
+    if cmd.get("imageEngine"):                   # v2.3.20 — 그림 엔진
+        req["imageEngine"] = clamp_image_engine(cmd.get("imageEngine"))
     return req
 
 
 def command_label(cmd):
     """헤더에 짧게 보여 줄 이름."""
     cmd = cmd or {}
+    if str(cmd.get("kind") or "") in ("stop", "cancel"):
+        return "제작 중지"
     if str(cmd.get("kind") or "") == "clean_previews":
         return "미리보기·불량 영상 정리" + (" (실행)" if cmd.get("confirm") else " (미리보기)")
     topic = str(cmd.get("topic") or "").strip()
@@ -453,7 +467,11 @@ def poll_once(url=None, seen_path_=None, execute=None, log=None, timeout=TIMEOUT
     if not pending:
         return {"ok": True, "status": "idle", "count": 0}
 
-    cmd = pending[0]
+    # v2.3.20 — 중지(stop/cancel) 명령은 대기 중인 다른 명령보다 먼저 처리한다.
+    #   (앞에 밀린 auto_batch 가 '작업 중'이라 비켜 있어도 중지가 막히지 않게)
+    urgent = [c for c in pending if str(c.get("kind") or "") in ("stop", "cancel")
+              and c.get("approved")]
+    cmd = urgent[0] if urgent else pending[0]
     if not cmd["approved"]:
         _set(lastResult="ignored", lastId=cmd["id"], lastTitle=command_label(cmd),
              lastAt=_now_text(), lastMessage="승인되지 않은 명령입니다")

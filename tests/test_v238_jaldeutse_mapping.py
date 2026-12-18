@@ -259,10 +259,12 @@ class AutoPickTest(unittest.TestCase):
         self.path = _tmp_path()
 
     def test_request_url_picks_newest_unused(self):
+        # v2.3.20 — 1순위인 《영화 듄》 은 비역사(영화·SF 세계관)라 건너뛰고, 다음 새 영상(영조)을 고른다
         videos = yt.parse_feed(FEED)["videos"]
         res = yt.request_url("잘듣세", path=self.path, videos=videos)
         self.assertTrue(res["ok"])
-        self.assertEqual(res["url"], "https://www.youtube.com/watch?v=guI6c2VmfHI")
+        self.assertEqual(res["url"], "https://www.youtube.com/watch?v=R2wJD6wG_Y8")
+        self.assertNotEqual(res["videoId"], "guI6c2VmfHI")
 
     def test_request_url_skips_used(self):
         videos = yt.parse_feed(FEED)["videos"]

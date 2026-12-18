@@ -613,6 +613,87 @@ def videos_with_state(limit=15, opener=None, use_cache=True, refresh=False, path
     return out
 
 
+# ---------------------------------------------------------------- 역사 필터 (v2.3.20)
+# 성재님 2026-12-18 — 잘듣세(source=jaldeutse)를 category="세계사" 로 돌렸는데
+#   《엉화 듄: 파트 1》 같은 영화·SF 세계관 얘기가 골라졌다. 잘듣세 채널에는
+#   역사 외에 영화·소설·SF·철학·우주 얘기도 섞여 있다 → 역사 다큐에 맞는 것만 고른다.
+KOREA_HISTORY_WORDS = (
+    "고구려", "백제", "신라", "가야", "발해", "고려", "조선", "조선왕조실록", "한국사",
+    "삼국", "한성", "한양", "경성", "독립운동", "개항", "왕조실록", "임진왜란", "병자호란",
+    "영조", "정조", "세종", "태조", "태종", "광해군", "선조", "중종", "숙종", "경종",
+    "을지문덕", "광개토", "주몽", "연개소문", "왕건", "공민왕", "원효", "의상",
+    "세종대왕", "이순신", "정약용", "김정호", "동학", "갑오", "3·1운동", "훈민정음",
+    "신라 ", "고구려 ", "조선 ", "한국 고대", "한국 근대", "한국 전갱",
+)
+WORLD_HISTORY_WORDS = (
+    "세계사", "로마", "그리스", "아테네", "스파르타", "이집트", "파라오", "메소포타미아",
+    "페르시아", "오스만", "비잔틴", "중세", "유럽", "프랑스", "영국", "독일", "미국",
+    "러시아", "중국", "일본", "몽골", "이슬람", "십자군", "르네상스", "산업혁명",
+    "프랑스혁명", "미국독립", "냉전", "세계대전", "백년전쟁", "십년전쟁", "장미전쟁",
+    "트로이", "오디세이", "알렉산더", "나폴레옹", "카이사르", "콜로세움", "히틀러",
+    "스탈린", "처칠", "링컨", "워싱턴", "실크로드", "비단길", "대항해", "신대륙",
+    "아즈텍", "마야", "잉카", "바이킹", "노르만", "무굴", "인도", "베트남", "동남아",
+    "투탕카멘", "클레오파트라", "독일", "이탈리아", "스페인", "포르투갈", "네덜란드",
+)
+NON_HISTORY_WORDS = (
+    "듄", "세계관", "메시아", "해리포터", "반지의 제왕", "스타워즈", "마블", "아바타",
+    "sf", "판타지", "웹툰", "애니", "만화", "게임", "소설", "영화 《", "영화 <",
+    "영화 원작", "드라마 원작", "필수 시청", "보기 전",
+    "니체", "칸트", "헤겔", "플라톤", "소크라테스", "동양 철학", "서양 철학", "철학자",
+    "양자역학", "블랙홀", "우주", "천문", "은하", "상대성이론", "뇌과학",
+)
+
+
+def _category_key(category):
+    """분야 표기 — 키(world·korea_history)와 한글 이름(세계사·한국사) 둘 다 받는다."""
+    c = str(category or "").strip().lower()
+    if c in ("world", "세계사", "세계", "world_history"):
+        return "world"
+    if c in ("korea_history", "한국사", "국내사"):
+        return "korea_history"
+    return c
+
+
+def classify_title(title, summary=""):
+    """제목 → {korea, world, non_history} 신호.
+
+    제목을 먼저 본다. 잘듣세 설명란에는 한국사·우주·듄 영상에도 `#세계사` 해시태그가
+    늘 붙어 있어(#역사다큐·#잘듣세까지) 설명으로 분야를 가리면 오판한다.
+    제목에 신호가 하나도 없을 때만 설명을 보조로 본다.
+    """
+    def sig(text):
+        low = str(text or "").lower()
+        return {
+            "korea": any(w.lower() in low for w in KOREA_HISTORY_WORDS),
+            "world": any(w.lower() in low for w in WORLD_HISTORY_WORDS),
+            "non_history": any(w.lower() in low for w in NON_HISTORY_WORDS),
+        }
+    c = sig(title)
+    if not (c["korea"] or c["world"] or c["non_history"]):
+        s = sig(summary)
+        # 설명의 '#세계사' 해시태그는 늘 붙이므로 설명에서는 '비역사' 신호만 보조로 인정한다
+        c["non_history"] = s["non_history"]
+    return c
+
+
+def is_history_title(title, summary="", category=""):
+    """역사 다큐로 쓸 수 있는 잘듣세 영상인가 — 분야(세계사·한국사)까지 본다.
+
+    · 영화·소설·SF·철학·우주 같은 비역사 주제는 언제나 뺀다.
+    · category 가 '세계사'(world) 면 세계사 신호가 있고 한국사가 아닌 것만.
+    · category 가 '한국사'(korea_history) 면 한국사 신호가 있는 것만.
+    """
+    c = classify_title(title, summary)
+    if c["non_history"]:
+        return False
+    cat = _category_key(category)
+    if cat == "world":
+        return bool(c["world"]) and not c["korea"]
+    if cat == "korea_history":
+        return bool(c["korea"]) and not c["world"]
+    return True
+
+
 def _pick_keyword_match(videos, keyword):
     kws = [k for k in re.split(r"[\s,·/]+", str(keyword or "")) if len(k) >= 2]
     if not kws:
@@ -626,36 +707,51 @@ def _pick_keyword_match(videos, keyword):
 
 
 def pick_unused(keyword="", limit=1, handle="", opener=None, path=None, videos=None,
-                log=None):
-    """아직 안 만든 잘듣세 영상 고르기 — 최신 것부터. 없으면 빈 목록."""
+                log=None, category=""):
+    """아직 안 만든 잘듣세 영상 고르기 — 최신 것부터. 없으면 빈 목록.
+
+    v2.3.20 — category(세계사·한국사)에 맞는 역사 영상만 고른다(비역사·영화·SF 제외).
+    """
     if videos is None:
-        videos = channel_videos(limit=15, handle=handle, opener=opener, log=log).get("videos") or []
+        videos = channel_videos(limit=25, handle=handle, opener=opener, log=log).get("videos") or []
     used = load_used(path)
     pool = [v for v in videos if v.get("videoId") and v["videoId"] not in used]
+    pool = [v for v in pool
+            if is_history_title(v.get("title"), v.get("summary"), category)]
     pool = _pick_keyword_match(pool, keyword)
     if not pool:
         return []
     return pool[:max(1, int(limit or 1))]
 
 
-def request_url(text="", source="", opener=None, path=None, log=None, videos=None):
-    """채널 요청("잘듣세" · source=jaldeutse) → 그 영상 주소. 채널 요청이 아니면 url 없음."""
+def request_url(text="", source="", opener=None, path=None, log=None, videos=None,
+                category=""):
+    """채널 요청("잘듣세" · source=jaldeutse) → 그 영상 주소. 채널 요청이 아니면 url 없음.
+
+    v2.3.20 — category(세계사·한국사)를 받아 그 분야의 역사 영상만 고른다.
+    """
     req = channel_request(text, source)
     if not req.get("channel"):
         return {"ok": False, "channel": False, "url": "", "error": ""}
     picked = pick_unused(req.get("keyword") or "", limit=1, opener=opener, path=path,
-                         log=log, videos=videos)
+                         log=log, videos=videos, category=category)
     if not picked:
-        return {"ok": False, "channel": True, "url": "",
-                "error": ("잘듣세 영상을 모두 만들어 두었습니다 — 새 영상이 올라오면 다시 시도해 주세요."
-                          if not (req.get("keyword")) else
-                          "'%s' 가 들어간 잘듣세 영상이 남아 있지 않습니다." % req.get("keyword"))}
+        cat = _category_key(category)
+        cat_label = {"world": "세계사", "korea_history": "한국사"}.get(cat, "")
+        if not (req.get("keyword")):
+            err = ("%s 잘듣세 영상을 모두 만들어 두었거나 남아 있지 않습니다 — 새 영상이 올라오면 다시 시도해 주세요."
+                   % (cat_label + " " if cat_label else ""))
+        else:
+            err = "'%s' 가 들어간 %s잘듣세 영상이 남아 있지 않습니다." % (
+                req.get("keyword"), (cat_label + " ") if cat_label else "")
+        return {"ok": False, "channel": True, "url": "", "error": err}
     v = picked[0]
     if log:
         log("잘듣세에서 아직 안 만든 영상을 골랐습니다: %s" % str(v.get("title") or "")[:70])
     return {"ok": True, "channel": True, "url": v.get("url") or canonical_url(v["videoId"]),
             "videoId": v["videoId"], "title": v.get("title") or "",
-            "keyword": req.get("keyword") or "", "error": ""}
+            "keyword": req.get("keyword") or "", "category": _category_key(category),
+            "error": ""}
 
 
 def mark_if_channel(prep, part=None, path=None, log=None):

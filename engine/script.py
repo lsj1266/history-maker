@@ -957,6 +957,8 @@ def _plan_prompt(facts, keyword, minutes, n_scenes, cat, extra_rules, mode, pres
 - imagePromptEn에는 피·시체·유혈·상해·총구를 사람에게 겨누는 장면을 넣지 않는다.""" + tail
     return STYLE + ALGO_RULES + DOC_RULES + BENCH_RULES + MANMUL_RULES + f"""
 [임무] 아래 자료로 유튜브 역사 다큐 영상의 설계도를 만든다.
+[주제 — 반드시 이 주제로 만든다] {keyword}
+  · 자료에 이 주제와 다른 내용이 섞여 있으면 **이 주제에 관한 것만** 쓴다. 자료에 없다고 다른 주제로 바꾸지 않는다.
 [영상 길이] 약 {minutes}분, 총 {n_scenes}개 장면
 [자료]
 {facts}
@@ -997,6 +999,7 @@ def _plan_prompt(facts, keyword, minutes, n_scenes, cat, extra_rules, mode, pres
 - 질감과 구도를 지정한다: clean detailed realism, clear focal subject, soft natural shadows, clean uncluttered composition. 싸구려 만화·애니·플라스틱 3D·게임 그래픽 느낌 금지.
 - 같은 인물·장소가 다시 나오면 **똑같은 짧은 외형 묘사를 그대로 반복**한다(나이·얼굴·머리·복장·색). 장면마다 옷이나 얼굴이 바뀌면 안 된다.
 - [한국 주제] 한국사·한국 소설·한국 도시 이야기라면 반드시 'authentic Korean historical setting, Korean faces and traditional/period attire'를 넣고, 한옥·조선/개화기/근현대 한국 복장·한국 시골/도시 풍경을 구체적으로 묘사한다. (예: hanbok robes, tiled hanok roofs, dirt market streets, 1930s Gyeongseong) 고증에 맞는 소품만 쓰고 현대 물건은 넣지 않는다. **한국사가 아닌 세계사 주제에는 이 지시를 쓰지 않는다.**
+- [한국사 복식 — v2.3.20] 한국사 장면의 인물은 **모두** 시대에 맞는 한국 전통 복식(한복 저고리·치마·두루마기·갓·투구)과 전통 머리(땋은 머리·쪽머리)로 쓰고, **현대 옷·현대 헤어(앞머리·염색)·애니풍 소녀·아이돌 얼굴·일본 기모노·중국 한푸·서양 복식을 섞지 않는다.** (예: "Joseon court lady in a traditional hanbok jeogori and chima, hair in a braided bun, hanok giwa tiled roof")
 - [세계사 주제] 그 나라·시대를 문장 **맨 앞**에 밝힌다. (예: 'ancient Egyptian tomb chamber', 'ancient Roman forum', 'medieval Chinese palace', 'medieval European castle', 'ancient Persian bazaar') 인물의 얼굴·피부·머리·복장·건축·소품을 그 지역·시대의 것으로 구체적으로 쓴다. (이집트=린넨 킬트·콜 화장·네메스, 로마=토가·로리카, 중국=한푸·칠기 전각, 유럽=사슬갑옷·석성) **한국 사극·한복·동양 갑옷·동양 얼굴은 절대 넣지 않는다** — 지역이 섞이면 잘못된 그림이 나온다.
 - [구도] wide establishing shot / medium shot / over-the-shoulder shot / close-up / low angle을 장면마다 교차한다. 인물 얼굴만 계속 나오지 않게 넓은 풍경컷을 섞는다.
 - 자료에 없는 사실을 지어내지 않는다. 자료가 얕으면 배경지식으로 보강하되 연도·인물·수치는 자료와 일치시킨다.""" + tail + """
