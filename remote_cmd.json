@@ -1,7 +1,7 @@
 {
   "commands": [
     {
-      "id": "2026-12-18-hm-11",
+      "id": "2026-12-19-hm-12",
       "kind": "auto_batch",
       "approved": true,
       "minVersion": "2.3.27",
@@ -9,15 +9,15 @@
       "topic": "인경궁 — 광해군이 세우고 인조가 헐어버린 비운의 궁궐",
       "count": 1,
       "minutes": 5,
-      "freeOnly": true,
-      "paidImage": false,
+      "freeOnly": false,
+      "paidImage": true,
       "veoOpening": false,
       "openingClips": 0,
       "voiceEngine": "gemini",
       "geminiVoice": "Aoede",
       "publishMode": "youtube_unlisted",
       "shorts": true,
-      "note": "🆓 총 0원 정상 다큐 모드(history) · 0원 Aoede 성우(정속) · 무료 그림(Z-Image) · 쇼츠 세트"
+      "note": "🎨 유료 그림(Gemini) + 0원 Aoede 성우(정속) · 인경궁 재제작 · 쇼츠 세트"
     }
   ]
 }
