@@ -1,14 +1,14 @@
 {
   "commands": [
     {
-      "id": "2026-12-18-hm-06",
+      "id": "2026-12-18-hm-07",
       "approved": true,
       "kind": "auto_batch",
       "mode": "sleep",
-      "topic": "잠들기 전 듣는 조선 왕실의 조용한 밤 이야기 — 경복궁의 밤과 왕의 하루",
       "category": "korea_history",
+      "topic": "잠들기 전 듣는 조선 왕실의 조용한 밤 이야기 — 경복궁의 밤과 왕의 하루",
+      "minutes": 60,
       "count": 1,
-      "minutes": 15,
       "freeOnly": true,
       "paidImage": false,
       "imageEngine": "free",
@@ -17,8 +17,8 @@
       "openingClips": 0,
       "publishMode": "youtube_unlisted",
       "shorts": false,
-      "minVersion": "2.3.23",
-      "note": "🌙 0원 수면용 역사 낭독 15분 시범 (역사창고 채널 일관성 유지)"
+      "minVersion": "2.3.24",
+      "note": "🌙 0원 수면용 역사 낭독 60분(1시간) — v2.3.24 429 모델 순환·설계도 10장면 분할 수리 뒤 재도전"
     }
   ]
 }
