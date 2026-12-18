@@ -311,6 +311,23 @@ def _check_stop(job):
         raise Interrupted("중지되었습니다")
 
 
+def _script_gemini(s, log=print):
+    """대본용 Gemini (v2.3.24) — 무료 키를 먼저 쓰고, freeOnly=false 이면 유료 키를 마지막 주자로 둔다.
+
+    0원 고정(freeOnly=true)이면 유료 키를 절대 넘지 않는다. 유료 제작(freeOnly=false)에서
+    유료 Gemini 키가 연결돼 있으면 무료 키가 모두 막혔을 때만 유료 키로 이어 쓴다.
+    """
+    s = s or {}
+    keys = s.get("geminiKeys")
+    paid = "" if s.get("freeOnly") else str(s.get("paidGeminiKey") or "").strip()
+    if paid:
+        try:
+            return script_mod.Gemini(keys, log=log, paid_keys=[paid])
+        except TypeError:
+            pass          # 시험용 대역이 paid_keys 를 모르면 그냥 무료 키만으로
+    return script_mod.Gemini(keys, log=log)
+
+
 def _budget(minutes, scene_sec=12):
     """장면 수와 장면당 글자 수 (v2.3.11 — 실측 성우 속도로 다시 계산).
 
@@ -439,7 +456,7 @@ def run_pipeline(job, plan_override=None, script_override=None):
                 job.log("참고 자료로 대본을 새로 씁니다 — 원문 문장·표현은 쓰지 않고 사실만 뽑습니다")
                 if ref.get("images"):
                     job.log("책 페이지 캡처 %d장을 AI가 읽습니다" % len(ref["images"]))
-                g = script_mod.Gemini(s.get("geminiKeys"), log=job.log)
+                g = _script_gemini(s, log=job.log)
                 struct = ebook_mod.extract_facts(g, ref.get("text") or "",
                                                  ref.get("images") or [],
                                                  keyword=job.input, log=job.log)
@@ -531,7 +548,7 @@ def run_pipeline(job, plan_override=None, script_override=None):
                 job.log("랭킹 차트 분량: 약 %d분 · 시점(장면) %d개 — 한 장면이 차트의 한 시점"
                         % (job.minutes, n_scenes))
             if g is None:
-                g = script_mod.Gemini(s.get("geminiKeys"), log=job.log)
+                g = _script_gemini(s, log=job.log)
             cat = topics_mod.detect_category(job.input, (job.base or {}).get("category"))
             if topics_mod.is_case(cat):
                 job.log("사건·미스터리 편 — 공식 기록 기반 다큐 톤 · 노란딱지/명예훼손 가드 적용")
@@ -1749,7 +1766,7 @@ def _make_meta(s, plan, scenes, data, minutes, mode="", preset=""):
     mode = story_mod.normalize_mode(mode or plan.get("mode"))
     preset = story_mod.normalize_preset(preset or plan.get("preset"), mode)
     try:
-        g = script_mod.Gemini(s.get("geminiKeys"), log=lambda *_: None)
+        g = _script_gemini(s, log=lambda *_: None)
         body = "\n".join(x["text"] for x in scenes)[:9000]
         cat = plan.get("category") or topics_mod.detect_category(plan.get("title", ""))
         tone = ("\n" + topics_mod.category_tone(cat) + "\n") if topics_mod.category_tone(cat) else ""

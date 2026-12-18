@@ -1,9 +1,9 @@
 {
-  "version": "2.3.23",
+  "version": "2.3.24",
   "released": "2026-12-18",
-  "notes": "v2.3.23 — 0원 스타일 한 판: 🌙 수면 낭독 + 📊 랭킹·비교 차트 + 🏃 스틱맨 경제·심리·생활 확장 + 우주·심해·사라진 문명(mystery) · 기업·재벌·경제사(economy) 카테고리. ① 🌙 수면 낭독(sleep) — 30분(60분까지) 잔잔한 서사 대본, 고화질 배경 1~3장만 순환(인물 클로즈업 없음·실패 시 0원 절차적 밤 풍경), 낮고 느린 0원 성우(-10%/-8Hz · 0.55초 쉼 · 3문장마다 긴 쉼), 빗소리/벽난로/밤 공기 앰비언트 자체 합성 BGM, 숨쉬기 줌 + 어두운 밤 톤. ② 📊 랭킹·비교 차트(chart) — AI 그림 0%, Pillow+FFmpeg 움직이는 막대그래프 레이스(시점마다 장면 1개·내레이션 길이에 맞춘 차트 클립), 예시 수치 폴백 표시. ③ 🏃 스틱맨에 경제·심리·생활 잡학 프리셋(economy·psychology·life) 추가. ④ 우주·심해·사라진 문명 미스터리(mystery) 카테고리·프리셋·전용 프롬프트(사실·추정 구분, 노딱 회피). ⑤ 기업·재벌·경제사 흥망(economy) 카테고리·프리셋·전용 프롬프트. ⑥ UI·원격 명령(mode/style·preset)에서 sleep·chart·stickman 모두 선택 가능(수면 기본 30분·60분 허용), 전 모드 0원. · 🧪 신규 시험 tests/test_v2323.py · 전체 통과.",
-  "zip": "https://raw.githubusercontent.com/lsj1266/history-maker/dist/history-maker-2.3.23.zip",
-  "zipFallback": "https://github.com/lsj1266/history-maker/raw/refs/heads/dist/history-maker-2.3.23.zip",
-  "sha256": "be78dea9f2f3743ecb5bd0e85568aa9298b823f1a324f78bc1482eb2d6e989c0",
-  "size": 839005
+  "notes": "v2.3.24 — 🌙 수면 낭독 60분 대본 수리: 무료 한도(429) 모델 순환 · 설계도 10장면 분할 · 묶음 분할 폴백. ① 429(무료 한도)가 나면 키를 먼저 돌리고, 그 모델 키가 모두 막히면 다음 무료 모델로 넘어간다(모델마다 무료 한도가 따로). ② 일일 한도(quotaId PerDay)는 (모델·키)를 기억하고 모두 막히면 기다리지 않고 바로 알린다. ③ 수면 낭독 60분(장면 80개) 설계도는 10장면씩 나눠 받고 받은 데까지 설계도_진행.json 에 저장해 이어 쓴다(영문 그림 프롬프트 제거). ④ 묶음이 무료 한도로 막히면 장면 하나씩 짧게 나눠 받아 보고, 그래도 막히면 저장 지점을 알리고 멈춘다. ⑤ 유료 키는 freeOnly=false 이고 유료 Gemini 키가 있을 때만, 무료 키가 모두 막혔을 때 마지막 주자로 쓴다. · 🧪 신규 시험 tests/test_v2324.py · 전체 통과.",
+  "zip": "https://raw.githubusercontent.com/lsj1266/history-maker/dist/history-maker-2.3.24.zip",
+  "zipFallback": "https://github.com/lsj1266/history-maker/raw/refs/heads/dist/history-maker-2.3.24.zip",
+  "sha256": "665a32bcfbad152446ecc84f6b1f40859fa9f9e868f24f01a24a41574006c939",
+  "size": 850733
 }

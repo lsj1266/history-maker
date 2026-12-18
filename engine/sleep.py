@@ -210,32 +210,51 @@ def narration_hint(preset=""):
     return NARRATION_HINTS.get(normalize_preset(preset), NARRATION_HINTS["economy"])
 
 
-def plan_prompt(facts, keyword, minutes, n_scenes, preset="", extra_rules=""):
-    """수면 낭독 설계도 프롬프트 — 장면마다 제목과 배경 힌트(풍경·건축·분위기, 인물 클로즈업 금지)."""
+def plan_prompt(facts, keyword, minutes, n_scenes, preset="", extra_rules="", part=None):
+    """수면 낭독 설계도 프롬프트 — 장면마다 제목과 배경 힌트(풍경·건축·분위기, 인물 클로즈업 금지).
+
+    v2.3.24 — 60분(장면 80개)처럼 긴 설계도는 part={"start":1,"count":10,"total":80,"prev":[...]}
+    로 10장면씩 나눠 받는다. 장면마다 쓰지 않는 영문 그림 프롬프트(imagePromptEn)도 빼서
+    응답이 길이 한도에 끊기거나 무료 한도를 빨리 쓰지 않게 했다(배경은 1~3장만 따로 만든다).
+    """
     p = normalize_preset(preset)
     tail = ("\n\n" + str(extra_rules).strip()) if extra_rules else ""
-    return script_rules(p) + """
-[임무] 아래 자료로 유튜브 '수면 낭독' 영상의 설계도를 만든다. 약 %d분짜리 긴 잔잔한 낭독이다.
-[주제 — 반드시 이 주제로 만든다] %s
-[영상 길이] 약 %d분, 총 %d개 장면 (장면마다 깊이가 있는 한 토막, 자극적 훅 없음)
-[자료]
-%s
-
-[출력] JSON 하나만. 다른 말 금지.
-{
- "title": "잠자리에서 고르고 싶은 차분한 제목 (30자 이내, 자극·낚시 금지. 예: '밤에 듣는 실크로드 이야기')",
- "hook": "잔잔한 첫 문장 (질문 호객·감탄 금지. 밤 풍경처럼 조용히 시작)",
- "scenes": [
-   {"heading": "장면 제목 (한국어 14자 이내)", "keyword_ko": "핵심 명사 2~3개",
-    "keyword_en": "English image search terms 2-4 words",
-    "shot": "wide landscape",
-    "imagePromptEn": "English visual prompt for a calm cinematic background scene — landscape, architecture, night sky or cozy interior only, no people, no faces, no close-up figures, no text, 16:9"}
- ]
-}
-- scenes는 정확히 %d개. 시간 순서나 주제의 흐름을 따라 자연스럽게 이어지게 구성한다.
-- 각 장면은 길게 이어지는 한 호흡이다. 장면 사이가 이야기 한 편으로 자연스럽게 연결되게 한다.
-- imagePromptEn 은 반드시 영어. **인물 클로즈업·얼굴·군중은 절대 넣지 않는다** — 풍경·건축·우주·바다·서재·불빛 같은 분위기 배경만 쓴다.
-- 자료에 없는 사실·수치를 지어내지 않는다.%s""" % (minutes, keyword, minutes, n_scenes, facts, n_scenes, tail)
+    part = part or None
+    total = int(part.get("total") or n_scenes or 1) if part else int(n_scenes or 1)
+    count = int(part.get("count") or n_scenes or 1) if part else int(n_scenes or 1)
+    start = int(part.get("start") or 1) if part else 1
+    prev = [str(x).strip() for x in ((part or {}).get("prev") or []) if str(x).strip()]
+    head = script_rules(p) + "\n"
+    head += "[임무] 아래 자료로 유튜브 '수면 낭독' 영상의 설계도를 만든다. 약 %d분짜리 긴 잔잔한 낭독이다.\n" % minutes
+    head += "[주제 — 반드시 이 주제로 만든다] %s\n" % keyword
+    head += "[영상 길이] 약 %d분, 총 %d개 장면 (장면마다 깊이가 있는 한 토막, 자극적 훅 없음)\n" % (minutes, total)
+    if part:
+        head += ("[이번에 만들 장면] 전체 %d개 중 %d번째부터 %d개 장면만 만든다. "
+                 "장면 번호 %d~%d가 시간 순서대로 이어지게 한다.\n"
+                 % (total, start, count, start, start + count - 1))
+        if prev:
+            head += ("[앞에서 이미 정한 장면 제목] " + " / ".join(prev[-10:])
+                     + "\n- 그 뒤를 자연스럽게 잇는 장면 제목을 만든다.\n")
+    head += "[자료]\n%s\n\n" % facts
+    head += "[출력] JSON 하나만. 다른 말 금지.\n"
+    if part and start > 1:
+        head += ('{\n "scenes": [\n   {"heading": "장면 제목 (한국어 14자 이내)", '
+                 '"keyword_ko": "핵심 명사 2~3개"}\n ]\n}\n')
+        head += "- 이번 응답에는 title·hook 없이 scenes 배열만 넣는다.\n"
+    else:
+        head += ('{\n "title": "잠자리에서 고르고 싶은 차분한 제목 (30자 이내, 자극·낚시 금지. '
+                 '예: \'밤에 듣는 실크로드 이야기\')",\n '
+                 '"hook": "잔잔한 첫 문장 (질문 호객·감탄 금지. 밤 풍경처럼 조용히 시작)",\n '
+                 '"scenes": [\n   {"heading": "장면 제목 (한국어 14자 이내)", '
+                 '"keyword_ko": "핵심 명사 2~3개"}\n ]\n}\n')
+    head += "- scenes는 정확히 %d개. 시간 순서나 주제의 흐름을 따라 자연스럽게 이어지게 구성한다.\n" % count
+    head += "- 각 장면은 길게 이어지는 한 호흡이다. 장면 사이가 이야기 한 편으로 자연스럽게 연결되게 한다.\n"
+    head += ("- 배경 그림은 풍경·건축·우주·바다·서재·불빛 같은 분위기 1~3장만 따로 만들므로 "
+             "장면마다 영문 그림 프롬프트는 쓰지 않는다. **인물 클로즈업·얼굴·군중은 절대 넣지 않는다** "
+             "(no people, no faces, no text).\n")
+    head += "- 장면 제목에는 사람 얼굴이 아니라 밤 풍경·빛·소리를 담는다.\n"
+    head += "- 자료에 없는 사실·수치를 지어내지 않는다." + tail
+    return head
 
 
 # ---------------------------------------------------------------- 배경 그림 (1~3장)

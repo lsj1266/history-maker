@@ -147,16 +147,72 @@ def _retry_delay(j, default=20):
     return default
 
 
-class Gemini:
-    """키 여러 개를 돌려 쓰며 429를 자동으로 넘긴다."""
+# ------------------------------------------------------------------ v2.3.24 무료 한도(429) 대응
+def _quota_ids(d):
+    """429 응답의 quotaId 목록 — 어느 한도(분당/일일)에 걸렸는지 로그·판단에 쓴다."""
+    out = []
+    try:
+        for det in ((d or {}).get("error", {}) or {}).get("details", []) or []:
+            if not isinstance(det, dict):
+                continue
+            q = str(det.get("quotaId") or "").strip()
+            if q:
+                out.append(q)
+            for v in (det.get("violations") or []):
+                if isinstance(v, dict):
+                    q = str(v.get("quotaId") or "").strip()
+                    if q and q not in out:
+                        out.append(q)
+    except Exception:
+        pass
+    return out
 
-    def __init__(self, keys, log=print):
+
+def _is_day_quota(d):
+    """일일 한도(PerDay)로 막힌 429 인가 — 이 키·모델은 오늘은 기다려도 안 풀린다."""
+    for q in _quota_ids(d):
+        ql = q.lower().replace("_", "").replace(" ", "")
+        if "perday" in ql:
+            return True
+    return False
+
+
+QUOTA_TEXT = ("무료 한도", "429", "quota", "resource has been exhausted", "resource exhausted")
+
+
+def is_quota_error(ex):
+    """무료 한도(429)로 막힌 실패인가 — 시간 초과와 달리 같은 묶음을 붙잡지 않는다."""
+    if isinstance(ex, GeminiTimeout):
+        return False
+    txt = str(ex or "").lower()
+    return any(t in txt for t in QUOTA_TEXT)
+
+
+QUOTA_ROUNDS = 2                # 모든 무료 모델이 한도 대기일 때 모델 목록을 도는 횟수 (v2.3.24)
+SLEEP_PLAN_BATCH = 10           # 수면 낭독 설계도를 이 장면 수만큼 나눠 받는다 (v2.3.24)
+SLEEP_PLAN_PROGRESS = "설계도_진행.json"
+
+
+class Gemini:
+    """키 여러 개를 돌려 쓰며 429를 자동으로 넘긴다.
+
+    v2.3.24 — 429(무료 한도)가 나면 키만 바꾸지 않고 **다음 무료 모델**로도 넘어간다.
+    무료 한도는 모델마다 따로 매겨진다(예: gemini-3.5-flash 가 막혀도 gemini-3.6-flash 는 열려 있다).
+    전판은 한 모델에만 매달려 10분을 버리고 실패했다(2026-12-18 hm-06).
+    """
+
+    def __init__(self, keys, log=print, paid_keys=None):
         self.keys = [k.strip() for k in (keys or []) if k and k.strip()]
         if not self.keys:
             raise GeminiError("무료 Gemini API 키가 없습니다. 화면 오른쪽 위 ⚙ 설정에서 키를 넣어 주세요.")
         self.log = log
-        self.cool = {k: 0.0 for k in self.keys}
+        # v2.3.24 — 유료 키는 무료 키가 모두 막혔을 때만 쓰는 마지막 주자 (freeOnly=false 일 때만 넘어온다)
+        self.paid_keys = [k.strip() for k in (paid_keys or [])
+                          if k and k.strip() and k.strip() not in self.keys]
+        self.cool = {k: 0.0 for k in (self.keys + self.paid_keys)}
+        self.cool_mk = {}             # (model, key) → 풀리는 시각 — 한도는 모델·키마다 따로다 (v2.3.24)
         self.dead = set()
+        self.day_dead = set()         # (model, key) — 오늘 무료 한도를 다 쓴 조합 (v2.3.24)
         self.i = 0
         self.models = []
         self.last_finish = ""        # v2.3.3 — 마지막 응답의 finishReason (진단용)
@@ -228,21 +284,66 @@ class Gemini:
                          % (last_msg or "응답 없음"))
 
     # -------------------------------------------------- 호출
-    def _pick(self):
+    def _free_live_keys(self, model=None):
+        return [k for k in self.keys if k not in self.dead
+                and (model is None or (model, k) not in self.day_dead)]
+
+    def _live_keys(self, model=None, models=None):
+        """이 모델에서 지금 살아 있는 키 — 무료 키를 먼저, 유료 키는 어느 무료 모델에도 키가 없을 때만."""
+        free = self._free_live_keys(model)
+        if free:
+            return free
+        if models is not None and any(self._free_live_keys(m) for m in models):
+            return []          # 다른 무료 모델은 살아 있다 → 유료 키를 쓰지 않고 그 모델로 간다
+        return [k for k in self.paid_keys if k not in self.dead
+                and (model is None or (model, k) not in self.day_dead)]
+
+    def _cool_until(self, model, key):
+        """이 (모델, 키) 가 한도 대기에서 풀리는 시각 — 모델마다 한도가 따로라 (모델, 키) 로 본다."""
+        return float(self.cool_mk.get((model, key), 0.0))
+
+    def _has_live_key(self, model, models=None):
+        return bool(self._live_keys(model, models))
+
+    def _has_ready_key(self, model, models=None, now=None):
+        now = time.time() if now is None else now
+        return any(self._cool_until(model, k) <= now for k in self._live_keys(model, models))
+
+    def _find_ready_model(self, models, start):
+        """지금 바로 부를 수 있는 키가 있는 다음 모델 — 없으면 None (v2.3.24)."""
+        n = len(models)
+        for off in range(n):
+            i = (start + off) % n
+            if self._has_ready_key(models[i], models):
+                return i
+        return None
+
+    def _shortest_wait(self, models):
+        """모든 모델의 살아 있는 키 중 가장 빨리 풀리는 쿨다운까지 남은 초 (v2.3.24)."""
         now = time.time()
-        keys = [k for k in self.keys if k not in self.dead]
+        waits = []
+        for m in models:
+            for k in self._live_keys(m, models):
+                waits.append(max(0.0, self._cool_until(m, k) - now))
+        return min(waits) if waits else None
+
+    def _pick(self, model=None, models=None):
+        now = time.time()
+        keys = self._live_keys(model, models)
         if not keys:
             raise GeminiError("사용할 수 있는 Gemini API 키가 없습니다. 설정에서 키를 확인해 주세요.")
         for _ in range(len(keys)):
             k = keys[self.i % len(keys)]
             self.i += 1
-            if self.cool.get(k, 0) <= now:
+            if self._cool_until(model, k) <= now:
+                if k in self.paid_keys:
+                    self.log("무료 키가 오늘 한도를 다 써서 유료 Gemini 키로 요청합니다 (%s)" % (model or ""))
                 return k
         # 전부 한도 대기 중 → 가장 빨리 풀리는 키까지 대기
-        k = min(keys, key=lambda x: self.cool.get(x, 0))
-        wait = max(1.0, self.cool.get(k, now) - now)
-        self.log("무료 한도 대기 %.0f초…" % min(wait, 60))
-        time.sleep(min(wait, 60))
+        k = min(keys, key=lambda x: self._cool_until(model, x))
+        wait = max(1.0, self._cool_until(model, k) - now)
+        self.log("무료 한도 대기 %.0f초…" % min(wait, 90))
+        time.sleep(min(wait, 90))
         return k
 
     def generate(self, prompt, max_tokens=3000, temperature=0.9, json_mode=False, tries=8,
@@ -334,16 +435,37 @@ class Gemini:
         net_rounds = 0                      # 모델 목록을 처음부터 다시 돈 횟수
         net_failed = False                  # 마지막 실패가 '응답이 늦거나 끊긴 것'인가
         quota_hit = False                   # 429(무료 한도)를 만났는가
+        quota_rounds = 0                    # v2.3.24 — 모든 무료 모델이 한도 대기일 때 다시 돈 횟수
         started = time.time()               # v2.3.18 — 한 번의 요청에 쓰는 전체 시간 상한
         # 400 은 재시도 예산을 3배까지 쓴다(모델마다 설정을 풀어 볼 몫)
         budget = max(int(tries or 0), 3 * min(len(models), 4))
         # v2.3.18 — 시간 초과 재시도 몫을 따로 더 준다(전에는 여기서 예외로 빠져 죽었다)
         budget += NET_RETRY * min(len(models), 4) * NET_ROUNDS
+        # v2.3.24 — 무료 한도(429)로 모델·키를 옮겨 다니는 몫 (모델 수 × 키 수)
+        budget += max(4, len(models)) * max(1, len(self.keys) + len(self.paid_keys)) * (QUOTA_ROUNDS + 1)
         for attempt in range(budget):
             if mi >= len(models):
                 break
-            key = self._pick()
             model = models[mi]
+            if not self._has_live_key(model, models):
+                # 이 모델은 무료 키가 모두 오늘 한도 소진 — 다음 무료 모델로 (v2.3.24)
+                mi += 1
+                stage = 0
+                hard_cap = None
+                net_tries = 0
+                continue
+            if not self._has_ready_key(model, models):
+                # 이 모델은 지금 쿨다운 중 — 바로 쓸 수 있는 다른 모델이 있으면 그리로 간다
+                nxt = self._find_ready_model(models, mi + 1)
+                if nxt is not None and nxt != mi:
+                    self.log("무료 한도(429) — %s 모델은 한도 대기 중, 다음 모델 %s 로 넘어갑니다"
+                             % (model, models[nxt]))
+                    mi = nxt
+                    stage = 0
+                    hard_cap = None
+                    net_tries = 0
+                    model = models[mi]
+            key = self._pick(model, models)
             payload = self._build_payload(parts, model, max_tokens, temperature, json_mode, hard_cap)
             url = API + urllib.parse.quote(model) + ":generateContent?key=" + urllib.parse.quote(key)
             d = _http(url, payload, timeout=(READ_TIMEOUT if net_tries == 0 else RETRY_TIMEOUT))
@@ -410,8 +532,45 @@ class Gemini:
             if status == 429:
                 quota_hit = True
                 delay = _retry_delay(d)
-                self.cool[key] = time.time() + delay
-                self.log("무료 한도(429) — 다음 키로 넘어갑니다")
+                self.cool[key] = time.time() + delay                 # 진단용(키별 마지막 한도)
+                self.cool_mk[(model, key)] = time.time() + delay    # (모델, 키)별 쿨다운
+                qids = _quota_ids(d)
+                day = _is_day_quota(d)
+                if day:
+                    self.day_dead.add((model, key))
+                self.log("무료 한도(429 · %s) — %s%s" % (
+                    model,
+                    "이 키는 오늘 한도 소진" if day else "다음 키로 넘어갑니다",
+                    (" [%s]" % qids[0][:70]) if qids else ""))
+                # v2.3.24 — 이 모델의 무료 키가 모두 막혔으면 다음 무료 모델로 넘어간다
+                if not self._has_ready_key(model, models):
+                    nxt = self._find_ready_model(models, mi + 1)
+                    if nxt is not None and nxt != mi:
+                        self.log("무료 한도(429) — %s 모델은 지금 못 씁니다. 다음 모델 %s 로 넘어갑니다"
+                                 % (model, models[nxt]))
+                        mi = nxt
+                        stage = 0
+                        hard_cap = None
+                        net_tries = 0
+                        continue
+                    # 모든 모델이 대기 중이거나 한도 소진
+                    if not any(self._has_live_key(m, models) for m in models):
+                        break                  # 모든 무료 모델·키 소진 → 바로 알린다
+                    quota_rounds += 1
+                    wait = self._shortest_wait(models)
+                    elapsed = time.time() - started
+                    if wait is None or quota_rounds > QUOTA_ROUNDS or elapsed >= CALL_BUDGET:
+                        break
+                    wt = max(1.0, min(60.0, wait))
+                    if elapsed + wt >= CALL_BUDGET:
+                        break
+                    self.log("모든 무료 모델이 한도 대기 중 — %.0f초 뒤 모델 목록을 다시 돕니다 (%d/%d)"
+                             % (wt, quota_rounds, QUOTA_ROUNDS))
+                    time.sleep(wt)
+                    mi = 0
+                    stage = 0
+                    hard_cap = None
+                    net_tries = 0
                 continue
             if status in (400,) and ("API key" in msg or "API_KEY" in msg):
                 self.dead.add(key)
@@ -476,7 +635,8 @@ class Gemini:
                     "만든 설계도·묶음은 저장해 두었으니 다시 시작하면 그 지점부터 이어 씁니다."
                     % str(last or "응답 없음")[:120])
             raise GeminiError(
-                "Gemini 무료 한도를 다 썼습니다(%s). 잠시 뒤 다시 시작해 주세요." % str(last)[:120])
+                "Gemini 무료 한도를 다 썼습니다 — 무료 모델 %d개를 모두 확인했습니다(%s). "
+                "잠시 뒤 다시 시작해 주세요." % (len(models), str(last)[:120]))
         raise GeminiError("Gemini 호출에 실패했습니다 (%s). 잠시 뒤 다시 시도해 주세요." % last)
 
     # ---------------------------------------------- 다른 무료 엔진 (v2.3.18)
@@ -899,6 +1059,11 @@ def plan_scenes(g: Gemini, facts, keyword, minutes, n_scenes, log=print, categor
     prompt = _plan_prompt(facts, keyword, minutes, n_scenes, cat, extra_rules, mode, preset)
     chart_mode = story_mod.is_chart(mode)
     sleep_mode = story_mod.is_sleep(mode)
+    # v2.3.24 — 수면 낭독은 60분이면 장면 80개다. 한 응답으로 80장면 JSON(영문 그림 프롬프트까지)을
+    #   받으려다 길이 한도에 끊기거나 한도(429)에 막히지 않게 10장면씩 나눠 받는다.
+    if sleep_mode and n_scenes > SLEEP_PLAN_BATCH:
+        return _plan_scenes_sleep_chunked(g, facts, keyword, minutes, n_scenes, cat,
+                                          extra_rules, mode, preset, folder, pkey, log=log)
     # 1) JSON 그대로 → 2) 형식 지시를 붙여 재요청 → 3) 그래도 안 되면 줄글 설계도
     d = None
     best = None
@@ -984,7 +1149,8 @@ def plan_scenes(g: Gemini, facts, keyword, minutes, n_scenes, log=print, categor
         en = str(s.get("keyword_en") or "").strip()
         ip = str(s.get("imagePromptEn") or "").strip()
         if not ip and not stick:
-            ip = "%s, historical scene" % (en or ko)
+            ip = ("calm cinematic night background, no people, no faces, no text" if sleep_mode
+                  else "%s, historical scene" % (en or ko))
         item = {
             "no": i + 1,
             "heading": str(s.get("heading") or "장면 %d" % (i + 1)).strip()[:40],
@@ -1017,6 +1183,97 @@ def plan_scenes(g: Gemini, facts, keyword, minutes, n_scenes, log=print, categor
     if stick:
         plan.update(stick_mod.plan_labels(dict(d, preset=preset)))
     _save_plan(folder, pkey, plan)         # v2.3.18 — 다시 시작할 때 설계도를 다시 받지 않게
+    return plan
+
+
+def _plan_scenes_sleep_chunked(g, facts, keyword, minutes, n_scenes, cat, extra_rules,
+                               mode, preset, folder, pkey, log=print):
+    """v2.3.24 — 수면 낭독 긴 설계도(60분=80장면)를 10장면씩 나눠 받는다.
+
+    전판은 80장면을 한 응답(JSON·영문 그림 프롬프트 포함)으로 받으려다 길이 한도에 끊기거나
+    한 번의 긴 요청이 무료 한도(429)에 막혔다. 지금은:
+      · 10장면씩 나눠 받고, 받은 데까지 설계도_진행.json 에 적어 둔다(다시 시작하면 그 지점부터)
+      · 한 구간이 끝내 안 오면 그 구간만 기본 장면 제목으로 채우고 계속 간다
+      · 무료 한도(429)면 받은 것을 남기고 오류를 올려 배치가 저장된 지점부터 다시 받는다
+    """
+    loaded = _load_sleep_plan_partial(folder, pkey)
+    title = (loaded or {}).get("title") or ""
+    hook = (loaded or {}).get("hook") or ""
+    scenes = list((loaded or {}).get("scenes") or [])[:n_scenes]
+    if scenes:
+        log("수면 낭독 설계도를 이어서 만듭니다 — 이미 %d/%d장면" % (len(scenes), n_scenes))
+    while len(scenes) < n_scenes:
+        want = min(SLEEP_PLAN_BATCH, n_scenes - len(scenes))
+        start = len(scenes) + 1
+        ask = sleep_mod.plan_prompt(
+            facts, keyword, minutes, n_scenes, preset=preset, extra_rules=extra_rules,
+            part={"start": start, "count": want, "total": n_scenes,
+                  "prev": [str(s.get("heading") or "") for s in scenes]})
+        d = None
+        for attempt in range(2):
+            try:
+                got = _plan_call(g, ask if attempt == 0 else ask + JSON_STRICT,
+                                 (0.85, 0.5)[attempt], log)
+                if got.get("scenes"):
+                    d = got
+                    break
+                log("수면 낭독 설계도 %d~%d장면 응답에 장면이 없습니다 — 다시 요청합니다"
+                    % (start, start + want - 1))
+            except TruncatedOutput as ex:
+                log("수면 낭독 설계도 응답이 길이 한도에서 끊겼습니다(%s) — 다시 요청합니다"
+                    % (ex.finish or "MAX_TOKENS"))
+            except Exception as ex:
+                if is_quota_error(ex) and not is_net_error(ex):
+                    raise GeminiError(
+                        "%s (수면 낭독 설계도 %d/%d장면까지 저장해 두었으니 다시 시작하면 그 지점부터 이어 씁니다)"
+                        % (str(ex)[:160], len(scenes), n_scenes))
+                log("수면 낭독 설계도 %d~%d장면 실패: %s — 다시 요청합니다"
+                    % (start, start + want - 1, str(ex)[:90]))
+        more = [s for s in ((d or {}).get("scenes") or []) if isinstance(s, dict)]
+        if d and not title:
+            title = str(d.get("title") or "").strip()
+        if d and not hook:
+            hook = str(d.get("hook") or "").strip()
+        for s in more[:want]:
+            scenes.append({
+                "heading": str(s.get("heading") or ("%s — 이야기 %d"
+                            % (keyword[:12] or "수면", len(scenes) + 1))).strip()[:40],
+                "keyword_ko": str(s.get("keyword_ko") or keyword).strip()[:60],
+                "keyword_en": str(s.get("keyword_en") or "").strip()[:80],
+                "imagePromptEn": str(s.get("imagePromptEn") or "").strip(),
+                "shot": str(s.get("shot") or "").strip(),
+            })
+        if len(more[:want]) < want:
+            lack = want - len(more[:want])
+            log("수면 낭독 설계도 %d~%d장면 중 %d개만 받았습니다 — 모자란 %d개는 기본 장면 제목으로 채웁니다"
+                % (start, start + want - 1, len(more[:want]), lack))
+            for _ in range(lack):
+                scenes.append({
+                    "heading": "%s — 이야기 %d" % (keyword[:12] or "수면", len(scenes) + 1),
+                    "keyword_ko": keyword, "keyword_en": "",
+                    "imagePromptEn": "calm night landscape, no people, no faces, no text",
+                    "shot": "wide landscape"})
+        else:
+            log("수면 낭독 설계도 %d/%d장면 완성" % (len(scenes), n_scenes))
+        _save_sleep_plan_partial(folder, pkey, title, hook, scenes)
+    out = []
+    for i, s in enumerate(scenes[:n_scenes]):
+        ip = str(s.get("imagePromptEn") or "").strip() \
+            or "calm cinematic night background, no people, no faces, no text"
+        out.append({"no": i + 1, "heading": str(s.get("heading") or "장면 %d" % (i + 1))[:40],
+                    "keyword_ko": str(s.get("keyword_ko") or keyword)[:60],
+                    "keyword_en": str(s.get("keyword_en") or "")[:80],
+                    "imagePromptEn": ip, "shot": str(s.get("shot") or "wide landscape")[:60],
+                    "category": cat, "polity": "", "placeEn": ""})
+    t = topics_mod.guard_title(title or keyword, 60, fallback=keyword)
+    plan = {"title": t, "hook": hook, "category": cat, "scenes": out,
+            "mode": mode, "preset": preset}
+    _save_plan(folder, pkey, plan)
+    try:
+        if folder:
+            os.remove(os.path.join(folder, SLEEP_PLAN_PROGRESS))
+    except Exception:
+        pass
     return plan
 
 
@@ -1285,6 +1542,42 @@ def _plan_key(keyword, minutes, n_scenes, mode, preset):
                                 int(n_scenes or 0), str(mode or ""), str(preset or ""))
 
 
+def _sleep_plan_partial_path(folder):
+    return os.path.join(folder, SLEEP_PLAN_PROGRESS) if folder else ""
+
+
+def _load_sleep_plan_partial(folder, key):
+    """v2.3.24 — 나눠 받던 수면 낭독 설계도의 지금까지 부분."""
+    path = _sleep_plan_partial_path(folder)
+    if not path or not key:
+        return None
+    try:
+        with open(path, encoding="utf-8") as f:
+            d = json.load(f)
+        if str(d.get("key") or "") != str(key):
+            return None
+        return {"title": str(d.get("title") or ""), "hook": str(d.get("hook") or ""),
+                "scenes": [x for x in (d.get("scenes") or []) if isinstance(x, dict)]}
+    except Exception:
+        return None
+
+
+def _save_sleep_plan_partial(folder, key, title, hook, scenes):
+    path = _sleep_plan_partial_path(folder)
+    if not path or not key:
+        return
+    try:
+        os.makedirs(folder, exist_ok=True)
+        tmp = path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump({"key": key, "updated": time.strftime("%Y-%m-%d %H:%M:%S"),
+                       "title": title or "", "hook": hook or "",
+                       "scenes": list(scenes or [])}, f, ensure_ascii=False, indent=1)
+        os.replace(tmp, path)
+    except Exception:
+        pass
+
+
 def write_scenes(g: Gemini, plan, facts, minutes, chars_per_scene, log=print, progress=None,
                  should_stop=None, extra_rules="", mode="", preset="", folder=""):
     """장면 6개씩 나눠 집필하고 이어 붙인다.
@@ -1466,6 +1759,11 @@ def write_scenes(g: Gemini, plan, facts, minutes, chars_per_scene, log=print, pr
             txt = ex.text or ""
         except Exception as ex:
             # v2.3.18 — 묶음 한 번이 늦어도 편 전체를 버리지 않는다
+            if is_quota_error(ex) and not is_net_error(ex):
+                # v2.3.24 — 무료 한도(429): 큰 묶음이 막히면 장면 하나씩 짧게 나눠 받아 본다
+                log("무료 한도(429)로 이 묶음(%d장면)을 받지 못했습니다 — 장면 하나씩 짧게 나눠 다시 받아 봅니다"
+                    % len(ch))
+                return split_chunk(ch, ci, prev_tail)
             if not is_net_error(ex):
                 raise
             if isinstance(ex, GeminiTimeout):
@@ -1479,6 +1777,10 @@ def write_scenes(g: Gemini, plan, facts, minutes, chars_per_scene, log=print, pr
             except TruncatedOutput as ex2:
                 txt = ex2.text or ""
             except Exception as ex2:
+                if is_quota_error(ex2) and not is_net_error(ex2):
+                    log("무료 한도(429)로 이 묶음(%d장면)을 받지 못했습니다 — 장면 하나씩 짧게 나눠 다시 받아 봅니다"
+                        % len(ch))
+                    return split_chunk(ch, ci, prev_tail)
                 if not is_net_error(ex2):
                     raise
                 log("그래도 늦습니다(%s) — 이 묶음을 장면 하나씩 짧게 나눠 받습니다" % str(ex2)[:80])
@@ -1526,6 +1828,9 @@ def write_scenes(g: Gemini, plan, facts, minutes, chars_per_scene, log=print, pr
                 txt = ex.text or ""
                 break
             except Exception as ex:
+                if is_quota_error(ex) and not is_net_error(ex):
+                    # v2.3.24 — 무료 한도는 장면 하나에서도 막힌다. 빈 장면으로 떨어뜨리지 않고 알린다.
+                    raise
                 # v2.3.18 — 장면 하나가 늦으면 한 번 더, 그래도 안 되면 빈 장면으로 둔다
                 if attempt == 0 and is_net_error(ex):
                     log("장면 %s 응답이 늦습니다(%s) — 6초 뒤 다시 받습니다"
@@ -1560,7 +1865,14 @@ def write_scenes(g: Gemini, plan, facts, minutes, chars_per_scene, log=print, pr
                 % (ci + 1, len(chunks), sum(len(x["text"]) for x in full), len(full)))
             continue
         split_used["v"] = False
-        got = ask_chunk(ch, ci, prev_tail)
+        try:
+            got = ask_chunk(ch, ci, prev_tail)
+        except GeminiError as ex:
+            if is_quota_error(ex):
+                raise GeminiError(
+                    "%s (대본 %d/%d 묶음까지 저장해 두었으니 다시 시작하면 그 지점부터 이어 씁니다)"
+                    % (str(ex)[:200], ci, len(chunks)))
+            raise
         # v2.3.3 — 요청한 장면 수보다 적게 왔으면 한 번 더 쓴다 (전에는 그냥 넘어갔다)
         usable = [x for x in got if len(str(x.get("text") or "").strip()) >= MIN_SCENE_CHARS]
         if len(usable) < len(ch):
@@ -1570,7 +1882,14 @@ def write_scenes(g: Gemini, plan, facts, minutes, chars_per_scene, log=print, pr
                     % (len(usable), len(ch)))
             else:
                 log("이번 묶음 장면이 %d/%d개뿐입니다 — 한 번 더 씁니다" % (len(usable), len(ch)))
-                again = ask_chunk(ch, ci, prev_tail)
+                try:
+                    again = ask_chunk(ch, ci, prev_tail)
+                except GeminiError as ex:
+                    if is_quota_error(ex):
+                        raise GeminiError(
+                            "%s (대본 %d/%d 묶음까지 저장해 두었으니 다시 시작하면 그 지점부터 이어 씁니다)"
+                            % (str(ex)[:200], ci, len(chunks)))
+                    raise
                 if len([x for x in again if len(str(x.get("text") or "").strip()) >= MIN_SCENE_CHARS]) > len(usable):
                     got = again
         for i, item in enumerate(got):

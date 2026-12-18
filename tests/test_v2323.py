@@ -46,18 +46,20 @@ def _server():
 
 # ------------------------------------------------------------------ 1. 버전
 class VersionTest(unittest.TestCase):
-    def test_version_is_2323(self):
-        self.assertEqual(version_mod.VERSION, "2.3.23")
+    def test_version_is_at_least_2323(self):
+        # v2.3.24 — 버전 표시는 최신판을 따른다(이 시험은 v2.3.23 기능이 남아 있는지 본다)
+        from engine import updater as updater_mod
+        self.assertGreaterEqual(updater_mod.parse_version(version_mod.VERSION), (2, 3, 23))
         with open(os.path.join(ROOT, "version.json"), encoding="utf-8") as f:
             v = json.load(f)
-        self.assertEqual(v["version"], "2.3.23")
-        self.assertIn("2.3.23", v["zip"])
+        self.assertEqual(v["version"], version_mod.VERSION)
+        self.assertIn(version_mod.VERSION, v["zip"])
         self.assertEqual(len(v.get("sha256") or ""), 64)
 
     def test_readme_leads_with_version(self):
         with open(os.path.join(ROOT, "README_사용법.md"), encoding="utf-8") as f:
             readme = f.read()
-        self.assertIn("v2.3.23", readme.splitlines()[0])
+        self.assertIn("v" + version_mod.VERSION, readme.splitlines()[0])
         for word in ("수면 낭독", "랭킹", "스틱맨", "미스터리", "경제사"):
             self.assertIn(word, readme[:6000], word)
 
