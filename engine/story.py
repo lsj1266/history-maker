@@ -39,6 +39,9 @@ MODE_TOKEN = {MODE_HISTORY: "youtube_token_history.json",
               MODE_STICKMAN: "youtube_token_stickman.json",
               MODE_SLEEP: "youtube_token_sleep.json",
               MODE_CHART: "youtube_token_chart.json"}
+# v2.3.25 — 수면 낭독은 역사 다큐와 같은 '역사창고' 채널에 올린다.
+#   수면 낭독 전용 토큰이 따로 연결돼 있지 않으면 역사 다큐(역사창고) 토큰을 그대로 쓰는 기본값.
+MODE_TOKEN_FALLBACK = {MODE_SLEEP: MODE_HISTORY}
 LEGACY_TOKEN = "youtube_token.json"
 
 

@@ -282,15 +282,35 @@ def clear_client():
     clear_token()
 
 
-def load_token(mode=None):
+def _token_read_path(mode=None):
+    """읽을 토큰 파일 — 수면 낭독은 전용 토큰이 없으면 역사 다큐(역사창고) 토큰을 쓴다 (v2.3.25).
+
+    성재님 2026-12-18 — "역사창고 채널에는 역사 이야기(0원 수면용 역사 낭독이나 역사 다큐)만 쭉 올리도록"
+    → 수면 낭독(youtube_token_sleep.json)이 아직 연결돼 있지 않으면 역사 다큐 슬롯의
+    역사창고 채널 토큰을 그대로 쓴다. 나중에 수면 전용 채널을 따로 연결하면 그 파일을 우선한다.
+    """
+    mode = story_mod.normalize_mode(mode)
     p = token_path(mode)
+    if os.path.isfile(p):
+        return p
+    fb = (getattr(story_mod, "MODE_TOKEN_FALLBACK", {}) or {}).get(mode)
+    if fb:
+        fp = token_path(fb)
+        if os.path.isfile(fp):
+            return fp
+    return p
+
+
+def load_token(mode=None):
+    p = _token_read_path(mode)
     if not os.path.isfile(p):
         return {}
     return util.read_json(p, {}) or {}
 
 
-def save_token(tok, mode=None):
-    p = token_path(mode)
+def save_token(tok, mode=None, keep_path=False):
+    """토큰 저장. keep_path=True 면 지금 읽고 있는 파일(폴백 포함)에 그대로 쓴다 — 갱신용 (v2.3.25)."""
+    p = _token_read_path(mode) if keep_path else token_path(mode)
     util.write_json(p, tok)
     try:
         os.chmod(p, 0o600)
@@ -395,7 +415,7 @@ def access_token(force=False, mode=None, timeout=120):
         raise
     tok.update({"access_token": fresh["access_token"], "expires_at": fresh["expires_at"],
                 "scope": fresh.get("scope") or tok.get("scope", "")})
-    save_token(tok, mode)
+    save_token(tok, mode, keep_path=True)
     note_status(mode, True, "")
     return tok["access_token"]
 
