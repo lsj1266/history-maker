@@ -2,25 +2,21 @@
   "schema": 1,
   "what": "히스토리메이커 실시간 상태 — 프로그램이 자동으로 씁니다 (로이가 바로 읽는 파일)",
   "version": "2.3.29",
-  "updatedAt": "2026-12-19 20:29:24",
-  "updatedAtIso": "2026-12-19T20:29:24+09:00",
+  "updatedAt": "2026-12-19 20:29:26",
+  "updatedAtIso": "2026-12-19T20:29:26+09:00",
   "device": "DESKTOP-JKR3KH6",
-  "status": "running",
-  "statusNote": "제작 중 — 스쿼트 10주, 왜 엉덩이가 3배 차이 날까? · 완료 · 100.0%",
-  "currentTask": {
+  "status": "idle",
+  "statusNote": "쉬는 중 — 최신 버전 확인됨 (2026-12-19 19:52:26)",
+  "currentTask": null,
+  "lastTask": {
     "id": "auto261219-200030-187",
     "kind": "batch",
     "title": "스쿼트 10주, 왜 엉덩이가 3배 차이 날까?",
-    "step": 6,
     "stepName": "완료",
-    "message": "완성!",
     "overall": 100.0,
-    "percent": 100.0,
-    "stepPct": 100.0,
-    "elapsed": 1734,
-    "count": 1
+    "count": 1,
+    "endedAt": "2026-12-19 20:29:24"
   },
-  "lastTask": null,
   "updater": {
     "enabled": true,
     "version": "2.3.29",
