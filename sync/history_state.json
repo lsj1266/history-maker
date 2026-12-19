@@ -2,11 +2,11 @@
   "schema": 1,
   "what": "히스토리메이커 실시간 상태 — 프로그램이 자동으로 씁니다 (로이가 바로 읽는 파일)",
   "version": "2.3.28",
-  "updatedAt": "2026-12-19 09:42:33",
-  "updatedAtIso": "2026-12-19T09:42:33+09:00",
+  "updatedAt": "2026-12-19 09:52:36",
+  "updatedAtIso": "2026-12-19T09:52:36+09:00",
   "device": "DESKTOP-JKR3KH6",
   "status": "idle",
-  "statusNote": "쉬는 중 — 최신 버전 확인됨 (2026-12-19 09:07:34)",
+  "statusNote": "쉬는 중 — 최신 버전 확인됨 (2026-12-19 09:52:36)",
   "currentTask": null,
   "lastTask": {
     "id": "auto261219-091537-581",
@@ -20,7 +20,7 @@
   "updater": {
     "enabled": true,
     "version": "2.3.28",
-    "lastCheck": "2026-12-19 09:07:34",
+    "lastCheck": "2026-12-19 09:52:36",
     "lastResult": "uptodate",
     "latest": "2.3.28",
     "applied": "",
@@ -32,7 +32,7 @@
   "veoOpening": false,
   "openingClips": 1,
   "remote": {
-    "lastCheck": "2026-12-19 09:42:27",
+    "lastCheck": "2026-12-19 09:52:28",
     "lastResult": "ran",
     "lastId": "2026-12-19-hm-14",
     "lastTitle": "[인포그래픽 다큐] 조선 시대 사람들은 한겨울 영하 20도를 어",
