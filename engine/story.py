@@ -15,6 +15,7 @@ from . import stickman as stick_mod
 from . import sleep as sleep_mod
 from . import chart as chart_mod
 from . import infographic as info_mod
+from . import health as health_mod
 
 MODE_HISTORY = "history"
 MODE_STORY = "story"
@@ -22,31 +23,34 @@ MODE_STICKMAN = "stickman"
 MODE_SLEEP = "sleep"
 MODE_CHART = "chart"
 MODE_INFOGRAPHIC = "infographic"
-MODES = (MODE_HISTORY, MODE_STORY, MODE_STICKMAN, MODE_SLEEP, MODE_CHART, MODE_INFOGRAPHIC)
+MODE_HEALTH = "health"
+MODES = (MODE_HISTORY, MODE_STORY, MODE_STICKMAN, MODE_SLEEP, MODE_CHART, MODE_INFOGRAPHIC,
+         MODE_HEALTH)
 MODE_LABEL = {MODE_HISTORY: "역사 다큐 (밝은 현대 다큐 일러스트)",
               MODE_STORY: "웹툰·실화 스토리 (1인칭)",
               MODE_STICKMAN: "스틱맨 비교·설명 (0원 벡터)",
               MODE_SLEEP: "수면 낭독 (0원 잠잘 때 듣는 긴 이야기)",
               MODE_CHART: "랭킹·비교 차트 (0원 움직이는 그래프)",
-              MODE_INFOGRAPHIC: "인포그래픽 다큐 (요약카드·핵심라벨)"}
+              MODE_INFOGRAPHIC: "인포그래픽 다큐 (요약카드·핵심라벨)",
+              MODE_HEALTH: "건강·운동 도표 (0원 스틱맨·도표 · 건강창고)"}
 MODE_SHORT = {MODE_HISTORY: "역사 다큐", MODE_STORY: "웹툰·실화 스토리",
               MODE_STICKMAN: "스틱맨 비교", MODE_SLEEP: "수면 낭독", MODE_CHART: "랭킹 차트",
-              MODE_INFOGRAPHIC: "인포그래픽 다큐"}
+              MODE_INFOGRAPHIC: "인포그래픽 다큐", MODE_HEALTH: "건강 도표"}
 MODE_EMOJI = {MODE_HISTORY: "🏛️", MODE_STORY: "🏢", MODE_STICKMAN: "🏃",
-              MODE_SLEEP: "🌙", MODE_CHART: "📊", MODE_INFOGRAPHIC: "📋"}
+              MODE_SLEEP: "🌙", MODE_CHART: "📊", MODE_INFOGRAPHIC: "📋", MODE_HEALTH: "💪"}
 # 모드별 출력 폴더(영상 폴더 아래) — 결과물이 섞이지 않게
 MODE_DIR = {MODE_HISTORY: "", MODE_STORY: "웹툰스토리", MODE_STICKMAN: "스틱맨",
-            MODE_SLEEP: "수면낭독", MODE_CHART: "랭킹차트", MODE_INFOGRAPHIC: "인포그래픽다큐"}
+            MODE_SLEEP: "수면낭독", MODE_CHART: "랭킹차트", MODE_INFOGRAPHIC: "인포그래픽다큐",
+            MODE_HEALTH: "건강창고"}
 # 모드별 유튜브 채널 슬롯(토큰 파일) — 채널이 섞이지 않게 1:1로 묶는다
 MODE_TOKEN = {MODE_HISTORY: "youtube_token_history.json",
               MODE_STORY: "youtube_token_story.json",
               MODE_STICKMAN: "youtube_token_stickman.json",
               MODE_SLEEP: "youtube_token_sleep.json",
               MODE_CHART: "youtube_token_chart.json",
-              MODE_INFOGRAPHIC: "youtube_token_infographic.json"}
-# v2.3.25 — 수면 낭독은 역사 다큐와 같은 '역사창고' 채널에 올린다.
-#   수면 낭독 전용 토큰이 따로 연결돼 있지 않으면 역사 다큐(역사창고) 토큰을 그대로 쓰는 기본값.
-# v2.3.28 — 인포그래픽 다큐도 같은 역사창고 채널을 기본으로 쓴다.
+              MODE_INFOGRAPHIC: "youtube_token_infographic.json",
+              MODE_HEALTH: "youtube_token_health.json"}
+# v2.3.29 — health 모드는 '건강창고' 별도 채널 — 역사창고(history) 토큰으로 절대 대신 올리지 않는다.
 MODE_TOKEN_FALLBACK = {MODE_SLEEP: MODE_HISTORY, MODE_INFOGRAPHIC: MODE_HISTORY}
 LEGACY_TOKEN = "youtube_token.json"
 
@@ -63,6 +67,9 @@ SERIES_RULES = """[시리즈·습관형 마무리 — 구독 전환 기준]
 
 def normalize_mode(mode, default=MODE_HISTORY):
     m = str(mode or "").strip().lower()
+    if m in ("fitness_board", "fitness-board", "fitness", "건강", "건강시간", "건강창고",
+             "건강 도표", "건강도표", "운동", "헬스", "체육"):
+        return MODE_HEALTH
     return m if m in MODES else (default if default in MODES else MODE_HISTORY)
 
 
@@ -89,20 +96,25 @@ def is_infographic(mode):
     return normalize_mode(mode) == MODE_INFOGRAPHIC
 
 
+def is_health(mode):
+    """v2.3.29 — 💪 건강·운동 스틱맨·도표 (0원 · 코드 직접 렌더링 · 건강창고) 모드."""
+    return normalize_mode(mode) == MODE_HEALTH
+
+
 def is_zero_cost(mode):
-    """AI 그림을 쓰지 않는 0원 모드(스틱맨·수면 낭독·랭킹 차트)."""
-    return normalize_mode(mode) in (MODE_STICKMAN, MODE_SLEEP, MODE_CHART)
+    """AI 그림을 쓰지 않는 0원 모드(스틱맨·수면 낭독·랭킹 차트·건강 도표)."""
+    return normalize_mode(mode) in (MODE_STICKMAN, MODE_SLEEP, MODE_CHART, MODE_HEALTH)
 
 
 def is_text_mode(mode):
-    """화면 자막을 쓰는 모드(웹툰 스토리·스틱맨·인포그래픽 다큐)."""
-    return normalize_mode(mode) in (MODE_STORY, MODE_STICKMAN, MODE_INFOGRAPHIC)
+    """화면 자막을 쓰는 모드(웹툰 스토리·스틱맨·인포그래픽 다큐·건강창고 도표)."""
+    return normalize_mode(mode) in (MODE_STORY, MODE_STICKMAN, MODE_INFOGRAPHIC, MODE_HEALTH)
 
 
 def has_presets(mode):
     """모드에 고를 프리셋이 있는지(역사 다큐만 없음)."""
     return normalize_mode(mode) in (MODE_STORY, MODE_STICKMAN, MODE_SLEEP, MODE_CHART,
-                                    MODE_INFOGRAPHIC)
+                                    MODE_INFOGRAPHIC, MODE_HEALTH)
 
 
 def label(mode):
@@ -144,6 +156,8 @@ def normalize_preset(preset, mode=None):
             return chart_mod.normalize_preset(preset)
         if m == MODE_INFOGRAPHIC:
             return info_mod.normalize_preset(preset)
+        if m == MODE_HEALTH:
+            return health_mod.normalize_preset(preset)
     p = str(preset or "").strip().lower()
     if p in stick_mod.PRESETS and m == MODE_STICKMAN:
         return p
@@ -160,6 +174,8 @@ def preset_label(preset, mode=None):
         return chart_mod.preset_label(preset)
     if m == MODE_INFOGRAPHIC:
         return info_mod.preset_label(preset)
+    if m == MODE_HEALTH:
+        return health_mod.preset_label(preset)
     p = normalize_preset(preset, mode)
     return PRESET_LABEL.get(p, PRESET_LABEL["issue"])
 
@@ -175,6 +191,8 @@ def preset_list(mode):
         return chart_mod.preset_list()
     if m == MODE_INFOGRAPHIC:
         return info_mod.preset_list()
+    if m == MODE_HEALTH:
+        return health_mod.preset_list()
     if m == MODE_STORY:
         return [{"key": k, "label": v["label"], "desc": v["desc"], "hints": v["topicHints"]}
                 for k, v in PRESETS.items()]
@@ -196,6 +214,8 @@ def topic_hints(mode, preset=""):
         return chart_mod.preset_topic_hints(preset)
     if m == MODE_INFOGRAPHIC:
         return info_mod.preset_topic_hints(preset)
+    if m == MODE_HEALTH:
+        return health_mod.preset_topic_hints(preset)
     if m == MODE_STORY:
         p = normalize_preset(preset, m)
         return list(PRESETS[p]["topicHints"])
@@ -364,6 +384,8 @@ def script_rules(mode, preset=""):
         return chart_mod.script_rules(preset)
     if m == MODE_INFOGRAPHIC:
         return info_mod.script_rules(preset)
+    if m == MODE_HEALTH:
+        return health_mod.script_rules(preset)
     if m != MODE_STORY:
         return ""
     p = normalize_preset(preset, MODE_STORY)
@@ -388,6 +410,9 @@ def image_prompt_rules(mode, preset=""):
                 "화면은 움직이는 막대그래프(랭킹 레이스)로 그려진다.")
     if m == MODE_INFOGRAPHIC:
         return info_mod.image_prompt_rules()
+    if m == MODE_HEALTH:
+        return ("- [건강 도표 모드] AI 그림을 그리지 않는다. imagePromptEn은 비워 둔다. "
+                "화면은 코드로 직접 그리는 스틱맨 자세 도해·비교 도표(0원)다.")
     if m != MODE_STORY:
         return ""
     base = ("- [웹툰 화풍] imagePromptEn은 한국 웹툰(2D 디지털 일러스트)으로 그릴 **한 장면**을 영어 20~35단어로 쓴다. "
@@ -420,6 +445,8 @@ def notices(mode):
         return chart_mod.notices()
     if m == MODE_INFOGRAPHIC:
         return info_mod.notices()
+    if m == MODE_HEALTH:
+        return health_mod.notices()
     if m != MODE_STORY:
         return []
     return [FICTION_NOTICE, STORY_AI_NOTICE]
@@ -436,6 +463,8 @@ def ai_notice(mode):
         return chart_mod.CHART_AI_NOTICE
     if m == MODE_INFOGRAPHIC:
         return info_mod.ai_notice()
+    if m == MODE_HEALTH:
+        return health_mod.ai_notice()
     return ""
 
 
@@ -452,6 +481,8 @@ def alt_title_hint(mode):
         return chart_mod.alt_title_hint()
     if is_infographic(mode):
         return info_mod.alt_title_hint()
+    if is_health(mode):
+        return health_mod.alt_title_hint()
     if is_story(mode):
         return ("titles는 4개: 첫 번째가 메인 제목, 나머지 3개는 대체 제목(호기심형·숫자형·반전형). "
                 "숫자형은 실제 수치를 제목 앞에, 반전형은 '그런데'로 뒤집는 구조. 각 32자 이내, 낚시 금지.")
@@ -468,6 +499,8 @@ def thumbnail_hint(mode):
         return chart_mod.thumbnail_hint()
     if is_infographic(mode):
         return info_mod.thumbnail_hint()
+    if is_health(mode):
+        return health_mod.thumbnail_hint()
     if is_story(mode):
         return ("thumbnail_lines는 2~4어절의 굵은 카피 1~2줄(각 10자 이내). 모바일에서도 한눈에 읽히게. "
                 "숫자나 대비가 들어가면 더 좋다. thumbnail_alt_lines에는 결이 다른 대체 카피 1~2줄.")
@@ -486,6 +519,8 @@ def first_comment(mode, title="", url="", preset=""):
         return chart_mod.first_comment(title, url, preset)
     if is_infographic(mode):
         return info_mod.first_comment(title, url, preset)
+    if is_health(mode):
+        return health_mod.first_comment(title, url, preset)
     if is_story(mode):
         if normalize_preset(preset, MODE_STORY) == "business":
             body = ("이 영상에 나온 장부 숫자, 여러분 가게나 회사와 비슷한가요? "
@@ -512,6 +547,8 @@ def hashtags(mode, preset=""):
         return chart_mod.hashtags(preset)
     if m == MODE_INFOGRAPHIC:
         return info_mod.hashtags(preset)
+    if m == MODE_HEALTH:
+        return health_mod.hashtags(preset)
     if m == MODE_STORY:
         return ["#웹툰", "#실화", "#이슈"]
     return ["#역사", "#다큐"]
@@ -528,6 +565,8 @@ def playlist(mode, preset=""):
         return chart_mod.playlist(preset)
     if m == MODE_INFOGRAPHIC:
         return info_mod.playlist(preset)
+    if m == MODE_HEALTH:
+        return health_mod.playlist(preset)
     if m == MODE_STORY:
         return "실화 스토리"
     return "역사 미스터리"
@@ -542,6 +581,8 @@ def meta_extra(mode, preset=""):
         return chart_mod.meta_prompt_extra()
     if m == MODE_INFOGRAPHIC:
         return info_mod.meta_prompt_extra()
+    if m == MODE_HEALTH:
+        return health_mod.meta_prompt_extra()
     return ""
 
 

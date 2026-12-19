@@ -424,6 +424,9 @@ def _scene_prompt_core(scene, i=0, category="", mode="", preset="", engine="free
         p = (scene.get("imagePromptEn") or scene.get("keyword_en") or scene.get("heading") or "").strip()
     if story_mod.is_chart(mode):
         return ""
+    if story_mod.is_health(mode):
+        # v2.3.29 — 건강창고: AI 그림 0% — 서버가 코드 도표(스틱맨·차트)+합법 무료 실사로 그린다
+        return ""
     if story_mod.is_sleep(mode):
         # v2.3.23 — 수면 낭독 배경은 인물 클로즈업 없이 풍경·건축·분위기 전용 프롬프트를 그대로 쓴다
         return p[:760]
@@ -962,6 +965,8 @@ def _free_ai_prompt_core(scene, i=0, category="", mode="", preset="", strict=Fal
     if story_mod.is_story(mode):
         return story_mod.webtoon_prompt(scene, i, preset)
     if story_mod.is_chart(mode):
+        return ""
+    if story_mod.is_health(mode):
         return ""
     if story_mod.is_sleep(mode):
         # v2.3.23 — 수면 배경 전용: 역사·인물 고증 문구를 붙이지 않고 완성된 프롬프트를 그대로 쓴다
@@ -2696,6 +2701,8 @@ def build_image_plan(scenes, data, workdir, log=print, progress=None, should_sto
     preset = story_mod.normalize_preset(settings.get("storyPreset"), mode)
     if story_mod.is_chart(mode):
         return []
+    if story_mod.is_health(mode):
+        return []          # v2.3.29 — 건강창고: 서버가 health.build_stills 로 직접 그린다
     if story_mod.is_sleep(mode):
         return _sleep_images(scenes, workdir, settings, stats, log, progress, should_stop, plan or {})
     engine = settings.get("imageEngine") or "free"

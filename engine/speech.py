@@ -110,9 +110,11 @@ NORMAL_PITCH = "+0Hz"
 NORMAL_PAUSE = 0.18
 NORMAL_PAUSE_MAX = 0.20
 # v2.3.28 — 구독 전환 기준 '일관된 채널 톤': 다큐/인포그래픽은 매 편 같은 성우(Charon · 0원 InJoon)로 고정
-FIXED_DOC_MODES = ("history", "infographic")
+# v2.3.29 — 건강 도표(건강창고)도 정속 고정 성우 — 무료 Gemini Charon 또는 Aoede(설정 geminiVoice)
+FIXED_DOC_MODES = ("history", "infographic", "health")
 FIXED_DOC_GEMINI_VOICE = "Charon"
 FIXED_DOC_EDGE_VOICE = "ko-KR-InJoonNeural"
+HEALTH_GEMINI_VOICES = ("Charon", "Aoede")
 
 
 def fixed_doc_voice(mode=""):
@@ -317,6 +319,11 @@ def build_narration(scenes, workdir, settings, log=print, progress=None, should_
     el_model = settings.get("elevenModel") or "eleven_multilingual_v2"
     gem_voice = (fix["gemini"] if fix
                  else gemini_tts.voice_for_profile(v.get("profile"), settings))
+    health_fix = (mode_key == "health")
+    if health_fix:
+        hv = gemini_tts.canonical_voice((settings or {}).get("geminiVoice"))
+        if hv in HEALTH_GEMINI_VOICES:
+            gem_voice = hv
     if engine == "gemini":
         # 무료 키로도 0원. 확장 라이브러리에 한국어 남성 낭독 voice 가 있으면 먼저 쓴다
         keys = gemini_tts.key_pool(settings or {}, free_only=free_only)
@@ -326,6 +333,11 @@ def build_narration(scenes, workdir, settings, log=print, progress=None, should_
         if pick:
             gem_voice = pick
             log("Gemini 한국어 목소리: %s" % pick)
+        if health_fix:
+            # v2.3.29 — 건강창고는 Charon(묵직한 설명) 또는 Aoede(부드러운 설명)만, 정속
+            hv = gemini_tts.canonical_voice((settings or {}).get("geminiVoice"))
+            gem_voice = hv if hv in HEALTH_GEMINI_VOICES else "Charon"
+            log("건강창고 성우: %s (정속 +0%% · +0Hz)" % gem_voice)
         log("성우 엔진: Gemini 다큐 성우 (%s · 무료 키 %d개%s)"
             % (gem_voice, len(gemini_tts.key_pool(settings or {}, free_only=True)),
                "" if free_only else (" · 유료 키 대기" if str((settings or {}).get("paidGeminiKey") or "").strip() else "")))

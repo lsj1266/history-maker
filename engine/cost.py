@@ -19,6 +19,9 @@ IMAGE_MODELS = {
               "per_image_usd": 0.0504},
     "flash": {"label": "Nano Banana 2 (Flash Image)", "model": "gemini-3.1-flash-image",
               "per_image_usd": 0.101},
+    # v2.3.29 — 건강창고 모드: AI 그림 0% · 코드로 직접 그리는 스틱맨·도표 + 합법 무료 실사 스톡(0원)
+    "local_graphic": {"label": "건강 도표 코드 직접 렌더링 + 무료 실사(0원)", "model": "",
+                      "per_image_usd": 0.0},
 }
 
 # 오프닝 움직이는 영상: Gemini Omni Flash (Veo 3.1 preview는 2026-10-22 서비스 종료)
@@ -143,6 +146,9 @@ def estimate(minutes=5, image_engine="free", veo_opening=False, voice_engine="fr
     elif str(mode) == "chart":
         # v2.3.23 — 랭킹·비교 차트: Pillow+FFmpeg 로 직접 그리는 움직이는 그래프(0원)
         img_usd, kind, label = 0.0, "랭킹 차트 (직접 렌더링)", "0원 · AI 그림 0%"
+    elif str(mode) == "health":
+        # v2.3.29 — 건강창고: 스틱맨·도표 코드 렌더링 + 합법 무료 실사 스톡(0원)
+        img_usd, kind, label = 0.0, "건강 도표·실사 스톡 (0원)", "0원 · AI 그림 0%"
     elif str(mode) == "sleep":
         # v2.3.23 — 수면 낭독: 고화질 배경 1~3장만 만들어 장면에 순환(0원)
         img_usd, kind, label = 0.0, "수면 배경 (1~3장 순환)", "0원 · AI 그림 최소"

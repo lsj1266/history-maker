@@ -40,7 +40,7 @@ SEEN_MAX = 200                # 기억할 명령 id 수
 MAX_BUSY_POLLS = 1440         # 작업 중이라 기다리는 최대 횟수 (15초 × 1440 = 6시간)
 KINDS = ("auto_batch", "clean_previews", "stop", "cancel")
 # v2.3.20 — 원격 명령에서 그림 엔진 고르기 (유료 nano3/flash · 무료 free/hf/photo)
-IMAGE_ENGINES = ("free", "photo", "hf", "nano3", "flash")
+IMAGE_ENGINES = ("free", "photo", "hf", "nano3", "flash", "local_graphic")
 UA = "HistoryMaker-Remote/2.3.12 (python-urllib)"
 
 # publishMode → 기존 자동 모드 action
@@ -53,7 +53,7 @@ COUNTS = (1, 3, 5)
 MINUTES = (5, 15, 30, 60)
 PACES = (18, 12, 8)
 # v2.3.23 — 원격 명령에서 고르는 제작 스타일/모드 (mode 또는 style 키로 받는다)
-SELECT_MODES = ("history", "story", "stickman", "sleep", "chart", "infographic")
+SELECT_MODES = ("history", "story", "stickman", "sleep", "chart", "infographic", "health")
 _MODE_ALIASES = {
     "sleep": "sleep", "수면": "sleep", "수면낭독": "sleep", "수면 낭독": "sleep",
     "낭독": "sleep", "잠잘때": "sleep",
@@ -66,6 +66,10 @@ _MODE_ALIASES = {
     "infographic": "infographic", "info": "infographic", "인포그래픽": "infographic",
     "인포그래픽 다큐": "infographic", "인포그래픽다큐": "infographic", "요약카드": "infographic",
     "핵심라벨": "infographic", "방구석인류": "infographic", "방구석": "infographic",
+    # v2.3.29 — 💪 건강·운동 도표 (건강창고)
+    "health": "health", "fitness_board": "health", "fitness-board": "health", "fitness": "health",
+    "건강": "health", "건강시간": "health", "건강창고": "health", "건강 도표": "health",
+    "건강도표": "health", "운동": "health", "헬스": "health",
 }
 
 
@@ -359,7 +363,8 @@ def command_label(cmd):
         topic = "%s 채널" % str(cmd.get("source")).strip()[:20]
     if str(cmd.get("mode") or "") in SELECT_MODES:
         mlab = {"sleep": "수면 낭독", "chart": "랭킹 차트", "stickman": "스틱맨",
-                "story": "웹툰 스토리", "history": "역사 다큐", "infographic": "인포그래픽 다큐"}[str(cmd.get("mode"))]
+                "story": "웹툰 스토리", "history": "역사 다큐", "infographic": "인포그래픽 다큐",
+                "health": "건강 도표"}[str(cmd.get("mode"))]
         if topic:
             return "[%s] %s%s" % (mlab, topic[:24], " · %d편" % n if n > 1 else "")
         return "[%s] 주제 자동 선정 · %d편" % (mlab, n)

@@ -1,9 +1,9 @@
 {
-  "version": "2.3.28",
+  "version": "2.3.29",
   "released": "2026-12-19",
-  "notes": "v2.3.28 — 📋 인포그래픽 다큐(신비한 지식도서관 확정: 따뜻한 수채화·펜화 다큐 일러스트 · 깔끔 모드[우상단 역사창고 워터마크 + 하단 큰 자막 + 켄번즈] · 카드/노란 배지는 선택 옵션) · 🎙 일반 다큐 정속(+0%/+0Hz·0.18초) & 낮고 차분한 다큐 낭독톤(deep, calm, low-pitched · 수면 프로파일 덮임 수리) · 🏆 고수익 채널 제목 공식(질문형·A vs B·한 번에 끝내는~) · 📈 구독 전환 3대 기준(일관 톤·시리즈 마무리·오늘 삶 연결) · 🔢 일상 체감 숫자 비유 · 🗒 설명란 ⏱ 타임스탬프 + 📚 참고 근거자료/키워드 자동 구조화 · 🗣 1인 내레이터 설명체(대사 주고받기 금지) · 💰 저비용 그림 재활용",
-  "zip": "https://raw.githubusercontent.com/lsj1266/history-maker/dist/history-maker-2.3.28.zip",
-  "zipFallback": "https://github.com/lsj1266/history-maker/raw/refs/heads/dist/history-maker-2.3.28.zip",
-  "sha256": "65e3513332bc4a6d6c5470d9519f4690d058c98748489bd5b41794f7b0637a15",
-  "size": 899352
+  "notes": "v2.3.29 — 💪 건강창고 `health` 모드(유튜브 「건강시간」 결): 0원 합법 무료 실사 사진(Openverse·Wikimedia Commons · Pexels/Unsplash 키 있으면 우선) 배경 + 스틱맨 자세 도해(올바른 자세 vs 틀린 자세)·비교 막대/꺾은선·체크리스트·30일 루틴 타임라인·큰 핵심 숫자 교차 컷(1920×1080 · Pillow 0원 코드 렌더링 · AI 그림 0% · imageEngine local_graphic 고정) · 우상단 '건강창고' 워터마크 · 하단 큰 자막 · 후킹 질문→통념 반전→정확한 루틴(10초×6세트)→비교 수치 대본(1인 내레이터 · 정속 +0%/+0Hz · 무료 Gemini Charon/Aoede · 의료 과장 표현 배제) · 설명란 타임스탬프+참고 근거+사진 출처 · 건강창고 별도 채널 슬롯(역사창고로 자동 업로드 안 됨)",
+  "zip": "https://raw.githubusercontent.com/lsj1266/history-maker/dist/history-maker-2.3.29.zip",
+  "zipFallback": "https://github.com/lsj1266/history-maker/raw/refs/heads/dist/history-maker-2.3.29.zip",
+  "sha256": "ee5cc68baf0afe3268a0ea92a24ea96a30f8e93ae47e02886d630e741e641d6a",
+  "size": 946316
 }

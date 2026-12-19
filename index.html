@@ -236,6 +236,7 @@ code{background:#10151f;border:1px solid #414d66;border-radius:5px;padding:2px 6
       <button data-v="sleep" onclick="setMode('sleep')">🌙 수면 낭독<small>배경 1~3장 · 빗소리/벽난로 · 경제사/세계사 · 0원</small></button>
       <button data-v="chart" onclick="setMode('chart')">📊 랭킹·비교 차트<small>움직이는 막대그래프 · AI 그림 0% · 0원</small></button>
       <button data-v="infographic" onclick="setMode('infographic')">📋 인포그래픽 다큐<small>수채화·펜화 다큐 일러스트 · 워터마크 · 큰 자막 · 0원 오버레이</small></button>
+      <button data-v="health" onclick="setMode('health')">💪 건강창고 도표<small>합법 무료 실사 + 스틱맨 자세·비교 차트·루틴 체크리스트 · AI 그림 0% · 0원</small></button>
     </div>
     <div class="hero-topic">
       <input type="text" id="oneClickTopic" placeholder="주제 한 줄 또는 기사·유튜브 URL — 비우면 AI가 새 주제를 고릅니다">
@@ -608,6 +609,15 @@ code{background:#10151f;border:1px solid #414d66;border-radius:5px;padding:2px 6
         <a class="small" style="margin-left:auto" href="https://huggingface.co/settings/tokens" target="_blank">무료 토큰 발급 →</a>
       </div>
       <div class="small" id="hfStatus" style="margin-top:8px"></div>
+      <label class="blk" style="margin-top:16px">🖼 건강창고 실사 사진 무료 API 키 <span class="small">(선택 · 비워도 Openverse·Wikimedia Commons 합법 무료 실사로 동작)</span></label>
+      <input type="password" id="pexelsKey" placeholder="Pexels API 키 (선택 · pexels.com 무료 발급)">
+      <input type="password" id="unsplashKey" placeholder="Unsplash Access Key (선택 · unsplash.com/developers 무료 발급)" style="margin-top:6px">
+      <div class="row" style="margin-top:8px">
+        <button class="btn small" onclick="saveStockKeys()">실사 사진 키 저장</button>
+        <span class="small" id="stockKeyStatus" style="margin-left:auto"></span>
+      </div>
+      <div class="hint">건강창고(💪) 모드의 실사 배경 컷은 <b>합법·무료 실사</b>만 씁니다 — Pexels·Unsplash 키가 있으면 가장 먼저 쓰고,
+        키가 없어도 <b>Openverse(CC·퍼블릭도메인)</b> → <b>Wikimedia Commons</b> 로 자동 매칭합니다. AI 그림 서버는 절대 부르지 않습니다(0원).</div>
       <label class="row" style="gap:8px;font-size:15px;color:#f8fafc;margin-top:12px;cursor:pointer">
         <input type="checkbox" id="hfMotionOpt" style="width:18px;height:18px;accent-color:#f5b700" onchange="saveHfMotion()">
         <span><b>✨ 무료 AI 움직임</b> <span class="small">(앞 3장 훅만 Wan 2.2 로 살짝 · 0원 · 토큰 필요 · 기본 켜짐)</span></span>
@@ -709,7 +719,7 @@ code{background:#10151f;border:1px solid #414d66;border-radius:5px;padding:2px 6
         </details>
       </div>
       <div class="hint">영상은 <b>지금 고른 모드의 전용 채널</b>에만 올라갑니다. 역사 다큐와 웹툰·실화 스토리는 토큰 파일이 따로 저장됩니다
-        (<code>youtube_token_history.json</code> · <code>youtube_token_story.json</code> · <code>youtube_token_stickman.json</code> · <code>youtube_token_sleep.json</code> · <code>youtube_token_chart.json</code>). 폴더를 남에게 줄 때는 이 파일과
+        (<code>youtube_token_history.json</code> · <code>youtube_token_story.json</code> · <code>youtube_token_stickman.json</code> · <code>youtube_token_sleep.json</code> · <code>youtube_token_chart.json</code> · <code>youtube_token_health.json</code>). 폴더를 남에게 줄 때는 이 파일과
         <code>client_secrets.json</code>을 꼭 지우세요. 댓글 자동 작성에는 <code>youtube.force-ssl</code> 권한이 필요해, 예전에 연결한 채널은
         한 번 <b>다시 연결</b>하면 켜집니다. (댓글 상단 고정은 유튜브 API에 없어 스튜디오에서 1클릭)</div>
     </section>
@@ -829,12 +839,14 @@ function isStickman(){ return currentMode()==='stickman'; }
 function isSleep(){ return currentMode()==='sleep'; }
 function isChart(){ return currentMode()==='chart'; }
 function isInfographic(){ return currentMode()==='infographic'; }
+function isHealth(){ return currentMode()==='health'; }
 function modeLabel(m){
   const k = m || currentMode();
   if(k==='sleep') return '🌙 수면 낭독';
   if(k==='chart') return '📊 랭킹·비교 차트';
   if(k==='stickman') return '🏃 스틱맨 비교·설명';
   if(k==='infographic') return '📋 인포그래픽 다큐';
+  if(k==='health') return '💪 건강창고 도표';
   if(k==='story') return '🏢 웹툰·실화 스토리';
   return '🏛️ 역사 다큐';
 }
@@ -844,6 +856,7 @@ function currentPreset(){
   if(m==='sleep') return ((document.getElementById('storyPresetSel')||{}).value)||'economy';
   if(m==='chart') return ((document.getElementById('storyPresetSel')||{}).value)||'wealth';
   if(m==='infographic') return ((document.getElementById('storyPresetSel')||{}).value)||'science';
+  if(m==='health') return ((document.getElementById('storyPresetSel')||{}).value)||'squat';
   if(m==='story') return ((document.getElementById('storyPresetSel')||{}).value)||'issue';
   return '';
 }
@@ -872,7 +885,7 @@ async function setMode(m){
     S.minutes = 30;
     document.querySelectorAll('#seg button').forEach(x=>x.classList.toggle('on', x.dataset.v==='30'));
   }
-  if(m==='infographic' && S.minutes > 30){
+  if((m==='infographic' || m==='health') && S.minutes > 30){
     S.minutes = 30;
     document.querySelectorAll('#seg button').forEach(x=>x.classList.toggle('on', x.dataset.v==='30'));
   }
@@ -896,9 +909,9 @@ function renderModeUI(){
   const m = currentMode();
   document.querySelectorAll('#modeSeg button').forEach(b=>b.classList.toggle('on', b.dataset.v===m));
   const so = document.getElementById('storyOpts');
-  if(so) so.style.display = (isStory() || isStickman() || isSleep() || isChart() || isInfographic()) ? 'block' : 'none';
+  if(so) so.style.display = (isStory() || isStickman() || isSleep() || isChart() || isInfographic() || isHealth()) ? 'block' : 'none';
   const pl = document.getElementById('presetLabel');
-  if(pl) pl.textContent = isStickman() ? '비교 프리셋' : (isSleep() ? '수면 프리셋' : (isChart() ? '차트 프리셋' : (isInfographic() ? '인포그래픽 프리셋' : '스토리 프리셋')));
+  if(pl) pl.textContent = isStickman() ? '비교 프리셋' : (isSleep() ? '수면 프리셋' : (isChart() ? '차트 프리셋' : (isInfographic() ? '인포그래픽 프리셋' : (isHealth() ? '건강창고 프리셋' : '스토리 프리셋'))));
   const ps = document.getElementById('storyPresetSel');
   const list = modePresets(m);
   if(ps && list.length){
@@ -928,13 +941,15 @@ function renderModeUI(){
       ? '차트 주제 — 예: 한국 기업 시가총액 순위 1990~2025 (비우면 프리셋에서 고릅니다)'
       : (isStickman()
         ? '비교 주제 한 줄 — 예: 월급 300 벌어 다 쓰는 사람 vs 50만 원 모으는 사람'
-        : (isInfographic()
+        : (isHealth()
+          ? '건강창고 주제 — 예: 스쿼트 10주, 왜 엉덩이가 3배 차이 날까? / 하루 15분 거북목 스트레칭'
+          : (isInfographic()
           ? '인포그래픽 주제 — 예: 왜 겨울에 창문 성에가 안쪽에 끼나 / 산 없는 나라 vs 산 많은 나라'
           : (isStory()
             ? '이슈·실화 한 줄 또는 기사 URL — 예: 이삭토스트 본사 직원이 본 가맹점 정산'
-            : '주제 한 줄 또는 기사·유튜브 URL — 비우면 AI가 새 주제를 고릅니다'))));
+            : '주제 한 줄 또는 기사·유튜브 URL — 비우면 AI가 새 주제를 고릅니다')))));
   const go = document.getElementById('go');
-  if(go) go.textContent = isSleep() ? '🎬 수면 낭독 만들기' : (isChart() ? '🎬 랭킹 차트 만들기' : (isStickman() ? '🎬 스틱맨 비교 영상 만들기' : (isInfographic() ? '🎬 인포그래픽 다큐 만들기' : (isStory() ? '🎬 스토리 영상 만들기' : '🎬 다큐 영상 만들기'))));
+  if(go) go.textContent = isSleep() ? '🎬 수면 낭독 만들기' : (isChart() ? '🎬 랭킹 차트 만들기' : (isStickman() ? '🎬 스틱맨 비교 영상 만들기' : (isInfographic() ? '🎬 인포그래픽 다큐 만들기' : (isHealth() ? '🎬 건강창고 도표 만들기' : (isStory() ? '🎬 스토리 영상 만들기' : '🎬 다큐 영상 만들기')))));
   const tp = document.getElementById('topic');
   if(tp) tp.placeholder = isSleep()
     ? '수면 낭독 주제 (예: 밤에 듣는 실크로드 이야기)'
@@ -942,10 +957,12 @@ function renderModeUI(){
       ? '차트 주제 (예: 세계 GDP 순위 변화 1980~2025)'
       : (isStickman()
         ? '비교 주제 키워드 (예: 월세 vs 자가 10년 뒤)'
-        : (isInfographic()
+        : (isHealth()
+          ? '건강창고 주제 (예: 스쿼트 10주 엉덩이 변화 / 플랭크 30일 루틴 / 거북목 스트레칭) — 비우면 프리셋에서 고릅니다'
+          : (isInfographic()
           ? '인포그래픽 주제 (예: 왜 겨울에 창문 성에가 끼나 / 조선 임금 vs 백성 하루) — 비우면 프리셋에서 고릅니다'
           : (isStory() ? '이슈·실화 키워드 또는 기사 URL (예: 이삭토스트 가맹점 정산)'
-                       : '주제 키워드 · 나무위키/위키백과 주소 · 유튜브 낭독 영상 주소  (예: 경주 신라 로마 유리잔)'))));
+                       : '주제 키워드 · 나무위키/위키백과 주소 · 유튜브 낭독 영상 주소  (예: 경주 신라 로마 유리잔)')))));
   const n = document.getElementById('oneClickNote');
   if(n) n.textContent = isSleep()
     ? `지금 고른 모드로 · ${S.minutes}분 · 고화질 배경 1~3장 순환 · 빗소리/벽난로 앰비언트 · 낮고 느린 0원 성우 · 썸네일 2종 · 전용 채널 업로드 + 첫 댓글까지`
@@ -953,14 +970,17 @@ function renderModeUI(){
       ? `지금 고른 모드로 · ${S.minutes}분 · 움직이는 막대그래프(0원) · ${S.minutes>=15?S.minutes:'5'}분 차트 레이스 · 썸네일 2종 · 전용 채널 업로드 + 첫 댓글까지`
       : (isStickman()
         ? `지금 고른 모드로 · ${S.minutes}분 · 스틱맨 2분할(좌우 롱폼·상하 쇼츠) · AI 그림 0% · 하단 자막 · 썸네일 2종 · 전용 채널 업로드 + 첫 댓글까지`
-        : (isInfographic()
+        : (isHealth()
+          ? `지금 고른 모드로 · ${S.minutes}분 · 합법 무료 실사 사진 + 스틱맨 자세·비교 차트·체크리스트 교차 · 건강창고 워터마크 · 하단 큰 자막 · AI 그림 0% · 0원`
+          : (isInfographic()
           ? `지금 고른 모드로 · ${S.minutes}분 · 수채화/펜화 다큐 일러스트 + 깔끔 모드(워터마크·큰 자막, 카드 선택) · AI 동영상 0초 · 저비용 그림 재활용 · 썸네일 2종 · 전용 채널 업로드 + 첫 댓글까지`
           : (isStory()
             ? `지금 고른 모드로 · ${S.minutes}분 · 웹툰 그림 · 1인칭 대본 · 하단 자막 · 썸네일 2종 · 전용 채널 업로드 + 첫 댓글까지`
-            : `지금 고른 모드로 · ${S.minutes}분 다큐 1편 · 밝은 다큐 일러스트 · 썸네일 2종 · 전용 채널 업로드 + 첫 댓글까지`))));
+            : `지금 고른 모드로 · ${S.minutes}분 다큐 1편 · 밝은 다큐 일러스트 · 썸네일 2종 · 전용 채널 업로드 + 첫 댓글까지`)))));
   const bh = document.getElementById('bigHint');
   if(bh && isSleep()) bh.textContent = '자료 수집 → 잔잔한 30분 대본 → 고화질 배경 1~3장 → 낮고 느린 0원 성우 + 빗소리/벽난로 앰비언트 → 영상 조립까지 한 번에. (0원 · 수면 낭독)';
   if(bh && isInfographic()) bh.textContent = '자료 수집 → 질문·가설·반전·기록/수치 대본 → 수채화·펜화 다큐 일러스트(긴 영상은 저비용 재활용) → 깔끔 모드(우상단 워터마크 + 하단 큰 자막 · 카드/노란 배지는 선택) → 성우·BGM → 영상 조립까지 한 번에. (AI 동영상 0초)';
+  if(bh && isHealth()) bh.textContent = '자료 수집 → 후킹 질문·반전·정확한 루틴(10초×6세트) 대본 → 합법 무료 실사 사진(Openverse·Wikimedia Commons, Pexels·Unsplash 키가 있으면 우선) + 스틱맨 자세·비교 차트·체크리스트 교차 → 건강창고 워터마크·하단 큰 자막 → 0원 Charon/Aoede 정속 성우 → 영상 조립까지 한 번에. (AI 그림 0% · 0원)';
   renderChannel();
 }
 function channelOf(m){
@@ -985,7 +1005,7 @@ function renderChannel(){
 async function saveStoryPreset(force){
   const m = currentMode();
   const el = document.getElementById('storyPresetSel');
-  const v = (el && el.value) || (m === 'stickman' ? 'habit' : (m === 'sleep' ? 'economy' : (m === 'chart' ? 'wealth' : (m === 'infographic' ? 'science' : 'issue'))));
+  const v = (el && el.value) || (m === 'stickman' ? 'habit' : (m === 'sleep' ? 'economy' : (m === 'chart' ? 'wealth' : (m === 'infographic' ? 'science' : (m === 'health' ? 'squat' : 'issue')))));
   try{
     const r = await api('/api/settings', {mode:m, storyPreset:v});
     if(r.state) S.st = Object.assign(S.st||{}, r.state);
@@ -1427,7 +1447,11 @@ function updateTimeHint(){
     bh.textContent = '자료 수집 → 질문·가설·반전·기록/수치 대본 → 수채화·펜화 다큐 일러스트(긴 영상은 저비용 재활용) → 깔끔 모드(우상단 워터마크 + 하단 큰 자막 · 카드/노란 배지는 선택) → 성우·BGM → 영상 조립까지 한 번에. (AI 동영상 0초)';
     return;
   }
-  const fast = eng === 'hf' || stick || isSleep() || isChart();
+  if(isHealth()){
+    bh.textContent = '자료 수집 → 건강 도표 대본 → 합법 무료 실사 사진 + 스틱맨 자세·비교 차트·체크리스트 교차(0원) → 건강창고 워터마크·하단 큰 자막 → 0원 Charon/Aoede 성우 → 영상 조립까지 한 번에. (AI 그림 0% · 0원)';
+    return;
+  }
+  const fast = eng === 'hf' || stick || isSleep() || isChart() || isHealth();
   const photo = eng === 'photo';
   const photoMin = S.minutes===5?'10~18':(S.minutes===15?'22~32':'40~55');
   const bh = document.getElementById('bigHint');
@@ -1973,7 +1997,7 @@ function renderYt(yt){
   if(!yt.mode || yt.mode === currentMode()){
     const dot = document.getElementById('ytDot'), txt = document.getElementById('ytTxt');
     if(dot && txt){
-      const short = isStickman() ? '스틱맨' : (isInfographic() ? '인포그래픽' : (isStory() ? '웹툰' : '역사'));
+      const short = isStickman() ? '스틱맨' : (isInfographic() ? '인포그래픽' : (isHealth() ? '건강창고' : (isStory() ? '웹툰' : '역사')));
       // v2.3.8 — 세 곳(알약·채널줄·작업결과)이 같은 판정을 쓴다: 만료·댓글권한없음 = 재연결 필요(빨강)
       const st = yt.state || (yt.connected ? 'ok' : 'none');
       if(st === 'ok'){ dot.className = 'dot on'; txt.textContent = short + ' · ' + (ch || '유튜브 연결됨'); }
@@ -1991,7 +2015,7 @@ function renderYt(yt){
   if(badge){
     badge.style.display = (yt.connected && !yt.needsReconnect) ? 'inline-block' : 'none';
     badge.textContent = ((yt.mode||currentMode())==='stickman' ? '스틱맨 채널 · '
-      : ((yt.mode||currentMode())==='story' ? '웹툰 채널 · ' : '역사 채널 · '))
+      : ((yt.mode||currentMode())==='story' ? '웹툰 채널 · ' : ((yt.mode||currentMode())==='health' ? '건강창고 채널 · ' : '역사 채널 · ')))
       + ((yt.channel && yt.channel.title) || '연결됨');
   }
   const cs = document.getElementById('ytClientStatus');
@@ -2443,6 +2467,21 @@ async function saveSettings(){
   }catch(e){ st.textContent = e.message; }
 }
 
+async function saveStockKeys(){
+  const st = document.getElementById('stockKeyStatus');
+  const body = {};
+  const pk = (document.getElementById('pexelsKey')||{}).value || '';
+  const uk = (document.getElementById('unsplashKey')||{}).value || '';
+  if(pk.trim()) body.pexelsKey = pk.trim();
+  if(uk.trim()) body.unsplashKey = uk.trim();
+  if(!Object.keys(body).length){ if(st) st.textContent = '키를 입력해 주세요.'; return; }
+  try{
+    const r = await api('/api/settings', body);
+    S.st = Object.assign(S.st||{}, r.state||{});
+    if(st) st.textContent = '저장됨 · Pexels ' + ((r.state||{}).hasPexelsKey?'✅':'—') + ' · Unsplash ' + ((r.state||{}).hasUnsplashKey?'✅':'—');
+    toast('실사 사진 API 키를 저장했습니다.');
+  }catch(e){ if(st) st.textContent = e.message; }
+}
 async function saveHfToken(){
   const el = document.getElementById('hfToken');
   const v = el ? el.value.trim() : '';
@@ -2462,7 +2501,7 @@ async function saveHfToken(){
 /* v2.3.11 — 'AI 그림이 움직이는가'를 시작 전에 한 줄로 보여 준다 (백제 편: 움직임 0초) */
 function motionPlanNow(){
   const st = S.st || {};
-  const stick = currentMode() === 'stickman';
+  const stick = currentMode() === 'stickman' || currentMode() === 'health';
   const free = (!stick && st.hasHfToken && st.hfMotion !== false) ? 3 : 0;
   const veo = document.getElementById('veoOpt') ? document.getElementById('veoOpt').checked : false;
   const clips = parseInt((document.getElementById('veoClips')||{}).value || 1);

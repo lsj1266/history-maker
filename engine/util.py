@@ -64,7 +64,10 @@ DEFAULT_SETTINGS = {
     "freeLlmModel": "",           # 예: llama-3.3-70b-versatile
     # 유료 키: 그림(Nano Banana)·오프닝 영상(Omni Flash) 전용. 무료 키와 절대 섞지 않는다.
     "paidGeminiKey": "",
-    "imageEngine": "free",        # free(0원 AI 그림) | photo(옛 사진+컬러 복원) | hf | nano3 | flash
+    "imageEngine": "free",        # free(0원 AI 그림) | photo(옛 사진+컬러 복원) | hf | nano3 | flash | local_graphic(건강 도표 코드 렌더링)
+    # v2.3.29 — 건강창고 실사 사진: 합법 무료 스톡 API 키(없어도 Openverse·Wikimedia Commons 로 동작)
+    "pexelsKey": "",
+    "unsplashKey": "",
     # v2.3.16 — 화풍: cinematic(실사 영화 스틸, 기본) | editorial(옛 편집 다큐 일러스트)
     "imageLook": "cinematic",
     "colorizeAI": True,           # 옛 사진 흑백 → 무료 AI 컬러화(DeOldify 공개 Space) 먼저 시도
@@ -130,7 +133,7 @@ DEFAULT_SETTINGS = {
     "stateReport": True,
 }
 
-ENGINES = ("free", "photo", "nano3", "flash")
+ENGINES = ("free", "photo", "nano3", "flash", "local_graphic")
 VOICES = ("free", "gemini", "elevenlabs")
 PACES = (18, 12, 8)
 
@@ -146,6 +149,13 @@ def load_settings():
             s[k] = ""
     if s.get("imageEngine") not in ENGINES:
         s["imageEngine"] = "free"
+    # v2.3.29 — 건강창고 모드의 기본 그림 엔진은 코드 직접 렌더링(local_graphic)
+    try:
+        from . import story as _story_mod
+        if _story_mod.is_health(s.get("mode")) and str(s.get("imageEngine") or "") in ("", "free"):
+            pass    # 실행(job) 단계에서 mode 기준으로 local_graphic 고정 (저장값은 건드리지 않는다)
+    except Exception:
+        pass
     # v2.3.16 — 화풍 정리 (모르는 값이면 실사 기본)
     look = str(s.get("imageLook") or "").strip().lower()
     s["imageLook"] = "editorial" if look in ("editorial", "illustration", "illust", "paint") else "cinematic"
