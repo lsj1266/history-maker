@@ -2,25 +2,21 @@
   "schema": 1,
   "what": "히스토리메이커 실시간 상태 — 프로그램이 자동으로 씁니다 (로이가 바로 읽는 파일)",
   "version": "2.3.28",
-  "updatedAt": "2026-12-19 09:42:16",
-  "updatedAtIso": "2026-12-19T09:42:16+09:00",
+  "updatedAt": "2026-12-19 09:42:33",
+  "updatedAtIso": "2026-12-19T09:42:33+09:00",
   "device": "DESKTOP-JKR3KH6",
-  "status": "running",
-  "statusNote": "제작 중 — 조선 시대 사람들은 한겨울 영하 20도를 어떻게 버텼을까? · 완료",
-  "currentTask": {
+  "status": "idle",
+  "statusNote": "쉬는 중 — 최신 버전 확인됨 (2026-12-19 09:07:34)",
+  "currentTask": null,
+  "lastTask": {
     "id": "auto261219-091537-581",
     "kind": "batch",
     "title": "조선 시대 사람들은 한겨울 영하 20도를 어떻게 버텼을까?",
-    "step": 6,
     "stepName": "완료",
-    "message": "완성!",
     "overall": 0.0,
-    "percent": 0.0,
-    "stepPct": 100.0,
-    "elapsed": 1598,
-    "count": 1
+    "count": 1,
+    "endedAt": "2026-12-19 09:42:16"
   },
-  "lastTask": null,
   "updater": {
     "enabled": true,
     "version": "2.3.28",
@@ -36,7 +32,7 @@
   "veoOpening": false,
   "openingClips": 1,
   "remote": {
-    "lastCheck": "2026-12-19 09:42:12",
+    "lastCheck": "2026-12-19 09:42:27",
     "lastResult": "ran",
     "lastId": "2026-12-19-hm-14",
     "lastTitle": "[인포그래픽 다큐] 조선 시대 사람들은 한겨울 영하 20도를 어",
