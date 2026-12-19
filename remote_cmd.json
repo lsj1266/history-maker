@@ -1,23 +1,21 @@
 {
-  "version": 1,
-  "updatedAt": "2026-12-19T09:14:00+09:00",
+  "approved": true,
   "commands": [
     {
-      "id": "2026-12-19-hm-14",
-      "approved": true,
-      "kind": "auto_batch",
-      "mode": "infographic",
-      "topic": "조선 시대 사람들은 한겨울 영하 20도를 어떻게 버텼을까?",
+      "id": "2026-12-19-hm-15",
+      "action": "make_video",
+      "mode": "health",
+      "preset": "squat",
+      "topic": "매일 스쿼트 10주, 우리 몸은 실제로 어떻게 바뀔까?",
       "minutes": 5,
-      "count": 1,
       "lowCost": true,
       "freeOnly": true,
-      "paidImage": false,
-      "imageEngine": "free",
+      "imageEngine": "local_graphic",
       "voiceEngine": "gemini",
       "geminiVoice": "Charon",
-      "publishMode": "youtube_unlisted",
-      "shorts": true
+      "upload": false,
+      "privacy": "unlisted",
+      "note": "건강창고 v2.3.29 첫 편 0원 실사+스틱맨+도표 테스트 (역사창고 업로드 금지)"
     }
   ]
 }
