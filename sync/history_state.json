@@ -2,25 +2,21 @@
   "schema": 1,
   "what": "히스토리메이커 실시간 상태 — 프로그램이 자동으로 씁니다 (로이가 바로 읽는 파일)",
   "version": "2.3.29",
-  "updatedAt": "2026-12-19 16:10:47",
-  "updatedAtIso": "2026-12-19T16:10:47+09:00",
+  "updatedAt": "2026-12-19 16:10:50",
+  "updatedAtIso": "2026-12-19T16:10:50+09:00",
   "device": "DESKTOP-JKR3KH6",
-  "status": "running",
-  "statusNote": "제작 중 — 매일 스쿼트 10주, 우리 몸은 실제로 어떻게 바뀔까? · 완료 · 100.0%",
-  "currentTask": {
+  "status": "idle",
+  "statusNote": "쉬는 중 — 최신 버전 확인됨 (2026-12-19 16:01:25)",
+  "currentTask": null,
+  "lastTask": {
     "id": "auto261219-160539-611",
     "kind": "batch",
     "title": "매일 스쿼트 10주, 우리 몸은 실제로 어떻게 바뀔까?",
-    "step": 6,
     "stepName": "완료",
-    "message": "완성!",
     "overall": 100.0,
-    "percent": 100.0,
-    "stepPct": 100.0,
-    "elapsed": 308,
-    "count": 1
+    "count": 1,
+    "endedAt": "2026-12-19 16:10:47"
   },
-  "lastTask": null,
   "updater": {
     "enabled": true,
     "version": "2.3.29",
