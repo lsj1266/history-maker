@@ -2,17 +2,29 @@
   "schema": 1,
   "what": "히스토리메이커 실시간 상태 — 프로그램이 자동으로 씁니다 (로이가 바로 읽는 파일)",
   "version": "2.3.28",
-  "updatedAt": "2026-12-19 09:06:56",
-  "updatedAtIso": "2026-12-19T09:06:56+09:00",
+  "updatedAt": "2026-12-19 09:15:37",
+  "updatedAtIso": "2026-12-19T09:15:37+09:00",
   "device": "DESKTOP-JKR3KH6",
-  "status": "idle",
-  "statusNote": "쉬는 중 — 최신 버전 확인됨 (2026-12-19 09:06:36)",
-  "currentTask": null,
+  "status": "running",
+  "statusNote": "제작 중 — 조선 시대 사람들은 한겨울 영하 20도를 어떻게 버텼을까? · 자료 수집 · 0.8%",
+  "currentTask": {
+    "id": "auto261219-091537-581",
+    "kind": "batch",
+    "title": "조선 시대 사람들은 한겨울 영하 20도를 어떻게 버텼을까?",
+    "step": 1,
+    "stepName": "자료 수집",
+    "message": "나무위키 확인 중…",
+    "overall": 0.8,
+    "percent": 0.8,
+    "stepPct": 10.0,
+    "elapsed": 0,
+    "count": 1
+  },
   "lastTask": null,
   "updater": {
     "enabled": true,
     "version": "2.3.28",
-    "lastCheck": "2026-12-19 09:06:36",
+    "lastCheck": "2026-12-19 09:07:34",
     "lastResult": "uptodate",
     "latest": "2.3.28",
     "applied": "",
@@ -20,16 +32,16 @@
     "message": "최신 버전입니다",
     "upToDate": true
   },
-  "mode": "history",
+  "mode": "infographic",
   "veoOpening": false,
   "openingClips": 1,
   "remote": {
-    "lastCheck": "2026-12-19 09:06:50",
-    "lastResult": "idle",
-    "lastId": "",
-    "lastTitle": "",
+    "lastCheck": "2026-12-19 09:15:37",
+    "lastResult": "ran",
+    "lastId": "2026-12-19-hm-14",
+    "lastTitle": "[인포그래픽 다큐] 조선 시대 사람들은 한겨울 영하 20도를 어",
     "current": "",
-    "lastMessage": ""
+    "lastMessage": "실행 완료"
   },
   "stateUrl": "https://raw.githubusercontent.com/lsj1266/history-maker/cmd/sync/history_state.json"
 }
