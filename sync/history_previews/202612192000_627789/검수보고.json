@@ -1,0 +1,350 @@
+{
+  "kind": "히스토리메이커 검수보고",
+  "version": "2.3.29",
+  "id": "2026-12-19_2000_스쿼트",
+  "created": "2026-12-19 20:29:24",
+  "title": "스쿼트 10주 엉덩이 자극이 3배 차이 나는 이유",
+  "titles": [
+    "스쿼트 10주 엉덩이 자극이 3배 차이 나는 이유",
+    "스쿼트 10주, 왜 엉덩이 자극이 3배 차이 날까",
+    "무릎 부담 vs 엉덩이 자극 스쿼트 자세 비교",
+    "한 번에 끝내는 10초 6세트 스쿼트 루틴"
+  ],
+  "mode": "health",
+  "modeLabel": "건강·운동 도표 (0원 스틱맨·도표 · 건강창고)",
+  "preset": "squat",
+  "duration": 282,
+  "durationLabel": "4:42",
+  "scenes": 17,
+  "chars": 1533,
+  "charsPerMin": 326.0,
+  "folder": "C:\\히스토리메이커_설치\\히스토리메이커\\영상\\건강창고\\2026-12-19_2000_스쿼트",
+  "video": "본편.mp4",
+  "videoInfo": {
+    "name": "본편.mp4",
+    "bytes": 16891482
+  },
+  "shorts": "",
+  "shortsSec": 0,
+  "thumbnail": "썸네일.png",
+  "subtitle": "",
+  "subsOn": true,
+  "subsNote": "하단 자막 자막.srt · 챕터 카드 17장",
+  "chapterCards": 17,
+  "motion": {
+    "seconds": 0.0,
+    "freeClips": 0,
+    "freeErrors": [],
+    "openingSeconds": 0.0,
+    "note": "움직이는 장면 0초 — 정지 그림 + 느린 줌만 들어갔습니다. 설정 ②의 '오프닝 움직이는 영상'(1컷)을 켜면 첫 장면이 AI로 움직입니다.",
+    "known": true,
+    "ok": false
+  },
+  "uniqueImageCount": 17,
+  "totalSceneCount": 17,
+  "duplicateImageCount": 0,
+  "duplicateImageScenes": [],
+  "similarImageCount": 0,
+  "similarImageScenes": [],
+  "actualVoiceEngine": "gemini",
+  "renderMode": "kenburns",
+  "renderModeLabel": "고급 렌더(떨림 없는 켄번즈 줌·크로스디졸브)",
+  "qualityGate": {
+    "uniqueImageCount": 17,
+    "totalSceneCount": 17,
+    "duplicateImageCount": 0,
+    "duplicateImageScenes": [],
+    "similarImageCount": 0,
+    "similarImageScenes": [],
+    "actualVoiceEngine": "gemini",
+    "renderMode": "kenburns",
+    "renderModeLabel": "고급 렌더(떨림 없는 켄번즈 줌·크로스디졸브)",
+    "ok": true,
+    "warnings": []
+  },
+  "hashtags": [
+    "#스쿼트",
+    "#엉덩이운동",
+    "#홈트",
+    "#하체루틴",
+    "#건강운동"
+  ],
+  "chapters": [
+    {
+      "t": 0,
+      "label": "3배 차이 — 스쿼트 10주 자세에 따른 변",
+      "scene": 0,
+      "sub": ""
+    },
+    {
+      "t": 17,
+      "label": "무작정 갯수만 많이 하고 계신가요",
+      "scene": 1,
+      "sub": ""
+    },
+    {
+      "t": 31,
+      "label": "스쿼트 관절 정렬 자세 비교",
+      "scene": 2,
+      "sub": ""
+    },
+    {
+      "t": 49,
+      "label": "10초×6세트 자극을 완성하는 정확한 시간",
+      "scene": 3,
+      "sub": ""
+    },
+    {
+      "t": 64,
+      "label": "스쿼트 시작 전 4가지 체크",
+      "scene": 4,
+      "sub": ""
+    },
+    {
+      "t": 80,
+      "label": "보폭 설정에 따른 자극 비교",
+      "scene": 5,
+      "sub": ""
+    },
+    {
+      "t": 97,
+      "label": "자세별 큰볼기근 자극 비율 예시",
+      "scene": 6,
+      "sub": ""
+    },
+    {
+      "t": 115,
+      "label": "허벅지와 바닥의 평행 유지하기",
+      "scene": 7,
+      "sub": ""
+    },
+    {
+      "t": 128,
+      "label": "10초 루틴 호흡과 속도 지침",
+      "scene": 8,
+      "sub": ""
+    },
+    {
+      "t": 147,
+      "label": "30일 스쿼트 단계별 타임라인",
+      "scene": 9,
+      "sub": ""
+    },
+    {
+      "t": 164,
+      "label": "30초 휴식 세트 사이 지켜야 할 휴식 시간",
+      "scene": 10,
+      "sub": ""
+    },
+    {
+      "t": 179,
+      "label": "스쿼트 깊이별 근육 개입 예시",
+      "scene": 11,
+      "sub": ""
+    },
+    {
+      "t": 196,
+      "label": "10주간 자세 교정 체감 변화 예시",
+      "scene": 12,
+      "sub": ""
+    },
+    {
+      "t": 212,
+      "label": "체중 중심축 정렬선 비교",
+      "scene": 13,
+      "sub": ""
+    },
+    {
+      "t": 230,
+      "label": "통증이 있다면 전문가와 상담하세요",
+      "scene": 14,
+      "sub": ""
+    },
+    {
+      "t": 248,
+      "label": "오늘 바로 실행할 3가지 정리",
+      "scene": 15,
+      "sub": ""
+    },
+    {
+      "t": 265,
+      "label": "오늘 시작 10초 6세트 자세로 시작해 보세",
+      "scene": 16,
+      "sub": ""
+    }
+  ],
+  "upload": {
+    "status": "skipped",
+    "reason": "내 PC에만 저장"
+  },
+  "youtubeUrl": "",
+  "shortsUrl": "",
+  "narration": {
+    "scenes": 17,
+    "sentences": 43,
+    "avgLen": 35.0,
+    "longSentences": 8,
+    "banned": 1,
+    "sensory": 0,
+    "dialogueLines": 0,
+    "dialogueScenes": 0,
+    "dialogueRatio": 0.0,
+    "aiTell": 0,
+    "recordMarkers": 0,
+    "behindMarkers": 0,
+    "attributionSeparated": false
+  },
+  "narrationText": "대본 점검: 문장 43개 · 평균 35자 · 45자 초과 8개 · 상투어 1개 · 감각 묘사 0/17장면 · 기록 0 / 해설 0 · 대사 0줄(0/17장면 · 0%) · AI 상투어 0개",
+  "script": "# 스쿼트 10주 엉덩이 자극이 3배 차이 나는 이유\n\n(후킹) 스쿼트 10주 왜 어떤 사람은 엉덩이가 3배 달라 보일까요?\n\n[장면: 스쿼트 10주, 왜 엉덩이가 3배 차이 날까? | Squat 10 weeks butt muscle growth difference 3 times]\n스쿼트를 10주 동안 할 때 왜 어떤 사람은 엉덩이 변화가 약 3배나 차이 날까요? 같은 기간 동안 운동을 계속해도 자세에 따라 근육에 전달되는 자극이 크게 달라집니다.\n\n[장면: 스쿼트 10주, 왜 엉덩이가 3배 차이 날까? | Squat 100 reps muscle fatigue knee pain without form]\n매일 100개씩 무작정 갯수만 늘리면 무조건 좋아질 것이라 생각하기 쉽습니다. 하지만 자세가 무너진 채 반복하면 엉덩이 대신 무릎만 먼저 지치기 쉽습니다.\n\n[장면: 스쿼트 10주, 왜 엉덩이가 3배 차이 날까? | Squat stickman posture comparison knee forward vs hip hinge]\n무릎이 지치는 틀린 자세는 체중이 앞으로 쏠려 관절에 부담을 줍니다. 엉덩이를 뒤로 먼저 빼야 큰볼기근이 힘을 받습니다. 통증이 느껴지면 무리하지 말고 전문가와 상담하셔야 합니다.\n\n[장면: 스쿼트 10주, 왜 엉덩이가 3배 차이 날까? | Squat 10 seconds 6 sets routine tempo control]\n정확한 자세로 근육 감각을 세우려면 내려갈 때의 시간이 핵심입니다. 10초 동안 천천히 내려가 아래에서 1초를 멈추는 10초×6세트 루틴을 지켜 보세요.\n\n[장면: 스쿼트 10주, 왜 엉덩이가 3배 차이 날까? | Squat checklist feet shoulder width chest up hip back]\n시간 루틴을 적용하기 전 4가지 기준을 체크해 봅니다. 발은 어깨너비로 벌리고 발끝을 약간 바깥으로 둔 뒤, 가슴을 펴고 엉덩이를 먼저 뒤로 빼며 내려갑니다.\n\n[장면: 스쿼트 10주, 왜 엉덩이가 3배 차이 날까? | Squat stance width comparison wide stance inner thigh vs normal stance glute bal]\n자세를 잡을 때 보폭을 어떻게 설정하느냐에 따라서도 자극 부위가 달라집니다. 넓은 보폭은 허벅지 안쪽 자극이 늘어나고, 보통 보폭은 엉덩이의 균형 잡힌 자극을 만듭니다.\n\n[장면: 자세별 큰볼기근 자극 비율 예시 | squat gluteus maximus stimulation ratio chart]\n이렇게 보폭과 함께 엉덩이를 제대로 활용하면 큰볼기근 자극 비율이 100퍼센트까지 높아집니다. 반대로 무릎이 쏠리면 자극이 35퍼센트로 줄어드는 예시 수치를 보여 줍니다.\n\n[장면: 허벅지와 바닥의 평행 유지하기 | squat parallel thigh ground]\n허벅지와 바닥이 평행을 이루게 내려가 보세요.\n허리가 굽지 않는 깊이를 유지하는 게 핵심입니다.\n몸에 통증이 느껴지면 전문가와 상담해 주세요.\n\n[장면: 10초 루틴 호흡과 속도 지침 | squat 10s routine breath speed checklist]\n바른 깊이를 잡았다면 10초 루틴의 호흡과 속도를 맞출 차례입니다. 내려갈 때 숨을 들이쉬고 바닥에서 1초간 정지한 뒤 일어서며 내쉬어 보세요. 세트 사이에는 30초 휴식을 챙깁니다.\n\n[장면: 30일 스쿼트 단계별 타임라인 | 30 days squat routine timeline]\n30일 타임라인에 맞춰 세트를 늘려 갑니다.\n1주 차 3세트에서 4주 차 6세트까지 단계별로 높여요.\n오늘 10초 6세트로 시작하고 다음 루틴도 함께해요.\n\n[장면: 30초 휴식 세트 사이 지켜야 할 휴식 시간 | squat 30s rest time between sets]\n세트 수가 늘어날수록 세트 사이 지켜야 할 30초 휴식 시간이 중요해집니다. 쉬는 시간을 정확히 지켜 주어야 근육이 지치지 않고 더 강한 자극을 전달할 수 있습니다.\n\n[장면: 스쿼트 깊이별 근육 개입 예시 | squat depth muscle engagement graph]\n이렇게 휴식을 잘 챙기며 깊이를 늘리면 근육 개입 수치가 달라집니다. 하프 스쿼트 60점수에 비해 풀 스쿼트는 90점수로 개입이 높아지는 권장 기준 예시입니다.\n\n[장면: 스쿼트 10주, 왜 엉덩이가 3배 차이 날까? | Squat 10-week progress line chart]\n깊이를 챙기면 엉덩이 근육 자극이 커집니다.\n1주 20점에서 10주 95점까지 올라가는 예시 수치예요.\n주차가 늘수록 자극받는 감각이 또렷해집니다.\n\n[장면: 스쿼트 10주, 왜 엉덩이가 3배 차이 날까? | Center of gravity alignment stickman]\n감각을 바로 잡으려면 체중 중심축 정렬을 꼭 확인해 보세요. 발끝으로 무게중심이 쏠리면 무릎에 부담이 가기 쉽습니다. 발뒤꿈치로 체중을 지지해야 안정적인 자세가 됩니다.\n\n[장면: 스쿼트 10주, 왜 엉덩이가 3배 차이 날까? | Safety first exercise advice photo]\n중심을 지키는 바른 정렬이 무리한 횟수보다 먼저입니다. 혹시 진행 중 통증이 있다면 전문가와 상담받으시길 권합니다. 안전을 우선으로 내 몸에 맞게 시작해 보세요.\n\n[장면: 스쿼트 10주, 왜 엉덩이가 3배 차이 날까? | 3 key steps checklist]\n내 몸을 지키며 오늘 실행할 세 가지 정리입니다. 어깨너비 발 보폭을 맞추고 엉덩이를 뒤로 빼며 앉아 보세요. 10초 동안 내려가며 6세트에 천천히 도전해 봅니다.\n\n[장면: 스쿼트 10주, 왜 엉덩이가 3배 차이 날까? | Start today 10sec 6sets lunge teaser]\n오늘부터 10초 내려가기 6세트 바른 자세로 바로 시작해 보세요. 하체 근육의 깊은 자극을 차분하게 느껴 봅니다. 다음 편은 런지 자세 비교로 찾아옵니다.\n",
+  "warnings": [
+    "[검수] 움직이는 장면 0초 — 정지 그림 + 느린 줌만 들어갔습니다. 설정 ②의 '오프닝 움직이는 영상'(1컷)을 켜면 첫 장면이 AI로 움직입니다.",
+    "20:00:30  나무위키 접속 실패(HTTP Error 404: Not Found) — 위키백과로 자동 전환합니다",
+    "20:00:30  우리역사넷에서 '스쿼트 10주, 왜 엉덩이가 3배 차이 날까' 자료를 찾지 못했습니다",
+    "20:19:27  실사 사진 검색 실패(athlete squatting low gym): openverse: HTTP Error 429: Too Many Requests",
+    "20:20:55  실사 사진 검색 실패(personal trainer helping squat): openverse: HTTP Error 429: Too Many Requests"
+  ],
+  "logTail": [
+    "20:21:45  0원 모드 — AI 움직이는 장면 없이 건강창고 실사·도표 컷(0원 코드 렌더링 — 스틱맨·차트·루틴 + 하단 큰 자막)을 그대로 영상으로 잇습니다",
+    "20:21:45  건강창고 성우: Charon (정속 +0% · +0Hz)",
+    "20:21:45  성우 엔진: Gemini 다큐 성우 (Charon · 무료 키 5개)",
+    "20:21:45  성우 프로파일: 차분한 다큐 남성 (기본) · ko-KR-InJoonNeural · 속도 +0% · 음높이 +0Hz · 문장 사이 0.18초 쉼",
+    "20:21:46  Gemini 다큐 성우: 문단 43개 (새로 생성 43개, 나머지는 캐시)",
+    "20:21:51  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "20:21:57  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "20:22:07  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "20:22:14  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "20:22:23  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "20:22:24  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "20:22:24  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "20:22:27  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "20:22:27  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "20:22:28  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "20:22:30  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "20:22:32  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "20:22:33  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "20:22:34  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "20:22:35  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "20:22:36  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "20:22:38  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "20:22:57  내레이션 완성: 17장면 · 약 4분 40초 (Gemini 다큐 성우)",
+    "20:22:57  Whisper 정밀 분석 시작 (base 모델 · CPU int8 · 스레드 4)",
+    "20:23:22  Whisper 정밀 싱크 적용: 장면 17 · 문장 43 · 실측 대비 경계 차이 최대 0.47초 (base)",
+    "20:23:45  내레이션 + 첼로 BGM 믹싱 완료 (281초 · 0원 자체 합성)",
+    "20:23:46  건강 도표 오버레이: 하단 큰 자막 86줄 (0원 Pillow 합성)",
+    "20:23:46  영상 엔진: ffmpeg version N-129786-g3166f4523b-20261210 Copyright (c) 2000-2026 the FFmpeg developers",
+    "20:23:46  영상 묶음 1/5 렌더링 (65초 분량)",
+    "20:24:21  챕터 카드 8장을 영상에 얹습니다 (0~31초)",
+    "20:24:29  챕터 카드 8장을 영상에 얹습니다 (31~54초)",
+    "20:24:31  챕터 카드 2장을 영상에 얹습니다 (54~65초)",
+    "20:24:32  챕터 카드 18장을 영상에 얹었습니다 (구간 3개)",
+    "20:24:32  영상 묶음 2/5 렌더링 (64초 분량)",
+    "20:25:03  챕터 카드 8장을 영상에 얹습니다 (0~27초)",
+    "20:25:11  챕터 카드 8장을 영상에 얹습니다 (27~54초)",
+    "20:25:14  챕터 카드 5장을 영상에 얹습니다 (54~64초)",
+    "20:25:14  챕터 카드 21장을 영상에 얹었습니다 (구간 3개)",
+    "20:25:14  영상 묶음 3/5 렌더링 (69초 분량)",
+    "20:25:44  챕터 카드 8장을 영상에 얹습니다 (0~30초)",
+    "20:25:52  챕터 카드 8장을 영상에 얹습니다 (30~56초)",
+    "20:25:56  챕터 카드 4장을 영상에 얹습니다 (56~69초)",
+    "20:25:56  챕터 카드 20장을 영상에 얹었습니다 (구간 3개)",
+    "20:25:56  영상 묶음 4/5 렌더링 (70초 분량)",
+    "20:26:29  챕터 카드 8장을 영상에 얹습니다 (0~28초)",
+    "20:26:36  챕터 카드 8장을 영상에 얹습니다 (28~52초)",
+    "20:26:41  챕터 카드 6장을 영상에 얹습니다 (52~70초)",
+    "20:26:41  챕터 카드 22장을 영상에 얹었습니다 (구간 3개)",
+    "20:26:41  영상 묶음 5/5 렌더링 (17초 분량)",
+    "20:26:50  챕터 카드 5장을 영상에 얹습니다",
+    "20:26:50  영상 합치는 중 1단계 1/2",
+    "20:27:33  영상 합치는 중 2단계 1/1",
+    "20:28:26  본편 영상 완성: C:\\히스토리메이커_설치\\히스토리메이커\\영상\\건강창고\\2026-12-19_2000_스쿼트\\본편_무음.mp4 (283초 · 1920×1080 · 음성 포함)",
+    "20:28:26  영상 확인: 283초 · 1920×1080 · 음성 포함 (본편.mp4)",
+    "20:28:26  품질 게이트 통과: 그림 17/17 고유 · 중복 0 · 성우 gemini · 렌더 kenburns",
+    "20:28:47  무료 Gemini 모델: gemini-3.5-flash, gemini-3.5-flash-lite, gemini-3.6-flash, gemini-3.7-flash",
+    "20:29:08  응답이 길이 한도에서 끊겼습니다 — 출력 한도를 4096로 늘려 다시 받습니다",
+    "20:29:23  썸네일 배경: 얼굴 클로즈업을 뺀 넓은 장면으로 골랐습니다",
+    "20:29:24  썸네일 2종 완성 (A/B 테스트용)",
+    "20:29:24  완성: C:\\히스토리메이커_설치\\히스토리메이커\\영상\\건강창고\\2026-12-19_2000_스쿼트\\본편.mp4 (약 4분 42초)"
+  ],
+  "settings": {
+    "mode": "health",
+    "storyPreset": "squat",
+    "imageEngine": "local_graphic",
+    "imageFallback": true,
+    "veoOpening": false,
+    "openingClips": 1,
+    "voiceEngine": "gemini",
+    "voice": "ko-KR-InJoonNeural",
+    "rate": "+0%",
+    "pitch": "+0Hz",
+    "bgmVolume": 0.11,
+    "sceneSec": 12,
+    "storySubs": true,
+    "autoComment": true,
+    "hf": true,
+    "paidImage": true,
+    "eleven": false
+  },
+  "frames": [
+    {
+      "file": "frame_01.jpg",
+      "t": 11.75,
+      "label": "0:11"
+    },
+    {
+      "file": "frame_02.jpg",
+      "t": 35.25,
+      "label": "0:35"
+    },
+    {
+      "file": "frame_03.jpg",
+      "t": 58.75,
+      "label": "0:58"
+    },
+    {
+      "file": "frame_04.jpg",
+      "t": 82.25,
+      "label": "1:22"
+    },
+    {
+      "file": "frame_05.jpg",
+      "t": 105.75,
+      "label": "1:45"
+    },
+    {
+      "file": "frame_06.jpg",
+      "t": 129.25,
+      "label": "2:09"
+    },
+    {
+      "file": "frame_07.jpg",
+      "t": 152.75,
+      "label": "2:32"
+    },
+    {
+      "file": "frame_08.jpg",
+      "t": 176.25,
+      "label": "2:56"
+    },
+    {
+      "file": "frame_09.jpg",
+      "t": 199.75,
+      "label": "3:19"
+    },
+    {
+      "file": "frame_10.jpg",
+      "t": 223.25,
+      "label": "3:43"
+    },
+    {
+      "file": "frame_11.jpg",
+      "t": 246.75,
+      "label": "4:06"
+    },
+    {
+      "file": "frame_12.jpg",
+      "t": 270.25,
+      "label": "4:30"
+    }
+  ],
+  "sheet": "콘택트시트.jpg"
+}
