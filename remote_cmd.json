@@ -2,21 +2,21 @@
   "approved": true,
   "commands": [
     {
-      "id": "2026-12-20-hm-16-frost-unlisted",
+      "id": "2026-12-20-hm-17-senior-health-walking",
       "action": "make_video",
       "approved": true,
-      "mode": "infographic",
+      "mode": "health",
       "infoPhotoFirst": true,
-      "topic": "왜 겨울에 창문 성에가 안쪽에 끼나",
+      "topic": "매일 1만 보 걸어도 허벅지 근육이 계속 빠지는 이유 — 40~70대가 모르고 놓치는 3가지",
       "minutes": 5,
       "lowCost": true,
       "freeOnly": true,
       "imageEngine": "local_graphic",
       "voiceEngine": "gemini",
       "geminiVoice": "Charon",
-      "upload": true,
+      "upload": false,
       "privacy": "unlisted",
-      "note": "v2.3.30 실사 중심 + 4~6초 다중 컷 + Gemini Charon 한 호흡 합성 — 성재님 확인용 일부공개 업로드"
+      "note": "중장년·노년 건강 첫 편(모르고 놓치는 포인트) · 밝은 실사 사진 우선 + 4~6초 다중 컷 · 자동 업로드 금지(검수 후 게시)"
     }
   ]
 }
