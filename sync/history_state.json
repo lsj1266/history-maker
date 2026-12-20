@@ -5,8 +5,8 @@
   "updatedAt": "2026-12-20 12:50:00",
   "updatedAtIso": "2026-12-20T12:50:00+09:00",
   "device": "DESKTOP-JKR3KH6",
-  "status": "idle",
-  "statusNote": "쉬는 중 — 최신 버전 확인됨 (2026-12-20 11:51:59)",
+  "status": "updating",
+  "statusNote": "업데이트 적용 중 — 곧 새 버전으로 다시 켜집니다",
   "currentTask": null,
   "lastTask": {
     "id": "auto261220-122658-468",
