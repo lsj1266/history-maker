@@ -2,22 +2,22 @@
   "schema": 1,
   "what": "히스토리메이커 실시간 상태 — 프로그램이 자동으로 씁니다 (로이가 바로 읽는 파일)",
   "version": "2.3.29",
-  "updatedAt": "2026-12-20 12:14:30",
-  "updatedAtIso": "2026-12-20T12:14:30+09:00",
+  "updatedAt": "2026-12-20 12:24:33",
+  "updatedAtIso": "2026-12-20T12:24:33+09:00",
   "device": "DESKTOP-JKR3KH6",
   "status": "running",
-  "statusNote": "제작 중 — 왜 겨울에 창문 성에가 안쪽에 끼나 · 영상 조립 · 97.6%",
+  "statusNote": "제작 중 — 왜 겨울에 창문 성에가 안쪽에 끼나 · 영상 조립 · 99.3%",
   "currentTask": {
     "id": "auto261220-120052-38",
     "kind": "batch",
     "title": "왜 겨울에 창문 성에가 안쪽에 끼나",
     "step": 5,
     "stepName": "영상 조립",
-    "message": "영상 렌더링 중…",
-    "overall": 97.6,
-    "percent": 97.6,
-    "stepPct": 89.2,
-    "elapsed": 818,
+    "message": "유튜브 제목·썸네일 만드는 중…",
+    "overall": 99.3,
+    "percent": 99.3,
+    "stepPct": 97.0,
+    "elapsed": 1421,
     "count": 1
   },
   "lastTask": null,
@@ -36,12 +36,12 @@
   "veoOpening": false,
   "openingClips": 1,
   "remote": {
-    "lastCheck": "2026-12-20 12:14:24",
-    "lastResult": "ran",
-    "lastId": "2026-12-20-hm-16-frost-unlisted",
-    "lastTitle": "[인포그래픽 다큐] 왜 겨울에 창문 성에가 안쪽에 끼나",
+    "lastCheck": "2026-12-20 12:24:27",
+    "lastResult": "busy",
+    "lastId": "2026-12-20-hm-17-senior-health-walking",
+    "lastTitle": "[건강 도표] 매일 1만 보 걸어도 허벅지 근육이 계속 빠",
     "current": "",
-    "lastMessage": "실행 완료"
+    "lastMessage": "이미 작업이 진행 중입니다. 끝나거나 중지된 뒤 다시 눌러 주세요."
   },
   "stateUrl": "https://raw.githubusercontent.com/lsj1266/history-maker/cmd/sync/history_state.json"
 }
