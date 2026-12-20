@@ -2,8 +2,8 @@
   "schema": 1,
   "what": "히스토리메이커 실시간 상태 — 프로그램이 자동으로 씁니다 (로이가 바로 읽는 파일)",
   "version": "2.3.30",
-  "updatedAt": "2026-12-20 19:44:52",
-  "updatedAtIso": "2026-12-20T19:44:52+09:00",
+  "updatedAt": "2026-12-20 19:54:55",
+  "updatedAtIso": "2026-12-20T19:54:55+09:00",
   "device": "DESKTOP-JKR3KH6",
   "status": "running",
   "statusNote": "제작 중 — ai패러디영상 · 대본 작성 · 17.9%",
@@ -17,7 +17,7 @@
     "overall": 17.9,
     "percent": 17.9,
     "stepPct": 39.7,
-    "elapsed": 136,
+    "elapsed": 739,
     "count": 1
   },
   "lastTask": null,
@@ -36,7 +36,7 @@
   "veoOpening": false,
   "openingClips": 1,
   "remote": {
-    "lastCheck": "2026-12-20 19:44:52",
+    "lastCheck": "2026-12-20 19:54:54",
     "lastResult": "idle",
     "lastId": "",
     "lastTitle": "",
