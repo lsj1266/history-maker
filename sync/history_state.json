@@ -2,25 +2,21 @@
   "schema": 1,
   "what": "히스토리메이커 실시간 상태 — 프로그램이 자동으로 씁니다 (로이가 바로 읽는 파일)",
   "version": "2.3.29",
-  "updatedAt": "2026-12-20 12:49:57",
-  "updatedAtIso": "2026-12-20T12:49:57+09:00",
+  "updatedAt": "2026-12-20 12:50:00",
+  "updatedAtIso": "2026-12-20T12:50:00+09:00",
   "device": "DESKTOP-JKR3KH6",
-  "status": "running",
-  "statusNote": "제작 중 — 매일 1만 보 걸어도 허벅지 근육이 계속 빠지는 이유 — 40~70대가 모르고 놓치는 3가지 · 완료 · 100.0%",
-  "currentTask": {
+  "status": "idle",
+  "statusNote": "쉬는 중 — 최신 버전 확인됨 (2026-12-20 11:51:59)",
+  "currentTask": null,
+  "lastTask": {
     "id": "auto261220-122658-468",
     "kind": "batch",
     "title": "매일 1만 보 걸어도 허벅지 근육이 계속 빠지는 이유 — 40~70대가 모르고 놓치는 3가지",
-    "step": 6,
     "stepName": "완료",
-    "message": "완성!",
     "overall": 100.0,
-    "percent": 100.0,
-    "stepPct": 100.0,
-    "elapsed": 1379,
-    "count": 1
+    "count": 1,
+    "endedAt": "2026-12-20 12:49:57"
   },
-  "lastTask": null,
   "updater": {
     "enabled": true,
     "version": "2.3.29",
