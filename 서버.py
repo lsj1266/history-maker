@@ -681,6 +681,9 @@ def run_pipeline(job, plan_override=None, script_override=None):
         health_on = story_mod.is_health(mode)
         health_wm = str(s.get("healthChannelName") or health_mod.DEFAULT_CHANNEL_NAME)
         info_reuse = False
+        info_photo_first = bool(s.get("infoPhotoFirst", True))
+        scene_photos = []
+        info_fallback_images = None
         if stick:
             scene_images = stick_mod.build_image_plan(
                 scenes, job.folder, log=job.log, progress=_progress(job, 3, 0, 100),
@@ -711,6 +714,19 @@ def run_pipeline(job, plan_override=None, script_override=None):
             if reuse:
                 scene_images = reuse
                 job.log("이전에 만들어 둔 그림 %d장을 그대로 씁니다" % len(reuse))
+            elif info_on and info_photo_first:
+                # v2.3.30 — 인포그래픽: 만화 일러스트 대신 0원 합법 무료 실사 사진 중심.
+                #   장면 키워드로 실사 사진 풀을 받아 두고, 5단계(성우 녹음 후)에서
+                #   대본 문장 경계로 4~6초 컷을 나눠 사진/도표를 배정한다 (AI 그림 0회).
+                job.set_step(3, 10, "실사 사진 풀을 받는 중… (합법 무료 스톡 · 0원 · AI 그림 0%)")
+                scene_photos = info_mod.prepare_photo_pool(
+                    scenes, job.folder, settings=s, log=job.log,
+                    progress=_progress(job, 3, 0, 100), preset=preset,
+                    title=plan.get("title") or job.input or "",
+                    should_stop=job.stop.is_set)
+                job.log("인포그래픽 " + info_mod.pool_summary(scene_photos))
+                scene_images = info_mod.placeholder_images(scenes, scene_photos)
+                job.result["infographicPhotoPool"] = sum(len(x or []) for x in scene_photos)
             elif info_on:
                 # v2.3.28 — 저비용 그림: 긴 영상·유료 그림에서 그림을 몇 장만 만들어 줌/패닝·오버레이로 재활용
                 low_on = bool(s.get("infoLowCost", True))
@@ -736,6 +752,7 @@ def run_pipeline(job, plan_override=None, script_override=None):
                         scenes, data, job.folder, log=job.log, progress=_progress(job, 3, 0, 100),
                         should_stop=job.stop.is_set, stats=job.stats,
                         settings=dict(s, mode=mode, storyPreset=preset), plan=plan)
+                info_fallback_images = scene_images
             else:
                 scene_images = img_mod.build_image_plan(
                     scenes, data, job.folder, log=job.log, progress=_progress(job, 3, 0, 100),
@@ -747,7 +764,8 @@ def run_pipeline(job, plan_override=None, script_override=None):
         # v2.3.15 — 장면 그림 중복 자동 차단(다시 불러온 그림 경로 포함)
         # v2.3.23 — 수면 낭독(배경 1~3장 순환)·랭킹 차트(시점별 차트 프레임)는 의도된 반복이라 건너뛰다
         # v2.3.28 — 인포그래픽 저비용 재활용도 의도된 반복이라 건너뛴다
-        if not (stick or sleep_on or chart_on or info_reuse or health_on):
+        if not (stick or sleep_on or chart_on or info_reuse or health_on
+                or (info_on and info_photo_first)):
             try:
                 st0 = img_mod.uniqueness_stats_records(scene_images)
                 if int(st0.get("duplicates") or 0) > 0:
@@ -981,6 +999,35 @@ def run_pipeline(job, plan_override=None, script_override=None):
                 scene_plan[idx]["cues"] = list(scene_plan[idx].get("cues") or []) + rows_
         except Exception as ex:
             job.log("사진 출처 크레딧을 얹지 못해 계속합니다: %s" % str(ex)[:120])
+        # v2.3.30 — 대본 문장 맞춤 다중 컷: 한 사진이 15~40초씩 머물지 않게 3~6초 서브컷으로
+        #   나누고 컷마다 다른 실사 사진/도표를 넣는다 (health·infographic 공통 · 0원).
+        if health_on:
+            try:
+                cut_images, cut_plan, cut_info = health_mod.expand_cuts(
+                    plan.get("board") or {}, scenes, narration["scenes"], scene_plan,
+                    scene_images, job.folder, gap=gap, settings=s, watermark=health_wm,
+                    log=job.log)
+                if cut_images and len(cut_plan) == len(cut_images):
+                    scene_images, scene_plan = cut_images, cut_plan
+                    job.result["healthCuts"] = cut_info
+                    job.result["healthPhotoCredits"] = list(cut_info.get("credits") or [])
+                    job.log("건강창고 다중 컷: " + health_mod.cut_summary(cut_info))
+            except Exception as ex:
+                job.log("건강창고 다중 컷을 만들지 못해 장면당 1컷으로 계속합니다: %s" % str(ex)[:160])
+        elif info_on:
+            try:
+                cut_images, cut_plan, cut_info = info_mod.expand_cuts(
+                    scenes, narration["scenes"], scene_plan, scene_photos, job.folder,
+                    gap=gap, settings=s, log=job.log, preset=preset,
+                    watermark=str(s.get("channelName") or info_mod.CHANNEL_WATERMARK),
+                    fallback_images=info_fallback_images, should_stop=job.stop.is_set)
+                if cut_images and len(cut_plan) == len(cut_images):
+                    scene_images, scene_plan = cut_images, cut_plan
+                    job.result["infographicCuts"] = cut_info
+                    job.result["infographicPhotoCredits"] = list(cut_info.get("credits") or [])
+                    job.log("인포그래픽 다중 컷: " + info_mod.cut_summary(cut_info))
+            except Exception as ex:
+                job.log("인포그래픽 다중 컷을 만들지 못해 장면당 1컷으로 계속합니다: %s" % str(ex)[:160])
         final = video_mod.render(scene_plan, job.folder, mixed, log=job.log,
                                  progress=_progress(job, 5, 0, 100),
                                  should_stop=job.stop.is_set, bgm_volume=bgm_vol,
@@ -1011,6 +1058,8 @@ def run_pipeline(job, plan_override=None, script_override=None):
         meta = _make_meta(s, plan, scenes, data, job.minutes, mode=mode, preset=preset)
         if health_on:
             meta["photoCredits"] = list(job.result.get("healthPhotoCredits") or [])
+        elif info_on:
+            meta["photoCredits"] = list(job.result.get("infographicPhotoCredits") or [])
         if chart_on and plan.get("chart"):
             cs0 = plan["chart"]
             meta["chartNote"] = ("단위: %s%s · 시점: %s ~ %s · %s" % (
@@ -1128,6 +1177,9 @@ def run_pipeline(job, plan_override=None, script_override=None):
             "infoOverlays": int(job.result.get("infographicOverlays") or 0),
             "healthOverlays": int(job.result.get("healthOverlays") or 0),
             "healthPhotoCredits": list(job.result.get("healthPhotoCredits") or []),
+            "infographicPhotoCredits": list(job.result.get("infographicPhotoCredits") or []),
+            "healthCuts": job.result.get("healthCuts") or {},
+            "infographicCuts": job.result.get("infographicCuts") or {},
             # v2.3.15 — 품질 게이트(검수보고에 그대로 기록)
             "actualVoiceEngine": qgate.get("actualVoiceEngine") or "",
             "renderMode": qgate.get("renderMode") or "",
@@ -2226,7 +2278,7 @@ def _ad_breaks(scene_plan, dur):
 def _credits(scene_images):
     seen, out = set(), []
     for im in scene_images:
-        if im.get("source") in ("ai", "stickman", "placeholder", "sleep_bg", "chart", "health"):
+        if im.get("source") in ("ai", "stickman", "placeholder", "sleep_bg", "chart", "health", "infographic"):
             continue
         t = (im.get("title") or "").replace("File:", "").strip()
         if not t or t in seen:
@@ -2278,7 +2330,7 @@ def _description_text(meta, chapters, data, credits=None, mode=""):
             kws = [str(t).lstrip("#").strip() for t in (meta.get("tags") or []) if str(t).strip()][:10]
         if kws:
             desc.append("· 키워드: " + ", ".join(kws[:12]))
-        if is_health:
+        if is_info:
             pc = [str(x).strip() for x in (meta.get("photoCredits") or []) if str(x or "").strip()]
             if pc:
                 desc.append("")

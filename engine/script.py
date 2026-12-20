@@ -1198,6 +1198,7 @@ def plan_scenes(g: Gemini, facts, keyword, minutes, n_scenes, log=print, categor
             "heading": str(s.get("heading") or "장면 %d" % (i + 1)).strip()[:40],
             "keyword_ko": ko,
             "keyword_en": en,
+            "photoQueryEn": str(s.get("photoQueryEn") or "").strip()[:80],
             "imagePromptEn": ip,
             "shot": str(s.get("shot") or "").strip(),
             "category": cat,
@@ -2041,6 +2042,8 @@ def write_scenes(g: Gemini, plan, facts, minutes, chars_per_scene, log=print, pr
                 item["keyword_ko"] = src["keyword_ko"]
             if not item.get("keyword_en"):
                 item["keyword_en"] = src["keyword_en"]
+            if not item.get("photoQueryEn"):
+                item["photoQueryEn"] = src.get("photoQueryEn") or ""
             item["imagePromptEn"] = src.get("imagePromptEn", "")
             item["shot"] = src.get("shot", "")
             if stick:
@@ -2067,6 +2070,7 @@ def write_scenes(g: Gemini, plan, facts, minutes, chars_per_scene, log=print, pr
                 if len(text) >= MIN_SCENE_CHARS:
                     item = {"no": src["no"], "heading": src["heading"],
                             "keyword_ko": src["keyword_ko"], "keyword_en": src["keyword_en"],
+                            "photoQueryEn": src.get("photoQueryEn") or "",
                             "text": text, "imagePromptEn": src.get("imagePromptEn", ""),
                             "shot": src.get("shot", ""), "voices": src.get("voices")}
                     if stick:

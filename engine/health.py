@@ -150,19 +150,49 @@ _STOP_TOKENS = ("exercise", "exercises", "fitness", "workout", "workouts", "gym"
                 "woman", "women", "man", "men", "person", "people", "the", "and", "for",
                 "with", "outdoor", "outdoors", "park", "mat", "training", "healthy", "health")
 PRESET_PHOTO_QUERIES = {
-    "squat": ["squat exercise gym", "fitness workout dumbbell", "home workout exercise"],
-    "core": ["plank exercise fitness", "core workout mat", "abs exercise gym"],
-    "walk": ["running outdoors park", "walking path morning", "jogging trail woman"],
-    "posture": ["stretching exercise woman", "yoga stretch mat", "neck shoulder stretch"],
+    "squat": ["squat exercise gym", "barbell squat fitness", "bodyweight squat home workout",
+              "leg workout gym", "glute bridge exercise", "kettlebell squat training",
+              "fitness workout dumbbell", "home workout exercise mat"],
+    "core": ["plank exercise fitness", "core workout mat", "abs exercise gym",
+             "sit up exercise mat", "stretching mat workout", "yoga mat fitness",
+             "personal trainer core", "home workout abs"],
+    "walk": ["running outdoors park", "walking path morning", "jogging trail woman",
+             "hiking trail walking", "sneakers walking outdoors", "park bench walking",
+             "stretching outdoors park", "morning walk city"],
+    "posture": ["stretching exercise woman", "yoga stretch mat", "neck shoulder stretch",
+                "office desk posture", "back pain stretching", "physiotherapy shoulder",
+                "desk laptop posture", "yoga class stretching"],
 }
+# v2.3.30 — 실사 사진 풀 확대: 어느 프리셋에도 쓸 수 있는 0원 무료 스톡 검색어
+GENERIC_PHOTO_QUERIES = ("fitness exercise gym", "workout training", "healthy lifestyle",
+                         "stretching fitness", "home workout", "running track")
+# v2.3.30 — 대본 문장의 한국어 키워드 → 무료 스톡 검색어(영어). 문장마다 다른 사진을 찾는다.
+KO_EN_TERMS = (
+    ("스쿼트", "squat"), ("플랭크", "plank"), ("런지", "lunge"), ("푸시업", "push up"),
+    ("브리지", "glute bridge"), ("윗몸", "sit up"), ("크런치", "crunch"),
+    ("무릎", "knee"), ("엉덩이", "glute hip"), ("허벅지", "thigh"), ("종아리", "calf"),
+    ("어깨", "shoulder"), ("목", "neck stretch"), ("허리", "back"), ("복부", "abs core"),
+    ("코어", "core"), ("근육", "muscle training"), ("하체", "leg workout"),
+    ("자세", "posture"), ("호흡", "breathing"), ("루틴", "workout routine"),
+    ("세트", "gym set"), ("휴식", "rest stretching"), ("스트레칭", "stretching"),
+    ("걷기", "walking"), ("산책", "walking outdoors"), ("달리기", "running"),
+    ("조깅", "jogging"), ("유산소", "cardio"), ("체력", "fitness stamina"),
+    ("운동화", "sneakers"), ("아침", "morning"), ("집에서", "home workout"),
+    ("매일", "daily exercise"), ("30일", "30 day challenge"), ("10주", "10 week"),
+    ("1분", "one minute exercise"), ("체중", "body weight scale"), ("물", "water bottle"),
+    ("단백질", "protein food"), ("식단", "healthy meal"), ("수면", "sleep"),
+)
 _SEARCH_MEMO = {}
+_PROVIDER_COOL = {}          # v2.3.30 — 429(한도) 제공자는 잠시 건너뛰고 다음 무료 소스로
 _BAD_PHOTO_WORDS = ("logo", "icon", "map", "diagram", "chart", "graph", "poster", "banner",
                     "screenshot", "drawing", "illustration", "painting", "sketch", "cartoon",
                     "clipart", "clip art", "sign", "infographic", "cover", "symbol", "emblem",
                     "starfish", "comic", "manga", "anime", "flag", "coat of arms", "seal of",
                     # 건강 채널에 부적절한 사진 거르기
                     "bikini", "lingerie", "underwear", "topless", "nude", "naked", "booty",
-                    "butt", "back view")
+                    "butt", "back view", "shattered", "broken glass", "cracked screen",
+                    "car crash", "accident", "gymnasium", "gymnastiekzaal", "floor plan",
+                    "architectural", "blueprint", "site plan", "title- ")
 # 워터마크가 찍힌 미리보기만 주는 제공자(원픽셀) — 실사 배경으로 쓰지 않는다
 _BAD_PHOTO_SOURCES = ("rawpixel",)
 
@@ -189,6 +219,9 @@ def _http_get(url, headers=None, timeout=18):
                     wait = float(ex.headers.get("Retry-After") or wait)
                 except Exception:
                     pass
+                # v2.3.30 — 오래 기다려야 하는 429 면 오래 붙잡지 않고 바로 다음 무료 제공자로 넘긴다
+                if wait > 6.0:
+                    raise
                 time.sleep(min(20.0, wait))
                 continue
             raise
@@ -206,11 +239,23 @@ def _relevance(rec, query):
 
 
 def _rank_photos(recs, query):
-    """관련도 높은 순으로 정렬, 관련 낱말이 하나도 없는 사진은 버린다(검색어가 단순할 때만 완화)."""
+    """관련도 높은 순으로 정렬, 관련 낱말이 하나도 없는 사진은 버린다(검색어가 단순할 때만 완화).
+
+    v2.3.30 — 검색어가 2개 이상 낱말이면 가능한 한 2개 이상 맞는 사진을 우선한다
+    ('ice crystals window' 검색에 'Crystals 1.jpg' 같은 엉뚱한 사진이 오지 않게).
+    """
+    q = str(query or "").lower()
+    toks = [w for w in re.split(r"[^a-z0-9가-힣]+", q) if len(w) >= 3]
+    core = [w for w in toks if w not in _STOP_TOKENS] or toks
+    want = min(2, len(core))
     scored = [(_relevance(r, query), i, r) for i, r in enumerate(recs or [])]
-    good = [r for sc, _i, r in sorted(scored, key=lambda x: (-x[0], x[1])) if sc > 0]
-    if good:
-        return good
+    ranked = [r for sc, _i, r in sorted(scored, key=lambda x: (-x[0], x[1])) if sc > 0]
+    if want >= 2:
+        strong = [r for sc, _i, r in sorted(scored, key=lambda x: (-x[0], x[1])) if sc >= want]
+        if strong:
+            return strong
+    if ranked:
+        return ranked
     return list(recs or [])
 
 
@@ -238,10 +283,16 @@ def _photo_ok(rec):
     return True
 
 
-def search_openverse(query, limit=8, timeout=18):
+def search_openverse(query, limit=8, timeout=18, page=1):
     """Openverse(CC·퍼블릭도메인 집계) 무료 이미지 검색 — 키 없이 동작."""
-    params = {"q": query, "page_size": str(max(1, min(20, int(limit)))), "license_type": "commercial,modification",
+    params = {"q": query, "page_size": str(max(1, min(20, int(limit)))),
+              "license_type": "commercial,modification",
               "aspect_ratio": "wide", "size": "large"}
+    try:
+        if int(page or 1) > 1:
+            params["page"] = str(int(page))
+    except Exception:
+        pass
     url = "https://api.openverse.org/v1/images/?" + urllib.parse.urlencode(params)
     d = json.loads(_http_get(url, timeout=timeout).decode("utf-8"))
     out = []
@@ -260,13 +311,17 @@ def search_openverse(query, limit=8, timeout=18):
     return _rank_photos(out, query)
 
 
-def search_wikimedia(query, limit=8, timeout=18):
+def search_wikimedia(query, limit=8, timeout=18, page=1):
     """위키미디어 공용 공개 사진 검색 — 키 없이 동작하는 최후 안전 폴백."""
     out = []
+    offset = max(0, (int(page or 1) - 1) * int(limit))
     for gsr in (query + " filetype:bitmap", query):
         params = {"action": "query", "generator": "search", "gsrsearch": gsr,
-                  "gsrnamespace": "6", "gsrlimit": str(max(1, min(20, int(limit)))), "prop": "imageinfo",
-                  "iiprop": "url|size|extmetadata|mime", "iiurlwidth": "1920", "format": "json"}
+                  "gsrnamespace": "6", "gsrlimit": str(max(1, min(20, int(limit)))),
+                  "prop": "imageinfo", "iiprop": "url|size|extmetadata|mime",
+                  "iiurlwidth": "1920", "format": "json"}
+        if offset > 0:
+            params["gsroffset"] = str(offset)
         url = "https://commons.wikimedia.org/w/api.php?" + urllib.parse.urlencode(params)
         d = json.loads(_http_get(url, timeout=timeout).decode("utf-8"))
         pages = (d.get("query") or {}).get("pages") or {}
@@ -290,9 +345,14 @@ def search_wikimedia(query, limit=8, timeout=18):
     return out
 
 
-def search_pexels(query, key, limit=8, timeout=18):
+def search_pexels(query, key, limit=8, timeout=18, page=1):
     """Pexels 무료 API — 설정에 pexelsKey 가 있을 때만."""
     params = {"query": query, "per_page": str(max(1, min(15, int(limit)))), "orientation": "landscape"}
+    try:
+        if int(page or 1) > 1:
+            params["page"] = str(int(page))
+    except Exception:
+        pass
     url = "https://api.pexels.com/v1/search?" + urllib.parse.urlencode(params)
     d = json.loads(_http_get(url, headers={"Authorization": str(key).strip()}, timeout=timeout).decode("utf-8"))
     out = []
@@ -307,9 +367,14 @@ def search_pexels(query, key, limit=8, timeout=18):
     return _rank_photos(out, query)
 
 
-def search_unsplash(query, key, limit=8, timeout=18):
+def search_unsplash(query, key, limit=8, timeout=18, page=1):
     """Unsplash 무료 API — 설정에 unsplashKey 가 있을 때만."""
     params = {"query": query, "per_page": str(max(1, min(15, int(limit)))), "orientation": "landscape"}
+    try:
+        if int(page or 1) > 1:
+            params["page"] = str(int(page))
+    except Exception:
+        pass
     url = "https://api.unsplash.com/search/photos?" + urllib.parse.urlencode(params)
     d = json.loads(_http_get(url, headers={"Authorization": "Client-ID " + str(key).strip()},
                              timeout=timeout).decode("utf-8"))
@@ -327,24 +392,33 @@ def search_unsplash(query, key, limit=8, timeout=18):
     return _rank_photos(out, query)
 
 
-def search_photos(query, settings=None, limit=8, log=None):
+def search_photos(query, settings=None, limit=8, log=None, page=1):
     """합법 무료 실사 사진 후보 — Pexels 키 → Unsplash 키 → Openverse → Wikimedia Commons."""
     s = settings or {}
     pk = str(s.get("pexelsKey") or os.environ.get("PEXELS_API_KEY") or "").strip()
     uk = str(s.get("unsplashKey") or s.get("unsplashAccessKey")
              or os.environ.get("UNSPLASH_ACCESS_KEY") or "").strip()
-    memo_key = (str(query), bool(pk), bool(uk), int(limit))
+    try:
+        page = max(1, int(page or 1))
+    except Exception:
+        page = 1
+    memo_key = (str(query), bool(pk), bool(uk), int(limit), page)
     if memo_key in _SEARCH_MEMO:
         return list(_SEARCH_MEMO[memo_key])
     errors = []
-    for name, fn in (("pexels", lambda: search_pexels(query, pk, limit) if pk else []),
-                     ("unsplash", lambda: search_unsplash(query, uk, limit) if uk else []),
-                     ("openverse", lambda: search_openverse(query, limit)),
-                     ("wikimedia", lambda: search_wikimedia(query, limit))):
+    import time as _time
+    for name, fn in (("pexels", lambda: search_pexels(query, pk, limit, page=page) if pk else []),
+                     ("unsplash", lambda: search_unsplash(query, uk, limit, page=page) if uk else []),
+                     ("openverse", lambda: search_openverse(query, limit, page=page)),
+                     ("wikimedia", lambda: search_wikimedia(query, limit, page=page))):
+        if _PROVIDER_COOL.get(name, 0.0) > _time.time():
+            continue
         try:
             got = fn()
         except Exception as ex:
             errors.append("%s: %s" % (name, str(ex)[:50]))
+            if getattr(ex, "code", None) == 429:
+                _PROVIDER_COOL[name] = _time.time() + 900.0   # 15분 쉬고 다음 검색어는 바로 다음 제공자로
             continue
         if got:
             _SEARCH_MEMO[memo_key] = list(got)
@@ -402,7 +476,7 @@ def resolve_photos(board, folder, settings=None, log=print, progress=None, searc
             continue
         qs = []
         for q in ([sl.get("query")] + list(PRESET_PHOTO_QUERIES.get(preset) or []) +
-                  ["fitness exercise workout gym"]):
+                  list(GENERIC_PHOTO_QUERIES)):
             q = str(q or "").strip()
             if q and q not in qs:
                 qs.append(q)
@@ -410,7 +484,7 @@ def resolve_photos(board, folder, settings=None, log=print, progress=None, searc
         for q in qs:
             if q not in cache:
                 try:
-                    cache[q] = list(searcher(q, settings or {}, 8) or [])
+                    cache[q] = list(searcher(q, settings or {}, 12) or [])
                 except Exception as ex:
                     log("실사 사진 검색 실패(%s): %s" % (q, str(ex)[:80]))
                     cache[q] = []
@@ -430,6 +504,7 @@ def resolve_photos(board, folder, settings=None, log=print, progress=None, searc
                 break
         if rec:
             sl["photo"] = rec["path"]
+            sl["photo_url"] = str(rec.get("url") or "")
             sl["photo_title"] = _s(rec.get("title") or "", 80)
             sl["photo_creator"] = _s(rec.get("creator") or "", 40)
             sl["photo_license"] = _s(rec.get("license") or "", 30)
@@ -1533,6 +1608,30 @@ def _draw_stick_compare(im, d, sl, box, th):
     x0, y0, x1, y1 = box
     gap = 70
     half = (x1 - x0 - gap) // 2
+    focus = str(sl.get("_focus_side") or "")
+    if focus in ("left", "right"):
+        # v2.3.30 — 다중 컷: 한쪽 자세만 큰 화면으로 (틀린 자세 컷 / 올바른 자세 컷이 서로 다른 그림)
+        ok = focus == "right"
+        cx0, cy0, cx1, cy1 = x0, y0, x1, y1
+        side = sl.get(focus) or {}
+        col = th["good"] if ok else th["bad"]
+        _card(d, (cx0, cy0, cx1, cy1), th, radius=30)
+        d.rounded_rectangle([cx0, cy0, cx1, cy0 + 14], radius=7, fill=col)
+        lab = side.get("label") or ("올바른 자세" if ok else "틀린 자세")
+        f_l, lab_lines = _fit_lines(d, lab, (cx1 - cx0) - 260, 46, max_lines=1, min_size=28)
+        _mark_badge(d, cx0 + 70, cy0 + 84, 32, ok, th)
+        _draw(d, (cx0 + 124, cy0 + 56), (lab_lines or [lab])[0], f_l, col, bold=True)
+        px0, py0, px1, py1 = cx0 + 420, cy0 + 110, cx1 - 420, cy1 - 150
+        draw_pose(d, side.get("pose") or ("squat_good" if ok else "squat_wrong"),
+                  (px0, py0, px1, py1), th)
+        note = side.get("note") or ""
+        if note:
+            f_n, lines = _fit_lines(d, note, (cx1 - cx0) - 240, 40, max_lines=2, bold=False, min_size=26)
+            yy = cy1 - (72 if len(lines) == 1 else 124)
+            for ln in lines:
+                _draw(d, ((cx0 + cx1) // 2, yy), ln, f_n, th["sub"], bold=False, anchor="mm")
+                yy += 50
+        return
     sides = [("left", (x0, y0, x0 + half, y1), False),
              ("right", (x0 + half + gap, y0, x1, y1), True)]
     for key, (cx0, cy0, cx1, cy1), ok in sides:
@@ -1588,6 +1687,11 @@ def _draw_bar(im, d, sl, box, th):
     row_h = (area_bot - area_top) / float(n)
     bar_h = min(86.0, row_h * 0.56)
     cols = _bar_colors(th)
+    focus = sl.get("_focus_item")
+    try:
+        focus = int(focus) if focus is not None else None
+    except Exception:
+        focus = None
     name_w = int((cx1 - cx0) * 0.26)
     x_bar = cx0 + name_w + 24
     val_w = int((cx1 - cx0) * 0.16)
@@ -1595,8 +1699,15 @@ def _draw_bar(im, d, sl, box, th):
     for i, it in enumerate(items):
         ry = area_top + i * row_h + (row_h - bar_h) / 2.0
         col = cols[i % len(cols)]
+        fg = th["text"]
+        if focus is not None and i != focus:
+            col = tuple(int(th["track"][k] * 0.62 + col[k] * 0.38) for k in range(3))
+            fg = th["muted"]
+        if focus is not None and i == focus:
+            d.rounded_rectangle([cx0 - 14, int(ry - 8), cx1 + 14, int(ry + bar_h + 8)],
+                                radius=18, outline=th["accent"], width=5)
         f_n, _ = _fit(it["name"], name_w, 38, True, 24)
-        _draw(d, (cx0, ry + (bar_h - 46) / 2.0), it["name"], f_n, th["text"], bold=True)
+        _draw(d, (cx0, ry + (bar_h - 46) / 2.0), it["name"], f_n, fg, bold=True)
         # 트랙
         d.rounded_rectangle([x_bar, ry, x_bar + max_bar_w, ry + bar_h], radius=int(bar_h * 0.24),
                             fill=th["track"])
@@ -1604,7 +1715,7 @@ def _draw_bar(im, d, sl, box, th):
         d.rounded_rectangle([x_bar, ry, x_bar + bw, ry + bar_h], radius=int(bar_h * 0.24), fill=col)
         val_txt = "%s%s" % (fmt_num(it["value"]), (" " + unit) if unit else "")
         f_v, _ = _fit(val_txt, val_w, 44, True, 24)
-        _draw(d, (x_bar + bw + 18, ry + (bar_h - 52) / 2.0), val_txt, f_v, th["text"], bold=True)
+        _draw(d, (x_bar + bw + 18, ry + (bar_h - 52) / 2.0), val_txt, f_v, fg, bold=True)
     if sl.get("note"):
         f_note, _ = _fit(sl["note"], cx1 - cx0, 26, False, 18)
         _draw(d, (cx0, y1 - 46), sl["note"], f_note, th["muted"], bold=False)
@@ -1650,14 +1761,22 @@ def _draw_line(im, d, sl, box, th):
     fillc = tuple(int(th["bg_top"][k] * 0.72 + th["accent"][k] * 0.28) for k in range(3))
     d.polygon(poly, fill=fillc)
     d.line(pts, fill=th["accent"], width=9, joint="curve")
+    focus = sl.get("_focus_point")
+    try:
+        focus = int(focus) if focus is not None else None
+    except Exception:
+        focus = None
     for i, ((px, py), v) in enumerate(zip(pts, values)):
-        d.ellipse([px - 15, py - 15, px + 15, py + 15], fill=th["accent"], outline=th["card"], width=5)
+        rr = 24 if (focus is not None and i == focus) else (10 if focus is not None else 15)
+        fill = th["accent"] if (focus is None or i == focus) else th["muted"]
+        d.ellipse([px - rr, py - rr, px + rr, py + rr], fill=fill, outline=th["card"], width=5)
         f_v, _ = _fit("%s%s" % (fmt_num(v), (" " + unit) if unit else ""), 220, 32, True, 20)
         _draw(d, (px, py - 48), "%s%s" % (fmt_num(v), (" " + unit) if unit else ""), f_v,
-              th["text"], bold=True, anchor="mm")
+              th["text"] if (focus is None or i == focus) else th["muted"], bold=True, anchor="mm")
         lb = labels[i] if i < len(labels) else str(i + 1)
         f_l, _ = _fit(lb, 140, 30, True, 20)
-        _draw(d, (px, gy1 + 36), lb, f_l, th["sub"], bold=True, anchor="mm")
+        _draw(d, (px, gy1 + 36), lb, f_l,
+              th["sub"] if (focus is None or i == focus) else th["muted"], bold=True, anchor="mm")
     if note:
         f_note, _ = _fit(note, cx1 - cx0, 26, False, 18)
         _draw(d, (cx0, y1 - 46), note, f_note, th["muted"], bold=False)
@@ -1680,26 +1799,36 @@ def _draw_list_card(im, d, sl, box, th, numbered=False):
     n = max(1, len(items))
     area_h = (y1 - 36) - y
     row_h = min(118.0, area_h / float(n))
+    focus = sl.get("_focus_item")
+    try:
+        focus = int(focus) if focus is not None else None
+    except Exception:
+        focus = None
     for i, it in enumerate(items):
         ry = y + i * row_h
+        hi = (focus is not None and i == focus)
+        dim = (focus is not None and i != focus)
         # 행 배경
-        d.rounded_rectangle([cx0 - 20, ry, cx1 + 20, ry + row_h - 14], radius=18, fill=th["chip"])
+        d.rounded_rectangle([cx0 - 20, ry, cx1 + 20, ry + row_h - 14], radius=18,
+                            fill=th["card"] if hi else th["chip"],
+                            outline=th["accent"] if hi else None, width=5 if hi else 0)
         cx = cx0 + 38
         cy = ry + (row_h - 14) / 2.0
         if numbered:
-            d.ellipse([cx - 28, cy - 28, cx + 28, cy + 28], fill=th["accent"])
+            d.ellipse([cx - 28, cy - 28, cx + 28, cy + 28],
+                      fill=th["muted"] if dim else th["accent"])
             f_num = _font(34, True)
             _draw(d, (cx, cy - 2), str(i + 1), f_num, th["bg_top"], bold=True, anchor="mm")
         else:
             # 체크 박스
             d.rounded_rectangle([cx - 28, cy - 28, cx + 28, cy + 28], radius=12,
-                                fill=th["good"])
+                                fill=th["track"] if dim else th["good"])
             d.line([(cx - 14, cy + 1), (cx - 4, cy + 12), (cx + 15, cy - 11)],
                    fill=(255, 255, 255), width=6, joint="curve")
         f_it, lines = _fit_lines(d, it, cx1 - (cx0 + 96), 40, max_lines=1, min_size=24)
         txt = (lines or [it])[0]
         f_it2, _ = _fit(txt, cx1 - (cx0 + 96), 40, True, 20)
-        _draw(d, (cx0 + 92, cy - 30), txt, f_it2, th["text"], bold=True)
+        _draw(d, (cx0 + 92, cy - 30), txt, f_it2, th["muted"] if dim else th["text"], bold=True)
 
 
 def _draw_timeline(im, d, sl, box, th):
@@ -1711,26 +1840,38 @@ def _draw_timeline(im, d, sl, box, th):
     line_y = y0 + 236
     d.line([(cx0 + 40, line_y), (cx1 - 40, line_y)], fill=th["card_line"], width=10)
     col = (cx1 - cx0) / float(n)
+    focus = sl.get("_focus_step")
+    try:
+        focus = int(focus) if focus is not None else None
+    except Exception:
+        focus = None
     for i, st in enumerate(steps):
         mx = cx0 + col * (i + 0.5)
+        hi = (focus is not None and i == focus)
+        dim = (focus is not None and i != focus)
         # 노드
-        d.ellipse([mx - 30, line_y - 30, mx + 30, line_y + 30], fill=th["accent"])
+        rr = 38 if hi else 30
+        d.ellipse([mx - rr, line_y - rr, mx + rr, line_y + rr],
+                  fill=th["muted"] if dim else th["accent"])
         f_no = _font(30, True)
         _draw(d, (mx, line_y - 1), str(i + 1), f_no, th["bg_top"], bold=True, anchor="mm")
         # 단계 라벨
         f_lb, _ = _fit(st.get("label") or "", col - 30, 44, True, 24)
-        _draw(d, (mx, line_y - 92), st.get("label") or "", f_lb, th["accent"], bold=True, anchor="mm")
+        _draw(d, (mx, line_y - 92), st.get("label") or "", f_lb,
+              th["muted"] if dim else th["accent"], bold=True, anchor="mm")
         # 카드
         cw = min(col - 36, 330)
         bx0, bx1 = mx - cw / 2.0, mx + cw / 2.0
         by0 = line_y + 66
         by1 = min(y1 - 40, by0 + 230)
-        d.rounded_rectangle([bx0, by0, bx1, by1], radius=20, fill=th["chip"],
-                            outline=th["card_line"], width=2)
+        d.rounded_rectangle([bx0, by0, bx1, by1], radius=20,
+                            fill=th["card"] if hi else th["chip"],
+                            outline=th["accent"] if hi else th["card_line"],
+                            width=5 if hi else 2)
         f_tx, lines = _fit_lines(d, st.get("text") or "", cw - 40, 34, max_lines=3, bold=True, min_size=22)
         ty = by0 + (by1 - by0 - len(lines) * 44) / 2.0 + 4
         for ln in lines:
-            _draw(d, (mx, ty), ln, f_tx, th["text"], bold=True, anchor="ma")
+            _draw(d, (mx, ty), ln, f_tx, th["muted"] if dim else th["text"], bold=True, anchor="ma")
             ty += 44
         # 연결선
         d.line([(mx, line_y + 30), (mx, by0)], fill=th["card_line"], width=4)
@@ -1945,6 +2086,313 @@ def build_stills(board, n_scenes, folder, log=print, progress=None, watermark=DE
     except Exception:
         pass
     return out
+
+
+# ------------------------------------------------------------------ v2.3.30 다중 컷 (대본 맞춤 사진 전환)
+def sentence_terms(text, limit=3):
+    """대본 문장의 한국어 키워드 → 영어 무료 스톡 검색어 (문장마다 다른 사진을 찾기 위한 것)."""
+    t = str(text or "")
+    out = []
+    for ko, en in KO_EN_TERMS:
+        if ko in t and en not in out:
+            out.append(en)
+        if len(out) >= limit:
+            break
+    return out
+
+
+def queries_for_cut(text, base=None, preset=""):
+    """컷 하나에 쓸 검색어 후보 — 문장 키워드 우선 → 프리셋 → 일반 풀."""
+    out = []
+
+    def add(q):
+        q = re.sub(r"\s+", " ", str(q or "")).strip()
+        if q and q not in out:
+            out.append(q)
+
+    terms = sentence_terms(text)
+    if terms:
+        if len(terms) >= 2:
+            add(" ".join(terms[:2]))
+            add(" ".join(terms[:2]) + " exercise")
+        else:
+            add(terms[0] + " exercise")
+            add(terms[0] + " workout")
+        add(terms[0] + " fitness")
+    for q in (base or []):
+        add(q)
+    for q in (PRESET_PHOTO_QUERIES.get(normalize_preset(preset)) or []):
+        add(q)
+    for q in GENERIC_PHOTO_QUERIES:
+        add(q)
+    return out
+
+
+def _sentence_big(text, fallback=""):
+    """문장에서 큰 핵심 숫자 — '10초', '6세트', '30일', '3배' 같은 값 우선."""
+    m = re.search(r"\d[\d,\.]*\s*(?:시간|분|초|세트|회|일|주|개월|년|배|%|퍼센트|kg|cm)", str(text or ""))
+    if m:
+        return _s(re.sub(r"\s+", " ", m.group(0)), 12)
+    return _s(fallback, 12) or "?"
+
+
+def _sentence_title(text, fallback=""):
+    t = re.sub(r"\s+", " ", str(text or "")).strip()
+    first = re.split(r"[,;]|그리고|하지만|그런데|그래서", t)[0].strip(" .!?~")
+    first = first or t or str(fallback or "")
+    return _s(first, 40) or _s(fallback, 40)
+
+
+def _sentence_photo_slide(sl, text, preset=""):
+    """도표 장면의 중간 컷 — 대본 문장에서 뽀은 큰 숫자·한 줄을 실사 사진 위에 얹는다."""
+    sl = sl if isinstance(sl, dict) else {}
+    qs = queries_for_cut(text, [sl.get("query") or ""] if sl.get("type") in PHOTO_TYPES else [], preset)
+    return {"type": "photo",
+            "big": _sentence_big(text, sl.get("number") or sl.get("big") or sl.get("title") or "?"),
+            "title": _sentence_title(text, sl.get("title") or sl.get("label") or ""),
+            "sub": _s(sl.get("title") or sl.get("label") or "", 40),
+            "query": qs[0] if qs else "", "_queries": qs,
+            "theme": sl.get("theme") or "dark", "_variant": 1}
+
+
+def variant_slide(sl, part, total=1, text="", preset=""):
+    """v2.3.30 — 한 장면을 여러 컷으로 나눌 때 컷마다 다른 시각 자료.
+
+    · part 0 = 원래 슬라이드
+    · 실사 슬라이드의 추가 컷 = 대본 문장의 숫자·한 줄을 제목으로 한 다른 실사 카드
+    · 도표 슬라이드의 추가 컷 = 강조 항목/자세를 바꾼 도표 변형 + 배경 테마 교차
+    """
+    sl = dict(sl or {})
+    try:
+        part = int(part or 0)
+    except Exception:
+        part = 0
+    if part <= 0:
+        return sl
+    t = sl.get("type")
+    if t in PHOTO_TYPES:
+        qs = queries_for_cut(text, [sl.get("query") or ""], preset)
+        return {"type": "photo",
+                "big": _sentence_big(text, sl.get("number") or sl.get("big") or ""),
+                "title": _sentence_title(text, sl.get("title") or sl.get("label") or ""),
+                "sub": _s(sl.get("sub") or sl.get("label") or "", 40),
+                "query": qs[0] if qs else (sl.get("query") or ""), "_queries": qs,
+                "theme": sl.get("theme") or "dark", "_variant": part}
+    v = dict(sl)
+    if t == "stick_compare":
+        v["_focus_side"] = "left" if (part % 2 == 1) else "right"
+    elif t == "bar" and sl.get("items"):
+        v["_focus_item"] = (part - 1) % len(sl["items"])
+    elif t in ("checklist", "summary") and sl.get("items"):
+        v["_focus_item"] = (part - 1) % len(sl["items"])
+    elif t == "timeline" and sl.get("steps"):
+        v["_focus_step"] = (part - 1) % len(sl["steps"])
+    elif t == "line" and sl.get("values"):
+        v["_focus_point"] = (part - 1) % len(sl["values"])
+    if part % 2 == 1:
+        v["theme"] = "ivory" if theme_of(sl.get("theme"), "dark") == "dark" else "dark"
+    v["_variant"] = part
+    return v
+
+
+def _search_page(searcher, q, s, limit=12, page=1):
+    """검색기 호출 — 테스트의 단순 검색기(limit 인자만)도 그대로 받아 준다."""
+    try:
+        return list(searcher(q, s, limit, page=page) or [])
+    except TypeError:
+        try:
+            return list(searcher(q, s, limit) or [])
+        except Exception:
+            return []
+    except Exception:
+        return []
+
+
+def _find_cut_photo(queries, cache, used_urls, pdir, tag, s, searcher, downloader=None):
+    """검색어 후보를 돌며 아직 안 쓴 사진을 하나 내려받는다. """
+    dl = downloader or download_photo
+    for q in queries:
+        for page in (1, 2):
+            key = (str(q), page)
+            if key not in cache:
+                cache[key] = _search_page(searcher, q, s, 12, page)
+            for cand in cache[key]:
+                u = str(cand.get("url") or "")
+                if not u or u in used_urls:
+                    continue
+                dest = os.path.join(pdir, "cut_%s.jpg" % tag)
+                try:
+                    dl(u, dest)
+                except Exception:
+                    continue
+                used_urls.add(u)
+                return dict(cand, path=dest)
+    return None
+
+
+def _attach_photo(sl, rec):
+    sl["photo"] = rec["path"]
+    sl["photo_url"] = str(rec.get("url") or "")
+    sl["photo_title"] = _s(rec.get("title") or "", 80)
+    sl["photo_creator"] = _s(rec.get("creator") or "", 40)
+    sl["photo_license"] = _s(rec.get("license") or "", 30)
+    sl["photo_source"] = _s(rec.get("source") or "", 20)
+    sl["photo_page"] = str(rec.get("page") or "")
+
+
+def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folder, gap=0.8,
+                settings=None, log=print, progress=None, watermark=DEFAULT_CHANNEL_NAME,
+                searcher=None, max_seg=None, min_seg=None):
+    """v2.3.30 — 건강창고: 긴 장면을 대본 문장 경계로 3~6초 컷으로 나누고
+    컷마다 다른 실사 사진/스틱맨·도표 변형을 배정한다.
+
+    반환: (cut_images, cut_plan, info) — scene_images/scene_plan 과 같은 모양의 새 목록.
+    """
+    from . import multicut
+    max_seg = float(max_seg or multicut.MAX_SEG)
+    min_seg = float(min_seg or multicut.MIN_SEG)
+    board = board if isinstance(board, dict) else {}
+    slides = list(board.get("slides") or [])
+    scenes = list(scenes or [])
+    scene_plan = list(scene_plan or [])
+    scene_images = list(scene_images or [])
+    nar_all = list(narration_scenes or [])
+    preset = normalize_preset(board.get("preset") or "")
+    s = settings or {}
+    pdir = ensure_dir(os.path.join(folder, "photos"))
+    img_dir = ensure_dir(os.path.join(folder, "images"))
+    if searcher is None:
+        searcher = lambda q, st, limit=12, page=1: search_photos(q, st, limit=limit, log=log, page=page)
+    orig_photos = {}
+    for i, sl in enumerate(slides):
+        orig_photos[i] = sl.get("photo") if isinstance(sl, dict) else None
+    used_urls = set(str(sl.get("photo_url") or "") for sl in slides
+                    if isinstance(sl, dict) and sl.get("photo_url"))
+    cache = {}
+    # 1) 장면별 컷 설계 (문장 경계 분할 + 컷 종류/검색어)
+    plan_specs = []
+    for i, scp in enumerate(scene_plan):
+        nar = nar_all[i] if i < len(nar_all) else {}
+        pic = float(scp.get("duration") or 0.0)
+        d = max(0.5, pic - gap - multicut.XFADE) if pic > 0 else float(nar.get("duration") or 4.0)
+        segs = multicut.scene_cuts(nar, d, gap=gap, max_seg=max_seg, min_seg=min_seg)
+        sl = slides[i] if i < len(slides) and isinstance(slides[i], dict) else None
+        if sl is None:
+            raw = (scenes[i] if i < len(scenes) else {}).get("slide")
+            sl = normalize_slide(raw, i, "", preset) if raw else None
+            sl = sl or dict(_fill_slides(preset, 1, i)[0])
+            sl["theme"] = _theme_for(i, "dark")
+        k = len(segs)
+        specs = []
+        for j, seg in enumerate(segs):
+            text = seg.get("text") or ""
+            if sl.get("type") in PHOTO_TYPES:
+                specs.append({"slide": variant_slide(sl, j, k, text, preset),
+                              "kind": "photo", "seg": seg, "text": text})
+            elif j == 0:
+                specs.append({"slide": dict(sl), "kind": "diagram", "seg": seg, "text": text})
+            elif j % 2 == 1:
+                specs.append({"slide": _sentence_photo_slide(sl, text, preset),
+                              "kind": "photo", "seg": seg, "text": text})
+            else:
+                specs.append({"slide": variant_slide(sl, j, k, text, preset),
+                              "kind": "diagram", "seg": seg, "text": text})
+        plan_specs.append(specs)
+    # 2) 사진 없는 실사 컷에 합법 무료 실사 사진 배정 (중복 금지)
+    total_cuts = sum(len(x) for x in plan_specs)
+    for i, specs in enumerate(plan_specs):
+        for j, spec in enumerate(specs):
+            if spec["kind"] != "photo":
+                continue
+            slv = spec["slide"]
+            if slv.get("photo") and os.path.isfile(str(slv.get("photo"))):
+                continue
+            qs = queries_for_cut(spec["text"],
+                                 list(slv.get("_queries") or []) + [slv.get("query") or ""], preset)
+            rec = _find_cut_photo(qs, cache, used_urls, pdir, "%03d_%02d" % (i + 1, j + 1), s, searcher)
+            if rec:
+                _attach_photo(slv, rec)
+                if j == 0 and i < len(slides) and isinstance(slides[i], dict):
+                    _attach_photo(slides[i], rec)
+            else:
+                # 사진을 못 구하면 도표 변형으로 (제작은 절대 멈추지 않는다)
+                base = slides[i] if i < len(slides) and isinstance(slides[i], dict) else {}
+                if base.get("type") in PHOTO_TYPES:
+                    spec["kind"] = "diagram"
+                else:
+                    spec["slide"] = variant_slide(base or slv, max(2, j), len(specs), spec["text"], preset)
+                    spec["kind"] = "diagram"
+    # 3) 렌더링 + scene_plan 항목 만들기
+    cut_images, cut_plan, credits = [], [], []
+    n_photo = n_diagram = 0
+    cut_no = 0
+    for i, specs in enumerate(plan_specs):
+        segs = [sp["seg"] for sp in specs]
+        items = multicut.items_for_scene(scene_plan[i], segs)
+        base_img = scene_images[i].get("path") if i < len(scene_images) and isinstance(scene_images[i], dict) else ""
+        for j, spec in enumerate(specs):
+            cut_no += 1
+            slv = spec["slide"]
+            reuse = (j == 0 and base_img and os.path.isfile(base_img)
+                     and slv.get("photo") == orig_photos.get(i))
+            out_path = base_img if reuse else os.path.join(img_dir, "cut_%03d_%02d.png" % (i + 1, j + 1))
+            if not reuse:
+                try:
+                    render_still(slv, cut_no, total_cuts, out_path, fallback=bool(board.get("fallback")),
+                                 watermark=watermark)
+                except Exception as ex:
+                    log("건강 도표 컷 %d를 그리지 못해 기본 카드로 대체합니다: %s" % (cut_no, str(ex)[:100]))
+                    try:
+                        safe = {"type": "big_number", "number": _sentence_big(spec["text"], "·") or "·",
+                                "label": _s(slide_heading(slv, i), 28), "sub": "", "theme": "dark"}
+                        render_still(safe, cut_no, total_cuts, out_path, fallback=True, watermark=watermark)
+                    except Exception:
+                        continue
+            is_photo = bool(spec["kind"] == "photo" and slv.get("photo") and os.path.isfile(str(slv.get("photo"))))
+            credit = photo_credit_line(slv) if is_photo else ""
+            rec = {"path": out_path, "source": "health",
+                   "credit": credit or "건강 도표 직접 렌더링 (Pillow · 0원)",
+                   "license": str(slv.get("photo_license") or "자체 제작"),
+                   "title": slide_heading(slv, i), "page": str(slv.get("photo_page") or ""),
+                   "scene": i, "part": j, "seg": spec["seg"]["seg"], "kind": "photo" if is_photo else "diagram",
+                   "text": spec["text"], "photo": is_photo}
+            cut_images.append(rec)
+            if is_photo:
+                n_photo += 1
+                if credit and credit not in credits:
+                    credits.append(credit)
+            else:
+                n_diagram += 1
+            item = dict(items[j]) if j < len(items) else {}
+            if not item:
+                continue
+            item["image"] = out_path
+            item["camera"] = ""
+            item.pop("video", None)
+            cut_plan.append(item)
+        if progress:
+            progress((i + 1) * 100.0 / max(1, len(plan_specs)), "건강창고 다중 컷 %d/%d" % (i + 1, len(plan_specs)))
+    rep = multicut.report(cut_plan)
+    info = {"scenes": len(scene_plan), "cuts": rep["cuts"], "maxSeg": rep["maxSeg"],
+            "avgSeg": rep["avgSeg"], "maxShot": rep["maxShot"], "dupes": rep["dupes"],
+            "photos": n_photo, "diagrams": n_diagram, "credits": credits}
+    board["cuts"] = {"count": len(cut_plan), "maxSeg": rep["maxSeg"], "avgSeg": rep["avgSeg"],
+                     "photos": n_photo, "diagrams": n_diagram}
+    try:
+        from .util import write_json
+        write_json(os.path.join(folder, "도표.json"), board)
+    except Exception:
+        pass
+    return cut_images, cut_plan, info
+
+
+def cut_summary(info):
+    info = info or {}
+    return ("%d장면 → %d컷 (평균 %.1f초 · 최대 %.1f초 · 실사 %d컷 · 도표 %d컷 · 연속 중복 %d건)"
+            % (int(info.get("scenes") or 0), int(info.get("cuts") or 0),
+               float(info.get("avgSeg") or 0.0), float(info.get("maxSeg") or 0.0),
+               int(info.get("photos") or 0), int(info.get("diagrams") or 0),
+               int(info.get("dupes") or 0)))
 
 
 # ------------------------------------------------------------------ 하단 큰 자막 오버레이

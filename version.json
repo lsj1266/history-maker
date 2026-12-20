@@ -1,9 +1,9 @@
 {
-  "version": "2.3.29",
-  "released": "2026-12-19",
-  "notes": "v2.3.29 — 💪 건강창고 `health` 모드(유튜브 「건강시간」 결): 0원 합법 무료 실사 사진(Openverse·Wikimedia Commons · Pexels/Unsplash 키 있으면 우선) 배경 + 스틱맨 자세 도해(올바른 자세 vs 틀린 자세)·비교 막대/꺾은선·체크리스트·30일 루틴 타임라인·큰 핵심 숫자 교차 컷(1920×1080 · Pillow 0원 코드 렌더링 · AI 그림 0% · imageEngine local_graphic 고정) · 우상단 '건강창고' 워터마크 · 하단 큰 자막 · 후킹 질문→통념 반전→정확한 루틴(10초×6세트)→비교 수치 대본(1인 내레이터 · 정속 +0%/+0Hz · 무료 Gemini Charon/Aoede · 의료 과장 표현 배제) · 설명란 타임스탬프+참고 근거+사진 출처 · 건강창고 별도 채널 슬롯(역사창고로 자동 업로드 안 됨)",
-  "zip": "https://raw.githubusercontent.com/lsj1266/history-maker/dist/history-maker-2.3.29.zip",
-  "zipFallback": "https://github.com/lsj1266/history-maker/raw/refs/heads/dist/history-maker-2.3.29.zip",
-  "sha256": "ee5cc68baf0afe3268a0ea92a24ea96a30f8e93ae47e02886d630e741e641d6a",
-  "size": 946316
+  "version": "2.3.30",
+  "released": "2026-12-20",
+  "notes": "v2.3.30 — 🎬 대본 맞춤 다중 컷 전환 · 🖼️ 인포그래픽 실사 사진 중심 · 🎙️ Gemini 성우 AI 티 제거: health·infographic 장면(18~20초)을 대본 문장 경계로 3~6초 서브컷 자동 분할(engine/multicut.py · 최대 컷 ≤7초 · 연속 동일 이미지 0건 · 원래 자막/챕터/타임라인 보존) · 인포그래픽은 만화 일러스트 대신 0원 합법 무료 실사 사진(Pexels/Unsplash 키 → Openverse → Wikimedia Commons · AI 그림 0회)을 문장 키워드별로 4~6초마다 교체, 설명 컷에만 다크 도표 카드(정리·핵심 숫자·핵심 문장) · 건강창고는 실사 풀 확대(프리셋 6~8 검색어+문장 키워드)+스틱맨 좌/우 자세 컷·차트/체크리스트/타임라인 강조 변형 · 자막·워터마크가 묶음 경계에서 사라지던 burn_cues 페이드/묶음 수정 · Gemini 문서 성우 2~3문장 묶음 합성 + 부호별 미세 무음 0.25~0.5초 + 자연스러운 말투 지시(책 읽기 아님·문장 끝 하강·숨) + 실패 시 1회 재시도 후에만 edge 폴백 · 인포그래픽 설명란 실사 사진 출처",
+  "zip": "https://raw.githubusercontent.com/lsj1266/history-maker/dist/history-maker-2.3.30.zip",
+  "zipFallback": "https://github.com/lsj1266/history-maker/raw/refs/heads/dist/history-maker-2.3.30.zip",
+  "sha256": "097882fdf6383a2947ff7a53bd5c35e520606680be988b0cb172a207138f7851",
+  "size": 978846
 }

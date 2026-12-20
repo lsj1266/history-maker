@@ -573,6 +573,28 @@ def _burn_log(rows, done=None):
     return "%s을 영상에 얹었습니다 (구간 %d개)" % (what, int(done))
 
 
+def _cue_chunks(rows, size=BURN_CHUNK):
+    """v2.3.30 — 자막·워터마크 cue 를 묶음 경계에서 잘리지 않게 나눈다.
+
+    전에는 앞에서부터 8개씩 잘라, 워터마크처럼 여러 자막 위에 길게 걸친 cue 가
+    묶음 경계에서 닫혀 버려 컷 중간에 사라졌다(다중 컷으로 자막이 많아지며 드러남).
+    이제 '지금 묶음의 모든 cue 가 끝난 뒤에 시작하는 cue' 에서만 자른다.
+    """
+    rows = list(rows or [])
+    chunks = []
+    i, n = 0, len(rows)
+    size = max(1, int(size or BURN_CHUNK))
+    while i < n:
+        j = min(n, i + size)
+        max_end = max(float(r.get("end") or 0.0) for r in rows[i:j])
+        while j < n and float(rows[j].get("start") or 0.0) < max_end - 0.001:
+            j += 1
+            max_end = max(max_end, max(float(r.get("end") or 0.0) for r in rows[i:j]))
+        chunks.append(rows[i:j])
+        i = j
+    return chunks
+
+
 def burn_cues(ffmpeg, work, src, cues, out, log=print, crf="20", fps=FPS, ffprobe=None,
               w=W, h=H):
     """이미 구운 영상 위에 하단 자막·챕터 카드 PNG 를 시간대별로 얹는다.
@@ -589,16 +611,18 @@ def burn_cues(ffmpeg, work, src, cues, out, log=print, crf="20", fps=FPS, ffprob
         return src
     rows = sorted(rows, key=lambda c: float(c.get("start") or 0.0))
     total = _dur(src if os.path.isabs(src) else os.path.join(work, src), ffprobe) if ffprobe else 0.0
-    chunks = [rows[i:i + BURN_CHUNK] for i in range(0, len(rows), BURN_CHUNK)]
+    chunks = _cue_chunks(rows)
     if len(chunks) == 1 or total <= 0:
         _burn_rows(ffmpeg, work, src, rows, out, crf=crf, fps=fps, w=w, h=h, offset=0.0,
                    dur=(total or None), ffprobe=ffprobe)
         log(_burn_log(rows))
         return out
     parts, starts = [], []
+    prev_end = 0.0
     for k, chunk in enumerate(chunks):
-        st = 0.0 if k == 0 else max(0.0, float(chunk[0]["start"]) - 0.02)
-        en = total if k == len(chunks) - 1 else max(0.0, float(chunks[k + 1][0]["start"]) - 0.02)
+        st = 0.0 if k == 0 else max(0.0, prev_end)
+        en = total if k == len(chunks) - 1 else max(0.0, max(float(r.get("end") or 0.0) for r in chunk))
+        prev_end = en
         if en - st < 0.05:
             continue
         name = "burn_%02d.mp4" % (k + 1)
@@ -634,19 +658,25 @@ def _overlay_graph(rows, w=W, h=H, offset=0.0, fps=FPS):
         else:
             chain = "[%d:v]scale=%d:%d,setsar=1,format=yuva420p" % (k, w, h)
             ox = oy = 0
-        dur = max(0.1, float(c.get("end") or 0.0) - float(c.get("start") or 0.0))
+        st_l = max(0.0, float(c.get("start") or 0.0) - offset)
+        en_l = max(0.0, float(c.get("end") or 0.0) - offset)
+        dur = max(0.1, en_l - st_l)
         try:
             fd = float(c.get("fade") or 0.0)
         except Exception:
             fd = 0.0
         if fd > 0:
             fd = min(fd, dur / 2.0)
-            chain += ",fade=t=in:st=0:d=%.2f:alpha=1,fade=t=out:st=%.2f:d=%.2f:alpha=1" \
-                     % (fd, max(0.0, dur - fd), fd)
+            # v2.3.30 — 페이드 시각은 이 cue 가 실제로 화면에 뜨는 구간([start,end]) 기준이어야 한다.
+            # (전에는 0초 기준이라 시작이 늦은 워터마크·챕터 배지는 켜지는 순간 이미 투명했다)
+            def _sec(x):
+                t = ("%.2f" % max(0.0, float(x))).rstrip("0").rstrip(".")
+                return t or "0"
+            chain += ",fade=t=in:st=%s:d=%.2f:alpha=1,fade=t=out:st=%s:d=%.2f:alpha=1" \
+                     % (_sec(st_l), fd, _sec(max(st_l, en_l - fd)), fd)
         parts.append(chain + "[s%d];" % k)
         parts.append("%s[s%d]overlay=%d:%d:enable='between(t,%.2f,%.2f)'[o%d];"
-                     % (cur, k, ox, oy, max(0.0, float(c["start"]) - offset),
-                        max(0.0, float(c["end"]) - offset), k))
+                     % (cur, k, ox, oy, st_l, en_l, k))
         cur = "[o%d]" % k
     return "".join(parts) + "%sformat=yuv420p[v]" % cur
 

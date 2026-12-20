@@ -215,11 +215,13 @@ def plan_prompt(facts, keyword, minutes, n_scenes, preset="", extra_rules=""):
      "summaryCard": {{"title": "정리 제목 (16자 이내)", "items": ["핵심 항목 1 (22자 이내)", "핵심 항목 2", "핵심 항목 3"]}},
      "keyword_ko": "이미지 검색용 한국어 명사 2~3개",
      "keyword_en": "English image search terms 2-4 words",
+     "photoQueryEn": "English stock-photo search terms 2-4 words for a real photo of this scene (concrete object/place, e.g. 'frost window glass')",
      "shot": "wide establishing / medium / close-up / overhead 중 하나",
      "imagePromptEn": "English visual prompt for this scene in warm historical watercolor and ink storybook illustration: who, doing what, where, light and mood. single scene."}}
  ]
 }}
 - scenes 는 정확히 {n_scenes}개. 흐름은 질문(앞 1~2장면) → 가설 → 반전 → 실제 기록/수치 → 정리 순서로 자연스럽게 잇는다.
+- **[실사 사진 중심]** 화면은 0원 합법 무료 실사 사진이 중심이고, 설명이 필요한 장면만 깔끔한 도표 카드가 섞인다. 장면마다 photoQueryEn(실사 사진 검색어)을 구체적인 사물·장소로 쓴다. keyword_en 도 사진 검색에 그대로 쓰이니 장면마다 다른 사물·장소로 적는다.
 - **[제목 성공 공식 — 모범 채널 벤치마킹]** title 은 단조로운 사건명 대신 아래 셋 중 하나로 만든다:
 {title_hint()}
 - **pointLabel 은 모든 장면에 반드시 하나씩** 쓴다. 14자 이내, 끝에 마침표·물음표를 붙이지 않는다. 그 장면을 한 줄로 요약하는 명사형·구어체로 쓴다.
@@ -911,3 +913,604 @@ def render_scene_overlays(scenes, narration_scenes, scene_plan, out_dir, chapter
         log("인포그래픽 오버레이(깔끔 모드): 우상단 워터마크 '%s' %d장면 · 하단 큰 자막 %d줄 (0원 Pillow 합성 · 카드·배지는 옵션)"
             % (watermark, totals["watermarks"], totals["subs"]))
     return out
+
+
+# ================================================================== v2.3.30
+# 인포그래픽 다중 컷 — 실사 사진 중심(0원 합법 무료 스톡) + 설명 도표 보조
+# 성재님 2026-12-20: "한사진이 너무 계속돼 ~대본과함 께 계속 다른사진이 나와야지"
+#                    "이런건 만화가아니라 실사 사진이 있어야하지않나"
+#  · 인포그래픽 모드도 장면(약 20초)을 대본 문장 경계로 4~6초 서브컷으로 나눈다.
+#  · 컷마다 다른 실사 사진(합법 무료 스톡: Pexels/Unsplash 키 → Openverse → Wikimedia Commons,
+#    0원 · AI 그림 0회)을 배정하고, 설명이 필요한 컷에만 깔끔한 도표(정리 카드·핵심 숫자)를 섞는다.
+import math
+
+# 대본 문장의 한국어 키워드 → 무료 스톡 사진 검색어(영어)
+KO_EN_TERMS = (
+    ("겨울", "winter"), ("창문", "window"), ("성에", "frost"), ("서리", "frost"),
+    ("얼음", "ice"), ("눈", "snow"), ("추위", "cold weather"), ("차가", "cold"),
+    ("온도", "thermometer"), ("온도계", "thermometer"), ("현관", "front door"),
+    ("문틈", "door gap"), ("유리", "glass"), ("김이", "condensation"),
+    ("수증기", "steam"), ("습기", "humidity"), ("물방울", "water drops"),
+    ("난방", "heating radiator"), ("보일러", "boiler"), ("단열", "insulation"),
+    ("집", "house home"), ("부엌", "kitchen"), ("욕실", "bathroom"),
+    ("냉장고", "refrigerator"), ("냉동실", "freezer"), ("커피", "coffee"), ("물", "water glass"),
+    ("수면", "sleeping bed"), ("아침", "morning"), ("밤", "night"),
+    ("햇빛", "sunlight"), ("태양", "sun"), ("비", "rain"), ("바람", "wind"),
+    ("공기", "air"), ("숨", "breathing"), ("호흡", "breathing"), ("심장", "heart"),
+    ("뇌", "brain"), ("혈당", "blood sugar"), ("혈액", "blood"), ("근육", "muscle"),
+    ("뼈", "bone"), ("피부", "skin"), ("소화", "digestion"), ("음식", "food"),
+    ("쌀", "rice"), ("소금", "salt"), ("김치", "kimchi"), ("고기", "meat"),
+    ("돈", "money"), ("금리", "interest rate"), ("은행", "bank"), ("집값", "house price"),
+    ("월세", "rent apartment"), ("월급", "salary"), ("물가", "shopping price"),
+    ("시장", "market"), ("카드", "credit card"), ("저축", "savings"), ("세금", "tax"),
+    ("버스", "bus"), ("지하철", "subway train"), ("기차", "train"), ("자동차", "car"),
+    ("도시", "city street"), ("다리", "bridge"), ("산", "mountain"), ("바다", "sea ocean"),
+    ("강", "river"), ("사막", "desert"), ("빙하", "glacier"), ("우주", "space stars"),
+    ("달", "moon"), ("별", "stars"), ("태양계", "solar system"), ("지구", "earth"),
+    ("배", "ship"), ("비행기", "airplane"), ("전기", "electricity"), ("전구", "light bulb"),
+    ("거울", "mirror"), ("시계", "clock"), ("책", "old books"), ("종이", "paper"),
+    ("역사", "history"), ("조선", "joseon korea"), ("궁궐", "korean palace"),
+    ("왕", "king crown"), ("한옥", "hanok korea"), ("한복", "hanbok"),
+    ("전쟁", "history war"), ("사원", "temple"), ("성", "castle"),
+    ("로마", "rome"), ("그리스", "greece"), ("이집트", "egypt pyramid"),
+    ("중세", "medieval"), ("기계", "machine"), ("증기", "steam engine"),
+)
+GENERIC_PHOTO_QUERIES_BY_PRESET = {
+    "science": ["winter frost window", "glass condensation", "thermometer cold",
+                "ice crystals", "snow window", "home interior window"],
+    "history": ["korean palace", "old history books", "ancient map",
+                "traditional hanok", "museum artifact", "old manuscript"],
+    "money": ["bank money", "city apartment buildings", "shopping receipt",
+              "coins wallet", "stock chart", "market stall"],
+    "body": ["sleeping bed morning", "healthy food kitchen", "running outdoors",
+             "doctor stethoscope", "water glass", "stretching morning"],
+    "nature": ["ocean deep blue", "starry night sky", "mountain landscape",
+               "glacier ice", "desert dunes", "forest sunlight"],
+}
+DIA_BG_TOP = (8, 14, 28)
+DIA_BG_BOT = (22, 36, 62)
+DIA_CARD = (14, 24, 44)
+DIA_LINE = (58, 80, 118)
+DIA_WHITE = (245, 248, 255)
+DIA_SUB = (186, 198, 222)
+DIA_MUTED = (124, 142, 174)
+DIA_ACCENT = (246, 217, 18)
+
+_PROBE = None
+
+
+def _probe_draw():
+    global _PROBE
+    if _PROBE is None:
+        from PIL import Image, ImageDraw
+        _PROBE = ImageDraw.Draw(Image.new("RGB", (8, 8)))
+    return _PROBE
+
+
+def sentence_terms(text, limit=3):
+    """대본 문장의 한국어 키워드 → 무료 스톡 검색어(영어)."""
+    t = str(text or "")
+    out = []
+    for ko, en in KO_EN_TERMS:
+        if ko in t and en not in out:
+            out.append(en)
+        if len(out) >= limit:
+            break
+    return out
+
+
+_NUM_RE = re.compile(r"(?:영하\s*)?\d[\d,\.]*\s*(?:도|%|퍼센트|배|분|초|시간|년|개월|일|평|cm|mm|km|m|만\s*원|억\s*원|만|억|원|명|개|회|층|가지)")
+
+
+def extract_number(text):
+    """대본 문장에서 핵심 숫자 ('영하 57도', '39%', '3.2m' …)."""
+    m = _NUM_RE.search(re.sub(r"\s+", " ", str(text or "")))
+    if not m:
+        return ""
+    return _clean_short(re.sub(r"\s+", " ", m.group(0)).strip(), 14)
+
+
+def key_phrase(text, limit=24):
+    """문장 → 도표 카드에 얹을 짧은 핵심 구절."""
+    t = re.sub(r"\s+", " ", str(text or "")).strip()
+    t = re.sub(r"^(?:그런데|그래서|하지만|그러나|또|즉|다만|그리고)\s*", "", t)
+    first = re.split(r"[.!?。]\s*", t)[0].strip() or t
+    first = first.strip(" ,·-")
+    if len(first) > limit:
+        cut = first[:limit]
+        sp = cut.rfind(" ")
+        if sp > limit * 0.6:
+            cut = cut[:sp]
+        first = cut.rstrip(" ,·-") + "…"
+    return _clean_short(first, limit + 2) or _clean_short(t, limit)
+
+
+def scene_photo_queries(scene, title="", preset="", extra_text=""):
+    """장면 → 실사 사진 검색어 후보 (키워드·문장·프리셋 풀)."""
+    sc = scene if isinstance(scene, dict) else {}
+    out = []
+
+    def add(q):
+        q = re.sub(r"\s+", " ", str(q or "")).strip()
+        if q and len(q) <= 60 and q.lower() not in [x.lower() for x in out]:
+            out.append(q)
+
+    for k in ("photoQueryEn", "keyword_en", "searchQuery"):
+        add(sc.get(k))
+    blob = " ".join([str(sc.get("keyword_ko") or ""), str(sc.get("heading") or ""),
+                     str(sc.get("pointLabel") or ""), str(extra_text or sc.get("text") or ""),
+                     str(title or "")[:60]])
+    terms = sentence_terms(blob, limit=4)
+    base = out[0] if out else ""
+    if terms:
+        if len(terms) >= 2:
+            add(" ".join(terms[:2]))
+        if len(terms) >= 3:
+            add(" ".join(terms[:3]))
+        if base:
+            add(base + " " + terms[0])
+    ke = str(sc.get("keyword_en") or "").strip()
+    if ke:
+        add(ke + " detail")
+    for q in GENERIC_PHOTO_QUERIES_BY_PRESET.get(normalize_preset(preset), []):
+        add(q)
+    add("daily life scene")
+    add("nature close up")
+    return out
+
+
+def photo_credit(rec):
+    """설명란·로그에 남길 사진 출처 한 줄."""
+    rec = rec if isinstance(rec, dict) else {}
+    src = {"wikimedia": "Wikimedia Commons", "pexels": "Pexels", "unsplash": "Unsplash"}.get(
+        str(rec.get("source") or "").lower(), str(rec.get("source") or "Openverse").title() or "Openverse")
+    bits = [b for b in (str(rec.get("title") or "").strip(), str(rec.get("creator") or "").strip(),
+                        str(rec.get("license") or "").strip(), src) if b]
+    return " · ".join(bits)
+
+
+def _search_once(searcher, q, s, limit=12, page=1):
+    try:
+        return list(searcher(q, s, limit, page=page) or [])
+    except TypeError:
+        try:
+            return list(searcher(q, s, limit) or [])
+        except Exception:
+            return []
+    except Exception:
+        return []
+
+
+def prepare_photo_pool(scenes, folder, settings=None, log=print, progress=None, searcher=None,
+                       preset="", title="", per_scene=None, max_cuts=4, downloader=None,
+                       should_stop=None):
+    """v2.3.30 — 인포그래픽: 장면 키워드로 0원 합법 무료 실사 사진 풀을 미리 받아 둔다.
+
+    반환: 장면 수만큼의 목록 [[{path,url,query,title,creator,license,source,page,credit}, ...], ...]
+    실패해도 예외 없이 빈 목록을 남긴다(그 장면은 도표 카드로 대체).
+    """
+    from . import health as photo_mod
+    s = settings or {}
+    pdir = ensure_dir(os.path.join(folder, "photos"))
+    if searcher is None:
+        searcher = lambda q, st, limit=12, page=1: photo_mod.search_photos(
+            q, st, limit=limit, log=log, page=page)
+    dl = downloader or photo_mod.download_photo
+    cache = {}
+    used_urls = set()
+    pool = []
+    n_query = 0
+    total_scenes = max(1, len(scenes or []))
+    for i, sc in enumerate(scenes or []):
+        if should_stop and should_stop():
+            break
+        sc = sc if isinstance(sc, dict) else {}
+        text = str(sc.get("text") or "")
+        est_dur = max(4.0, len(text) / 5.6 + 1.0)
+        est_cuts = max(1, min(int(max_cuts or 4), int(math.ceil(est_dur / 5.5))))
+        if per_scene is not None:
+            need = max(1, min(int(max_cuts or 4), int(per_scene)))
+        else:
+            need = est_cuts
+        if sc.get("summaryCard"):
+            need = max(1, need - 1)          # 정리 도표 컷 몫
+        qs = scene_photo_queries(sc, title=title, preset=preset)
+        got = []
+        for q in qs:
+            if len(got) >= need:
+                break
+            for page in (1, 2):
+                if len(got) >= need:
+                    break
+                key = (str(q), page)
+                if key not in cache:
+                    cache[key] = _search_once(searcher, q, s, 12, page)
+                    n_query += 1
+                for cand in cache[key]:
+                    if len(got) >= need:
+                        break
+                    u = str((cand or {}).get("url") or "")
+                    if not u or u in used_urls:
+                        continue
+                    dest = os.path.join(pdir, "scene_%03d_%02d.jpg" % (i + 1, len(got) + 1))
+                    try:
+                        dl(u, dest)
+                    except Exception:
+                        continue
+                    if not os.path.isfile(dest):
+                        continue
+                    used_urls.add(u)
+                    rec = {"query": q, "url": u, "path": dest,
+                           "title": _clean_short(cand.get("title") or "", 80),
+                           "creator": _clean_short(cand.get("creator") or "", 40),
+                           "license": _clean_short(cand.get("license") or "", 30),
+                           "source": _clean_short(cand.get("source") or "", 20),
+                           "page": str(cand.get("page") or "")}
+                    rec["credit"] = photo_credit(rec)
+                    got.append(rec)
+        pool.append(got)
+        if progress:
+            progress((i + 1) * 100.0 / total_scenes,
+                     "실사 사진 %d/%d장면 (%d장)" % (i + 1, total_scenes, sum(len(x) for x in pool)))
+    n_photos = sum(len(x) for x in pool)
+    empty = sum(1 for x in pool if not x)
+    log("인포그래픽 실사 사진 풀: %d장 (장면 %d곳 · 빈 장면 %d · 검색어 %d · 합법 무료 스톡 · AI 그림 0회)"
+        % (n_photos, len(pool), empty, n_query))
+    return pool
+
+
+def pool_summary(pool):
+    pool = list(pool or [])
+    n = sum(len(x or []) for x in pool)
+    return "장면 %d곳 · 실사 사진 %d장 (합법 무료 스톡 · AI 그림 0회)" % (len(pool), n)
+
+
+def placeholder_images(scenes, pool):
+    """3단계 자리 채움 — 5단계에서 expand_cuts 로 실제 컷 이미지로 바뀐다."""
+    out = []
+    pool = list(pool or [])
+    for i, sc in enumerate(scenes or []):
+        row = pool[i] if i < len(pool) and isinstance(pool[i], list) else []
+        first = row[0] if row else {}
+        out.append({"path": str(first.get("path") or ""), "source": "infographic",
+                    "credit": str(first.get("credit") or ""),
+                    "title": _clean_short((sc or {}).get("heading") or "", 40),
+                    "license": str(first.get("license") or ""), "page": str(first.get("page") or "")})
+    return out
+
+
+# ------------------------------------------------------------------ 도표 카드 (Pillow · 0원)
+def _fit_wrapped(text, max_w, size, min_size=24, not_bold=False, max_lines=1):
+    fp = _font_path(bold=not not_bold)
+    probe = _probe_draw()
+    s = int(size)
+    while s > min_size:
+        f = _load_font(fp, s)
+        lines = _wrap_lines(probe, text, f, max_w, max_lines=max_lines)
+        if len(lines) <= max_lines and all(probe.textlength(ln, font=f) <= max_w for ln in lines):
+            return f, lines[:max_lines]
+        s -= 2
+    f = _load_font(fp, min_size)
+    return f, _wrap_lines(probe, text, f, max_w, max_lines=max_lines)[:max_lines]
+
+
+def _txt(d, xy, text, font, fill, anchor=None, stroke=0):
+    kw = {"font": font, "fill": fill}
+    if anchor:
+        kw["anchor"] = anchor
+    if stroke:
+        kw["stroke_width"] = int(stroke)
+        kw["stroke_fill"] = (0, 0, 0)
+    d.text(xy, str(text or ""), **kw)
+
+
+def _diag_bg(w, h):
+    from PIL import Image, ImageDraw
+    im = Image.new("RGB", (w, h), DIA_BG_TOP)
+    d = ImageDraw.Draw(im)
+    for y in range(h):
+        t = y / float(max(1, h - 1))
+        c = tuple(int(DIA_BG_TOP[k] + (DIA_BG_BOT[k] - DIA_BG_TOP[k]) * t) for k in range(3))
+        d.line([(0, y), (w, y)], fill=c)
+    ov = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    od = ImageDraw.Draw(ov)
+    od.ellipse([w - 520, -260, w + 260, 520], fill=(246, 217, 18, 20))
+    od.ellipse([-300, h - 420, 380, h + 260], fill=(60, 109, 250, 22))
+    im = Image.alpha_composite(im.convert("RGBA"), ov).convert("RGB")
+    return im, ImageDraw.Draw(im)
+
+
+def render_diagram_card(kind, data, path, w=W, h=H):
+    """깔끔한 다크 인포그래픽 도표 카드 — 정리(summary) · 핵심 숫자(number) · 핵심 문장(point)."""
+    ensure_dir(os.path.dirname(os.path.abspath(path)))
+    data = data if isinstance(data, dict) else {}
+    im, d = _diag_bg(w, h)
+    sx = w / float(W)
+    sy = h / float(H)
+    mx = int(110 * sx)
+    fp_b = _font_path(bold=True)
+    probe = _probe_draw()
+    # 좌상단 노란 핵심 라벨 (방구석인류식)
+    label = _clean_short(data.get("label") or "", 22) or "핵심 포인트"
+    f_lab = _load_font(fp_b, int(30 * sy))
+    tw = probe.textlength(label, font=f_lab)
+    bx, by = mx, int(42 * sy)
+    d.rounded_rectangle([bx, by, int(bx + tw + 40 * sx), int(by + 56 * sy)], radius=int(10 * sy),
+                        fill=DIA_ACCENT)
+    _draw_text(d, (bx + int(20 * sx), by + int(11 * sy)), label, f_lab, (16, 22, 32))
+    # 메인 카드
+    cx0, cy0, cx1, cy1 = mx, int(168 * sy), w - mx, int(862 * sy)
+    d.rounded_rectangle([cx0, cy0, cx1, cy1], radius=int(34 * sy), fill=DIA_CARD,
+                        outline=DIA_LINE, width=3)
+    d.rounded_rectangle([cx0 + int(70 * sx), cy0 + int(44 * sy),
+                         cx0 + int(70 * sx) + int(120 * sx), cy0 + int(56 * sy)],
+                        radius=6, fill=DIA_ACCENT)
+    if kind == "summary":
+        title = str(data.get("title") or "핵심 정리")
+        f_t, tlines = _fit_wrapped(title, (cx1 - cx0) - int(160 * sx), int(68 * sy), 34,
+                                   max_lines=1)
+        _draw_text(d, (cx0 + int(70 * sx), cy0 + int(72 * sy)), (tlines or [title])[0], f_t, DIA_WHITE)
+        items = list(data.get("items") or [])
+        active = int(data.get("active") or 0)
+        n = max(1, len(items))
+        top = cy0 + int(230 * sy)
+        row_h = min(int(122 * sy), int((cy1 - int(50 * sy) - top) / float(n)))
+        for i, it in enumerate(items):
+            ry = top + i * row_h
+            hi = (i + 1 == active)
+            done = (i + 1 < active)
+            if hi:
+                d.rounded_rectangle([cx0 + int(50 * sx), ry - int(8 * sy),
+                                     cx1 - int(50 * sx), ry + row_h - int(18 * sy)],
+                                    radius=int(18 * sy), fill=(26, 40, 68),
+                                    outline=DIA_ACCENT, width=3)
+            cx = cx0 + int(126 * sx)
+            cy = ry + (row_h - int(26 * sy)) / 2.0
+            rr = int(30 * sy)
+            d.ellipse([cx - rr, cy - rr, cx + rr, cy + rr],
+                      fill=(DIA_ACCENT if (hi or done) else (60, 80, 114)))
+            f_num = _load_font(fp_b, int(32 * sy))
+            d.text((cx, cy - 2), str(i + 1), font=f_num,
+                   fill=(16, 22, 32) if (hi or done) else DIA_MUTED, anchor="mm")
+            fg = DIA_WHITE if hi else (DIA_SUB if done else DIA_MUTED)
+            f_it, lines = _fit_wrapped(str(it), cx1 - cx - int(120 * sx), int(46 * sy), 28,
+                                       max_lines=1)
+            _draw_text(d, (cx + int(56 * sx), cy - int(30 * sy)),
+                       (lines or [str(it)])[0], f_it, fg)
+    elif kind == "number":
+        num = str(data.get("number") or "")
+        f_n, nlines = _fit_wrapped(num, (cx1 - cx0) - int(240 * sx), int(300 * sy), 80,
+                                   max_lines=1)
+        _txt(d, ((cx0 + cx1) // 2, cy0 + int(270 * sy)), (nlines or [num])[0], f_n,
+             DIA_ACCENT, anchor="mm")
+        d.rounded_rectangle([(cx0 + cx1) // 2 - int(90 * sx), cy0 + int(430 * sy),
+                             (cx0 + cx1) // 2 + int(90 * sx), cy0 + int(442 * sy)],
+                            radius=6, fill=DIA_ACCENT)
+        text = str(data.get("text") or "")
+        f_tx, txlines = _fit_wrapped(text, (cx1 - cx0) - int(200 * sx), int(62 * sy), 34,
+                                     max_lines=2)
+        yy = cy0 + int(478 * sy)
+        for ln in txlines:
+            _txt(d, ((cx0 + cx1) // 2, yy), ln, f_tx, DIA_WHITE, anchor="ma")
+            yy += int(76 * sy)
+        hd = _clean_short(data.get("heading") or "", 24)
+        if hd:
+            f_h = _load_font(fp_b, int(34 * sy))
+            _txt(d, ((cx0 + cx1) // 2, cy1 - int(62 * sy)), hd, f_h, DIA_SUB, anchor="mm")
+    else:  # point
+        text = str(data.get("text") or data.get("title") or "")
+        f_t, tlines = _fit_wrapped(text, (cx1 - cx0) - int(240 * sx), int(110 * sy), 44,
+                                   max_lines=2)
+        total_h = len(tlines) * int(128 * sy)
+        yy = cy0 + int((cy1 - cy0 - total_h) / 2.0) - int(20 * sy)
+        for ln in tlines:
+            _txt(d, ((cx0 + cx1) // 2, yy), ln, f_t, DIA_WHITE, anchor="ma")
+            yy += int(128 * sy)
+        sub = _clean_short(data.get("sub") or data.get("heading") or "", 28)
+        if sub:
+            f_s = _load_font(fp_b, int(36 * sy))
+            _txt(d, ((cx0 + cx1) // 2, cy1 - int(66 * sy)), sub, f_s, DIA_SUB, anchor="mm")
+    f_foot = _load_font(_font_path(bold=False), int(22 * sy))
+    d.text((mx, int(882 * sy)), "인포그래픽 도표 · 참고용 설명", font=f_foot, fill=DIA_MUTED)
+    im.save(path, "PNG")
+    return path
+
+
+def render_photo_still(photo_path, out_path, scene=None, text="", point_label="", heading="",
+                       number="", w=W, h=H):
+    """실사 사진 한 컷 — 16:9 크롭 + 어두운 스크림 + 노란 핵심 라벨(+문장 속 큰 숫자)."""
+    from PIL import ImageDraw
+    from . import health as photo_mod
+    ensure_dir(os.path.dirname(os.path.abspath(out_path)))
+    im = photo_mod.photo_canvas(photo_path, w, h)
+    d = ImageDraw.Draw(im)
+    fp_b = _font_path(bold=True)
+    sx, sy = w / float(W), h / float(H)
+    probe = _probe_draw()
+    label = _clean_short(point_label, 20) or heading or "핵심 포인트"
+    f_lab = _load_font(fp_b, int(34 * sy))
+    tw = probe.textlength(label, font=f_lab)
+    pad_x, pad_y = int(20 * sx), int(10 * sy)
+    x0, y0 = int(92 * sx), int(42 * sy)
+    bw, bh = int(tw + pad_x * 2), int(34 * sy + pad_y * 2 + 4)
+    d.rounded_rectangle([x0, y0, x0 + bw, y0 + bh], radius=8, fill=YELLOW_BG)
+    _draw_text(d, (x0 + pad_x, y0 + pad_y - 2), label, f_lab, BLACK_TXT)
+    hd = _clean_short(heading, 22)
+    if hd:
+        f_h = _load_font(fp_b, int(30 * sy))
+        hx, hy = x0 + bw + int(22 * sx), y0 + int(8 * sy)
+        d.text((hx + 2, hy + 2), hd, font=f_h, fill=(0, 0, 0))
+        d.text((hx, hy), hd, font=f_h, fill=WHITE, stroke_width=2, stroke_fill=(0, 0, 0))
+    if number:
+        f_n, nlines = _fit_wrapped(number, int(w * 0.66), int(160 * sy), 70, max_lines=1)
+        nx, ny = int(100 * sx), int(640 * sy)
+        d.text((nx + 4, ny + 4), (nlines or [number])[0], font=f_n, fill=(0, 0, 0))
+        d.text((nx, ny), (nlines or [number])[0], font=f_n, fill=(255, 214, 0),
+               stroke_width=4, stroke_fill=(0, 0, 0))
+    im.save(out_path, "PNG")
+    return out_path
+
+
+def _pick_photo(remaining, text):
+    """남은 사진 중 이 문장 키워드와 가장 잘 맞는 것 하나를 꺼낸다."""
+    if not remaining:
+        return None
+    terms = [t.lower() for t in sentence_terms(text, limit=4)]
+    if terms:
+        for idx, rec in enumerate(remaining):
+            q = str((rec or {}).get("query") or "").lower()
+            if any(t in q for t in terms):
+                return remaining.pop(idx)
+    return remaining.pop(0)
+
+
+def expand_cuts(scenes, narration_scenes, scene_plan, scene_photos, folder, gap=0.8,
+                settings=None, log=print, progress=None, watermark=CHANNEL_WATERMARK,
+                preset="", max_seg=None, min_seg=None, fallback_images=None, should_stop=None):
+    """v2.3.30 — 인포그래픽: 긴 장면을 대본 문장 경계로 4~6초 컷으로 나누고
+
+    컷마다 다른 실사 사진(합법 무료 스톡)을 배정한다. 설명이 필요한 컷에만 도표 카드.
+    반환: (cut_images, cut_plan, info)
+    """
+    from . import multicut
+    max_seg = float(max_seg or multicut.MAX_SEG)
+    min_seg = float(min_seg or multicut.MIN_SEG)
+    scenes = list(scenes or [])
+    nar_all = list(narration_scenes or [])
+    scene_plan = list(scene_plan or [])
+    out_dir = ensure_dir(os.path.join(folder, "인포그래픽_컷"))
+    pool_all = list(scene_photos or [])
+    cut_images, cut_plan, credits = [], [], []
+    prev_path = ""
+    n_photo = n_diag = 0
+    cut_no = 0
+    for i, scp in enumerate(scene_plan):
+        if should_stop and should_stop():
+            break
+        sc = scenes[i] if i < len(scenes) and isinstance(scenes[i], dict) else {}
+        nar = nar_all[i] if i < len(nar_all) else {}
+        pic = float(scp.get("duration") or 0.0)
+        d = max(0.5, pic - gap - multicut.XFADE) if pic > 0 else float(nar.get("duration") or 4.0)
+        segs = multicut.scene_cuts(nar, d, gap=gap, max_seg=max_seg, min_seg=min_seg)
+        k = len(segs)
+        photos = [dict(x) for x in (pool_all[i] if i < len(pool_all) and isinstance(pool_all[i], list) else [])
+                  if isinstance(x, dict) and x.get("path") and os.path.isfile(str(x.get("path")))]
+        summary = normalize_card(sc.get("summaryCard"))
+        label = default_point_label(sc, i)
+        heading = _clean_short(sc.get("heading") or "", 20) or "장면 %d" % (i + 1)
+        subtitle = _clean_short(sc.get("chapter") or "", 16)
+        if not photos and fallback_images and i < len(fallback_images) \
+                and isinstance(fallback_images[i], dict):
+            fb = str(fallback_images[i].get("path") or "")
+            if fb and os.path.isfile(fb):
+                # 실사 풀이 비었을 때만 옛 일러스트 한 컷을 살린다 (기본은 실사 우선)
+                photos = [{"path": fb, "credit": "AI 일러스트", "license": "AI", "page": "",
+                           "query": "", "title": heading}]
+        # 컷 종류 배치: 실사 우선 + 설명이 필요한 1컷만 도표(정리 카드/핵심 숫자)
+        kinds = ["photo"] * k
+        if summary and k >= 2:
+            kinds[k - 1] = "summary"
+        elif k >= 3:
+            for j, seg in enumerate(segs):
+                if extract_number(seg.get("text") or ""):
+                    kinds[j] = "number"
+                    break
+        if not photos:
+            for j in range(k):
+                if kinds[j] == "photo":
+                    kinds[j] = "number" if extract_number(segs[j].get("text") or "") else "point"
+        need_photos = sum(1 for x in kinds if x == "photo")
+        extra_diag = max(0, need_photos - len(photos))
+        if extra_diag:
+            for j in range(k - 1, -1, -1):
+                if extra_diag <= 0:
+                    break
+                if kinds[j] == "photo":
+                    kinds[j] = "number" if extract_number(segs[j].get("text") or "") else "point"
+                    extra_diag -= 1
+        items = multicut.items_for_scene(scp, segs)
+        for j in range(k):
+            cut_no += 1
+            seg = segs[j]
+            text = seg.get("text") or ""
+            kind = kinds[j]
+            out_path = os.path.join(out_dir, "cut_%03d_%02d.png" % (i + 1, j + 1))
+            rec_photo = None
+            if kind == "photo":
+                rec_photo = _pick_photo(photos, text)
+                if rec_photo is None:
+                    kind = "number" if extract_number(text) else "point"
+                else:
+                    try:
+                        render_photo_still(rec_photo["path"], out_path, scene=sc, text=text,
+                                           point_label=label, heading=heading,
+                                           number=extract_number(text))
+                    except Exception as ex:
+                        log("인포그래픽 실사 컷을 그리지 못했습니다: %s" % str(ex)[:100])
+                        rec_photo = None
+                        kind = "number" if extract_number(text) else "point"
+            if kind == "summary" and summary:
+                nitems = max(1, len(summary.get("items") or []))
+                active = nitems if k <= 2 else min(nitems, max(1, int(round((j + 1) * nitems / float(max(1, k - 1))))))
+                try:
+                    render_diagram_card("summary", {"title": summary.get("title") or "정리",
+                                                    "items": summary.get("items") or [],
+                                                    "active": active, "label": label,
+                                                    "heading": heading}, out_path)
+                except Exception as ex:
+                    log("인포그래픽 정리 카드를 그리지 못했습니다: %s" % str(ex)[:100])
+                    kind = "point"
+            if kind == "number":
+                render_diagram_card("number", {
+                    "number": extract_number(text) or (label or "핵심"),
+                    "text": key_phrase(text, 30) or heading,
+                    "label": label, "heading": heading}, out_path)
+            elif kind == "point":
+                render_diagram_card("point", {
+                    "label": label, "heading": heading, "sub": subtitle,
+                    "text": key_phrase(text, 24) or heading}, out_path)
+            # 연속 같은 그림 금지
+            if out_path == prev_path:
+                alt = os.path.join(out_dir, "cut_%03d_%02d_b.png" % (i + 1, j + 1))
+                render_diagram_card("point", {"label": label, "heading": heading,
+                                              "sub": subtitle,
+                                              "text": key_phrase(text, 24) or heading}, alt)
+                out_path = alt
+            prev_path = out_path
+            is_photo = bool(kind == "photo" and rec_photo)
+            credit = (rec_photo or {}).get("credit") or ""
+            cut_images.append({"path": out_path, "source": "infographic",
+                               "credit": credit or "인포그래픽 도표 (Pillow · 0원)",
+                               "license": (rec_photo or {}).get("license") or "자체 제작",
+                               "title": heading, "page": str((rec_photo or {}).get("page") or ""),
+                               "scene": i, "part": j, "seg": seg["seg"],
+                               "kind": "photo" if is_photo else kind, "text": text,
+                               "photo": is_photo})
+            if is_photo:
+                n_photo += 1
+                if credit and credit not in credits:
+                    credits.append(credit)
+            else:
+                n_diag += 1
+            item = dict(items[j])
+            item["image"] = out_path
+            item["camera"] = camera_for(cut_no - 1)
+            item.pop("video", None)
+            cut_plan.append(item)
+        if progress:
+            progress((i + 1) * 100.0 / max(1, len(scene_plan)),
+                     "인포그래픽 다중 컷 %d/%d" % (i + 1, len(scene_plan)))
+    rep = multicut.report(cut_plan)
+    info = {"scenes": len(scene_plan), "cuts": rep["cuts"], "maxSeg": rep["maxSeg"],
+            "avgSeg": rep["avgSeg"], "maxShot": rep["maxShot"], "dupes": rep["dupes"],
+            "photos": n_photo, "diagrams": n_diag, "credits": credits, "aiImages": 0}
+    return cut_images, cut_plan, info
+
+
+def cut_summary(info):
+    info = info or {}
+    return ("%d장면 → %d컷 (평균 %.1f초 · 최대 %.1f초 · 실사 %d컷 · 도표 %d컷 · 연속 중복 %d건 · AI 그림 %d장)"
+            % (int(info.get("scenes") or 0), int(info.get("cuts") or 0),
+               float(info.get("avgSeg") or 0.0), float(info.get("maxSeg") or 0.0),
+               int(info.get("photos") or 0), int(info.get("diagrams") or 0),
+               int(info.get("dupes") or 0), int(info.get("aiImages") or 0)))

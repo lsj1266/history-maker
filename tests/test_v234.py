@@ -180,7 +180,10 @@ class OverlayGraphTest(unittest.TestCase):
                 {"png": "b.png", "start": 2.0, "end": 6.4, "fade": 0.5}]
         g = video_mod._overlay_graph(rows, offset=1.0)
         self.assertIn("enable='between(t,0.00,4.00)'", g)
-        self.assertIn("fade=t=in:st=0:d=0.50:alpha=1", g)
+        # v2.3.30 — 페이드는 cue 가 실제로 뜨는 구간(offset 적용한 start 기준)에 맞춘다
+        #   (전에는 0초 기준이라 늦게 뜨는 워터마크·챕터 배지가 켜지는 순간 이미 투명했음)
+        self.assertIn("fade=t=in:st=1:d=0.50:alpha=1", g)
+        self.assertIn("fade=t=out:st=4.9:d=0.50:alpha=1", g)
         self.assertEqual(g.count("fade=t=in"), 1)          # 첫 줄에는 페이드 없음
         self.assertIn("format=yuva420p", g)
         self.assertTrue(g.endswith("format=yuv420p[v]"))

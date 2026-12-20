@@ -106,11 +106,21 @@ PROFILE_VOICE = {
 #   3.8 모델은 text 를 '읽을 대본'으로만 쓰므로, 말투 지시는 style 로만 보낸다.
 # v2.3.28 — "목소리가 너무느려"(hm-12) — 감속을 지시하지 않고 정속으로.
 #   "톤이 낭독톤이어야해. 낮게" (신비한 지식도서관) — deep, calm, low-pitched documentary narration.
-STYLE_DOC = ("deep, calm, low-pitched Korean history documentary narrator; steady natural pace, "
-             "natural breathing, clear pronunciation, warm but factual, no excitement, "
-             "no melodrama, no salesy or robotic delivery")
-STYLE_DOC_KO = ("잠들기 전 듣기 좋은 낮고 차분하며 안정적인 한국어 다큐 낭독톤으로, "
-                "빠르지도 느리지도 않은 정속으로 또박또박 읽으세요.")
+# v2.3.30 — 성재님 "인경궁 … 유료로만들어서좋은데 성우는 ai티가 너무나":
+#   낭독(=책 읽기) 느낌을 빼고 '한 사람에게 말로 설명하듯' 지시를 넣는다.
+#   문장 끝은 자연스럽게 내려가고, 쉼표·문장 사이 미세한 숨 호흡을 둔다.
+#   (기존 시험이 low-pitched · calm · documentary · steady natural pace · no excitement · 'slow' 없음을 확인한다)
+STYLE_DOC = ("natural Korean documentary narrator speaking warmly to one listener, like a real person, "
+             "not reading aloud; deep, calm, low-pitched voice; steady natural pace; "
+             "gentle natural falling intonation at the end of sentences, relaxed varied rhythm mid-sentence, "
+             "soft natural breaths at commas and sentence breaks, clear pronunciation, "
+             "warm but factual, no excitement, no melodrama, no rising quiz intonation, "
+             "no exaggerated emphasis, no salesy or robotic delivery")
+STYLE_DOC_KO = ("한 사람에게 차분하게 이야기해 주듯이, 책을 읽지 않고 말로 설명하는 느낌으로 낮고 차분하게, "
+                "빠르지도 느리지도 않은 정속으로, 문장 끝은 자연스럽게 내려가며 쉼표와 문장 사이에 가벼운 숨을 쉬어 주세요.")
+
+# v2.3.30 — 이 모델이 speech_metadata(style) 주석을 400 으로 거부하면 기억해 두고 다음부터는 본문만 보낸다
+_NO_STYLE_MODELS = set()
 
 # v2.3.23 — 🌙 수면 낭독: 더 낮고 느리게, 잠자리에서 속삭이듯 차분하게
 STYLE_SLEEP = ("very calm, low, soft Korean sleep-story narrator for bedtime listening; "
@@ -453,13 +463,17 @@ def synthesize(text, out_path, settings=None, ffmpeg=None, log=None, free_only=F
 
     def _call_once(model, key, v):
         if model in INTERACTION_MODELS:
-            try:
-                resp = _post("/interactions", interaction_body(text, v, style, model), key)
-            except GeminiTTSError as ex0:
-                if ex0.status != 400:
-                    raise
-                # 형식이 다른 판이면 한 번 더 (말투 annotations 없이 — 본문만)
+            if model in _NO_STYLE_MODELS:
                 resp = _post("/interactions", interaction_body_minimal(text, v, style, model), key)
+            else:
+                try:
+                    resp = _post("/interactions", interaction_body(text, v, style, model), key)
+                except GeminiTTSError as ex0:
+                    if ex0.status != 400:
+                        raise
+                    # 형식이 다른 판이면 말투 annotations 없이 한 번 더 — 이후에는 이 모델에 바로 본문만
+                    _NO_STYLE_MODELS.add(model)
+                    resp = _post("/interactions", interaction_body_minimal(text, v, style, model), key)
         else:
             path = "/models/%s:generateContent" % urllib.parse.quote(model)
             resp = _post(path, speech_body(text, v, style, model), key)

@@ -20,6 +20,7 @@ v2.3.14 — 성재님 "해설톤이 ai야" · "너무어색해" · "무료로 �
 import asyncio
 import os
 import re
+import time
 from concurrent.futures import ThreadPoolExecutor
 
 from . import eleven
@@ -28,6 +29,69 @@ from .util import ensure_dir, probe_duration, run, sha1_text
 
 # v2.3.14 — Gemini 성우는 호흡이 길어 문장 사이 쉼을 조금 더 준다(급하지 않게)
 GEMINI_PAUSE_EXTRA = 0.10
+# v2.3.30 — 성재님 "인경궁 … 유료로만들어서좋은데 성우는 ai티가 너무나":
+#   Gemini 문서 모드 성우는 문장을 2~3개 묶어 한 호흡으로 읽게 하고,
+#   문장 끝 부호에 맞춘 미세 무음(0.25~0.5초)을 둔다 (edge-tts·sleep 경로는 기존 값 그대로).
+GEMINI_DOC_PAUSE = 0.30
+GEMINI_PAUSE_MAX = 0.50
+GEMINI_UNIT_CHARS = 170
+GEMINI_UNIT_SENTENCES = 3
+
+
+def gemini_units(text, limit=GEMINI_UNIT_CHARS, max_sentences=GEMINI_UNIT_SENTENCES):
+    """v2.3.30 — Gemini TTS 한 번에 읽을 단위: 문장 2~3개(≤170자)를 묶어 연결된 억양으로 읽힌다.
+
+    문장을 하나씩 따로 합성하면 문장 끝이 매번 똑같은 억양으로 끊겨 'AI 티'가 난다.
+    문장 부호·쉼표를 살린 채 2~3문장을 붙여 한 호흡으로 읽게 한다.
+    """
+    text = re.sub(r"\s+", " ", str(text or "")).strip()
+    if not text:
+        return []
+    shaped = re.sub(r"([,;:])(?=\S)", r"\1 ", text)
+    shaped = re.sub(r"\s+([.!?])", r"\1", shaped)
+    sents = [x.strip() for x in re.split(r"(?<=[.!?。…])\s+", shaped) if x.strip()]
+    out, cur = [], []
+    for s in sents:
+        if len(s) > limit:
+            if cur:
+                out.append(" ".join(cur))
+                cur = []
+            out.extend(split_paragraphs(s, limit=limit))
+            continue
+        joined = " ".join(cur + [s])
+        if cur and (len(joined) > limit or len(cur) >= max_sentences):
+            out.append(" ".join(cur))
+            cur = [s]
+        else:
+            cur.append(s)
+    if cur:
+        out.append(" ".join(cur))
+    return out
+
+
+def pause_for_units(prev_text, base=GEMINI_DOC_PAUSE):
+    """v2.3.30 — 앞 묶음이 끝난 부호에 맞춘 미세 무음(0.25~0.5초)."""
+    t = str(prev_text or "").rstrip(" \"'”’)」』")
+    try:
+        b = float(base)
+    except Exception:
+        b = GEMINI_DOC_PAUSE
+    b = max(0.25, min(0.40, b))
+    if t.endswith("…") or t.endswith("..."):
+        return 0.50
+    if t.endswith("?") or t.endswith("!"):
+        return min(GEMINI_PAUSE_MAX, round(b + 0.08, 3))
+    if t.endswith("."):
+        return round(b, 3)
+    return 0.25
+
+
+def _unit_sentences(para):
+    """묶음 단위 본문 → 문장 목록 (자막·컷 시각을 문장별로 나눌 때 쓴다)."""
+    t = re.sub(r"\s+", " ", str(para or "")).strip()
+    if not t:
+        return []
+    return [x.strip() for x in re.split(r"(?<=[.!?。…])\s+", t) if x.strip()] or [t]
 
 
 def narration_pause(base_pause, engine):
@@ -348,6 +412,9 @@ def build_narration(scenes, workdir, settings, log=print, progress=None, should_
             sentence_pause = min(NORMAL_PAUSE_MAX, float(sentence_pause or NORMAL_PAUSE))
     if str((settings or {}).get("mode") or "").strip().lower() != "sleep":
         sentence_pause = min(NORMAL_PAUSE_MAX, float(sentence_pause or NORMAL_PAUSE))
+    if engine == "gemini" and mode_key != "sleep":
+        # v2.3.30 — 0.18초는 너무 촘촘해 말이 이어 붙는다. Gemini 문서 성우는 0.30초 기본 + 부호별 0.25~0.5초
+        sentence_pause = GEMINI_DOC_PAUSE
     if engine == "elevenlabs" and not (el_key and el_voice):
         log("ElevenLabs 키/Voice ID가 없어 무료 성우로 진행합니다")
         engine = "free"
@@ -363,14 +430,22 @@ def build_narration(scenes, workdir, settings, log=print, progress=None, should_
         _silence(sil, 0.01, ffmpeg)
 
     # v2.3.4 — 문장 단위로 끊어 읽고 문장 사이에 쉼을 넣는다(다큐 호흡)
-    units = []               # [(scene_idx, 문장)]
-    for si, s in enumerate(scenes):
-        for para in speech_units(s["text"], sentence_pause=sentence_pause):
-            units.append((si, para))
-    paras = units
+    def make_units(eng):
+        out_units = []               # [(scene_idx, 문단)]
+        for si, s in enumerate(scenes):
+            if str(eng or "") == "gemini" and mode_key != "sleep":
+                texts = gemini_units(s["text"])
+            else:
+                texts = speech_units(s["text"], sentence_pause=sentence_pause)
+            for para in texts:
+                out_units.append((si, para))
+        return out_units
+
+    units = make_units(engine)
 
     def run_engine(eng):
         """(engine별 캐시 키, 생성 함수)로 모든 문단 준비 → [(scene_idx, wav)]"""
+        paras = make_units(eng)
         if eng == "elevenlabs":
             tag = "el|%s|%s|%s" % (el_voice, el_model, "0.65/0.75/0.25")
         elif eng == "gemini":
@@ -438,9 +513,18 @@ def build_narration(scenes, workdir, settings, log=print, progress=None, should_
         except Exception as ex:
             if should_stop and should_stop():
                 raise InterruptedError("사용자가 중지했습니다")
-            log("Gemini 성우 실패 → 무료 edge-tts 성우로 전환합니다 (%s)" % str(ex)[:140])
-            engine = "free"
-            sentence_pause = v["sentencePause"]
+            # v2.3.30 — 성우 전체가 edge-tts 로 갑자기 떨어지지 않게, 남은 문단만 한 번 더 시도한다
+            log("Gemini 성우 한 번 실패(%s) — 2초 뒤 남은 문단만 한 번 더 부릅니다" % str(ex)[:120])
+            time.sleep(2.0)
+            try:
+                jobs = run_engine("gemini")
+            except Exception as ex2:
+                if should_stop and should_stop():
+                    raise InterruptedError("사용자가 중지했습니다")
+                log("Gemini 성우 실패 → 무료 edge-tts 성우로 전환합니다 (%s)" % str(ex2)[:140])
+                engine = "free"
+                sentence_pause = v["sentencePause"]
+                jobs = None
     if jobs is None and engine == "elevenlabs":
         try:
             jobs = run_engine("elevenlabs")
@@ -455,10 +539,17 @@ def build_narration(scenes, workdir, settings, log=print, progress=None, should_
     if progress:
         progress(62, "장면별 음성 이어 붙이는 중…")
 
-    # 문장 사이 쉼 파일 (프로파일 값 · 캐시)
-    pause_file = os.path.join(cache_dir, "_pause%03d.wav" % int(round(sentence_pause * 100)))
-    if sentence_pause > 0 and not os.path.isfile(pause_file):
-        _silence(pause_file, sentence_pause, ffmpeg)
+    used_gemini_doc = (engine == "gemini" and mode_key != "sleep")
+    # 문장 사이 쉼 파일 (프로파일 값 · 캐시) — 부호별로 다른 길이를 쓸 수 있어 필요할 때 만든다
+    def pause_path(sec):
+        try:
+            sec = max(0.0, float(sec))
+        except Exception:
+            sec = 0.0
+        pf = os.path.join(cache_dir, "_pause%03d.wav" % int(round(sec * 100)))
+        if sec > 0 and not os.path.isfile(pf):
+            _silence(pf, sec, ffmpeg)
+        return pf
 
     # v2.3.23 — 수면 낭독: 문단처럼 3문장마다 조금 더 긴 쉼(0.55초 + 0.45초)을 넣는다
     sleep_mode = str((settings or {}).get("mode") or "").strip().lower() == "sleep"
@@ -474,14 +565,14 @@ def build_narration(scenes, workdir, settings, log=print, progress=None, should_
             for k, j in enumerate(parts):
                 f.write("file '%s'\n" % os.path.abspath(j[1]["wav"]).replace("\\", "/"))
                 if k < len(parts) - 1:
-                    use_pause = sentence_pause
-                    if sleep_mode and (k + 1) % 3 == 0:
-                        use_pause = min(1.2, sentence_pause + 0.45)
+                    if used_gemini_doc:
+                        use_pause = pause_for_units(j[1].get("para") or "", sentence_pause)
+                    else:
+                        use_pause = sentence_pause
+                        if sleep_mode and (k + 1) % 3 == 0:
+                            use_pause = min(1.2, sentence_pause + 0.45)
                     if use_pause > 0:
-                        pf = os.path.join(cache_dir, "_pause%03d.wav" % int(round(use_pause * 100)))
-                        if not os.path.isfile(pf):
-                            _silence(pf, use_pause, ffmpeg)
-                        f.write("file '%s'\n" % os.path.abspath(pf).replace("\\", "/"))
+                        f.write("file '%s'\n" % os.path.abspath(pause_path(use_pause)).replace("\\", "/"))
                     else:
                         f.write("file '%s'\n" % os.path.abspath(sil).replace("\\", "/"))
         out = os.path.join(audio_dir, "scene_%03d.wav" % (si + 1))
@@ -489,6 +580,7 @@ def build_narration(scenes, workdir, settings, log=print, progress=None, should_
         dur = probe_duration(out, ffprobe)
         # v2.3.15 — 문장(문단)별로 실제로 만든 wav 길이를 찍어 둔다 — 자막·화면 전환을
         #   글자 수 짐작이 아니라 실측 오디오 길이에 맞춘다.
+        # v2.3.30 — Gemini 묶음(2~3문장)은 문장별로 글자 수 비율에 따라 시각을 나눈다.
         sentences = []
         s_acc = 0.0
         for k, j in enumerate(parts):
@@ -496,9 +588,28 @@ def build_narration(scenes, workdir, settings, log=print, progress=None, should_
                 pd = max(0.05, float(probe_duration(j[1]["wav"], ffprobe) or 0.0))
             except Exception:
                 pd = 0.05
-            sentences.append({"text": str(j[1].get("para") or ""),
-                              "start": round(s_acc, 3), "end": round(s_acc + pd, 3)})
-            s_acc += pd + (sentence_pause if k < len(parts) - 1 else 0.0)
+            para = str(j[1].get("para") or "")
+            sents = _unit_sentences(para)
+            if len(sents) <= 1:
+                sentences.append({"text": para, "start": round(s_acc, 3), "end": round(s_acc + pd, 3)})
+            else:
+                w = [max(2, len(x)) for x in sents]
+                tot = float(sum(w)) or 1.0
+                a2 = s_acc
+                for x, wx in zip(sents, w):
+                    dd = pd * wx / tot
+                    sentences.append({"text": x, "start": round(a2, 3), "end": round(a2 + dd, 3)})
+                    a2 += dd
+            if k < len(parts) - 1:
+                if used_gemini_doc:
+                    use_pause = pause_for_units(para, sentence_pause)
+                else:
+                    use_pause = sentence_pause
+                    if sleep_mode and (k + 1) % 3 == 0:
+                        use_pause = min(1.2, sentence_pause + 0.45)
+                s_acc += pd + max(0.0, float(use_pause))
+            else:
+                s_acc += pd
         scene_audio.append({"path": out, "duration": round(dur, 3), "text": s["text"],
                             "sentences": sentences})
         if progress and si % 3 == 0:
