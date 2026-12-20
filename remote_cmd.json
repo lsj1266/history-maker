@@ -2,21 +2,21 @@
   "approved": true,
   "commands": [
     {
-      "id": "2026-12-19-hm-15b",
+      "id": "2026-12-20-hm-16-frost-unlisted",
       "action": "make_video",
       "approved": true,
-      "mode": "health",
-      "preset": "squat",
-      "topic": "매일 스쿼트 10주, 우리 몸은 실제로 어떻게 바뀔까?",
+      "mode": "infographic",
+      "infoPhotoFirst": true,
+      "topic": "왜 겨울에 창문 성에가 안쪽에 끼나",
       "minutes": 5,
       "lowCost": true,
       "freeOnly": true,
       "imageEngine": "local_graphic",
       "voiceEngine": "gemini",
       "geminiVoice": "Charon",
-      "upload": false,
+      "upload": true,
       "privacy": "unlisted",
-      "note": "건강창고 v2.3.29 첫 편 0원 실사+스틱맨+도표 테스트 (역사창고/건강창고 자동업로드 금지)"
+      "note": "v2.3.30 실사 중심 + 4~6초 다중 컷 + Gemini Charon 한 호흡 합성 — 성재님 확인용 일부공개 업로드"
     }
   ]
 }
