@@ -1,0 +1,106 @@
+12:00:52  제작 모드: 인포그래픽 다큐 (요약카드·핵심라벨) · 생활 과학·원리
+12:00:52  주제: 왜 겨울에 창문 성에가 안쪽에 끼나
+12:00:52  자동 설치 시도: realesrgan
+12:00:52  나무위키 접속 실패(HTTP Error 404: Not Found) — 위키백과로 자동 전환합니다
+12:00:52  우리역사넷 검색 40건: 사료로 본 한국사 · 신편 한국사 · 한국 문화사 · 한국사 연대기 · 주제로 본 한국사
+12:00:53  우리역사넷 본문 3건 확보 (사료로 본 한국사, 사료로 본 한국사, 사료로 본 한국사)
+12:00:54  인포그래픽 다큐 분량: 약 5분 · 장면 15개 · 장면당 약 99자 (노란 핵심라벨·요약카드가 머물 20초 호흡)
+12:00:55  무료 Gemini 모델: gemini-3.5-flash, gemini-3.5-flash-lite, gemini-3.6-flash, gemini-3.7-flash
+12:00:55  무료 한도(429 · gemini-3.5-flash) — 이 키는 오늘 한도 소진 [GenerateRequestsPerDayPerProjectPerModel-FreeTier]
+12:00:57  자동 설치 시도: basicsr
+12:04:55  무료 AI 응답이 The read operation timed out — 3초 뒤 같은 요청을 다시 보냅니다 (1/3 · gemini-3.5-flash)
+12:05:13  무료 한도(429 · gemini-3.5-flash) — 이 키는 오늘 한도 소진 [GenerateRequestsPerDayPerProjectPerModel-FreeTier]
+12:05:13  무료 한도(429 · gemini-3.5-flash) — 이 키는 오늘 한도 소진 [GenerateRequestsPerDayPerProjectPerModel-FreeTier]
+12:05:14  무료 한도(429 · gemini-3.5-flash) — 이 키는 오늘 한도 소진 [GenerateRequestsPerDayPerProjectPerModel-FreeTier]
+12:05:14  무료 한도(429 · gemini-3.5-flash) — 이 키는 오늘 한도 소진 [GenerateRequestsPerDayPerProjectPerModel-FreeTier]
+12:05:14  무료 한도(429) — gemini-3.5-flash 모델은 지금 못 씁니다. 다음 모델 gemini-3.5-flash-lite 로 넘어갑니다
+12:05:21  제목: 왜 겨울에 창문 성에가 안쪽에 끼나 · 장면 15개
+12:05:25  대본 1/3 묶음 완료 (누적 741자·6장면)
+12:05:29  대본 2/3 묶음 완료 (누적 1910자·12장면)
+12:05:32  대본 3/3 묶음 완료 (누적 2522자·15장면)
+12:05:32  대본이 목표(1485자)보다 1037자 깁니다 — 긴 장면 11개를 99자에 맞춰 압축합니다
+12:05:37  대본이 목표(1485자)보다 412자 깁니다 — 긴 장면 10개를 99자에 맞춰 압축합니다
+12:05:41  대본이 목표(1485자)보다 277자 깁니다 — 긴 장면 7개를 99자에 맞춰 압축합니다
+12:05:45  대본 완성: 15장면 · 1662자
+12:05:45  대본 점검: 문장 40개 · 평균 41자 · 45자 초과 12개 · 상투어 1개 · 감각 묘사 12/15장면 · 기록 2 / 해설 0 · 대사 0줄(0/15장면 · 0%) · AI 상투어 0개
+12:05:45  대본 점검 통과: 15장면 · 1662자 (목표 1490자 · 최소 1072자) · 예상 5분 33초
+12:05:45  시네마틱 그림 엔진: 건강 도표 코드 직접 렌더링 + 무료 실사(0원) · 5장
+12:05:45  그림 2 실패: 이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepayment credits are depleted. Please go to AI Studio at https://aistudio.google.co
+12:05:45  그림 1 실패: 이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepayment credits are depleted. Please go to AI Studio at https://aistudio.google.co
+12:05:45  그림 3 실패: 이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepayment credits are depleted. Please go to AI Studio at https://aistudio.google.co
+12:05:45  그림 4 실패: 이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepayment credits are depleted. Please go to AI Studio at https://aistudio.google.co
+12:05:45  그림 5 실패: 이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepayment credits are depleted. Please go to AI Studio at https://aistudio.google.co
+12:05:45  그림 5장을 못 만들어 위키백과 사진으로 대체합니다
+12:06:11  무료 사진 후보 14장 (중복 제거)
+12:06:14  그림 고유성 확인: 5장면 모두 서로 다른 그림입니다 (5/5)
+12:06:14  그림 준비 완료: AI 생성 0장 · 위키백과 사진 5장
+12:06:14  자동 설치 시도: realesrgan
+12:06:14  저비용 그림: 5장만 만들어 15장면에 줌/패닝·오버레이로 재활용합니다 (유료 그림 비용 최소)
+12:06:14  0원 모드 — AI 움직이는 장면 없이 인포그래픽 오버레이(Pillow 0원 — 노란 핵심라벨·요약카드·큰 자막)를 정지 그림 위에 얹습니다
+12:06:15  성우 엔진: Gemini 다큐 성우 (Charon · 무료 키 5개 · 유료 키 대기)
+12:06:15  성우 프로파일: 차분한 다큐 남성 (기본) · ko-KR-InJoonNeural · 속도 +0% · 음높이 +0Hz · 문장 사이 0.18초 쉼
+12:06:15  Gemini 다큐 성우: 문단 40개 (새로 생성 36개, 나머지는 캐시)
+12:06:15  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)
+12:06:15  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)
+12:06:15  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)
+12:06:16  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)
+12:06:16  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)
+12:06:16  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)
+12:06:17  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)
+12:06:17  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)
+12:06:17  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)
+12:06:17  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)
+12:06:17  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)
+12:06:17  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)
+12:06:18  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)
+12:06:18  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)
+12:06:18  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)
+12:06:18  자동 설치 시도: basicsr
+12:06:20  Gemini 성우 실패 → 무료 edge-tts 성우로 전환합니다 (Gemini TTS 실패 (402): Your prepayment credits are depleted. Please go to AI Studio at https://aistudio.google.com/projects to manage your pro)
+12:06:20  무료: 문단 40개 (새로 생성 36개, 나머지는 캐시)
+12:06:47  내레이션 완성: 15장면 · 약 4분 31초 (무료 edge-tts)
+12:06:47  Whisper 정밀 분석 시작 (base 모델 · CPU int8 · 스레드 4)
+12:07:07  Whisper 정밀 싱크 적용: 장면 15 · 문장 40 · 실측 대비 경계 차이 최대 1.47초 (base)
+12:07:25  내레이션 + 첼로 BGM 믹싱 완료 (272초 · 0원 자체 합성)
+12:07:26  인포그래픽 오버레이(깔끔 모드): 우상단 워터마크 '역사창고' 15장면 · 하단 큰 자막 80줄 (0원 Pillow 합성 · 카드·배지는 옵션)
+12:07:26  영상 엔진: ffmpeg version N-129786-g3166f4523b-20261210 Copyright (c) 2000-2026 the FFmpeg developers
+12:07:26  장면 15곳에 대사에 맞춘 카메라 움직임을 씁니다
+12:07:26  영상 묶음 1/4 렌더링 (72초 분량)
+12:08:36  챕터 카드 8장을 영상에 얹습니다 (0~24초)
+12:08:49  챕터 카드 8장을 영상에 얹습니다 (24~46초)
+12:09:00  챕터 카드 8장을 영상에 얹습니다 (46~68초)
+12:09:02  챕터 카드 1장을 영상에 얹습니다 (68~72초)
+12:09:02  챕터 카드 25장을 영상에 얹었습니다 (구간 4개)
+12:09:02  영상 묶음 2/4 렌더링 (80초 분량)
+12:10:16  챕터 카드 8장을 영상에 얹습니다 (0~21초)
+12:10:29  챕터 카드 8장을 영상에 얹습니다 (21~43초)
+12:10:42  챕터 카드 8장을 영상에 얹습니다 (43~68초)
+12:10:49  챕터 카드 3장을 영상에 얹습니다 (68~80초)
+12:10:49  챕터 카드 27장을 영상에 얹었습니다 (구간 4개)
+12:10:49  영상 묶음 3/4 렌더링 (67초 분량)
+12:11:52  챕터 카드 8장을 영상에 얹습니다 (0~20초)
+12:12:06  챕터 카드 8장을 영상에 얹습니다 (20~46초)
+12:12:15  챕터 카드 6장을 영상에 얹습니다 (46~67초)
+12:12:16  챕터 카드 22장을 영상에 얹었습니다 (구간 3개)
+12:12:16  영상 묶음 4/4 렌더링 (57초 분량)
+12:13:10  챕터 카드 8장을 영상에 얹습니다 (0~19초)
+12:13:21  챕터 카드 8장을 영상에 얹습니다 (19~42초)
+12:13:29  챕터 카드 5장을 영상에 얹습니다 (42~57초)
+12:13:29  챕터 카드 21장을 영상에 얹었습니다 (구간 3개)
+12:13:29  영상 합치는 중 1단계 1/1
+12:14:49  본편 영상 완성: C:\히스토리메이커_설치\히스토리메이커\영상\인포그래픽다큐\2026-12-20_1200_왜 겨울에 창문 성에가 안쪽에 끼나\본편_무음.mp4 (274초 · 1920×1080 · 음성 포함)
+12:14:49  영상 확인: 274초 · 1920×1080 · 음성 포함 (본편.mp4)
+12:14:50  품질 게이트 통과: 그림 5/15 고유 · 중복 0 · 성우 edge-tts · 렌더 kenburns
+12:18:59  무료 Gemini 모델: gemini-3.5-flash, gemini-3.5-flash-lite, gemini-3.6-flash, gemini-3.7-flash
+12:21:13  응답이 길이 한도에서 끊겼습니다 — 출력 한도를 4096로 늘려 다시 받습니다
+12:21:14  무료 한도(429 · gemini-3.5-flash) — 이 키는 오늘 한도 소진 [GenerateRequestsPerDayPerProjectPerModel-FreeTier]
+12:21:14  무료 한도(429 · gemini-3.5-flash) — 이 키는 오늘 한도 소진 [GenerateRequestsPerDayPerProjectPerModel-FreeTier]
+12:21:15  무료 한도(429 · gemini-3.5-flash) — 이 키는 오늘 한도 소진 [GenerateRequestsPerDayPerProjectPerModel-FreeTier]
+12:25:15  무료 AI 응답이 The read operation timed out — 3초 뒤 같은 요청을 다시 보냅니다 (1/3 · gemini-3.5-flash)
+12:25:18  무료 한도(429 · gemini-3.5-flash) — 이 키는 오늘 한도 소진 [GenerateRequestsPerDayPerProjectPerModel-FreeTier]
+12:25:19  무료 한도(429 · gemini-3.5-flash) — 이 키는 오늘 한도 소진 [GenerateRequestsPerDayPerProjectPerModel-FreeTier]
+12:25:19  무료 한도(429) — gemini-3.5-flash 모델은 지금 못 씁니다. 다음 모델 gemini-3.5-flash-lite 로 넘어갑니다
+12:25:20  썸네일 배경: 얼굴 클로즈업을 뺀 넓은 장면으로 골랐습니다
+12:25:21  썸네일 2종 완성 (A/B 테스트용)
+12:26:52  유입용 카드형 쇼츠 완성 (9:16 · 흰 카드 · 55초 · 본편 0:00부터)
+12:26:52    카드 제목: 왜 겨울에 창문 성에가 안쪽에 끼나 / 대사: 

@@ -1,0 +1,275 @@
+{
+  "kind": "히스토리메이커 검수보고",
+  "version": "2.3.29",
+  "id": "2026-12-20_1200_왜 겨울에 창문 성에가 안쪽에 끼나",
+  "created": "2026-12-20 12:26:52",
+  "title": "왜 겨울에 창문 성에가 안쪽에 끼나",
+  "titles": [
+    "왜 겨울에 창문 성에가 안쪽에 끼나",
+    "왜 바깥이 아니라 방 안쪽 유리창에 성에가 낄까",
+    "왜 겨울철 아침마다 방 안쪽 유리창에 성에가 낄까",
+    "바깥 추위 vs 실내 수증기, 창문 성에의 진짜 범인은"
+  ],
+  "mode": "infographic",
+  "modeLabel": "인포그래픽 다큐 (요약카드·핵심라벨)",
+  "preset": "science",
+  "duration": 273,
+  "durationLabel": "4:33",
+  "scenes": 15,
+  "chars": 1662,
+  "charsPerMin": 365.0,
+  "folder": "C:\\히스토리메이커_설치\\히스토리메이커\\영상\\인포그래픽다큐\\2026-12-20_1200_왜 겨울에 창문 성에가 안쪽에 끼나",
+  "video": "본편.mp4",
+  "videoInfo": {
+    "name": "본편.mp4",
+    "bytes": 115726666
+  },
+  "shorts": "쇼츠_예고편.mp4",
+  "shortsSec": 55.0,
+  "thumbnail": "썸네일.png",
+  "subtitle": "",
+  "subsOn": true,
+  "subsNote": "하단 자막 자막.srt · 챕터 카드 4장",
+  "chapterCards": 4,
+  "motion": {
+    "seconds": 0.0,
+    "freeClips": 0,
+    "freeErrors": [],
+    "openingSeconds": 0.0,
+    "note": "움직이는 장면 0초 — 정지 그림 + 느린 줌만 들어갔습니다. 설정 ②의 '오프닝 움직이는 영상'(1컷)을 켜면 첫 장면이 AI로 움직입니다.",
+    "known": true,
+    "ok": false
+  },
+  "uniqueImageCount": 5,
+  "totalSceneCount": 15,
+  "duplicateImageCount": 0,
+  "duplicateImageScenes": [],
+  "similarImageCount": 0,
+  "similarImageScenes": [],
+  "actualVoiceEngine": "edge-tts",
+  "renderMode": "kenburns",
+  "renderModeLabel": "고급 렌더(떨림 없는 켄번즈 줌·크로스디졸브)",
+  "qualityGate": {
+    "uniqueImageCount": 5,
+    "totalSceneCount": 15,
+    "duplicateImageCount": 0,
+    "duplicateImageScenes": [],
+    "similarImageCount": 0,
+    "similarImageScenes": [],
+    "actualVoiceEngine": "edge-tts",
+    "renderMode": "kenburns",
+    "renderModeLabel": "고급 렌더(떨림 없는 켄번즈 줌·크로스디졸브)",
+    "ok": true,
+    "warnings": []
+  },
+  "hashtags": [
+    "#성에",
+    "#겨울난방",
+    "#실내습기",
+    "#과학다큐"
+  ],
+  "chapters": [
+    {
+      "t": 0,
+      "label": "창문의 의문",
+      "scene": 0,
+      "sub": ""
+    },
+    {
+      "t": 54,
+      "label": "공기와 습도",
+      "scene": 3,
+      "sub": ""
+    },
+    {
+      "t": 129,
+      "label": "역사 속의 추위",
+      "scene": 7,
+      "sub": ""
+    },
+    {
+      "t": 185,
+      "label": "해결과 습관",
+      "scene": 10,
+      "sub": ""
+    }
+  ],
+  "upload": {
+    "status": "skipped",
+    "reason": "내 PC에만 저장"
+  },
+  "youtubeUrl": "",
+  "shortsUrl": "",
+  "narration": {
+    "scenes": 15,
+    "sentences": 40,
+    "avgLen": 40.9,
+    "longSentences": 12,
+    "banned": 1,
+    "sensory": 12,
+    "dialogueLines": 0,
+    "dialogueScenes": 0,
+    "dialogueRatio": 0.0,
+    "aiTell": 0,
+    "recordMarkers": 2,
+    "behindMarkers": 0,
+    "attributionSeparated": false
+  },
+  "narrationText": "대본 점검: 문장 40개 · 평균 41자 · 45자 초과 12개 · 상투어 1개 · 감각 묘사 12/15장면 · 기록 2 / 해설 0 · 대사 0줄(0/15장면 · 0%) · AI 상투어 0개",
+  "script": "# 왜 겨울에 창문 성에가 안쪽에 끼나\n\n(후킹) 왜 겨울철 아침마다 방 안쪽 창문에만 하얗게 성에가 얼어붙을까요?\n\n[장면: 겨울 창문 성에, 방안 유리창 | winter frosty window indoor view]\n  (노란 배지) 바깥이 아니라 안쪽에 생기는 이유 · 챕터: 창문의 의문\n여러분도 한겨울 아침에 일어나 방 안쪽 유리창에 하얗게 얼어붙은 성에를 본 적이 있을 것입니다. 왜 찬 바람이 치는 바깥쪽이 아니라 우리가 숨 쉬는 방 안쪽 유리창에 이런 성에가 생기는 것일까요.\n\n[장면: 차가운 바람, 겨울 아침 | cold winter wind draft indoor room]\n  (노란 배지) 바깥 추위가 그대로 들어온다는 착각 · 챕터: 창문의 의문\n흔히 생각하기에는 바깥의 매서운 추위가 창문을 그대로 뚫고 들어와 안쪽 공기를 얼린다고 여기기 쉽습니다. 마치 겨울철 바깥에 세워둔 자동차 유리가 하얗게 얼어붙는 것처럼 말입니다.\n\n[장면: 실내 온도, 유리창 결로 | indoor temperature glass window condensation]\n  (노란 배지) 유리창을 경계로 벌어지는 온도 싸움 · 챕터: 창문의 의문\n유리창을 얼려 버리는 혹독한 추위는 옛날 사람들에게도 치명적이었다. 삼국사기 속 기록을 보면 전쟁 속에서도 추위와 맞서야 했던 혹독한 겨울 날씨가 고스란히 전해진다. 기록 속 사람들도 오늘날 우리처럼 얼어붙는 아침을 견뎌내야 했다.\n\n[장면: 보일러 난방, 실내 습도 | indoor heating steam water vapor room]\n  (노란 배지) 보일러 온도를 올릴수록 높아지는 습기 · 챕터: 공기와 습도\n집안에서는 보일러를 높여 따뜻하게 난방을 할수록 공기 중에 품어지는 습기가 점점 더 많아지게 됩니다. 우리가 겨울철에 보일러 온도를 한껏 올릴 때마다 실내 공기는 눈에 보이지 않는 수증기를 가득 머금게 됩니다.\n\n[장면: 공기 중 수증기, 호흡 | invisible moisture vapor in room air]\n  (노란 배지) 사람이 숨 쉴 때마다 나오는 보이지 · 챕터: 공기와 습도\n그렇게 가득 찬 공기 속에는 우리 가족이 숨을 쉴 때마다 뿜어져 나오는 보이지 않는 수증기들이 가득 떠돌고 있습니다. 온 집안이 우리 집 작은 가습기를 하루 종일 틀어둔 것처럼 촉촉한 상태가 되는 것입니다.\n\n[장면: 이슬점 온도, 물방울 응결 | dew point water droplets forming on glass]\n  (노란 배지) 차가운 유리에 닿는 순간 물로 변하는 · 챕터: 공기와 습도\n따뜻한 실내 공기가 영하의 유리창에 닿으면 수증기는 물방울로 변해 얼어붙는다. 겨울철 창문을 닦을 때면 차가운 유리가 부딪히는 원리를 기억하며 환기를 자주 시켜야 한다. 다음 편에서는 겨울철 난방비와 외풍의 비밀을 다룬다.\n\n[장면: 얼음 결정, 성에 생성 | frost ice crystals freezing on window]\n  (노란 배지) 영하의 온도에서 물방울이 얼음으로 변 · 챕터: 공기와 습도\n  (요약카드: 성에 형성 과정 요약) 1. 실내의 높은 습기와 수증기 / 2. 차가운 유리창과의 온도차 / 3. 이슬점에 도달해 맺히는 물방울\n실내 습기와 찬 유리창이 만나면 물방울이 맺힌다고 쉽게 생각한다. 그런데 이슬점이 영하로 떨어지면 물방울은 날카로운 얼음 결정으로 변해 버린다. 마치 한겨울 우리 집 냉동실 벽면에 하얀 서리가 쩍쩍 달라붙는 것처럼 말이다.\n\n[장면: 조선왕조실록, 옛날 겨울 추위 | historical records cold winter freezing weather]\n  (노란 배지) 기록으로 남아 있는 혹독한 겨울 날씨 · 챕터: 역사 속의 추위\n유리창을 얼려 버리는 혹독한 추위는 옛날 사람들에게도 치명적이었다. 삼국사기 속 기록을 보면 전쟁 속에서도 추위와 맞서야 했던 혹독한 겨울 날씨가 고스란히 전해진다. 기록 속 사람들도 오늘날 우리처럼 얼어붙는 아침을 견뎌내야 했다.\n\n[장면: 한옥 문풍지, 외풍 | traditional korean house paper door draft]\n  (노란 배지) 바람이 잘 통하던 전통 가옥의 구조 · 챕터: 역사 속의 추위\n옛날 한옥은 바람이 잘 통해 방 안에서도 입김이 하얗게 맺혔다. 마치 요즘 아파트 현관문 틈새로 찬바람이 스며들어 발목을 시리게 하는 것과 같다. 조상들은 바람이 드나드는 구조 속에서 찬공기를 온몸으로 견뎌야 했다.\n\n[장면: 온돌 아랫목, 난방 | traditional ondol heating floor warm room]\n  (노란 배지) 아랫목을 뜨겁게 달구던 온돌의 원리 · 챕터: 역사 속의 추위\n바닥을 데우는 온돌은 외풍을 막는 조상의 지혜였다. 불을 지피면 보일러 온도를 올리듯 훈훈해졌다. 뜨거운 열기가 매서운 추위를 거뜬히 막아주었다.\n\n[장면: 창문 열기, 실내 환기 | opening window ventilation fresh air morning]\n  (노란 배지) 실내 습기를 낮추는 가장 확실한 방법 · 챕터: 해결과 습관\n오늘날 실내 습기를 낮추는 가장 확실한 방법은 아침마다 창문을 활짝 열어 공기를 순환시키는 것이다. 밤새 쌓인 실내 수증기를 내보내야 성에가 끼는 원인을 근본적으로 차단할 수 있다.\n\n[장면: 단열 시공, 창문 틈새 | insulation window sealing cold prevention room]\n  (노란 배지) 열 손실을 막아주는 현대적 단열재의 · 챕터: 해결과 습관\n찬 공기를 막으면 유리창 표면 온도가 유지된다. 우리도 유리를 닦는 원리를 기억하며 환기를 자주 하자. 다음 편에서는 겨울철 난방비의 비밀을 다룬다.\n\n[장면: 실내 적정 습도, 가습 조절 | balanced humidity measurement living room]\n  (노란 배지) 실내 습도를 알맞게 조절하는 생활 습 · 챕터: 해결과 습관\n가습기를 틀면 방 안이 무조건 쾌적해진다고 생각하기 쉽다. 그런데 실제로 습도가 너무 높으면 오히려 창문에 물방울이 가득 맺힌다. 집 안 습도를 사십퍼센트 수준으로 유지하는 것이 성에를 막는 지름길이다.\n\n[장면: 아침 청소, 창문 닦기 | cleaning frost from window in morning]\n  (노란 배지) 유리창에 맺힌 얼음을 닦아내는 겨울 · 챕터: 해결과 습관\n  (요약카드: 결로와 성에 예방 수칙) 1. 주기적인 창문 환기로 습기 배출 / 2. 실내 적정 습도 40퍼센트 유지 / 3. 창문 단열 보완으로 온도차 줄이기\n창문을 닦기만 하면 성에가 저절로 사라진다고 믿기 쉽다. 하지만 창문 단열을 보완하지 않으면 실내외 온도차가 줄어들지 않아 얼음이 다시 얼어붙는다. 주기적인 환기로 습기를 배출하는 것이 가장 중요하다.\n\n[장면: 겨울철 생활, 쾌적한 방 | peaceful winter indoor living cozy home]\n  (노란 배지) 작은 습관으로 쾌적한 실내를 만드는 · 챕터: 해결과 습관\n  (요약카드: 겨울 실내 환경 정리) 1. 창문 안쪽 성에는 실내 수증기 탓 / 2. 난방과 환기의 균형이 핵심 / 3. 작은 환기로 뽀송한 실내 지키기\n창문 성에는 실내 수증기가 차가운 유리를 만나 얼어붙는 현상이다. 오늘 우리도 겨울철 아침마다 작은 환기로 뽀송한 실내를 지켜야 한다. 다음 편에서는 겨울철 난방비와 외풍의 비밀을 다룬다.\n",
+  "warnings": [
+    "[검수] 움직이는 장면 0초 — 정지 그림 + 느린 줌만 들어갔습니다. 설정 ②의 '오프닝 움직이는 영상'(1컷)을 켜면 첫 장면이 AI로 움직입니다.",
+    "12:00:52  나무위키 접속 실패(HTTP Error 404: Not Found) — 위키백과로 자동 전환합니다",
+    "12:05:45  그림 2 실패: 이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepayment credits are depleted. Please go to AI Studio at https://aistudio.google.co",
+    "12:05:45  그림 1 실패: 이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepayment credits are depleted. Please go to AI Studio at https://aistudio.google.co",
+    "12:05:45  그림 3 실패: 이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepayment credits are depleted. Please go to AI Studio at https://aistudio.google.co",
+    "12:05:45  그림 4 실패: 이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepayment credits are depleted. Please go to AI Studio at https://aistudio.google.co",
+    "12:05:45  그림 5 실패: 이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepayment credits are depleted. Please go to AI Studio at https://aistudio.google.co",
+    "12:05:45  그림 5장을 못 만들어 위키백과 사진으로 대체합니다",
+    "12:06:20  Gemini 성우 실패 → 무료 edge-tts 성우로 전환합니다 (Gemini TTS 실패 (402): Your prepayment credits are depleted. Please go to AI Studio at https://aistudio.google.com/projects to manage your pro)"
+  ],
+  "logTail": [
+    "12:06:16  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "12:06:17  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "12:06:17  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "12:06:17  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "12:06:17  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "12:06:17  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "12:06:17  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "12:06:18  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "12:06:18  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "12:06:18  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)",
+    "12:06:18  자동 설치 시도: basicsr",
+    "12:06:20  Gemini 성우 실패 → 무료 edge-tts 성우로 전환합니다 (Gemini TTS 실패 (402): Your prepayment credits are depleted. Please go to AI Studio at https://aistudio.google.com/projects to manage your pro)",
+    "12:06:20  무료: 문단 40개 (새로 생성 36개, 나머지는 캐시)",
+    "12:06:47  내레이션 완성: 15장면 · 약 4분 31초 (무료 edge-tts)",
+    "12:06:47  Whisper 정밀 분석 시작 (base 모델 · CPU int8 · 스레드 4)",
+    "12:07:07  Whisper 정밀 싱크 적용: 장면 15 · 문장 40 · 실측 대비 경계 차이 최대 1.47초 (base)",
+    "12:07:25  내레이션 + 첼로 BGM 믹싱 완료 (272초 · 0원 자체 합성)",
+    "12:07:26  인포그래픽 오버레이(깔끔 모드): 우상단 워터마크 '역사창고' 15장면 · 하단 큰 자막 80줄 (0원 Pillow 합성 · 카드·배지는 옵션)",
+    "12:07:26  영상 엔진: ffmpeg version N-129786-g3166f4523b-20261210 Copyright (c) 2000-2026 the FFmpeg developers",
+    "12:07:26  장면 15곳에 대사에 맞춘 카메라 움직임을 씁니다",
+    "12:07:26  영상 묶음 1/4 렌더링 (72초 분량)",
+    "12:08:36  챕터 카드 8장을 영상에 얹습니다 (0~24초)",
+    "12:08:49  챕터 카드 8장을 영상에 얹습니다 (24~46초)",
+    "12:09:00  챕터 카드 8장을 영상에 얹습니다 (46~68초)",
+    "12:09:02  챕터 카드 1장을 영상에 얹습니다 (68~72초)",
+    "12:09:02  챕터 카드 25장을 영상에 얹었습니다 (구간 4개)",
+    "12:09:02  영상 묶음 2/4 렌더링 (80초 분량)",
+    "12:10:16  챕터 카드 8장을 영상에 얹습니다 (0~21초)",
+    "12:10:29  챕터 카드 8장을 영상에 얹습니다 (21~43초)",
+    "12:10:42  챕터 카드 8장을 영상에 얹습니다 (43~68초)",
+    "12:10:49  챕터 카드 3장을 영상에 얹습니다 (68~80초)",
+    "12:10:49  챕터 카드 27장을 영상에 얹었습니다 (구간 4개)",
+    "12:10:49  영상 묶음 3/4 렌더링 (67초 분량)",
+    "12:11:52  챕터 카드 8장을 영상에 얹습니다 (0~20초)",
+    "12:12:06  챕터 카드 8장을 영상에 얹습니다 (20~46초)",
+    "12:12:15  챕터 카드 6장을 영상에 얹습니다 (46~67초)",
+    "12:12:16  챕터 카드 22장을 영상에 얹었습니다 (구간 3개)",
+    "12:12:16  영상 묶음 4/4 렌더링 (57초 분량)",
+    "12:13:10  챕터 카드 8장을 영상에 얹습니다 (0~19초)",
+    "12:13:21  챕터 카드 8장을 영상에 얹습니다 (19~42초)",
+    "12:13:29  챕터 카드 5장을 영상에 얹습니다 (42~57초)",
+    "12:13:29  챕터 카드 21장을 영상에 얹었습니다 (구간 3개)",
+    "12:13:29  영상 합치는 중 1단계 1/1",
+    "12:14:49  본편 영상 완성: C:\\히스토리메이커_설치\\히스토리메이커\\영상\\인포그래픽다큐\\2026-12-20_1200_왜 겨울에 창문 성에가 안쪽에 끼나\\본편_무음.mp4 (274초 · 1920×1080 · 음성 포함)",
+    "12:14:49  영상 확인: 274초 · 1920×1080 · 음성 포함 (본편.mp4)",
+    "12:14:50  품질 게이트 통과: 그림 5/15 고유 · 중복 0 · 성우 edge-tts · 렌더 kenburns",
+    "12:18:59  무료 Gemini 모델: gemini-3.5-flash, gemini-3.5-flash-lite, gemini-3.6-flash, gemini-3.7-flash",
+    "12:21:13  응답이 길이 한도에서 끊겼습니다 — 출력 한도를 4096로 늘려 다시 받습니다",
+    "12:21:14  무료 한도(429 · gemini-3.5-flash) — 이 키는 오늘 한도 소진 [GenerateRequestsPerDayPerProjectPerModel-FreeTier]",
+    "12:21:14  무료 한도(429 · gemini-3.5-flash) — 이 키는 오늘 한도 소진 [GenerateRequestsPerDayPerProjectPerModel-FreeTier]",
+    "12:21:15  무료 한도(429 · gemini-3.5-flash) — 이 키는 오늘 한도 소진 [GenerateRequestsPerDayPerProjectPerModel-FreeTier]",
+    "12:25:15  무료 AI 응답이 The read operation timed out — 3초 뒤 같은 요청을 다시 보냅니다 (1/3 · gemini-3.5-flash)",
+    "12:25:18  무료 한도(429 · gemini-3.5-flash) — 이 키는 오늘 한도 소진 [GenerateRequestsPerDayPerProjectPerModel-FreeTier]",
+    "12:25:19  무료 한도(429 · gemini-3.5-flash) — 이 키는 오늘 한도 소진 [GenerateRequestsPerDayPerProjectPerModel-FreeTier]",
+    "12:25:19  무료 한도(429) — gemini-3.5-flash 모델은 지금 못 씁니다. 다음 모델 gemini-3.5-flash-lite 로 넘어갑니다",
+    "12:25:20  썸네일 배경: 얼굴 클로즈업을 뺀 넓은 장면으로 골랐습니다",
+    "12:25:21  썸네일 2종 완성 (A/B 테스트용)",
+    "12:26:52  유입용 카드형 쇼츠 완성 (9:16 · 흰 카드 · 55초 · 본편 0:00부터)",
+    "12:26:52    카드 제목: 왜 겨울에 창문 성에가 안쪽에 끼나 / 대사: ",
+    "12:26:52  완성: C:\\히스토리메이커_설치\\히스토리메이커\\영상\\인포그래픽다큐\\2026-12-20_1200_왜 겨울에 창문 성에가 안쪽에 끼나\\본편.mp4 (약 4분 33초)"
+  ],
+  "settings": {
+    "mode": "infographic",
+    "storyPreset": "science",
+    "imageEngine": "local_graphic",
+    "imageFallback": true,
+    "veoOpening": false,
+    "openingClips": 1,
+    "voiceEngine": "gemini",
+    "voice": "ko-KR-InJoonNeural",
+    "rate": "+0%",
+    "pitch": "+0Hz",
+    "bgmVolume": 0.11,
+    "sceneSec": 12,
+    "storySubs": true,
+    "autoComment": true,
+    "hf": true,
+    "paidImage": true,
+    "eleven": false
+  },
+  "frames": [
+    {
+      "file": "frame_01.jpg",
+      "t": 11.38,
+      "label": "0:11"
+    },
+    {
+      "file": "frame_02.jpg",
+      "t": 34.12,
+      "label": "0:34"
+    },
+    {
+      "file": "frame_03.jpg",
+      "t": 56.88,
+      "label": "0:56"
+    },
+    {
+      "file": "frame_04.jpg",
+      "t": 79.62,
+      "label": "1:19"
+    },
+    {
+      "file": "frame_05.jpg",
+      "t": 102.38,
+      "label": "1:42"
+    },
+    {
+      "file": "frame_06.jpg",
+      "t": 125.12,
+      "label": "2:05"
+    },
+    {
+      "file": "frame_07.jpg",
+      "t": 147.88,
+      "label": "2:27"
+    },
+    {
+      "file": "frame_08.jpg",
+      "t": 170.62,
+      "label": "2:50"
+    },
+    {
+      "file": "frame_09.jpg",
+      "t": 193.38,
+      "label": "3:13"
+    },
+    {
+      "file": "frame_10.jpg",
+      "t": 216.12,
+      "label": "3:36"
+    },
+    {
+      "file": "frame_11.jpg",
+      "t": 238.88,
+      "label": "3:58"
+    },
+    {
+      "file": "frame_12.jpg",
+      "t": 261.62,
+      "label": "4:21"
+    }
+  ],
+  "sheet": "콘택트시트.jpg"
+}
