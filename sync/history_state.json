@@ -2,11 +2,11 @@
   "schema": 1,
   "what": "히스토리메이커 실시간 상태 — 프로그램이 자동으로 씁니다 (로이가 바로 읽는 파일)",
   "version": "2.3.30",
-  "updatedAt": "2026-12-21 16:55:21",
-  "updatedAtIso": "2026-12-21T16:55:21+09:00",
+  "updatedAt": "2026-12-21 17:05:24",
+  "updatedAtIso": "2026-12-21T17:05:24+09:00",
   "device": "DESKTOP-JKR3KH6",
   "status": "idle",
-  "statusNote": "쉬는 중 — 최신 버전 확인됨 (2026-12-21 16:50:21)",
+  "statusNote": "쉬는 중 — 최신 버전 확인됨 (2026-12-21 17:00:21)",
   "currentTask": null,
   "lastTask": {
     "id": "261220-194236-370",
@@ -20,7 +20,7 @@
   "updater": {
     "enabled": true,
     "version": "2.3.30",
-    "lastCheck": "2026-12-21 16:50:21",
+    "lastCheck": "2026-12-21 17:00:21",
     "lastResult": "uptodate",
     "latest": "2.3.30",
     "applied": "",
@@ -32,7 +32,7 @@
   "veoOpening": false,
   "openingClips": 1,
   "remote": {
-    "lastCheck": "2026-12-21 16:55:14",
+    "lastCheck": "2026-12-21 17:05:15",
     "lastResult": "idle",
     "lastId": "",
     "lastTitle": "",
