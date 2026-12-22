@@ -39,6 +39,11 @@ SLEEP_GRADE = "eq=contrast=0.98:brightness=-0.02:saturation=0.93,vignette=PI/6"
 # v2.3.32 — 성재님 "건강영상이니까 영상을밝게만들어": 건강창고 기본 색보정
 #   밝기 +0.055 · 채도 1.16 · 대비 1.04 · 미세 선명도 (화사한 자연광 톤)
 HEALTH_GRADE = "eq=contrast=1.04:saturation=1.16:brightness=0.055,unsharp=3:3:0.40:3:3:0.0"
+# v2.3.34 — 📚 교양·철학 만화 정리 모드: 밝고 깔끔한 2D 웹툰·애니 선화 톤(성재님 스타일 확정)
+#   과하게 어둡게 누르지 않고 선명하고 보기 편한 밝기(+0.05) · 채도(1.12) · 따뜻한 워밍(colorbalance) · 미세 선명도
+ESSAY_GRADE = ("eq=contrast=1.03:brightness=0.05:saturation=1.12,"
+               "colorbalance=rs=0.02:bs=-0.02:rh=0.03:bh=-0.03,"
+               "unsharp=3:3:0.35:3:3:0.0")
 # v2.3.33 — 첫 화면(0.0초·썸네일 프레임)은 검게 페이드인하지 않고 화사하게 시작한다
 #   성재님 "첫화면이 어두워": 첫 장면에만 밝기 +0.08 · 채도 ×1.10 보정을 더한다.
 FIRST_FRAME_BOOST = "eq=brightness=0.08:saturation=1.10"

@@ -120,6 +120,7 @@ from engine import sleep as sleep_mod          # noqa: E402  v2.3.23 🌙 수면
 from engine import chart as chart_mod          # noqa: E402  v2.3.23 📊 랭킹·비교 차트
 from engine import infographic as info_mod     # noqa: E402  v2.3.28 📋 인포그래픽 다큐(요약카드·핵심라벨)
 from engine import health as health_mod        # noqa: E402  v2.3.29 💪 건강·운동 도표(건강창고 · 0원)
+from engine import essay as essay_mod          # noqa: E402  v2.3.34 📚 교양·철학 만화 정리(밝고 깔끔한 2D 웹툰·애니 선화 비교)
 from engine import pace as pace_mod            # noqa: E402  v2.3.32 건강창고 업로드 페이스
 from engine import typecast_tts as typecast_mod  # noqa: E402  v2.3.32 Typecast 공식 성우
 from engine import golden_axes as axes_mod     # noqa: E402  v2.3.32 황금 3축 주제 로테이션
@@ -362,6 +363,9 @@ def _norm_minutes(v, mode=""):
         # v2.3.28 — 인포그래픽 다큐는 5·15·30분. 60분을 고르면 30분으로 내린다.
         # v2.3.29 — 건강창고 도표도 5·15·30분
         return 30 if m >= 30 else (15 if m >= 15 else 5)
+    if story_mod.is_essay(mode):
+        # v2.3.34 — 교양·철학 만화 정리는 10~12분 비교 정리(15분 슬롯 → 실제 11.5분 호흡), 5분은 짧은 판
+        return 15 if m >= 10 else 5
     if m in SUPPORTED_MINUTES:
         return m
     if m <= 0:
@@ -411,6 +415,26 @@ def _health_budget(minutes):
     n = max(10, int(round(target / 18.0)))
     chars = cost_mod.chars_for(minutes, n)
     return n, max(40, min(150, int(round(float(chars) / n))))
+
+
+def _essay_effective_minutes(minutes):
+    """v2.3.34 — 교양·철학 만화 정리 길이: 15분 슬롯이면 10~12분(11.5분) 호흡, 5분은 짧은 판."""
+    try:
+        m = float(minutes or 15)
+    except Exception:
+        m = 15.0
+    if m >= 15:
+        return 11.5
+    return 5.0 if m <= 5 else m
+
+
+def _essay_budget(minutes):
+    """v2.3.34 — 교양 만화 분량: 한 장면 약 18초 호흡 · 11.5분이면 38장면(장면당 약 90자)."""
+    eff = _essay_effective_minutes(minutes)
+    target = float(eff) * 60.0
+    n = max(20, int(round(target / 18.0)))
+    chars = cost_mod.chars_for(eff, n)
+    return n, max(30, min(200, int(round(float(chars) / n))))
 
 
 def _progress(job, idx, base, span):
@@ -591,6 +615,10 @@ def run_pipeline(job, plan_override=None, script_override=None):
                 n_scenes, per = _health_budget(job.minutes)
                 job.log("건강창고 도표 분량: 약 %d분 · 장면 %d개 · 장면당 약 %d자 (실사 컷 + 스틱맨·도표 교차)"
                         % (job.minutes, n_scenes, per))
+            elif story_mod.is_essay(mode):
+                n_scenes, per = _essay_budget(job.minutes)
+                job.log("교양 만화 분량: 약 %.1f분 · 장면 %d개 · 장면당 약 %d자 (7~9챕터 관점 비교 · 밝은 웹툰 일러스트)"
+                        % (_essay_effective_minutes(job.minutes), n_scenes, per))
             if g is None:
                 g = _script_gemini(s, log=job.log)
             cat = topics_mod.detect_category(job.input, (job.base or {}).get("category"))
@@ -625,8 +653,16 @@ def run_pipeline(job, plan_override=None, script_override=None):
             #  (설계도가 모자라 이어 받았다면 장면 수가 달라질 수 있다)
             # v2.3.11 — 3.4자가 아니라 실측 5.6자/초로 계산한다.
             per_cap = (260 if story_mod.is_sleep(mode) else
-                       (220 if story_mod.is_chart(mode) else 160))
-            if story_mod.is_health(mode) and int(job.minutes or 5) <= 5:
+                       (220 if story_mod.is_chart(mode) else
+                        (200 if story_mod.is_essay(mode) else 160)))
+            if story_mod.is_essay(mode):
+                # v2.3.34 — 교양·철학 만화: 10~12분(11.5분 호흡) 비교 정리 분량
+                _em = _essay_effective_minutes(job.minutes)
+                per = max(25, min(per_cap, int(round(
+                    float(cost_mod.chars_for(_em, len(plan["scenes"])))
+                    / max(1, len(plan["scenes"]))))))
+                job.log("교양 만화 페이스: 약 %.1f분 목표 · 장면당 약 %d자" % (_em, per))
+            elif story_mod.is_health(mode) and int(job.minutes or 5) <= 5:
                 # v2.3.32 — 건강창고 기본 페이스: 본편 2,000~2,400자(5~7분) 풀 대본
                 _pl, _ph = pace_mod.main_chars_range(s)
                 _pt = max(_pl, min(_ph, pace_mod.MAIN_CHARS_TARGET))
@@ -649,8 +685,11 @@ def run_pipeline(job, plan_override=None, script_override=None):
             job.log(script_mod.report_text(script_mod.narration_report(scenes)))
             # v2.3.3 — 🚦 렌더 전 대본 관문: 장면 수·글자 수·문장 끝맺음을 확인한다.
             #  잘린 대본(예: 5분 설정에 4장면 35초)을 완성본으로 내보내지 않는다.
-            health = script_mod.script_health(scenes, job.minutes, len(plan["scenes"]),
-                                              check_chars=not story_mod.is_stickman(mode))
+            health = script_mod.script_health(
+                scenes,
+                _essay_effective_minutes(job.minutes) if story_mod.is_essay(mode) else job.minutes,
+                len(plan["scenes"]),
+                check_chars=not story_mod.is_stickman(mode))
             job.log(script_mod.health_text(health))
             if health.get("over"):
                 secs = int(round(float(health.get("seconds") or 0)))
@@ -698,7 +737,9 @@ def run_pipeline(job, plan_override=None, script_override=None):
         chart_on = story_mod.is_chart(mode)
         info_on = story_mod.is_infographic(mode)
         health_on = story_mod.is_health(mode)
+        essay_on = story_mod.is_essay(mode)
         health_wm = _health_channel_name(s)
+        essay_wm = _essay_channel_name(s)
         info_reuse = False
         info_photo_first = bool(s.get("infoPhotoFirst", True))
         scene_photos = []
@@ -728,6 +769,18 @@ def run_pipeline(job, plan_override=None, script_override=None):
                     % (sum(1 for sl in (plan.get("board") or {}).get("slides") or [] if sl.get("photo")),
                        sum(1 for sl in (plan.get("board") or {}).get("slides") or [] if not sl.get("photo")),
                        health_wm))
+        elif essay_on:
+            # v2.3.34 — 교양·철학 만화: 로컬 일러스트 1순위 → HF 선택 훅 → 무료 명화·판화 + 실사(ESSAY_GRADE)
+            job.set_step(3, 8, "교양 만화 일러스트를 준비하는 중… (로컬 일러스트 우선 · 무료 명화·실사 밝은 웹툰 톤 보정)")
+            job.log("교양 만화: " + essay_mod.board_summary(plan.get("essay") or {}))
+            scene_images = essay_mod.build_stills(
+                plan.get("essay") or {}, scenes, job.folder, log=job.log,
+                progress=_progress(job, 3, 0, 100), watermark=essay_wm, settings=s)
+            try:
+                job.result["essayPhotoCredits"] = essay_mod.photo_credits(plan.get("essay") or {})
+            except Exception:
+                job.result["essayPhotoCredits"] = []
+            job.log("교양 만화 컷: %d컷 · 채널 워터마크 '%s'" % (len(scene_images), essay_wm))
         else:
             reuse = _reuse_images(job.folder, len(scenes))
             if reuse:
@@ -783,7 +836,7 @@ def run_pipeline(job, plan_override=None, script_override=None):
         # v2.3.15 — 장면 그림 중복 자동 차단(다시 불러온 그림 경로 포함)
         # v2.3.23 — 수면 낭독(배경 1~3장 순환)·랭킹 차트(시점별 차트 프레임)는 의도된 반복이라 건너뛰다
         # v2.3.28 — 인포그래픽 저비용 재활용도 의도된 반복이라 건너뛴다
-        if not (stick or sleep_on or chart_on or info_reuse or health_on
+        if not (stick or sleep_on or chart_on or info_reuse or health_on or essay_on
                 or (info_on and info_photo_first)):
             try:
                 st0 = img_mod.uniqueness_stats_records(scene_images)
@@ -803,7 +856,7 @@ def run_pipeline(job, plan_override=None, script_override=None):
         motion_clips = {}
         motion_stats = {}
         if (not stick) and (not sleep_on) and (not chart_on) and (not info_on) \
-                and (not health_on) and str(s.get("hfToken") or "").strip() and s.get("hfMotion", True):
+                and (not health_on) and (not essay_on) and str(s.get("hfToken") or "").strip() and s.get("hfMotion", True):
             job.set_step(3, 82, "무료 AI 움직임(앞 3장) 만드는 중…")
             try:
                 motion_clips = hfvideo_mod.make_clips(
@@ -819,7 +872,7 @@ def run_pipeline(job, plan_override=None, script_override=None):
         # v2.3.12 — 이번 배치/작업이 받은 값(job.base)이 있으면 그것을 먼저 본다 (원격·화면 체크 그대로)
         veo_on = bool((job.base or {}).get("veoOpening", s.get("veoOpening")))
         opening_clips = cost_mod.video_clips((job.base or {}).get("openingClips", s.get("openingClips")))
-        if veo_on and not stick and not sleep_on and not chart_on and not info_on and not health_on:
+        if veo_on and not stick and not sleep_on and not chart_on and not info_on and not health_on and not essay_on:
             job.set_step(3, 78, "오프닝 움직이는 영상 만드는 중… (%d컷)" % opening_clips)
             opening = omni_mod.make_opening(
                 scenes, scene_images, job.folder, s, log=job.log, clips=opening_clips,
@@ -835,14 +888,16 @@ def run_pipeline(job, plan_override=None, script_override=None):
         if opening:
             motion_sec = max(motion_sec, paid_sec)      # 오프닝이 첫 장면을 덮어쓴다
         if motion_sec <= 0:
-            if sleep_on or chart_on or info_on or health_on:
+            if sleep_on or chart_on or info_on or health_on or essay_on:
                 job.log("0원 모드 — AI 움직이는 장면 없이 %s"
                         % ("수면 배경을 숨쉬듯 천천히 줌하며 이어 갑니다" if sleep_on
                            else ("건강창고 실사·도표 컷(0원 코드 렌더링 — 스틱맨·차트·루틴 + 하단 큰 자막 · 사진 컷은 부드러운 Ken Burns)을 "
                                  "그대로 영상으로 잇습니다" if health_on
-                                 else ("인포그래픽 오버레이(Pillow 0원 — 노란 핵심라벨·요약카드·큰 자막)를 "
-                                       "정지 그림 위에 얹습니다" if info_on
-                                       else "움직이는 차트 애니메이션으로 만듭니다"))))
+                                 else ("교양 만화 일러스트와 크림화이트·네이비 챕터 카드·미니멀 자막을 부드러운 Ken Burns로 "
+                                       "그대로 영상으로 잇습니다 (ESSAY_GRADE 통일)" if essay_on
+                                       else ("인포그래픽 오버레이(Pillow 0원 — 노란 핵심라벨·요약카드·큰 자막)를 "
+                                             "정지 그림 위에 얹습니다" if info_on
+                                             else "움직이는 차트 애니메이션으로 만듭니다")))))
             else:
                 job.log("움직이는 장면 0초 — 정지 그림 + 느린 줌으로 만들어집니다. "
                         "설정 ②의 '오프닝 움직이는 영상'(1컷 약 %s원)을 켜면 첫 장면이 움직입니다"
@@ -904,7 +959,7 @@ def run_pipeline(job, plan_override=None, script_override=None):
         # v2.3.0 — 웹툰·실화 스토리 모드: 하단 핵심 단어 강조 자막 (역사 다큐는 무자막 그대로)
         scene_subs = {}
         # v2.3.28 — 인포그래픽 다큐는 자체 0원 오버레이(노란 배지·요약카드·큰 자막)로 자막을 만든다
-        if subs_on and not info_on and not health_on:
+        if subs_on and not info_on and not health_on and not essay_on:
             job.set_step(5, 0, "하단 자막 만드는 중…")
             try:
                 cues = sub_mod.build_cues(narration["scenes"], gap=gap, tail=tail)
@@ -967,14 +1022,31 @@ def run_pipeline(job, plan_override=None, script_override=None):
         # v2.3.4 — 챕터를 먼저 계산해 화면 챕터 자막(왼쪽 아래 다큐 스타일)을 장면에 붙인다.
         #  설명란 타임스탬프와 영상 자막이 같은 시각·같은 이름을 쓰게 한 곳에서 만든다.
         # v2.3.28 — 인포그래픽은 설계도의 chapter 가 바뀌는 지점을 목차로 쓴다
-        if health_on:
+        if essay_on:
+            # v2.3.34 — 교양 만화: 챕터가 바뀌는 지점을 설명란 타임스탬프(`01 · 인격신`)로
+            chapters = essay_mod.chapter_markers(scene_plan, scenes)
+        elif health_on:
             # v2.3.29 — 건강창고: 도표 제목이 바뀌는 지점을 설명란 타임스탬프로
             chapters = health_mod.chapter_markers(scene_plan, scenes)
         elif info_on:
             chapters = info_mod.chapter_markers(scene_plan, scenes)
         else:
             chapters = _chapters(scene_plan, plan, scenes)
-        if health_on:
+        if essay_on:
+            # v2.3.34 — 0원 Pillow 오버레이: 크림화이트·네이비 챕터 타이틀 카드 + 미니멀 하단 자막
+            try:
+                job.set_step(5, 55, "교양 만화 챕터 카드·자막 그리는 중… (0원)")
+                ov = essay_mod.render_scene_overlays(
+                    scenes, narration["scenes"], scene_plan,
+                    os.path.join(job.folder, "교양만화_오버레이"), chapters=chapters,
+                    subs_on=bool(subs_on), tail=tail, log=job.log, watermark=essay_wm)
+                for idx, rows_ in (ov or {}).items():
+                    if 0 <= int(idx) < len(scene_plan):
+                        scene_plan[int(idx)]["cues"] = list(scene_plan[int(idx)].get("cues") or []) + list(rows_ or [])
+                job.result["essayOverlays"] = sum(len(v or []) for v in (ov or {}).values())
+            except Exception as ex:
+                job.log("교양 만화 오버레이를 얹지 못해 계속합니다: %s" % str(ex)[:140])
+        elif health_on:
             # v2.3.29 — 0원 Pillow 하단 큰 자막(실사·도표 컷 위에 흰 글씨 + 검정 외곽선 + 반투명 박스)
             try:
                 job.set_step(5, 55, "건강창고 큰 자막 그리는 중… (0원)")
@@ -1004,7 +1076,7 @@ def run_pipeline(job, plan_override=None, script_override=None):
                 job.result["infographicOverlays"] = sum(len(v or []) for v in (ov or {}).values())
             except Exception as ex:
                 job.log("인포그래픽 오버레이를 얹지 못해 계속합니다: %s" % str(ex)[:140])
-        elif not stick and not story_mod.is_story(mode) and not sleep_on and not chart_on:      # 역사 다큐에만 챕터 카드
+        elif not stick and not story_mod.is_story(mode) and not sleep_on and not chart_on and not essay_on:      # 역사 다큐에만 챕터 카드
             try:
                 ch_cues = _chapter_cues(chapters, scene_plan, job.folder, log=job.log)
                 for idx, rows in ch_cues.items():
@@ -1052,7 +1124,8 @@ def run_pipeline(job, plan_override=None, script_override=None):
                                  should_stop=job.stop.is_set, bgm_volume=bgm_vol,
                                  grade=("null" if (stick or chart_on) else
                                         (video_mod.SLEEP_GRADE if sleep_on else
-                                         (video_mod.HEALTH_GRADE if health_on else None))),
+                                         (video_mod.ESSAY_GRADE if essay_on else
+                                          (video_mod.HEALTH_GRADE if health_on else None)))),
                                  motion=(not stick), first_boost=bool(health_on))
         video_path = os.path.join(job.folder, "본편.mp4")
         if os.path.abspath(final) != os.path.abspath(video_path):
@@ -1076,7 +1149,9 @@ def run_pipeline(job, plan_override=None, script_override=None):
         job.set_step(5, 97, "유튜브 제목·썸네일 만드는 중…")
         dur = util.probe_duration(video_path, narration["ffprobe"])
         meta = _make_meta(s, plan, scenes, data, job.minutes, mode=mode, preset=preset)
-        if health_on:
+        if essay_on:
+            meta["photoCredits"] = list(job.result.get("essayPhotoCredits") or [])
+        elif health_on:
             meta["photoCredits"] = list(job.result.get("healthPhotoCredits") or [])
         elif info_on:
             meta["photoCredits"] = list(job.result.get("infographicPhotoCredits") or [])
@@ -1121,7 +1196,7 @@ def run_pipeline(job, plan_override=None, script_override=None):
                             % (info.get("scenes", 0), round(info.get("sec", 0))))
                 else:
                     # v2.3.32 — 건강창고 쇼츠는 페이스 기본값(28~35초 · 카드 4초 포함) 창을 쓴다
-                    sw = pace_mod.shorts_window(s) if health_on else None
+                    sw = pace_mod.shorts_window(s) if (health_on or essay_on) else None
                     if sw:
                         start, sec = shorts_mod.pick_window(scene_plan, scenes, dur,
                                                             target=sw["target"],
@@ -1142,6 +1217,11 @@ def run_pipeline(job, plan_override=None, script_override=None):
                             frame = shorts_mod.make_health_frame(
                                 os.path.join(job.folder, "쇼츠_프레임.png"),
                                 title=hook, subtitle=caption, badge=("알고보면"))
+                        elif essay_on:
+                            # v2.3.34 — 교양 만화 쇼츠: 크림화이트 칩 + 네이비 테두리·글씨 · v2.3.33 안전 구역 그대로
+                            frame = essay_mod.make_essay_frame(
+                                os.path.join(job.folder, "쇼츠_프레임.png"),
+                                title=hook, subtitle=caption, badge=(essay_wm or "알고보면 교양"))
                         else:
                             frame = shorts_mod.make_card_frame(
                                 os.path.join(job.folder, "쇼츠_카드.png"),
@@ -1212,9 +1292,11 @@ def run_pipeline(job, plan_override=None, script_override=None):
             "narrationSubs": bool(scene_subs),
             "aiNotice": AI_NOTICE,
             "refRewrite": bool(ref_block),
-            "subsOn": bool(scene_subs) or bool(info_on) or bool(health_on),
+            "subsOn": bool(scene_subs) or bool(info_on) or bool(health_on) or bool(essay_on),
             "infoOverlays": int(job.result.get("infographicOverlays") or 0),
             "healthOverlays": int(job.result.get("healthOverlays") or 0),
+            "essayOverlays": int(job.result.get("essayOverlays") or 0),
+            "essayPhotoCredits": list(job.result.get("essayPhotoCredits") or []),
             "healthPhotoCredits": list(job.result.get("healthPhotoCredits") or []),
             "infographicPhotoCredits": list(job.result.get("infographicPhotoCredits") or []),
             "healthCuts": job.result.get("healthCuts") or {},
@@ -1803,6 +1885,8 @@ def start_auto_batch(b):
                 batch.log("0원 모드: 스틱맨 — AI 그림 0% · 직접 그린 2분할 카드")
             elif story_mod.is_health(mode):
                 batch.log("0원 모드: 건강창고 — 합법 무료 실사 사진 + 코드 도표(스틱맨·차트·체크리스트) · AI 그림 0% · 워터마크 '건강창고'")
+            elif story_mod.is_essay(mode):
+                batch.log("0원 모드: 교양·철학 만화 정리 — 로컬 일러스트 우선 + 무료 명화·판화·실사(밝은 웹툰 톤 ESSAY_GRADE) · AI 그림 0% · 챕터 카드·미니멀 자막")
             else:
                 batch.log("0원 모드: 무료 고화질 그림(Z-Image → FLUX → Pollinations) · 무료 움직임 · 유료 그림·오프닝 끔")
     except Exception:
@@ -1949,7 +2033,7 @@ def _quality_gate(job, scene_images, narration):
     #   반복하는 모드다 — '중복 그림' 경고로 잡지 않고 서로 다른 그림 수만 기록한다.
     qmode = story_mod.normalize_mode(((getattr(job, "base", None) or {}).get("mode")))
     if story_mod.is_sleep(qmode) or story_mod.is_chart(qmode) or story_mod.is_infographic(qmode) \
-            or story_mod.is_health(qmode):
+            or story_mod.is_health(qmode) or story_mod.is_essay(qmode):
         paths = {str((im or {}).get("path") or "") for im in (scene_images or [])
                  if str((im or {}).get("path") or "")}
         st = {"total": len(scene_images or []), "unique": len(paths) or int(st.get("unique") or 0),
@@ -1979,7 +2063,7 @@ def _quality_gate(job, scene_images, narration):
          "renderModeLabel": rlabel, "ok": True, "warnings": []}
     # v2.3.27 — 서로 다른 파일이지만 '비슷한 구도'라 같은 화면처럼 보이는 그림 점검
     if not (story_mod.is_sleep(qmode) or story_mod.is_chart(qmode) or story_mod.is_infographic(qmode)
-            or story_mod.is_health(qmode)):
+            or story_mod.is_health(qmode) or story_mod.is_essay(qmode)):
         try:
             simp = img_mod.similar_stats_records(scene_images)
             q["similarImageCount"] = int(simp.get("count") or 0)
@@ -2095,9 +2179,10 @@ def _make_meta(s, plan, scenes, data, minutes, mode="", preset=""):
                             else ("랭킹·비교 차트" if story_mod.is_chart(mode)
                                   else ("인포그래픽 다큐" if story_mod.is_infographic(mode)
                                         else ("건강창고 건강·운동 도표" if story_mod.is_health(mode)
-                                              else "역사 다큐"))))))
+                                              else ("교양·철학 만화 정리" if story_mod.is_essay(mode)
+                                                    else "역사 다큐")))))))
         ref_schema = ""
-        if story_mod.is_infographic(mode) or story_mod.is_health(mode):
+        if story_mod.is_infographic(mode) or story_mod.is_health(mode) or story_mod.is_essay(mode):
             # v2.3.28 — 설명란 '📚 참고 근거자료 / 키워드'용 실제 문헌·사료명
             # v2.3.29 — 건강창고도 같은 구조화 설명란(타임스탬프·참고 근거·사진 출처)
             ref_schema = (",\n \"references\": [\"대본에 인용된 실제 문헌·사료·통계·연구 출처 이름 (예: 『삼국사기』, 기상청 2024 통계). "
@@ -2136,12 +2221,14 @@ def _make_meta(s, plan, scenes, data, minutes, mode="", preset=""):
                                        count=2 if (story_mod.is_story(mode) or story_mod.is_stickman(mode)
                                                    or story_mod.is_sleep(mode) or story_mod.is_chart(mode)
                                                    or story_mod.is_infographic(mode)
-                                                   or story_mod.is_health(mode)) else 3)
+                                                   or story_mod.is_health(mode)
+                                                   or story_mod.is_essay(mode)) else 3)
         alt = topics_mod.guard_lines(d.get("thumbnail_alt_lines", []),
                                      count=2 if (story_mod.is_story(mode) or story_mod.is_stickman(mode)
                                                  or story_mod.is_sleep(mode) or story_mod.is_chart(mode)
                                                  or story_mod.is_infographic(mode)
-                                                 or story_mod.is_health(mode)) else 3)
+                                                 or story_mod.is_health(mode)
+                                                 or story_mod.is_essay(mode)) else 3)
         if not lines:
             # v2.3.3 — 메타 JSON이 잘려 문구가 비면 그 편 제목·훅에서 뽑는다("역사의 반전" 금지)
             lines = thumb_mod.fallback_lines(plan.get("title") or "", plan.get("hook") or "")
@@ -2157,7 +2244,7 @@ def _make_meta(s, plan, scenes, data, minutes, mode="", preset=""):
         tags = [t.strip().lstrip("#") for t in d.get("tags", []) if str(t).strip()][:10]
         refs = []
         kws = []
-        if story_mod.is_infographic(mode) or story_mod.is_health(mode):
+        if story_mod.is_infographic(mode) or story_mod.is_health(mode) or story_mod.is_essay(mode):
             refs = [str(x).strip() for x in (d.get("references") or []) if str(x or "").strip()][:8]
             seen_kw = set()
             for sc in (scenes or []):
@@ -2356,7 +2443,8 @@ def _ad_breaks(scene_plan, dur):
 def _credits(scene_images):
     seen, out = set(), []
     for im in scene_images:
-        if im.get("source") in ("ai", "stickman", "placeholder", "sleep_bg", "chart", "health", "infographic"):
+        if im.get("source") in ("ai", "stickman", "placeholder", "sleep_bg", "chart", "health", "infographic",
+                                "essay_local", "essay_hf", "essay_art", "essay_stock", "essay_card"):
             continue
         t = (im.get("title") or "").replace("File:", "").strip()
         if not t or t in seen:
@@ -2380,8 +2468,9 @@ def _description_text(meta, chapters, data, credits=None, mode=""):
     desc += [(story_mod.ai_notice(mode) or AI_NOTICE), ""]
     if meta.get("chartNote"):
         desc += ["■ 차트 기준", str(meta.get("chartNote")), ""]
-    is_info = story_mod.is_infographic(mode) or story_mod.is_health(mode)
+    is_info = story_mod.is_infographic(mode) or story_mod.is_health(mode) or story_mod.is_essay(mode)
     is_health = story_mod.is_health(mode)
+    is_essay = story_mod.is_essay(mode)
     srcs = [p for p in (data.get("pages") or []) if p.get("url")]
     if is_info:
         # v2.3.28 — 신비한 지식도서관식 구조화 설명란: ⏱ 타임스탬프 + 📚 참고 근거자료 / 키워드
@@ -2412,7 +2501,8 @@ def _description_text(meta, chapters, data, credits=None, mode=""):
             pc = [str(x).strip() for x in (meta.get("photoCredits") or []) if str(x or "").strip()]
             if pc:
                 desc.append("")
-                desc.append("🖼 실사 사진 출처 (합법 무료 스톡)")
+                desc.append("🖼 이미지 출처 (무료 명화·판화·실사)" if is_essay
+                            else "🖼 실사 사진 출처 (합법 무료 스톡)")
                 for line in pc[:12]:
                     desc.append("· " + line)
         desc.append("")
@@ -2728,6 +2818,16 @@ def _health_channel_name(settings=None):
     return v
 
 
+def _essay_channel_name(settings=None):
+    """v2.3.34 — 교양·철학 만화 서브 채널명 · 워터마크.
+
+    기본은 알고보면 TV(기본값 유지) — 설정에서 별도 서브 채널명을 넣으면 그 이름으로 분리 출력,
+    유튜브 업로드 토큰도 youtube_token_essay.json 으로 분리된다.
+    """
+    v = str((settings or {}).get("essayChannelName") or "").strip()
+    return v or essay_mod.DEFAULT_CHANNEL_NAME
+
+
 def state_payload():
     s = util.load_settings()
     mode = story_mod.normalize_mode(s.get("mode"))
@@ -2741,6 +2841,8 @@ def state_payload():
         "infoCards": bool(s.get("infoCards", False)),
         "channelName": str(s.get("channelName") or "역사창고"),
         "healthChannelName": _health_channel_name(s),
+        "essayChannelName": _essay_channel_name(s),
+        "essayIllustDir": str(s.get("essayIllustDir") or ""),
         "hasPexelsKey": bool(str(s.get("pexelsKey") or "").strip()),
         "hasPixabayKey": bool(str(s.get("pixabayKey") or os.environ.get("PIXABAY_API_KEY") or "").strip()),
         "hasUnsplashKey": bool(str(s.get("unsplashKey") or "").strip()),
@@ -3141,6 +3243,11 @@ class Handler(BaseHTTPRequestHandler):
                 # v2.3.29 — 건강창고 실사 사진 스톡 API 키(선택) · 채널 이름
                 if "healthChannelName" in b:
                     s["healthChannelName"] = str(b.get("healthChannelName") or "").strip()[:20]
+                # v2.3.34 — 교양·철학 만화 서브 채널명 · 로컬 일러스트 폴더
+                if "essayChannelName" in b:
+                    s["essayChannelName"] = str(b.get("essayChannelName") or "").strip()[:20]
+                if "essayIllustDir" in b:
+                    s["essayIllustDir"] = str(b.get("essayIllustDir") or "").strip()[:300]
                 for _pk in ("pexelsKey", "pixabayKey", "unsplashKey"):
                     if _pk in b:
                         s[_pk] = str(b.get(_pk) or "").strip()[:160]

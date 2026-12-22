@@ -68,7 +68,7 @@ class VersionTest(unittest.TestCase):
 class ModesTest(unittest.TestCase):
     def test_modes_include_sleep_and_chart(self):
         self.assertEqual(story_mod.MODES,
-                         ("history", "story", "stickman", "sleep", "chart", "infographic", "health"))
+                         ("history", "story", "stickman", "sleep", "chart", "infographic", "health", "essay"))
         self.assertEqual(story_mod.normalize_mode("sleep"), "sleep")
         self.assertEqual(story_mod.normalize_mode("SLEEP"), "sleep")
         self.assertEqual(story_mod.normalize_mode("chart"), "chart")
@@ -90,7 +90,7 @@ class ModesTest(unittest.TestCase):
         self.assertEqual(story_mod.MODE_DIR["chart"], "랭킹차트")
         self.assertEqual(story_mod.MODE_TOKEN["sleep"], "youtube_token_sleep.json")
         self.assertEqual(story_mod.MODE_TOKEN["chart"], "youtube_token_chart.json")
-        self.assertEqual(len(set(story_mod.MODE_TOKEN.values())), 7)
+        self.assertEqual(len(set(story_mod.MODE_TOKEN.values())), 8)
 
     def test_has_presets_and_lists(self):
         self.assertTrue(story_mod.has_presets("sleep"))
@@ -496,7 +496,7 @@ class ServerWiringTest(unittest.TestCase):
     def test_state_has_new_modes_and_presets(self):
         st = self.srv.state_payload()
         self.assertEqual([m["key"] for m in st["modes"]],
-                         ["history", "story", "stickman", "sleep", "chart", "infographic", "health"])
+                         ["history", "story", "stickman", "sleep", "chart", "infographic", "health", "essay"])
         self.assertTrue(st["modePresets"]["sleep"])
         self.assertTrue(st["modePresets"]["chart"])
         self.assertTrue(st["sleep"]["presets"])

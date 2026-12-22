@@ -94,7 +94,7 @@ class ModeTest(unittest.TestCase):
         self.assertEqual(story_mod.MODE_TOKEN["health"], "youtube_token_health.json")
         # 역사창고(history) 채널 토큰으로 대신 올리지 않는다 — 폴백 없음
         self.assertNotIn("health", story_mod.MODE_TOKEN_FALLBACK)
-        self.assertEqual(len(set(story_mod.MODE_TOKEN.values())), 7)
+        self.assertEqual(len(set(story_mod.MODE_TOKEN.values())), 8)
 
     def test_presets(self):
         keys = [p["key"] for p in story_mod.preset_list("health")]

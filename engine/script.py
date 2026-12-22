@@ -34,6 +34,7 @@ from . import sleep as sleep_mod
 from . import chart as chart_mod
 from . import infographic as info_mod
 from . import health as health_mod
+from . import essay as essay_mod
 from . import topics as topics_mod
 
 API = "https://generativelanguage.googleapis.com/v1beta/models/"
@@ -956,7 +957,8 @@ def doc_block(mode=""):
     """
     if story_mod.is_story(mode) or story_mod.is_stickman(mode) \
             or story_mod.is_sleep(mode) or story_mod.is_chart(mode) \
-            or story_mod.is_infographic(mode) or story_mod.is_health(mode):
+            or story_mod.is_infographic(mode) or story_mod.is_health(mode) \
+            or story_mod.is_essay(mode):
         return ""
     # v2.3.28 — 대사 주고받기 없이 1인 다큐 내레이터 설명체 + 시리즈·습관형 마무리 + 오늘 삶·돈·습관 연결
     return DOC_RULES + BENCH_RULES + MANMUL_RULES + NARRATOR_RULES + "\n" + story_mod.SERIES_RULES
@@ -966,7 +968,8 @@ def talk_block(mode=""):
     """대사형 스토리텔링 규칙 — 역사 다큐 모드에만 (웹툰·스틱맨·수면·차트는 자기 규칙)."""
     if story_mod.is_story(mode) or story_mod.is_stickman(mode) \
             or story_mod.is_sleep(mode) or story_mod.is_chart(mode) \
-            or story_mod.is_infographic(mode) or story_mod.is_health(mode):
+            or story_mod.is_infographic(mode) or story_mod.is_health(mode) \
+            or story_mod.is_essay(mode):
         return ""
     return NARRATOR_RULES
 
@@ -1077,6 +1080,7 @@ def plan_scenes(g: Gemini, facts, keyword, minutes, n_scenes, log=print, categor
     prompt = _plan_prompt(facts, keyword, minutes, n_scenes, cat, extra_rules, mode, preset)
     chart_mode = story_mod.is_chart(mode)
     health_mode = story_mod.is_health(mode)
+    essay_mode = story_mod.is_essay(mode)
     sleep_mode = story_mod.is_sleep(mode)
     # v2.3.24 — 수면 낭독은 60분이면 장면 80개다. 한 응답으로 80장면 JSON(영문 그림 프롬프트까지)을
     #   받으려다 길이 한도에 끊기거나 한도(429)에 막히지 않게 10장면씩 나눠 받는다.
@@ -1111,6 +1115,15 @@ def plan_scenes(g: Gemini, facts, keyword, minutes, n_scenes, log=print, categor
                     break
                 log("건강 도표 데이터가 없거나 부족합니다 (%d/3) — 다시 요청합니다" % (attempt + 1))
                 continue
+            if essay_mode:
+                # v2.3.34 — 교양 만화: chapters 7~9개(관점 비교)가 핵심
+                eb = essay_mod.normalize_board(got, keyword, n_scenes, preset)
+                if eb and len(eb.get("chapters") or []) >= 5:
+                    got["_board"] = eb
+                    d = got
+                    break
+                log("교양 만화 챕터가 없거나 부족합니다 (%d/3) — 다시 요청합니다" % (attempt + 1))
+                continue
             if got.get("scenes"):
                 if len(got["scenes"]) >= need:
                     d = got
@@ -1144,6 +1157,10 @@ def plan_scenes(g: Gemini, facts, keyword, minutes, n_scenes, log=print, categor
         hb = health_mod.fallback_board(keyword, preset, n_scenes)
         log("건강 도표를 받지 못해 프리셋 기본 도표로 계속합니다 (예시 수치로 표시)")
         d = {"title": hb.get("title") or keyword, "hook": "", "_board": hb}
+    if d is None and essay_mode:
+        eb = essay_mod.fallback_board(keyword, preset, n_scenes)
+        log("교양 만화 챕터를 받지 못해 프리셋 기본 8챕터로 계속합니다 (예시 골격)")
+        d = {"title": eb.get("title") or keyword, "hook": "", "_board": eb}
     if d is None and story_mod.is_stickman(mode):
         log("스틱맨 설계도 JSON을 받지 못해 프리셋 기본 비교 장면으로 계속합니다")
         d = stick_mod.fallback_plan(keyword, n_scenes, preset)
@@ -1166,6 +1183,14 @@ def plan_scenes(g: Gemini, facts, keyword, minutes, n_scenes, log=print, categor
         scenes = [{"heading": health_mod.slide_heading(sl, i), "keyword_ko": keyword,
                    "keyword_en": "", "imagePromptEn": "", "shot": "", "slide": sl}
                   for i, sl in enumerate(slides)]
+    elif essay_mode:
+        # v2.3.34 — 교양 만화: 7~9챕터 × 여러 장면(비트)로 펼쳐 장면 수 n_scenes 를 맞춘다
+        eboard = d.get("_board") or essay_mod.normalize_board(
+            d.get("board") or d, keyword, n_scenes, preset) \
+            or essay_mod.fallback_board(keyword, preset, n_scenes)
+        if not eboard.get("beatCounts"):
+            eboard = essay_mod.normalize_board(eboard, keyword, n_scenes, preset) or eboard
+        scenes = essay_mod.board_to_scenes(eboard, keyword, n_scenes)
     elif chart_mode:
         cs = d.get("_chart") or chart_mod.normalize_chart(d.get("chart"), keyword, n_scenes, preset) \
             or chart_mod.fallback_chart(keyword, preset, n_scenes)
@@ -1177,10 +1202,10 @@ def plan_scenes(g: Gemini, facts, keyword, minutes, n_scenes, log=print, categor
         raise GeminiError("장면 설계를 만들지 못했습니다.")
     # v2.3.3 — 모자란 장면은 빈 장면으로 채우지 않고 이어서 더 받는다
     if len(scenes) < n_scenes and not story_mod.is_stickman(mode) and not chart_mode \
-            and not health_mode:
+            and not health_mode and not essay_mode:
         scenes = _plan_fill(g, scenes, facts, keyword, minutes, n_scenes, log=log,
                             cat=cat, mode=mode, preset=preset)
-    if len(scenes) < need and not chart_mode and not health_mode:
+    if len(scenes) < need and not chart_mode and not health_mode and not essay_mode:
         raise GeminiError("장면 설계를 %d개 중 %d개밖에 받지 못했습니다. 대본을 쓰지 않고 멈췄습니다"
                           " — 잠시 뒤 다시 시작해 주세요." % (n_scenes, len(scenes)))
     out = []
@@ -1215,8 +1240,17 @@ def plan_scenes(g: Gemini, facts, keyword, minutes, n_scenes, log=print, categor
             # v2.3.29 — 도표 slide(스틱맨 자세·막대/꺾은선·체크리스트·타임라인·실사 컷)를 장면에 붙인다
             item.update(health_mod.plan_extra(s, i, n_scenes, keyword))
             item["heading"] = health_mod.slide_heading(item.get("slide") or s, i)
+        if essay_mode:
+            # v2.3.34 — 교양 만화 챕터 정보(챕터 번호·제목·프롬프트·검색어)는 scenes 에 이미 들어 있다
+            item.setdefault("chapter_no", s.get("chapter_no", 1))
+            item["chapter_title"] = s.get("chapter_title") or item.get("heading") or ""
+            item["chapter_sub"] = s.get("chapter_sub") or ""
+            item["chapter_label"] = s.get("chapter_label") or essay_mod.chapter_label(
+                item["chapter_no"], item["chapter_title"])
+            item["beat"] = s.get("beat", 1)
+            item["beats"] = s.get("beats", 1)
         out.append(item)
-    while len(out) < n_scenes and not chart_mode and not health_mode:
+    while len(out) < n_scenes and not chart_mode and not health_mode and not essay_mode:
         filler = {"no": len(out) + 1, "heading": "이어가는 이야기" if not stick else "마지막 비교",
                   "keyword_ko": keyword, "keyword_en": "", "imagePromptEn": "",
                   "shot": "", "category": cat}
@@ -1232,6 +1266,8 @@ def plan_scenes(g: Gemini, facts, keyword, minutes, n_scenes, log=print, categor
     if health_mode:
         plan["board"] = d.get("_board") or health_mod.normalize_board(
             d.get("board") or d, keyword, n_scenes, preset) or health_mod.fallback_board(keyword, preset, n_scenes)
+    if essay_mode:
+        plan["essay"] = eboard
     chars = [c for c in (d.get("characters") or []) if isinstance(c, dict) and c.get("name")]
     if chars:
         plan["characters"] = [{"name": str(c.get("name") or "").strip()[:20],
@@ -1373,6 +1409,10 @@ def _plan_prompt(facts, keyword, minutes, n_scenes, cat, extra_rules, mode, pres
         extra = (str(extra_rules).strip() + tone.strip()) if (extra_rules or tone) else ""
         return health_mod.plan_prompt(facts, keyword, minutes, n_scenes, preset=preset,
                                       extra_rules=extra)
+    if story_mod.is_essay(mode):
+        extra = (str(extra_rules).strip() + tone.strip()) if (extra_rules or tone) else ""
+        return essay_mod.plan_prompt(facts, keyword, minutes, n_scenes, preset=preset,
+                                     extra_rules=extra)
     if story_mod.is_story(mode):
         return story_mod.script_rules(mode, preset) + ALGO_RULES + f"""
 [임무] 아래 자료로 유튜브 '웹툰·실화 스토리' 영상의 설계도를 만든다. 화자 한 명의 1인칭 시점으로 사건을 따라간다.
@@ -1664,6 +1704,7 @@ def write_scenes(g: Gemini, plan, facts, minutes, chars_per_scene, log=print, pr
     chart_mode = story_mod.is_chart(mode)
     info_mode = story_mod.is_infographic(mode)
     health_mode = story_mod.is_health(mode)
+    essay_mode = story_mod.is_essay(mode)
     head = story_mod.script_rules(mode, preset) if story_mod.has_presets(mode) else STYLE
     stick = story_mod.is_stickman(mode)
     doc = doc_block(mode)            # v2.3.4 — 역사 다큐 모드 전용 다큐 해설 규칙
@@ -1697,6 +1738,10 @@ def write_scenes(g: Gemini, plan, facts, minutes, chars_per_scene, log=print, pr
                 info_txt += " | 요약카드(%s): %s" % (card["title"], " / ".join(card["items"]))
         if health_mode:
             info_txt = " | 화면 도표: " + health_mod.slide_text(s.get("slide") or {})
+        if essay_mode:
+            info_txt = " | 화면 챕터: %s (비트 %s/%s)" % (
+                s.get("chapter_label") or essay_mod.chapter_label(s.get("chapter_no") or 1, s.get("chapter_title") or ""),
+                s.get("beat") or 1, s.get("beats") or 1)
         return "%d. %s (검색어: %s | %s)%s%s%s" % (
             s["no"], s["heading"], s["keyword_ko"], s["keyword_en"], voice_txt,
             (" | 왼쪽(%s): %s / 오른쪽(%s): %s" % (
@@ -1738,6 +1783,42 @@ def write_scenes(g: Gemini, plan, facts, minutes, chars_per_scene, log=print, pr
 - 각 장면은 **완결된 문장**으로 끝낸다. 모든 문장은 마침표(.)·물음표(?)로 끝나야 하며, 단어·문장을 중간에서 자르지 않는다.
 - "~에 따르면", "~로 알려져 있다", "따라서", "즉", "또한", "지금부터", "살펴보겠습니다", "충격적입니다", "놀랍게도", "경악을 금치 못합니다"를 쓰지 않는다.
 - AI 상투어("흥미롭게도", "결론적으로", "오늘날 우리가 기억해야 할")를 쓰지 않는다.
+
+[출력 형식] 정확히 이 형식만. 다른 말 금지. 장면 {want}개를 빠짐없이 쓴다.
+[장면: {ch[0]["keyword_ko"]} | Romanized or English image keywords]
+(내레이션 문장들)
+
+[장면: ...]
+(내레이션 문장들)
+""" + tone + (("\n\n" + str(extra_rules).strip()) if extra_rules else "")
+        if essay_mode:
+            # v2.3.34 — 교양·철학 만화 정리: 챕터(관점)를 차분히 비교하는 해설
+            last_cl = ("\n- [마지막 묶음 — 여운 있는 마무리] 마지막 장면은 이 편의 질문을 정리하면서 정답을 주지 않고 "
+                       "여운 있는 질문 하나로 닫는다. 오늘 시청자의 삶·생각과 연결하는 한 줄을 넣고, "
+                       "다음 편 예고(또는 이 시리즈의 다른 질문)로 자연스럽게 잇는다. 억지 '구독과 좋아요'는 쓰지 않는다."
+                       ) if ci == len(chunks) - 1 else ""
+            return head + budget + f"""
+[영상 제목] {plan["title"]}
+[첫 30초 후킹] {plan["hook"]}
+[전체 장면 목록] {heads}
+[지난 내레이션 끝부분] {prev_tail[-260:] or "(없음)"}
+
+[이번에 쓸 장면 — | 화면 챕터(관점) 메타 포함]
+{body}
+
+[자료]
+{facts}
+
+[임무] 이번 장면들의 교양·철학 만화 정리 내레이션을 쓴다. 장면당 약 {per}자(±15%), 문장 {lo if not per_scene else 2}~{hi if not per_scene else 4}개.
+{essay_mod.narration_hint(preset)}{last_cl}
+- 각 장면이 속한 챕터의 관점 하나만 밀고 나간다: 주장 → 근거·장면 → 한계 → 다음 관점으로 넘기는 다리.
+- 화면에는 다크 만화풍 일러스트와 챕터 카드(`01 · 인격신`)가 뜬다. 화면을 읽지 말고 내용을 문장으로 풀어 준다.
+- 장면 사이가 매끄럽게 이어지게 쓴다. 각 장면 첫 문장은 앞 장면의 마지막 상황을 말하듯 받아 시작한다.
+- 장면 제목·번호("1장", "다음 장면에서는")를 읽지 않는다. 챕터 제목을 기계적으로 읽지 말고 이야기 속에서 자연스럽게 언급한다.
+- 각 장면은 **완결된 문장**으로 끝낸다. 모든 문장은 마침표(.)·물음표(?)로 끝나야 하며, 단어·문장을 중간에서 자르지 않는다.
+- 수치·연도·인명·문헌은 [자료]에 있는 것만 쓴다. 없으면 지어내지 않고 관점의 구조로 설명한다.
+- "~에 따르면", "~로 알려져 있다", "따라서", "즉", "또한", "지금부터", "살펴보겠습니다", "충격적입니다", "놀랍게도", "경악을 금치 못합니다", "결론적으로"를 쓰지 않는다.
+- AI 상투어("흥미롭게도", "오늘날 우리가 기억해야 할", "운명의 장난")를 쓰지 않는다.
 
 [출력 형식] 정확히 이 형식만. 다른 말 금지. 장면 {want}개를 빠짐없이 쓴다.
 [장면: {ch[0]["keyword_ko"]} | Romanized or English image keywords]
@@ -2053,6 +2134,9 @@ def write_scenes(g: Gemini, plan, facts, minutes, chars_per_scene, log=print, pr
                 item.update(info_mod.plan_extra(src, i, len(ch), plan.get("title") or ""))
             if health_mode:
                 item["slide"] = src.get("slide")
+            if essay_mode:
+                for _k in ("chapter_no", "chapter_title", "chapter_sub", "chapter_label", "beat", "beats"):
+                    item[_k] = src.get(_k)
         kept = [x for x in got if len(str(x.get("text") or "").strip()) >= MIN_SCENE_CHARS]
         kept = kept[:len(ch)]        # 요청보다 많이 와도 묶음 수만큼만 쓴다
         # 빠진 장면은 그 장면만 따로 받아 자리에 끼운다
@@ -2080,6 +2164,9 @@ def write_scenes(g: Gemini, plan, facts, minutes, chars_per_scene, log=print, pr
                                                         plan.get("title") or ""))
                     if health_mode:
                         item["slide"] = src.get("slide")
+                    if essay_mode:
+                        for _k in ("chapter_no", "chapter_title", "chapter_sub", "chapter_label", "beat", "beats"):
+                            item[_k] = src.get(_k)
                     kept.append(item)
                     log("빠진 장면 %d(%s)을 따로 받았습니다" % (src["no"], src["heading"][:16]))
         full.extend(kept)
@@ -2099,7 +2186,7 @@ def write_scenes(g: Gemini, plan, facts, minutes, chars_per_scene, log=print, pr
                       should_stop=should_stop, mode=mode, preset=preset,
                       ask_one=ask_one, extra_rules=extra_rules)
     # v2.3.11 — 마지막 장면이 '여러분은 ~에 가 본 적 있나요' 같은 여행 안내문 질문이면 다시 쓴다
-    if not (sleep or chart_mode or info_mode or health_mode):
+    if not (sleep or chart_mode or info_mode or health_mode or essay_mode):
         full = fix_epilogue(g, plan, full, facts, chars_per_scene, log=log,
                             should_stop=should_stop, mode=mode, preset=preset)
         # v2.3.28 — 다큐/인포그래픽은 대사 주고받기 없이 1인 내레이터 설명체 (대사 보강 ensure_dialogue 사용 안 함)
@@ -2265,7 +2352,8 @@ def fix_epilogue(g, plan, scenes, facts, per, log=print, should_stop=None,
     scenes = list(scenes or [])
     if not scenes or story_mod.is_stickman(mode) or story_mod.is_story(mode) \
             or story_mod.is_sleep(mode) or story_mod.is_chart(mode) \
-            or story_mod.is_infographic(mode) or story_mod.is_health(mode):
+            or story_mod.is_infographic(mode) or story_mod.is_health(mode) \
+            or story_mod.is_essay(mode):
         return scenes
     last = scenes[-1]
     text = str(last.get("text") or "")
@@ -2430,7 +2518,8 @@ def ensure_dialogue(g, plan, scenes, facts, chars_per_scene, log=print, should_s
     scenes = list(scenes or [])
     if not scenes or story_mod.is_story(mode) or story_mod.is_stickman(mode) \
             or story_mod.is_sleep(mode) or story_mod.is_chart(mode) \
-            or story_mod.is_infographic(mode) or story_mod.is_health(mode):
+            or story_mod.is_infographic(mode) or story_mod.is_health(mode) \
+            or story_mod.is_essay(mode):
         return scenes
     have = set(i for i, s in enumerate(scenes) if has_dialogue((s or {}).get("text")))
     if len(have) >= len(scenes):
@@ -2551,6 +2640,22 @@ def _repair_prompt(src, prev_tail, facts, chars_per_scene, mode, preset):
 [임무] 이 장면 하나의 내레이션만 다시 쓴다. 약 {chars_per_scene}자(±15%), 문장 2~4개.
 {health_mod.narration_hint(preset)}
 - 화면 도표의 숫자·자세 이름·루틴을 말로 풀어 준다. 장면 제목·번호를 읽지 않는다.
+- 모든 문장을 마침표·물음표로 끝낸다. 단어 중간에서 자르지 않는다.
+
+[출력 형식] 정확히 이 형식만.
+[장면: {ko} | {en}]
+(내레이션 문장들)
+"""
+    if story_mod.is_essay(mode):
+        return head + f"""
+[이번 장면] {src.get('no', '')}. {src.get('heading', '')} — 화면 챕터: {src.get('chapter_label') or ''}
+[앞 장면 끝부분] {(str(prev_tail or ''))[-200:] or "(없음)"}
+[자료]
+{facts}
+
+[임무] 이 장면 하나의 교양·철학 만화 정리 내레이션만 다시 쓴다. 약 {chars_per_scene}자(±15%), 문장 2~4개.
+{essay_mod.narration_hint(preset)}
+- 이 챕터(관점) 하나만 차분히 풀어 준다. 어느 관점도 조롱·비난하지 않는다.
 - 모든 문장을 마침표·물음표로 끝낸다. 단어 중간에서 자르지 않는다.
 
 [출력 형식] 정확히 이 형식만.

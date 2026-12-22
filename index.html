@@ -237,6 +237,7 @@ code{background:#10151f;border:1px solid #414d66;border-radius:5px;padding:2px 6
       <button data-v="chart" onclick="setMode('chart')">📊 랭킹·비교 차트<small>움직이는 막대그래프 · AI 그림 0% · 0원</small></button>
       <button data-v="infographic" onclick="setMode('infographic')">📋 인포그래픽 다큐<small>수채화·펜화 다큐 일러스트 · 워터마크 · 큰 자막 · 0원 오버레이</small></button>
       <button data-v="health" onclick="setMode('health')">💪 알고보면 TV 도표<small>합법 무료 실사 + 스틱맨 자세·비교 차트·루틴 체크리스트 · AI 그림 0% · 0원</small></button>
+      <button data-v="essay" onclick="setMode('essay')">📚 교양·철학 만화 정리<small>밝고 깔끔한 2D 웹툰·애니 선화 · 7~9챕터 관점 비교 · 챕터 카드 · 미니멀 자막</small></button>
     </div>
     <div class="hero-topic">
       <input type="text" id="oneClickTopic" placeholder="주제 한 줄 또는 기사·유튜브 URL — 비우면 AI가 새 주제를 고릅니다">
@@ -251,6 +252,14 @@ code{background:#10151f;border:1px solid #414d66;border-radius:5px;padding:2px 6
       <label class="blk" style="margin-top:0" id="presetLabel">스토리 프리셋</label>
       <select id="storyPresetSel" onchange="saveStoryPreset(true)"></select>
       <div class="small" id="presetDesc" style="margin-top:6px;line-height:1.7"></div>
+      <div id="essayOpts" style="display:none;margin-top:10px">
+        <label class="blk" for="essayChannelName" style="margin-top:0">📚 교양·만화 서브 채널명 (워터마크 · 알고보면 TV와 분리)</label>
+        <input type="text" id="essayChannelName" maxlength="20" placeholder="비우면 기본값: 알고보면 TV" onchange="saveEssayChannelName()">
+        <div class="small" style="margin-top:4px;line-height:1.6">비우면 알고보면 TV 이름 그대로 · 다른 이름을 넣으면 이 모드만 그 이름으로 출력됩니다. 유튜브 업로드는 전용 토큰(<code>youtube_token_essay.json</code>)으로 분리됩니다.</div>
+        <label class="blk" for="essayIllustDir" style="margin-top:10px">📁 로컬 일러스트 폴더 (핵심 챕터 컷 1순위)</label>
+        <input type="text" id="essayIllustDir" placeholder="예: C:\\로이창고\\교양일러스트 (비우면 영상 폴더의 일러스트 폴더)" onchange="saveEssayIllustDir()">
+        <div class="small" style="margin-top:4px;line-height:1.6">파일 이름 앞 번호(<code>01_…</code> · <code>ch01_…</code>)나 챕터 제목으로 자동 매핑 · 나머지 컷은 무료 명화·판화·실사에 밝은 웹툰 톤 보정</div>
+      </div>
       <label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-size:15px;font-weight:700;color:#e2e8f0;cursor:pointer">
         <input type="checkbox" id="subsOpt" checked style="width:18px;height:18px" onchange="saveSubsOpt()">
         하단 핵심 단어 강조 자막 (어두운 박스 · 흰 글씨 · 숫자 노란색)
@@ -876,6 +885,7 @@ function isSleep(){ return currentMode()==='sleep'; }
 function isChart(){ return currentMode()==='chart'; }
 function isInfographic(){ return currentMode()==='infographic'; }
 function isHealth(){ return currentMode()==='health'; }
+function isEssay(){ return currentMode()==='essay'; }
 function modeLabel(m){
   const k = m || currentMode();
   if(k==='sleep') return '🌙 수면 낭독';
@@ -883,6 +893,7 @@ function modeLabel(m){
   if(k==='stickman') return '🏃 스틱맨 비교·설명';
   if(k==='infographic') return '📋 인포그래픽 다큐';
   if(k==='health') return '💪 알고보면 TV 도표';
+  if(k==='essay') return '📚 교양·철학 만화 정리';
   if(k==='story') return '🏢 웹툰·실화 스토리';
   return '🏛️ 역사 다큐';
 }
@@ -893,6 +904,7 @@ function currentPreset(){
   if(m==='chart') return ((document.getElementById('storyPresetSel')||{}).value)||'wealth';
   if(m==='infographic') return ((document.getElementById('storyPresetSel')||{}).value)||'science';
   if(m==='health') return ((document.getElementById('storyPresetSel')||{}).value)||'squat';
+  if(m==='essay') return ((document.getElementById('storyPresetSel')||{}).value)||'philosophy';
   if(m==='story') return ((document.getElementById('storyPresetSel')||{}).value)||'issue';
   return '';
 }
@@ -925,6 +937,10 @@ async function setMode(m){
     S.minutes = 30;
     document.querySelectorAll('#seg button').forEach(x=>x.classList.toggle('on', x.dataset.v==='30'));
   }
+  if(m==='essay' && S.minutes < 15){
+    S.minutes = 15;
+    document.querySelectorAll('#seg button').forEach(x=>x.classList.toggle('on', x.dataset.v==='15'));
+  }
   renderModeUI();
   renderYt((((S.st||{}).youtubeByMode)||{})[m] || (S.st||{}).youtube);
   renderHeroStatus();
@@ -945,9 +961,15 @@ function renderModeUI(){
   const m = currentMode();
   document.querySelectorAll('#modeSeg button').forEach(b=>b.classList.toggle('on', b.dataset.v===m));
   const so = document.getElementById('storyOpts');
-  if(so) so.style.display = (isStory() || isStickman() || isSleep() || isChart() || isInfographic() || isHealth()) ? 'block' : 'none';
+  if(so) so.style.display = (isStory() || isStickman() || isSleep() || isChart() || isInfographic() || isHealth() || isEssay()) ? 'block' : 'none';
   const pl = document.getElementById('presetLabel');
-  if(pl) pl.textContent = isStickman() ? '비교 프리셋' : (isSleep() ? '수면 프리셋' : (isChart() ? '차트 프리셋' : (isInfographic() ? '인포그래픽 프리셋' : (isHealth() ? '알고보면 TV 프리셋' : '스토리 프리셋'))));
+  if(pl) pl.textContent = isStickman() ? '비교 프리셋' : (isSleep() ? '수면 프리셋' : (isChart() ? '차트 프리셋' : (isInfographic() ? '인포그래픽 프리셋' : (isHealth() ? '알고보면 TV 프리셋' : (isEssay() ? '교양 만화 프리셋' : '스토리 프리셋')))));
+  const eo = document.getElementById('essayOpts');
+  if(eo) eo.style.display = isEssay() ? 'block' : 'none';
+  const ecn = document.getElementById('essayChannelName');
+  if(ecn && document.activeElement !== ecn) ecn.value = (S.st && S.st.essayChannelName) || '';
+  const eid = document.getElementById('essayIllustDir');
+  if(eid && document.activeElement !== eid) eid.value = (S.st && S.st.essayIllustDir) || '';
   const ps = document.getElementById('storyPresetSel');
   const list = modePresets(m);
   if(ps && list.length){
@@ -979,13 +1001,15 @@ function renderModeUI(){
         ? '비교 주제 한 줄 — 예: 월급 300 벌어 다 쓰는 사람 vs 50만 원 모으는 사람'
         : (isHealth()
           ? '알고보면 TV 주제 — 예: 스쿼트 10주, 왜 엉덩이가 3배 차이 날까? / 하루 15분 거북목 스트레칭'
-          : (isInfographic()
+          : (isEssay()
+            ? '교양 만화 주제 — 예: 신이 있다면 세상은 왜 이 모양일까 / 1755 리스본 대지진 — 8개의 관점'
+            : (isInfographic()
           ? '인포그래픽 주제 — 예: 왜 겨울에 창문 성에가 안쪽에 끼나 / 산 없는 나라 vs 산 많은 나라'
           : (isStory()
             ? '이슈·실화 한 줄 또는 기사 URL — 예: 이삭토스트 본사 직원이 본 가맹점 정산'
-            : '주제 한 줄 또는 기사·유튜브 URL — 비우면 AI가 새 주제를 고릅니다')))));
+            : '주제 한 줄 또는 기사·유튜브 URL — 비우면 AI가 새 주제를 고릅니다'))))));
   const go = document.getElementById('go');
-  if(go) go.textContent = isSleep() ? '🎬 수면 낭독 만들기' : (isChart() ? '🎬 랭킹 차트 만들기' : (isStickman() ? '🎬 스틱맨 비교 영상 만들기' : (isInfographic() ? '🎬 인포그래픽 다큐 만들기' : (isHealth() ? '🎬 알고보면 TV 도표 만들기' : (isStory() ? '🎬 스토리 영상 만들기' : '🎬 다큐 영상 만들기')))));
+  if(go) go.textContent = isSleep() ? '🎬 수면 낭독 만들기' : (isChart() ? '🎬 랭킹 차트 만들기' : (isStickman() ? '🎬 스틱맨 비교 영상 만들기' : (isInfographic() ? '🎬 인포그래픽 다큐 만들기' : (isHealth() ? '🎬 알고보면 TV 도표 만들기' : (isEssay() ? '🎬 교양·철학 만화 정리 만들기' : (isStory() ? '🎬 스토리 영상 만들기' : '🎬 다큐 영상 만들기')))))));
   const tp = document.getElementById('topic');
   if(tp) tp.placeholder = isSleep()
     ? '수면 낭독 주제 (예: 밤에 듣는 실크로드 이야기)'
@@ -995,10 +1019,12 @@ function renderModeUI(){
         ? '비교 주제 키워드 (예: 월세 vs 자가 10년 뒤)'
         : (isHealth()
           ? '알고보면 TV 주제 (예: 스쿼트 10주 엉덩이 변화 / 플랭크 30일 루틴 / 거북목 스트레칭) — 비우면 프리셋에서 고릅니다'
-          : (isInfographic()
+          : (isEssay()
+            ? '교양 만화 주제 (예: 신이 있다면 세상은 왜 이 모양일까 / 1755 리스본 대지진 / 자유란 무엇인가) — 비우면 프리셋에서 고릅니다'
+            : (isInfographic()
           ? '인포그래픽 주제 (예: 왜 겨울에 창문 성에가 끼나 / 조선 임금 vs 백성 하루) — 비우면 프리셋에서 고릅니다'
           : (isStory() ? '이슈·실화 키워드 또는 기사 URL (예: 이삭토스트 가맹점 정산)'
-                       : '주제 키워드 · 나무위키/위키백과 주소 · 유튜브 낭독 영상 주소  (예: 경주 신라 로마 유리잔)')))));
+                       : '주제 키워드 · 나무위키/위키백과 주소 · 유튜브 낭독 영상 주소  (예: 경주 신라 로마 유리잔)'))))));
   const n = document.getElementById('oneClickNote');
   if(n) n.textContent = isSleep()
     ? `지금 고른 모드로 · ${S.minutes}분 · 고화질 배경 1~3장 순환 · 빗소리/벽난로 앰비언트 · 낮고 느린 0원 성우 · 썸네일 2종 · 전용 채널 업로드 + 첫 댓글까지`
@@ -1008,12 +1034,15 @@ function renderModeUI(){
         ? `지금 고른 모드로 · ${S.minutes}분 · 스틱맨 2분할(좌우 롱폼·상하 쇼츠) · AI 그림 0% · 하단 자막 · 썸네일 2종 · 전용 채널 업로드 + 첫 댓글까지`
         : (isHealth()
           ? `지금 고른 모드로 · ${S.minutes}분 · 합법 무료 실사 사진 + 스틱맨 자세·비교 차트·체크리스트 교차 · 알고보면 TV 워터마크 · 하단 큰 자막 · AI 그림 0% · 0원`
-          : (isInfographic()
+          : (isEssay()
+            ? `지금 고른 모드로 · ${S.minutes}분 · 밝고 깔끔한 2D 웹툰·애니 선화 7~9챕터 비교 · 로컬 일러스트 1순위 + 무료 명화·판화·실사 · 챕터 카드·미니멀 자막 · 9:16 쇼츠`
+            : (isInfographic()
           ? `지금 고른 모드로 · ${S.minutes}분 · 수채화/펜화 다큐 일러스트 + 깔끔 모드(워터마크·큰 자막, 카드 선택) · AI 동영상 0초 · 저비용 그림 재활용 · 썸네일 2종 · 전용 채널 업로드 + 첫 댓글까지`
           : (isStory()
             ? `지금 고른 모드로 · ${S.minutes}분 · 웹툰 그림 · 1인칭 대본 · 하단 자막 · 썸네일 2종 · 전용 채널 업로드 + 첫 댓글까지`
-            : `지금 고른 모드로 · ${S.minutes}분 다큐 1편 · 밝은 다큐 일러스트 · 썸네일 2종 · 전용 채널 업로드 + 첫 댓글까지`)))));
+            : `지금 고른 모드로 · ${S.minutes}분 다큐 1편 · 밝은 다큐 일러스트 · 썸네일 2종 · 전용 채널 업로드 + 첫 댓글까지`))))));
   const bh = document.getElementById('bigHint');
+  if(bh && isEssay()) bh.textContent = '자료 수집 → 강한 질문 후킹 + 7~9챕터 관점 비교 대본(10~12분) → 로컬 일러스트 1순위 + 무료 명화·판화·실사 밝은 웹툰 톤 보정 → 크림화이트·네이비 챕터 카드(01 · 인격신)·미니멀 하단 자막 → Typecast 용식/무료 성우 + 잔잔한 BGM → 영상 조립 + 9:16 안전 구역 쇼츠까지 한 번에. (AI 그림 0% · 0원)';
   if(bh && isSleep()) bh.textContent = '자료 수집 → 잔잔한 30분 대본 → 고화질 배경 1~3장 → 낮고 느린 0원 성우 + 빗소리/벽난로 앰비언트 → 영상 조립까지 한 번에. (0원 · 수면 낭독)';
   if(bh && isInfographic()) bh.textContent = '자료 수집 → 질문·가설·반전·기록/수치 대본 → 수채화·펜화 다큐 일러스트(긴 영상은 저비용 재활용) → 깔끔 모드(우상단 워터마크 + 하단 큰 자막 · 카드/노란 배지는 선택) → 성우·BGM → 영상 조립까지 한 번에. (AI 동영상 0초)';
   if(bh && isHealth()) bh.textContent = '자료 수집 → 후킹 질문·반전·정확한 루틴(10초×6세트) 대본 → 합법 무료 실사 사진(Pixabay·Pexels·Unsplash 키가 있으면 우선, 없으면 Openverse·Wikimedia Commons) + 스틱맨 자세·비교 차트·체크리스트 교차 → 알고보면 TV 워터마크·하단 큰 자막 → 0원 Charon/Aoede 정속 성우 → 영상 조립까지 한 번에. (AI 그림 0% · 0원)';
@@ -1041,7 +1070,7 @@ function renderChannel(){
 async function saveStoryPreset(force){
   const m = currentMode();
   const el = document.getElementById('storyPresetSel');
-  const v = (el && el.value) || (m === 'stickman' ? 'habit' : (m === 'sleep' ? 'economy' : (m === 'chart' ? 'wealth' : (m === 'infographic' ? 'science' : (m === 'health' ? 'squat' : 'issue')))));
+  const v = (el && el.value) || (m === 'stickman' ? 'habit' : (m === 'sleep' ? 'economy' : (m === 'chart' ? 'wealth' : (m === 'infographic' ? 'science' : (m === 'health' ? 'squat' : (m === 'essay' ? 'philosophy' : 'issue'))))));
   try{
     const r = await api('/api/settings', {mode:m, storyPreset:v});
     if(r.state) S.st = Object.assign(S.st||{}, r.state);
@@ -1057,6 +1086,19 @@ async function saveSubsOpt(){
   const el = document.getElementById('subsOpt');
   const v = el ? el.checked : true;
   try{ const r = await api('/api/settings', {storySubs:v}); if(r.state) S.st = Object.assign(S.st||{}, r.state); }
+  catch(e){ toast(e.message); }
+}
+async function saveEssayChannelName(){
+  const el = document.getElementById('essayChannelName');
+  const v = el ? el.value.trim() : '';
+  try{ const r = await api('/api/settings', {essayChannelName:v}); if(r.state) S.st = Object.assign(S.st||{}, r.state); toast('교양·만화 서브 채널명: ' + (v || '알고보면 TV')); }
+  catch(e){ toast(e.message); }
+  renderModeUI();
+}
+async function saveEssayIllustDir(){
+  const el = document.getElementById('essayIllustDir');
+  const v = el ? el.value.trim() : '';
+  try{ const r = await api('/api/settings', {essayIllustDir:v}); if(r.state) S.st = Object.assign(S.st||{}, r.state); toast(v ? '로컬 일러스트 폴더 저장: ' + v : '로컬 일러스트 폴더 비움 (영상 폴더 일러스트 사용)'); }
   catch(e){ toast(e.message); }
 }
 async function saveInfoLowCost(){
@@ -1496,7 +1538,11 @@ function updateTimeHint(){
     bh.textContent = '자료 수집 → 건강 도표 대본 → 합법 무료 실사 사진 + 스틱맨 자세·비교 차트·체크리스트 교차(0원) → 알고보면 TV 워터마크·하단 큰 자막 → 0원 Charon/Aoede 성우 → 영상 조립까지 한 번에. (AI 그림 0% · 0원)';
     return;
   }
-  const fast = eng === 'hf' || stick || isSleep() || isChart() || isHealth();
+  if(isEssay()){
+    bh.textContent = '자료 수집 → 강한 질문 후킹 + 7~9챕터 관점 비교 대본(10~12분) → 로컬 일러스트 1순위 + 무료 명화·판화·실사 밝은 웹툰 톤 보정(ESSAY_GRADE) → 크림화이트·네이비 챕터 카드·미니멀 자막 → Typecast 용식/무료 성우 + 잔잔한 BGM → 영상 조립 + 9:16 쇼츠까지 한 번에. (AI 그림 0% · 0원)';
+    return;
+  }
+  const fast = eng === 'hf' || stick || isSleep() || isChart() || isHealth() || isEssay();
   const photo = eng === 'photo';
   const photoMin = S.minutes===5?'10~18':(S.minutes===15?'22~32':'40~55');
   const bh = document.getElementById('bigHint');
@@ -2045,7 +2091,7 @@ function renderYt(yt){
   if(!yt.mode || yt.mode === currentMode()){
     const dot = document.getElementById('ytDot'), txt = document.getElementById('ytTxt');
     if(dot && txt){
-      const short = isStickman() ? '스틱맨' : (isInfographic() ? '인포그래픽' : (isHealth() ? '알고보면 TV' : (isStory() ? '웹툰' : '역사')));
+      const short = isStickman() ? '스틱맨' : (isInfographic() ? '인포그래픽' : (isHealth() ? '알고보면 TV' : (isEssay() ? '교양 만화' : (isStory() ? '웹툰' : '역사'))));
       // v2.3.8 — 세 곳(알약·채널줄·작업결과)이 같은 판정을 쓴다: 만료·댓글권한없음 = 재연결 필요(빨강)
       const st = yt.state || (yt.connected ? 'ok' : 'none');
       if(st === 'ok'){ dot.className = 'dot on'; txt.textContent = short + ' · ' + (ch || '유튜브 연결됨'); }
@@ -2063,7 +2109,7 @@ function renderYt(yt){
   if(badge){
     badge.style.display = (yt.connected && !yt.needsReconnect) ? 'inline-block' : 'none';
     badge.textContent = ((yt.mode||currentMode())==='stickman' ? '스틱맨 채널 · '
-      : ((yt.mode||currentMode())==='story' ? '웹툰 채널 · ' : ((yt.mode||currentMode())==='health' ? '알고보면 TV 채널 · ' : '역사 채널 · ')))
+      : ((yt.mode||currentMode())==='story' ? '웹툰 채널 · ' : ((yt.mode||currentMode())==='health' ? '알고보면 TV 채널 · ' : ((yt.mode||currentMode())==='essay' ? '교양 만화 채널 · ' : '역사 채널 · '))))
       + ((yt.channel && yt.channel.title) || '연결됨');
   }
   const cs = document.getElementById('ytClientStatus');
@@ -2663,7 +2709,7 @@ async function saveHfToken(){
 /* v2.3.11 — 'AI 그림이 움직이는가'를 시작 전에 한 줄로 보여 준다 (백제 편: 움직임 0초) */
 function motionPlanNow(){
   const st = S.st || {};
-  const stick = currentMode() === 'stickman' || currentMode() === 'health';
+  const stick = currentMode() === 'stickman' || currentMode() === 'health' || currentMode() === 'essay';
   const free = (!stick && st.hasHfToken && st.hfMotion !== false) ? 3 : 0;
   const veo = document.getElementById('veoOpt') ? document.getElementById('veoOpt').checked : false;
   const clips = parseInt((document.getElementById('veoClips')||{}).value || 1);

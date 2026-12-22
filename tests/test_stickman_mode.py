@@ -68,7 +68,8 @@ class ModeTest(unittest.TestCase):
         # v2.3.23 — 🌙 수면 낭독(sleep) · 📊 랭킹 차트(chart) 모드가 나란히 붙었다
         # v2.3.28 — 📋 인포그래픽 다큐(infographic) 모드가 여섯 번째로 붙었다
         # v2.3.29 — 💪 건강·운동 도표(health · 건강창고) 모드가 일곱 번째로 붙었다
-        self.assertEqual(story_mod.MODES, ("history", "story", "stickman", "sleep", "chart", "infographic", "health"))
+        # v2.3.34 — 📚 교양·철학 만화 정리(essay) 모드가 여덟 번째로 붙었다
+        self.assertEqual(story_mod.MODES, ("history", "story", "stickman", "sleep", "chart", "infographic", "health", "essay"))
         self.assertEqual(story_mod.normalize_mode("stickman"), "stickman")
         self.assertEqual(story_mod.normalize_mode("STICKMAN"), "stickman")
         self.assertTrue(story_mod.is_stickman("stickman"))
@@ -80,7 +81,7 @@ class ModeTest(unittest.TestCase):
     def test_token_and_folder_are_separate(self):
         self.assertEqual(story_mod.MODE_TOKEN["stickman"], "youtube_token_stickman.json")
         self.assertEqual(story_mod.MODE_DIR["stickman"], "스틱맨")
-        self.assertEqual(len(set(story_mod.MODE_TOKEN.values())), 7)   # v2.3.29: health 추가
+        self.assertEqual(len(set(story_mod.MODE_TOKEN.values())), 8)   # v2.3.34: essay 추가
         self.assertEqual(story_mod.MODE_EMOJI["stickman"], "🏃")
 
     def test_presets_at_least_three(self):

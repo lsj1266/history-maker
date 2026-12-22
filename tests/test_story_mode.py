@@ -465,8 +465,9 @@ class ServerTest(unittest.TestCase):
             self.assertIn(k, st)
         # v2.3.1 — 🏃 스틱맨 비교·설명 모드가 세 번째로 붙었다
         # v2.3.23 — 🌙 수면 낭독 · 📊 랭킹 차트 모드가 네 번째·다섯 번째로 붙었다
+        # v2.3.34 — 📚 교양·철학 만화 정리 모드가 여덟 번째로 붙었다
         self.assertEqual([m["key"] for m in st["modes"]],
-                         ["history", "story", "stickman", "sleep", "chart", "infographic", "health"])
+                         ["history", "story", "stickman", "sleep", "chart", "infographic", "health", "essay"])
 
 
 @unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg 없음")
