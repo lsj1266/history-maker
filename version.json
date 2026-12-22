@@ -1,9 +1,9 @@
 {
-  "version": "2.3.31",
+  "version": "2.3.32",
   "released": "2026-12-22",
-  "notes": "v2.3.31 — 🖼 Pixabay 실사 사진·영상 연동 (0원) · 🎙 내 녹음 음성 모드 · 🎬 컷 품질 상향: 설정의 pixabayKey(또는 환경변수 PIXABAY_API_KEY)로 Pixabay 이미지·영상 API를 자동 검색(한국어 lang=ko · AI 생성물 제외 · 밝은 톤 우선 · 1280px 이상) · 24시간 로컬 캐시(cache/pixabay · 키는 캐시 파일 이름·내용에 남기지 않음) · 다운로드는 hotlink 없이 로컬 저장(User-Agent Mozilla/5.0 + Referer https://pixabay.com/ 헤더 필수) · Pexels 키가 없으면 Pixabay 우선, 둘 다 있으면 Pexels 다음 Pixabay 병행/폴백 → Unsplash → Openverse → Wikimedia Commons · 건강창고·인포그래픽 컷에 Pixabay 실사 사진+실사 동영상 클립 혼합(장면당 1컷 · 16:9 scale/crop · 글자·워터마크는 투명 오버레이) · 컷 간 3~5초 호흡 전환(0.8초 페이드) · 사진 컷 부드러운 Ken Burns(줌·패닝) · 하단 고대비 한글 자막(어두운 반투명 박스+흰 글씨·한글 폰트 자동 선택) · 내 녹음 음성 파일(.m4a/.mp3/.wav)을 고르면 AI 성우 대신 그 목소리로 내레이션(건조 EQ+약한 afftdn+deesser+loudnorm -16LUFS, anlmdn 미사용) + 무음 구간·길이 기반 자막·컷 자동 싱크 · 내 녹음 파일은 내목소리/ 폴더(배포 ZIP·깃 제외)에만 저장 · 설정 화면에 Pixabay API 키 입력칸·내 녹음 음성 파일 선택 버튼 추가 · tests/test_v2331.py 추가",
-  "zip": "https://raw.githubusercontent.com/lsj1266/history-maker/dist/history-maker-2.3.31.zip",
-  "zipFallback": "https://github.com/lsj1266/history-maker/raw/refs/heads/dist/history-maker-2.3.31.zip",
-  "sha256": "c105f5b8a9dc2a77f056f50d8837dbf3e5fca364e7b362065d47ea3d033bf9ef",
-  "size": 1005086
+  "notes": "v2.3.32 — 🎙 Typecast 공식 성우(용식 · ssfm-v30) · 20만 자 상한 안전 가드 · 💪 건강창고 업로드 페이스(본편 5~7분 이틀에 1편 · 쇼츠 28~35초 하루 1편) · ☀ 건강 영상 밝게 · 채널명 알고보면·프로그램 알고보면 스튜디오 (설정의 typecastKey 또는 환경변수 TYPECAST_API_KEY로 api.typecast.ai/v1/text-to-speech 공식 연동 · 기본 보이스 Yongsik tc_5feb2085cca1a479e73bac37 · 모델 ssfm-v30 · GET /v1/users/me/subscription 잔여 크레딧 확인 · 남은 크레딧 < 요청 글자 수 + 500자면 생성을 차단해 $9 자동 추가 결제 방지 · loudnorm -13~-12 LUFS + alimiter 리미터 · 설정 화면에 Typecast API 키 입력칸·잔여 크레딧 확인 버튼 · 건강창고 비축 페이스 기본값(본편 2,000~2,400자·이틀에 1편 · 쇼츠 180~230자·하루 1편 · 예약 발행 시 본편 2일 간격·쇼츠 1일 간격 자동 스케줄 · 업로드 안전 기본값 upload:false 유지) · 건강창고 실사 사진은 밝은 자연광·화이트·따뜻한 톤 우선(저조도 사진 제외 기준 58·밝은 기준 105) · 건강창고 영상 색보정 brightness +0.055·saturation 1.16·contrast 1.04 · 사진 자체 밝기·생기 업(1.08/1.10)·옅은 스크림 · 화사한 크림 화이트 자막·배지 스타일 · 기본 아이보리 테마 · 내 녹음 음성은 본인/동의 음성만 안내 · tests/test_v2332.py 추가 · 채널명 건강창고→알고보면 TV(@algobomyeon_tv)(기본 채널명·워터마크·해시태그·안내문 · 예전 저장값/별칭 호환 유지) · 프로그램 화면 이름 히스토리메이커→알고보면 스튜디오 · 황금 3축 주제 자동 로테이션 기본값(중장년 건강·몸 신호 50% · 연금·절약·생활비·지원금 팁 30% · 집 관리·가전·생활 반전 상식 20% · topicAxes 설정·주제 큐·UI)(title·헤더·OAuth 안내 · 저장소·version.json·실행bat·설치폴더 호환 키는 그대로)",
+  "zip": "https://raw.githubusercontent.com/lsj1266/history-maker/dist/history-maker-2.3.32.zip",
+  "zipFallback": "https://github.com/lsj1266/history-maker/raw/refs/heads/dist/history-maker-2.3.32.zip",
+  "sha256": "bdf68568d60fdb3750b01d426f74a89100b570cacda13604e39155e224073eb9",
+  "size": 1040355
 }

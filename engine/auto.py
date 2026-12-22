@@ -115,12 +115,25 @@ def schedule_slots(count, start_date=None, interval_days=1, hour=10, minute=0,
 
 
 def plan_batch(count=1, action="local", start_date=None, interval_days=1, hour=10,
-               minute=0, tz=KST, now=None):
-    """{count, action, intervalDays, slots[]} — 큐 설계."""
+               minute=0, tz=KST, now=None, pace=False):
+    """{count, action, intervalDays, slots[]} — 큐 설계.
+
+    v2.3.32 — pace=True(건강창고 비축 기본값)이면 예약 발행 간격을 페이스 기본값으로:
+      본편 2일 간격 · 쇼츠 1일 간격(하루 1편). upload 는 기본 False(안전).
+    """
     count = clamp_count(count)
     action = clamp_action(action)
     days = clamp_interval(interval_days)
     now = now or datetime.now(tz)
+    if action == "scheduled" and pace:
+        from . import pace as pace_mod
+        ps = pace_mod.plan_slots(count, count, start_date, hour, now=now, tz=tz)
+        return {"count": count, "action": action, "intervalDays": ps["mainIntervalDays"],
+                "slots": ps["mains"], "hour": clamp_hour(hour), "minute": minute,
+                "label": ACTION_LABEL[action], "intervalLabel": ps["mainIntervalLabel"],
+                "shortsSlots": ps["shorts"], "shortsIntervalDays": ps["shortsIntervalDays"],
+                "shortsIntervalLabel": ps["shortsIntervalLabel"], "pace": True,
+                "upload": bool(ps.get("upload", False)), "paceLabel": ps["label"]}
     if action == "scheduled":
         slots = schedule_slots(count, start_date, days, hour, minute, tz=tz, now=now)
     elif action == "golden":
@@ -323,7 +336,7 @@ def shorts_description(payload, main_url, main_title=""):
 
 
 def upload_episode(result, action="unlisted", publish_at=None, log=print, uploader=None,
-                   token=None, commenter=None, comment=True, mode=None):
+                   token=None, commenter=None, comment=True, mode=None, shorts_publish_at=None):
     """본편 + 유입용 세로 쇼츠 업로드 (+ 긍정 첫 댓글 자동 게시, v2.3.0).
 
     uploader/commenter 주입으로 시험 가능. 댓글 권한이 없어도 업로드는 성공으로 남긴다.
@@ -363,12 +376,15 @@ def upload_episode(result, action="unlisted", publish_at=None, log=print, upload
            "comment": {}, "shorts": {}, "mode": mode}
     if p["shorts_path"] and os.path.isfile(p["shorts_path"]):
         try:
+            # v2.3.32 — 쇼츠는 하루 1편 별도 예약 시각을 받을 수 있다(본편 링크 자동 포함)
+            at_s = (shorts_publish_at if (action in ("scheduled", "golden") and shorts_publish_at)
+                    else at)
             sh = uploader(p["shorts_path"], p["shorts_title"],
                           shorts_description(p, out["url"], p["title"]), tags=p["tags"],
-                          privacy=privacy, publish_at=at, thumbnail_path="",
+                          privacy=privacy, publish_at=at_s, thumbnail_path="",
                           log=log, token=token)
             out["shorts"] = {"videoId": sh.get("videoId", ""), "url": sh.get("url", ""),
-                             "publishAt": sh.get("publishAt") or (at or "")}
+                             "publishAt": sh.get("publishAt") or (at_s or "")}
         except Exception as ex:
             out["shorts"] = {"error": str(ex)[:200]}
             if log:

@@ -447,7 +447,7 @@ def channel_info(token=None, timeout=120):
 
 # ------------------------------------------------------------------ 로컬 콜백
 _HELLO = """<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8">
-<title>히스토리메이커 · 유튜브 연결</title>
+<title>알고보면 스튜디오 · 유튜브 연결</title>
 <style>body{background:#0a0c11;color:#e9edf6;font-family:"Malgun Gothic",sans-serif;
 display:flex;align-items:center;justify-content:center;height:100vh;margin:0}
 .box{text-align:center;border:1px solid #242b3a;background:#141822;border-radius:18px;padding:36px 44px}
@@ -503,7 +503,7 @@ class LoopbackFlow:
                     return
                 outer.code = code
                 self._page(200, "✅ 유튜브 연결 준비 완료",
-                           "이 창을 닫고 <b>히스토리메이커</b> 화면으로 돌아가세요. "
+                           "이 창을 닫고 <b>알고보면 스튜디오</b> 화면으로 돌아가세요. "
                            "잠시 뒤 채널 이름이 표시됩니다.")
                 outer.done.set()
 

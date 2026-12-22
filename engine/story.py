@@ -32,7 +32,7 @@ MODE_LABEL = {MODE_HISTORY: "역사 다큐 (밝은 현대 다큐 일러스트)",
               MODE_SLEEP: "수면 낭독 (0원 잠잘 때 듣는 긴 이야기)",
               MODE_CHART: "랭킹·비교 차트 (0원 움직이는 그래프)",
               MODE_INFOGRAPHIC: "인포그래픽 다큐 (요약카드·핵심라벨)",
-              MODE_HEALTH: "건강·운동 도표 (0원 스틱맨·도표 · 건강창고)"}
+              MODE_HEALTH: "건강·운동 도표 (0원 스틱맨·도표 · 알고보면 TV)"}
 MODE_SHORT = {MODE_HISTORY: "역사 다큐", MODE_STORY: "웹툰·실화 스토리",
               MODE_STICKMAN: "스틱맨 비교", MODE_SLEEP: "수면 낭독", MODE_CHART: "랭킹 차트",
               MODE_INFOGRAPHIC: "인포그래픽 다큐", MODE_HEALTH: "건강 도표"}
@@ -68,6 +68,7 @@ SERIES_RULES = """[시리즈·습관형 마무리 — 구독 전환 기준]
 def normalize_mode(mode, default=MODE_HISTORY):
     m = str(mode or "").strip().lower()
     if m in ("fitness_board", "fitness-board", "fitness", "건강", "건강시간", "건강창고",
+             "알고보면", "알고보면 tv", "알고보면 도표", "알고보면도표", "알고보면 스튜디오",
              "건강 도표", "건강도표", "운동", "헬스", "체육"):
         return MODE_HEALTH
     return m if m in MODES else (default if default in MODES else MODE_HISTORY)

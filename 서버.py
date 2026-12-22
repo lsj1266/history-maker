@@ -120,6 +120,9 @@ from engine import sleep as sleep_mod          # noqa: E402  v2.3.23 🌙 수면
 from engine import chart as chart_mod          # noqa: E402  v2.3.23 📊 랭킹·비교 차트
 from engine import infographic as info_mod     # noqa: E402  v2.3.28 📋 인포그래픽 다큐(요약카드·핵심라벨)
 from engine import health as health_mod        # noqa: E402  v2.3.29 💪 건강·운동 도표(건강창고 · 0원)
+from engine import pace as pace_mod            # noqa: E402  v2.3.32 건강창고 업로드 페이스
+from engine import typecast_tts as typecast_mod  # noqa: E402  v2.3.32 Typecast 공식 성우
+from engine import golden_axes as axes_mod     # noqa: E402  v2.3.32 황금 3축 주제 로테이션
 from engine import story as story_mod          # noqa: E402
 from engine import subtitle as sub_mod        # noqa: E402
 from engine import thumbnail as thumb_mod      # noqa: E402
@@ -142,6 +145,8 @@ RUNNING = {"id": None}
 UPDATE_REQ = {"restart": False, "httpd": None}
 # v2.3.16 — 열려 있는 화면이 서버에 마지막으로 물어본 시각 (재기동 뒤 새 창을 또 띄울지 판단)
 STATE_HITS = {"at": 0.0}
+# v2.3.32 — Typecast 마지막 잔여 크레딧 조회 결과(메모리만 · 키는 담지 않는다)
+_TC_CREDIT = {"last": None}
 
 STEPS = [
     ("자료 수집", 8),
@@ -395,7 +400,13 @@ def _infographic_budget(minutes):
 
 
 def _health_budget(minutes):
-    """v2.3.29 — 건강창고 도표 분량: 한 장면 약 18초 호흡(5분 17 · 15분 50 · 30분 100장면)."""
+    """v2.3.29 — 건강창고 도표 분량: 한 장면 약 18초 호흡.
+
+    v2.3.32 — 5분(기본)이면 페이스 기본값 '5~7분 풀 대본 2,000~2,400자'로 잡는다
+    (2,200자 → 24장면 · 장면당 약 92자). 15·30분은 기존 호흡 그대로.
+    """
+    if int(minutes or 5) <= 5:
+        return pace_mod.health_main_budget(5)
     target = float(minutes or 5) * 60
     n = max(10, int(round(target / 18.0)))
     chars = cost_mod.chars_for(minutes, n)
@@ -615,9 +626,17 @@ def run_pipeline(job, plan_override=None, script_override=None):
             # v2.3.11 — 3.4자가 아니라 실측 5.6자/초로 계산한다.
             per_cap = (260 if story_mod.is_sleep(mode) else
                        (220 if story_mod.is_chart(mode) else 160))
-            per = max(25, min(per_cap, int(round(
-                float(cost_mod.chars_for(job.minutes, len(plan["scenes"])))
-                / max(1, len(plan["scenes"]))))))
+            if story_mod.is_health(mode) and int(job.minutes or 5) <= 5:
+                # v2.3.32 — 건강창고 기본 페이스: 본편 2,000~2,400자(5~7분) 풀 대본
+                _pl, _ph = pace_mod.main_chars_range(s)
+                _pt = max(_pl, min(_ph, pace_mod.MAIN_CHARS_TARGET))
+                per = max(25, min(per_cap, int(round(float(_pt) / max(1, len(plan["scenes"]))))))
+                job.log("건강창고 페이스: 본편 %s자(5~7분) 목표 · 장면당 약 %d자"
+                        % (format(_pt, ","), per))
+            else:
+                per = max(25, min(per_cap, int(round(
+                    float(cost_mod.chars_for(job.minutes, len(plan["scenes"])))
+                    / max(1, len(plan["scenes"]))))))
             job.set_step(2, 10, "대본 집필 중…")
             scenes = script_mod.write_scenes(
                 g, plan, facts, job.minutes, per, log=job.log,
@@ -679,7 +698,7 @@ def run_pipeline(job, plan_override=None, script_override=None):
         chart_on = story_mod.is_chart(mode)
         info_on = story_mod.is_infographic(mode)
         health_on = story_mod.is_health(mode)
-        health_wm = str(s.get("healthChannelName") or health_mod.DEFAULT_CHANNEL_NAME)
+        health_wm = _health_channel_name(s)
         info_reuse = False
         info_photo_first = bool(s.get("infoPhotoFirst", True))
         scene_photos = []
@@ -1031,8 +1050,9 @@ def run_pipeline(job, plan_override=None, script_override=None):
         final = video_mod.render(scene_plan, job.folder, mixed, log=job.log,
                                  progress=_progress(job, 5, 0, 100),
                                  should_stop=job.stop.is_set, bgm_volume=bgm_vol,
-                                 grade=("null" if (stick or chart_on or health_on) else
-                                        (video_mod.SLEEP_GRADE if sleep_on else None)),
+                                 grade=("null" if (stick or chart_on) else
+                                        (video_mod.SLEEP_GRADE if sleep_on else
+                                         (video_mod.HEALTH_GRADE if health_on else None))),
                                  motion=(not stick))
         video_path = os.path.join(job.folder, "본편.mp4")
         if os.path.abspath(final) != os.path.abspath(video_path):
@@ -1084,7 +1104,9 @@ def run_pipeline(job, plan_override=None, script_override=None):
         credits = _credits(scene_images)
         shorts = ""
         shorts_info = {}
-        if job.base.get("shorts", True) and not chart_on and not sleep_on and not health_on:
+        health_shorts = health_on and bool(pace_mod.normalize(s).get("enabled", True))
+        if job.base.get("shorts", True) and not chart_on and not sleep_on \
+                and (not health_on or health_shorts):
             job.set_step(5, 98, "유입용 쇼츠 만드는 중…")
             try:
                 sp = os.path.join(job.folder, "쇼츠_예고편.mp4")
@@ -1098,7 +1120,16 @@ def run_pipeline(job, plan_override=None, script_override=None):
                     job.log("스틱맨 세로 쇼츠 완성 (9:16 · %d장면 · %d초 · 본편 링크용)"
                             % (info.get("scenes", 0), round(info.get("sec", 0))))
                 else:
-                    start, sec = shorts_mod.pick_window(scene_plan, scenes, dur)
+                    # v2.3.32 — 건강창고 쇼츠는 페이스 기본값(28~35초 · 카드 4초 포함) 창을 쓴다
+                    sw = pace_mod.shorts_window(s) if health_on else None
+                    if sw:
+                        start, sec = shorts_mod.pick_window(scene_plan, scenes, dur,
+                                                            target=sw["target"],
+                                                            card_sec=sw["cardSec"])
+                        job.log("건강창고 쇼츠 페이스: 약 %d~%d초 (본편 링크 자동 포함)"
+                                % (sw["secMin"], sw["secMax"]))
+                    else:
+                        start, sec = shorts_mod.pick_window(scene_plan, scenes, dur)
                     # v2.3.16 카드형 역사 쇼츠 — 흰 카드 + 위 후킹 제목 + 가운데 실사 영상 + 아래 대사
                     card, frame = None, None
                     hook = (plan.get("title") or (meta.get("titles") or [""])[0] or "").strip()
@@ -1107,7 +1138,8 @@ def run_pipeline(job, plan_override=None, script_override=None):
                         caption = shorts_mod.pick_caption(scene_plan, scenes, start, sec)
                         frame = shorts_mod.make_card_frame(
                             os.path.join(job.folder, "쇼츠_카드.png"),
-                            title=hook, caption=caption)
+                            title=hook, caption=caption,
+                            badge=("알고보면" if health_on else "역사 다큐"))
                         card = shorts_mod.make_card(
                             os.path.join(job.folder, "쇼츠_끝카드.png"),
                             hook, line2="본편 전체 보기")
@@ -1349,11 +1381,15 @@ def run_batch(batch):
                 batch.message = "%d/%d편 유튜브 업로드 중…" % (i + 1, n)
                 batch.log("유튜브 업로드 중: %s" % ep["title"])
                 try:
+                    _ss = batch.plan.get("shortsSlots") or []
+                    _up_kw = {}
+                    if _ss and i < len(_ss):
+                        _up_kw["shorts_publish_at"] = _ss[i]
                     up = auto_mod.upload_episode(
                         job.result, action, slots[i] if i < len(slots) else None,
                         log=batch.log, mode=mode,
                         token=_yt_token(mode) if yt_ready else None,
-                        comment=bool((batch.base or {}).get("autoComment", True)))
+                        comment=bool((batch.base or {}).get("autoComment", True)), **_up_kw)
                 except Exception as ex:
                     up = {"status": "error", "error": str(ex)[:300]}
                     batch.log("업로드 실패: %s" % str(ex)[:200])
@@ -1463,7 +1499,7 @@ def _voice_override(settings, req=None):
     s = settings or {}
     b = req or {}
     choice = str(b.get("voiceEngine") or "").strip().lower()
-    if choice in ("gemini", "free", "elevenlabs"):
+    if choice in ("gemini", "free", "elevenlabs", "typecast"):
         return choice
     if choice in ("auto", "edge"):
         return choice
@@ -1478,6 +1514,8 @@ def _apply_voice_choice(settings, choice, voice_name=""):
         s["voiceEngine"] = "gemini"
     elif choice == "elevenlabs":
         s["voiceEngine"] = "elevenlabs"
+    elif choice == "typecast":
+        s["voiceEngine"] = "typecast"
     elif choice in ("auto", "free"):
         s["voiceEngine"] = "free"
         s["voiceAuto"] = True
@@ -1677,7 +1715,18 @@ def start_auto_batch(b):
                 exclude.append(title)
     need = 0 if yt_topics else count - (1 if given else 0)
     picked = []
-    if need > 0 and story_mod.has_presets(mode):
+    # v2.3.32 — 🏆 황금 3축 주제 자동 로테이션 (건강 모드 · 분야 미지정 · 비율 50/30/20)
+    _ax = axes_mod.normalize(s)
+    _axes_on = (need > 0 and story_mod.is_health(mode) and not category
+                and bool(_ax.get("enabled", True)))
+    if _axes_on:
+        picked = axes_mod.pick_topics(need, exclude=exclude, settings=s,
+                                      offset=len(auto_mod.history_titles()),
+                                      log=lambda m: print("[황금3축] " + str(m), flush=True))
+        for _t in picked:
+            if not _t.get("keys"):
+                _t["keys"] = src_mod.split_keywords(_t["title"], 4)
+    if need > 0 and story_mod.has_presets(mode) and not _axes_on:
         # 스토리·스틱맨 모드는 역사 주제 목록이 아니라 프리셋 예시에서 고른다
         hints = story_mod.topic_hints(mode, preset) or ["요즘 사람들이 겪는 비교"]
         used = {t for t in exclude}
@@ -1691,7 +1740,15 @@ def start_auto_batch(b):
     topics = yt_topics or (([{"title": given, "hook": ""}] if given else []) + picked)
     if not topics:
         return 400, {"error": "주제를 고르지 못했습니다. 잠시 뒤 다시 시도해 주세요."}
-    plan = auto_mod.plan_batch(count, action, b.get("startDate"), interval, hour, 0)
+    # v2.3.32 — 건강창고 비축 페이스: 예약 발행이면 본편 2일 간격 · 쇼츠 1일 간격 기본 스케줄
+    _pace_cfg = pace_mod.normalize(s)
+    pace_on = (bool(b.get("paceSchedule")) if b.get("paceSchedule") is not None
+               else bool(_pace_cfg.get("enabled", True)))
+    if story_mod.is_health(mode) and action == "scheduled" and pace_on:
+        plan = auto_mod.plan_batch(count, action, b.get("startDate"), interval, hour, 0,
+                                   pace=True)
+    else:
+        plan = auto_mod.plan_batch(count, action, b.get("startDate"), interval, hour, 0)
     batch = BatchJob(topics, minutes,
                      {"shorts": bool(b.get("shorts", True)), "sceneSec": sc,
                       "category": category, "mode": mode, "preset": preset, "yt": yt_info,
@@ -1702,6 +1759,17 @@ def start_auto_batch(b):
         count, plan["label"],
         (" · %s %s부터" % (plan["intervalLabel"], plan["slots"][0][:10]))
         if action in ("scheduled", "golden") and plan["slots"] else ""))
+    if plan.get("pace"):
+        batch.log("알고보면 비축 페이스: %s" % plan.get("paceLabel", ""))
+        for i, sl_ in enumerate(plan.get("slots") or []):
+            sh = (plan.get("shortsSlots") or [])[i] if i < len(plan.get("shortsSlots") or []) else ""
+            batch.log("  %d편 본편 %s%s" % (i + 1, sl_[:16].replace("T", " "),
+                                          (" · 쇼츠 " + sh[:16].replace("T", " ")) if sh else ""))
+        batch.log("  자동 업로드 안전 기본값: upload:false (내 PC에만 저장이 기본 · 예약 발행을 고른 편만 업로드)")
+    if story_mod.is_health(mode):
+        batch.log("알고보면 TV 대본 페이스: 본편 5~7분 풀 대본 %s~%s자"
+                  % (format(pace_mod.MAIN_CHARS_MIN, ","), format(pace_mod.MAIN_CHARS_MAX, ",")))
+        batch.log("황금 3축 주제 로테이션: " + axes_mod.ratio_line(s))
     batch.log("제작 모드: %s%s" % (story_mod.MODE_LABEL[mode],
                                   (" · " + story_mod.preset_label(preset, mode)) if story_mod.has_presets(mode) else ""))
     if b.get("veoOpening") is not None or b.get("openingClips") is not None:
@@ -1737,7 +1805,10 @@ def start_auto_batch(b):
     if yt_info.get("url"):
         batch.log("유튜브 스토리 자료: %s" % (yt_info.get("title") or yt_info["url"])[:80])
     for i, t in enumerate(topics, 1):
-        batch.log("  %d편 주제: %s%s" % (i, t["title"], (" — " + t["hook"]) if t.get("hook") else ""))
+        _axl = (" [%s %s %d%%]" % (t.get("axisEmoji") or "", t.get("axisLabel") or "",
+                                    int(t.get("ratio") or 0))) if t.get("axis") else ""
+        batch.log("  %d편 주제: %s%s%s" % (i, t["title"], _axl,
+                                          (" — " + t["hook"]) if t.get("hook") else ""))
     BATCHES[batch.id] = batch
     with LOCK:
         RUNNING["id"] = batch.id
@@ -2638,6 +2709,18 @@ def _hb_event(reason=""):
         pass
 
 
+def _health_channel_name(settings=None):
+    """v2.3.32 — 건강(알고보면) 채널 이름 · 워터마크.
+
+    기본 채널명은 '알고보면'. 예전 기본값 '건강창고'로 저장돼 있으면 새 기본값으로 맞춘다
+    (직접 다른 이름을 넣은 경우는 그대로 둔다 — 기존 설정 호환).
+    """
+    v = str((settings or {}).get("healthChannelName") or "").strip()
+    if not v or v in health_mod.LEGACY_CHANNEL_NAMES:
+        return health_mod.DEFAULT_CHANNEL_NAME
+    return v
+
+
 def state_payload():
     s = util.load_settings()
     mode = story_mod.normalize_mode(s.get("mode"))
@@ -2650,12 +2733,19 @@ def state_payload():
         "infoImageCap": int(s.get("infoImageCap") or 0),
         "infoCards": bool(s.get("infoCards", False)),
         "channelName": str(s.get("channelName") or "역사창고"),
-        "healthChannelName": str(s.get("healthChannelName") or health_mod.DEFAULT_CHANNEL_NAME),
+        "healthChannelName": _health_channel_name(s),
         "hasPexelsKey": bool(str(s.get("pexelsKey") or "").strip()),
         "hasPixabayKey": bool(str(s.get("pixabayKey") or os.environ.get("PIXABAY_API_KEY") or "").strip()),
         "hasUnsplashKey": bool(str(s.get("unsplashKey") or "").strip()),
         "hasVoiceFile": bool(speech_mod.my_voice_file(s)),
         "voiceFileName": os.path.basename(speech_mod.my_voice_file(s)) if speech_mod.my_voice_file(s) else "",
+        # v2.3.32 — Typecast 공식 성우 + 건강창고 비축 페이스
+        "hasTypecastKey": typecast_mod.available(s),
+        "typecastKeyMasked": util.mask_key(s.get("typecastKey")) if s.get("typecastKey") else "",
+        "typecast": typecast_mod.status(s, _TC_CREDIT.get("last")),
+        "pace": pace_mod.summary(s),
+        "topicAxes": axes_mod.summary(s),
+        "healthChannelHandle": health_mod.CHANNEL_HANDLE,
         "autoComment": bool(s.get("autoComment", True)),
         "modes": [{"key": k, "label": story_mod.MODE_LABEL[k], "short": story_mod.MODE_SHORT[k],
                    "emoji": story_mod.MODE_EMOJI[k], "tokenFile": story_mod.MODE_TOKEN[k]}
@@ -3016,6 +3106,16 @@ class Handler(BaseHTTPRequestHandler):
                 util.save_settings(s)
                 return self._json({"ok": True, "hasVoiceFile": True, "voiceFileName": safe,
                                    "voiceFile": dest, "size": len(raw)})
+            if p == "/api/typecast/credits":
+                # v2.3.32 — Typecast 잔여 크레딧 확인 (GET /v1/users/me/subscription)
+                s = util.load_settings()
+                key = str(b.get("key") or "").strip() or typecast_mod.api_key(s)
+                sub = typecast_mod.subscription(key=key)
+                if sub.get("ok"):
+                    _TC_CREDIT["last"] = sub
+                return self._json({"ok": bool(sub.get("ok")), "credit": sub,
+                                   "typecast": typecast_mod.status(
+                                       s, _TC_CREDIT.get("last") if sub.get("ok") else None)})
             if p == "/api/settings":
                 s = util.load_settings()
                 if "mode" in b:
@@ -3037,6 +3137,50 @@ class Handler(BaseHTTPRequestHandler):
                 for _pk in ("pexelsKey", "pixabayKey", "unsplashKey"):
                     if _pk in b:
                         s[_pk] = str(b.get(_pk) or "").strip()[:160]
+                # v2.3.32 — Typecast 공식 API 키(쓰기 전용 · 상태에는 마스크만) · 보이스·모델
+                if "typecastKey" in b:
+                    v = str(b.get("typecastKey") or "").strip()[:200]
+                    if v:
+                        s["typecastKey"] = v
+                if b.get("clearTypecastKey"):
+                    s["typecastKey"] = ""
+                    _TC_CREDIT["last"] = None
+                if "typecastVoiceId" in b:
+                    v = str(b.get("typecastVoiceId") or "").strip()
+                    s["typecastVoiceId"] = v if (not v or typecast_mod.VOICE_ID_RE.match(v)) else ""
+                if "typecastModel" in b:
+                    v = str(b.get("typecastModel") or "").strip()
+                    s["typecastModel"] = v if v in typecast_mod.MODELS else ""
+                # v2.3.32 — 건강창고 업로드 페이스(본편 2일 · 쇼츠 1일 · upload 기본 false)
+                if "pace" in b and isinstance(b.get("pace"), dict):
+                    s["pace"] = pace_mod.normalize({"pace": b.get("pace")})
+                if "paceMainEveryDays" in b:
+                    cur = dict(pace_mod.normalize(s))
+                    cur["mainEveryDays"] = b.get("paceMainEveryDays")
+                    s["pace"] = pace_mod.normalize({"pace": cur})
+                if "paceShortsEveryDays" in b:
+                    cur = dict(pace_mod.normalize(s))
+                    cur["shortsEveryDays"] = b.get("paceShortsEveryDays")
+                    s["pace"] = pace_mod.normalize({"pace": cur})
+                if "paceAutoSchedule" in b:
+                    cur = dict(pace_mod.normalize(s))
+                    cur["enabled"] = bool(b.get("paceAutoSchedule"))
+                    s["pace"] = pace_mod.normalize({"pace": cur})
+                # v2.3.32 — 황금 3축 주제 로테이션 비율(기본 50/30/20)
+                if "topicAxes" in b and isinstance(b.get("topicAxes"), dict):
+                    cur = dict(axes_mod.normalize(s))
+                    raw_ax = b.get("topicAxes") or {}
+                    if raw_ax.get("enabled") is not None:
+                        cur["enabled"] = bool(raw_ax.get("enabled"))
+                    if isinstance(raw_ax.get("ratios"), dict):
+                        rr = dict(cur.get("ratios") or {})
+                        rr.update(raw_ax.get("ratios"))
+                        cur["ratios"] = rr
+                    s["topicAxes"] = axes_mod.normalize({"topicAxes": cur})
+                if "topicAxesEnabled" in b:
+                    cur = dict(axes_mod.normalize(s))
+                    cur["enabled"] = bool(b.get("topicAxesEnabled"))
+                    s["topicAxes"] = axes_mod.normalize({"topicAxes": cur})
                 if "infoImageCap" in b:
                     try:
                         s["infoImageCap"] = max(0, min(100, int(b.get("infoImageCap") or 0)))
@@ -3695,7 +3839,7 @@ def main():
     UPDATE_REQ["httpd"] = httpd
     url = "http://127.0.0.1:%d" % port
     print("=" * 58)
-    print("  히스토리메이커 v%s — 완전 자동 · 유튜브 업로드" % version_mod.VERSION)
+    print("  알고보면 스튜디오 v%s — 완전 자동 · 유튜브 업로드" % version_mod.VERSION)
     print("  화면: " + url)
     print("  (이 창을 닫으면 프로그램이 종료됩니다)")
     print("=" * 58)

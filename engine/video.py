@@ -36,6 +36,9 @@ BATCH = 4          # 한 번에 굽는 컷 수 (메모리 4GB PC에서도 안전
 GRADE = "eq=contrast=1.035:saturation=1.10:brightness=0.025,unsharp=3:3:0.45:3:3:0.0"
 # v2.3.23 — 수면 낭독 화면: 조금 어둡고 차분한 밤 톤 + 은은한 비네트(가장자리 완만하게 어둡게)
 SLEEP_GRADE = "eq=contrast=0.98:brightness=-0.02:saturation=0.93,vignette=PI/6"
+# v2.3.32 — 성재님 "건강영상이니까 영상을밝게만들어": 건강창고 기본 색보정
+#   밝기 +0.055 · 채도 1.16 · 대비 1.04 · 미세 선명도 (화사한 자연광 톤)
+HEALTH_GRADE = "eq=contrast=1.04:saturation=1.16:brightness=0.055,unsharp=3:3:0.40:3:3:0.0"
 W, H, SW, SH = 1920, 1080, 2048, 1152
 # v2.3.15 — zoompan 떨림 제거: zoompan 에 넣기 전에 입력을 3배(6144×3456)로 업스케일한다.
 #   zoompan 의 x/y 는 입력 픽셀 단위 정수로 반올림돼 느린 패닝에서 화면이 한 픽셀씩 튀었다.

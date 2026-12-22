@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>히스토리메이커 v2.3 · 역사 다큐 + 웹툰·실화 스토리 · 한 번에 끝내기</title>
+<title>알고보면 스튜디오 v2.3 · 건강·운동 도표 · 한 번에 끝내기</title>
 <link rel="icon" type="image/x-icon" href="/favicon.ico">
 <link rel="apple-touch-icon" href="/favicon.ico">
 <style>
@@ -195,7 +195,7 @@ code{background:#10151f;border:1px solid #414d66;border-radius:5px;padding:2px 6
 <div class="wrap">
   <header>
     <div>
-      <div class="logo">🎬 히스토리<span>메이커</span> <span style="font-size:14px;color:#cbd5e1;font-weight:700" id="verTag">v{{VERSION}}</span></div>
+      <div class="logo">🎬 알고<span>보면</span> 스튜디오 <span style="font-size:14px;color:#cbd5e1;font-weight:700" id="verTag">v{{VERSION}}</span></div>
       <div class="sub">🏛️ 역사 다큐 · 🏢 웹툰·실화 스토리 — 주제 한 줄이면 대본·그림·자막·영상·유튜브 업로드·첫 댓글까지</div>
     </div>
     <button class="btn openbtn" id="openOutBtn" onclick="openOutput()" title="완성된 영상이 저장된 폴더(영상)를 탐색기로 엽니다">📁 영상 폴더 열기</button>
@@ -236,7 +236,7 @@ code{background:#10151f;border:1px solid #414d66;border-radius:5px;padding:2px 6
       <button data-v="sleep" onclick="setMode('sleep')">🌙 수면 낭독<small>배경 1~3장 · 빗소리/벽난로 · 경제사/세계사 · 0원</small></button>
       <button data-v="chart" onclick="setMode('chart')">📊 랭킹·비교 차트<small>움직이는 막대그래프 · AI 그림 0% · 0원</small></button>
       <button data-v="infographic" onclick="setMode('infographic')">📋 인포그래픽 다큐<small>수채화·펜화 다큐 일러스트 · 워터마크 · 큰 자막 · 0원 오버레이</small></button>
-      <button data-v="health" onclick="setMode('health')">💪 건강창고 도표<small>합법 무료 실사 + 스틱맨 자세·비교 차트·루틴 체크리스트 · AI 그림 0% · 0원</small></button>
+      <button data-v="health" onclick="setMode('health')">💪 알고보면 TV 도표<small>합법 무료 실사 + 스틱맨 자세·비교 차트·루틴 체크리스트 · AI 그림 0% · 0원</small></button>
     </div>
     <div class="hero-topic">
       <input type="text" id="oneClickTopic" placeholder="주제 한 줄 또는 기사·유튜브 URL — 비우면 AI가 새 주제를 고릅니다">
@@ -324,6 +324,20 @@ code{background:#10151f;border:1px solid #414d66;border-radius:5px;padding:2px 6
         </div>
       </div>
       <div class="small" id="slotPreview" style="margin-top:9px;line-height:1.7"></div>
+      <label id="paceWrap" style="display:flex;gap:8px;align-items:center;margin-top:10px;font-size:15px;font-weight:700;color:#e2e8f0;cursor:pointer">
+        <input type="checkbox" id="paceOpt" checked style="width:18px;height:18px;accent-color:#f5b700" onchange="savePaceOpt()">
+        <span>알고보면 TV 비축 페이스 — <b>본편 이틀에 1편 · 쇼츠 하루 1편</b>
+          <span class="small" id="paceNote">(본편 5~7분 2,000~2,400자 · 쇼츠 28~35초 180~230자 · 자동 업로드 기본 꺼짐 upload:false)</span></span>
+      </label>
+    </div>
+
+    <!-- v2.3.32 — 🏆 황금 3축 주제 자동 로테이션 (비용 최저 · 고RPM) -->
+    <div class="box" id="axesBox" style="margin-top:10px;border:1px solid #2a3445;border-radius:12px;padding:10px 12px">
+      <label style="display:flex;gap:8px;align-items:center;font-size:15px;font-weight:700;color:#e2e8f0;cursor:pointer">
+        <input type="checkbox" id="axesOpt" checked style="width:18px;height:18px;accent-color:#f5b700" onchange="saveAxesOpt()">
+        <span>🏆 황금 3축 주제 자동 로테이션 <span class="small">(비용 최저 · 고RPM · 알고보면 TV 기본)</span></span>
+      </label>
+      <div class="small" id="axesNote" style="margin-top:6px;line-height:1.7">🩺 중장년 건강·몸 신호 50% · 💰 연금·절약·생활비·지원금 팁 30% · 🏠 집 관리·가전·생활 반전 상식 20%</div>
     </div>
 
     <label class="blk">주제 (선택 — 비우면 AI가 자동으로 고름)</label>
@@ -609,7 +623,7 @@ code{background:#10151f;border:1px solid #414d66;border-radius:5px;padding:2px 6
         <a class="small" style="margin-left:auto" href="https://huggingface.co/settings/tokens" target="_blank">무료 토큰 발급 →</a>
       </div>
       <div class="small" id="hfStatus" style="margin-top:8px"></div>
-      <label class="blk" style="margin-top:16px">🖼 건강창고 실사 사진·영상 무료 API 키 <span class="small">(선택 · 비워도 Openverse·Wikimedia Commons 합법 무료 실사로 동작)</span></label>
+      <label class="blk" style="margin-top:16px">🖼 알고보면 TV 실사 사진·영상 무료 API 키 <span class="small">(선택 · 비워도 Openverse·Wikimedia Commons 합법 무료 실사로 동작)</span></label>
       <input type="password" id="pixabayKey" placeholder="Pixabay API 키 (무료 · pixabay.com 무료 발급 · 사진+영상 우선)">
       <input type="password" id="pexelsKey" placeholder="Pexels API 키 (선택 · pexels.com 무료 발급)" style="margin-top:6px">
       <input type="password" id="unsplashKey" placeholder="Unsplash Access Key (선택 · unsplash.com/developers 무료 발급)" style="margin-top:6px">
@@ -617,7 +631,7 @@ code{background:#10151f;border:1px solid #414d66;border-radius:5px;padding:2px 6
         <button class="btn small" onclick="saveStockKeys()">실사 사진·영상 키 저장</button>
         <span class="small" id="stockKeyStatus" style="margin-left:auto"></span>
       </div>
-      <div class="hint">건강창고(💪)·인포그래픽(📋) 모드의 실사 배경 컷은 <b>합법·무료 실사</b>만 씁니다 — <b>Pixabay 키</b>가 있으면 가장 먼저 쓰고(사진·영상),
+      <div class="hint">알고보면 TV(💪)·인포그래픽(📋) 모드의 실사 배경 컷은 <b>합법·무료 실사</b>만 씁니다 — <b>Pixabay 키</b>가 있으면 가장 먼저 쓰고(사진·영상),
         Pexels·Unsplash 키는 다음 순서로 씁니다. 키가 없어도 <b>Openverse(CC·퍼블릭도메인)</b> → <b>Wikimedia Commons</b> 로 자동 매칭합니다. AI 그림 서버는 절대 부르지 않습니다(0원).</div>
       <label class="row" style="gap:8px;font-size:15px;color:#f8fafc;margin-top:12px;cursor:pointer">
         <input type="checkbox" id="hfMotionOpt" style="width:18px;height:18px;accent-color:#f5b700" onchange="saveHfMotion()">
@@ -637,10 +651,24 @@ code{background:#10151f;border:1px solid #414d66;border-radius:5px;padding:2px 6
         <span class="small" id="voiceFileStatus" style="flex:1;min-width:180px">⚪ AI 성우 사용 중</span>
         <button class="btn small ghost" id="voiceFileClear" onclick="clearVoiceFile()" style="display:none">지우기</button>
       </div>
-      <div class="hint">내 녹음 음성(.m4a/.mp3/.wav)을 고르면 AI 성우 대신 <b>그 목소리 그대로</b> 내레이션으로 씁니다 — 잡음 정리 후 무음 구간·길이에 맞춰 자막과 실사 사진·영상 컷을 자동 싱크합니다 (0원). 비워 두면 기존 AI 성우 그대로.</div>
+      <div class="hint">🎙 <b>본인 또는 동의받은 사람의 음성만</b> 올려 주세요 (타사 상업 성우 음성은 복제·변형할 수 없습니다). 내 녹음 음성(.m4a/.mp3/.wav)을 고르면 AI 성우 대신 <b>그 목소리 그대로</b> 내레이션으로 씁니다 — 잡음 정리 후 무음 구간·길이에 맞춰 자막과 실사 사진·영상 컷을 자동 싱크합니다 (0원). 비워 두면 기존 AI 성우 그대로.</div>
       <div class="opt" data-voice="free"><input type="radio" name="voice" value="free"><div><b>무료 0원 자동 (권장)</b><small>무료 Gemini 키가 있으면 <b>Gemini 다큐 성우</b>(0원) · 없거나 실패하면 edge-tts 차분한 다큐 톤</small></div></div>
       <div class="opt" data-voice="gemini"><input type="radio" name="voice" value="gemini"><div><b>Gemini 다큐 성우</b><small>gemini-3.8-flash-tts · 무료 키 0원 · 유료 키 1,000자 약 59원 · 아래에서 목소리 선택</small></div></div>
       <div class="opt" data-voice="elevenlabs"><input type="radio" name="voice" value="elevenlabs"><div><b>ElevenLabs — 다국어 다큐 성우</b><small>eleven_multilingual_v2 · stability 0.65 · similarity 0.75 · style 0.25 · 1,000자당 약 112원</small></div></div>
+      <div class="opt" data-voice="typecast"><input type="radio" name="voice" value="typecast"><div><b>🎙 Typecast 공식 성우 — 용식 (Yongsik)</b><small>ssfm-v30 · 한국어 낭독 · loudnorm -13 LUFS + 리미터 · 라이트 200,000자 안(초과 $9 자동결제는 상한 가드로 차단)</small></div></div>
+      <div id="typecastBlock" style="margin-top:12px;border:1px solid #2a3445;border-radius:12px;padding:12px">
+        <label class="blk" style="margin-top:0">🎙 Typecast API 키 <span class="small">(타입캐스트 API 콘솔에서 발급 · 금고에만 저장)</span></label>
+        <input type="password" id="typecastKey" placeholder="Typecast API 키 (비우면 기존 키 그대로)">
+        <div class="row" style="margin-top:8px;gap:8px;flex-wrap:wrap;align-items:center">
+          <button class="btn small" onclick="saveTypecastKey()">키 저장</button>
+          <button class="btn small ghost" onclick="clearTypecastKey()">키 삭제</button>
+          <button class="btn small" onclick="checkTypecastCredits()">🔄 잔여 크레딧 확인</button>
+          <span class="small" id="typecastStatus" style="flex:1;min-width:220px"></span>
+        </div>
+        <div class="hint">Typecast 공식 API(<code>api.typecast.ai/v1/text-to-speech</code>)로 <b>용식(Yongsik · tc_5feb2085cca1a479e73bac37 · ssfm-v30)</b> 목소리를 씁니다.
+          <b>20만 자 상한 안전 가드</b> — 남은 크레딧이 요청 글자 수 + 500자보다 적으면 생성을 차단해 <b>$9 자동 추가 결제를 막습니다</b>.
+          잔여 크레딧은 <code>/v1/users/me/subscription</code>에서 확인합니다.</div>
+      </div>
       <div id="gemFields" style="display:none;margin-top:10px">
         <label class="blk">Gemini 성우 목소리 <span class="small">(차분한 남성 다큐 톤이 기본 · 한국어 목소리가 있으면 그것 먼저)</span></label>
         <div class="row" style="gap:8px;flex-wrap:wrap">
@@ -854,7 +882,7 @@ function modeLabel(m){
   if(k==='chart') return '📊 랭킹·비교 차트';
   if(k==='stickman') return '🏃 스틱맨 비교·설명';
   if(k==='infographic') return '📋 인포그래픽 다큐';
-  if(k==='health') return '💪 건강창고 도표';
+  if(k==='health') return '💪 알고보면 TV 도표';
   if(k==='story') return '🏢 웹툰·실화 스토리';
   return '🏛️ 역사 다큐';
 }
@@ -919,7 +947,7 @@ function renderModeUI(){
   const so = document.getElementById('storyOpts');
   if(so) so.style.display = (isStory() || isStickman() || isSleep() || isChart() || isInfographic() || isHealth()) ? 'block' : 'none';
   const pl = document.getElementById('presetLabel');
-  if(pl) pl.textContent = isStickman() ? '비교 프리셋' : (isSleep() ? '수면 프리셋' : (isChart() ? '차트 프리셋' : (isInfographic() ? '인포그래픽 프리셋' : (isHealth() ? '건강창고 프리셋' : '스토리 프리셋'))));
+  if(pl) pl.textContent = isStickman() ? '비교 프리셋' : (isSleep() ? '수면 프리셋' : (isChart() ? '차트 프리셋' : (isInfographic() ? '인포그래픽 프리셋' : (isHealth() ? '알고보면 TV 프리셋' : '스토리 프리셋'))));
   const ps = document.getElementById('storyPresetSel');
   const list = modePresets(m);
   if(ps && list.length){
@@ -950,14 +978,14 @@ function renderModeUI(){
       : (isStickman()
         ? '비교 주제 한 줄 — 예: 월급 300 벌어 다 쓰는 사람 vs 50만 원 모으는 사람'
         : (isHealth()
-          ? '건강창고 주제 — 예: 스쿼트 10주, 왜 엉덩이가 3배 차이 날까? / 하루 15분 거북목 스트레칭'
+          ? '알고보면 TV 주제 — 예: 스쿼트 10주, 왜 엉덩이가 3배 차이 날까? / 하루 15분 거북목 스트레칭'
           : (isInfographic()
           ? '인포그래픽 주제 — 예: 왜 겨울에 창문 성에가 안쪽에 끼나 / 산 없는 나라 vs 산 많은 나라'
           : (isStory()
             ? '이슈·실화 한 줄 또는 기사 URL — 예: 이삭토스트 본사 직원이 본 가맹점 정산'
             : '주제 한 줄 또는 기사·유튜브 URL — 비우면 AI가 새 주제를 고릅니다')))));
   const go = document.getElementById('go');
-  if(go) go.textContent = isSleep() ? '🎬 수면 낭독 만들기' : (isChart() ? '🎬 랭킹 차트 만들기' : (isStickman() ? '🎬 스틱맨 비교 영상 만들기' : (isInfographic() ? '🎬 인포그래픽 다큐 만들기' : (isHealth() ? '🎬 건강창고 도표 만들기' : (isStory() ? '🎬 스토리 영상 만들기' : '🎬 다큐 영상 만들기')))));
+  if(go) go.textContent = isSleep() ? '🎬 수면 낭독 만들기' : (isChart() ? '🎬 랭킹 차트 만들기' : (isStickman() ? '🎬 스틱맨 비교 영상 만들기' : (isInfographic() ? '🎬 인포그래픽 다큐 만들기' : (isHealth() ? '🎬 알고보면 TV 도표 만들기' : (isStory() ? '🎬 스토리 영상 만들기' : '🎬 다큐 영상 만들기')))));
   const tp = document.getElementById('topic');
   if(tp) tp.placeholder = isSleep()
     ? '수면 낭독 주제 (예: 밤에 듣는 실크로드 이야기)'
@@ -966,7 +994,7 @@ function renderModeUI(){
       : (isStickman()
         ? '비교 주제 키워드 (예: 월세 vs 자가 10년 뒤)'
         : (isHealth()
-          ? '건강창고 주제 (예: 스쿼트 10주 엉덩이 변화 / 플랭크 30일 루틴 / 거북목 스트레칭) — 비우면 프리셋에서 고릅니다'
+          ? '알고보면 TV 주제 (예: 스쿼트 10주 엉덩이 변화 / 플랭크 30일 루틴 / 거북목 스트레칭) — 비우면 프리셋에서 고릅니다'
           : (isInfographic()
           ? '인포그래픽 주제 (예: 왜 겨울에 창문 성에가 끼나 / 조선 임금 vs 백성 하루) — 비우면 프리셋에서 고릅니다'
           : (isStory() ? '이슈·실화 키워드 또는 기사 URL (예: 이삭토스트 가맹점 정산)'
@@ -979,7 +1007,7 @@ function renderModeUI(){
       : (isStickman()
         ? `지금 고른 모드로 · ${S.minutes}분 · 스틱맨 2분할(좌우 롱폼·상하 쇼츠) · AI 그림 0% · 하단 자막 · 썸네일 2종 · 전용 채널 업로드 + 첫 댓글까지`
         : (isHealth()
-          ? `지금 고른 모드로 · ${S.minutes}분 · 합법 무료 실사 사진 + 스틱맨 자세·비교 차트·체크리스트 교차 · 건강창고 워터마크 · 하단 큰 자막 · AI 그림 0% · 0원`
+          ? `지금 고른 모드로 · ${S.minutes}분 · 합법 무료 실사 사진 + 스틱맨 자세·비교 차트·체크리스트 교차 · 알고보면 TV 워터마크 · 하단 큰 자막 · AI 그림 0% · 0원`
           : (isInfographic()
           ? `지금 고른 모드로 · ${S.minutes}분 · 수채화/펜화 다큐 일러스트 + 깔끔 모드(워터마크·큰 자막, 카드 선택) · AI 동영상 0초 · 저비용 그림 재활용 · 썸네일 2종 · 전용 채널 업로드 + 첫 댓글까지`
           : (isStory()
@@ -988,7 +1016,7 @@ function renderModeUI(){
   const bh = document.getElementById('bigHint');
   if(bh && isSleep()) bh.textContent = '자료 수집 → 잔잔한 30분 대본 → 고화질 배경 1~3장 → 낮고 느린 0원 성우 + 빗소리/벽난로 앰비언트 → 영상 조립까지 한 번에. (0원 · 수면 낭독)';
   if(bh && isInfographic()) bh.textContent = '자료 수집 → 질문·가설·반전·기록/수치 대본 → 수채화·펜화 다큐 일러스트(긴 영상은 저비용 재활용) → 깔끔 모드(우상단 워터마크 + 하단 큰 자막 · 카드/노란 배지는 선택) → 성우·BGM → 영상 조립까지 한 번에. (AI 동영상 0초)';
-  if(bh && isHealth()) bh.textContent = '자료 수집 → 후킹 질문·반전·정확한 루틴(10초×6세트) 대본 → 합법 무료 실사 사진(Pixabay·Pexels·Unsplash 키가 있으면 우선, 없으면 Openverse·Wikimedia Commons) + 스틱맨 자세·비교 차트·체크리스트 교차 → 건강창고 워터마크·하단 큰 자막 → 0원 Charon/Aoede 정속 성우 → 영상 조립까지 한 번에. (AI 그림 0% · 0원)';
+  if(bh && isHealth()) bh.textContent = '자료 수집 → 후킹 질문·반전·정확한 루틴(10초×6세트) 대본 → 합법 무료 실사 사진(Pixabay·Pexels·Unsplash 키가 있으면 우선, 없으면 Openverse·Wikimedia Commons) + 스틱맨 자세·비교 차트·체크리스트 교차 → 알고보면 TV 워터마크·하단 큰 자막 → 0원 Charon/Aoede 정속 성우 → 영상 조립까지 한 번에. (AI 그림 0% · 0원)';
   renderChannel();
 }
 function channelOf(m){
@@ -1357,6 +1385,12 @@ function fillSettings(s){
     : '⚪ 토큰 없음 — 무료 AI 그림은 기존 Pollinations 로 그립니다';
   const skSt = document.getElementById('stockKeyStatus');
   if(skSt) skSt.textContent = 'Pixabay ' + (s.hasPixabayKey?'✅':'—') + ' · Pexels ' + (s.hasPexelsKey?'✅':'—') + ' · Unsplash ' + (s.hasUnsplashKey?'✅':'—');
+  renderTypecast(s);
+  renderAxes(s);
+  const po = document.getElementById('paceOpt');
+  if(po && s.pace) po.checked = (s.pace.enabled !== false);
+  const pn = document.getElementById('paceNote');
+  if(pn && s.pace) pn.textContent = `(${s.pace.main} · ${s.pace.shorts} · 자동 업로드 기본 꺼짐 upload:false)`;
   renderVoiceFile(s.voiceFileName || '', !!s.hasVoiceFile);
   document.getElementById('fallbackOpt').checked = !!s.imageFallback;
   document.getElementById('veoOpt').checked = !!s.veoOpening;
@@ -1459,7 +1493,7 @@ function updateTimeHint(){
     return;
   }
   if(isHealth()){
-    bh.textContent = '자료 수집 → 건강 도표 대본 → 합법 무료 실사 사진 + 스틱맨 자세·비교 차트·체크리스트 교차(0원) → 건강창고 워터마크·하단 큰 자막 → 0원 Charon/Aoede 성우 → 영상 조립까지 한 번에. (AI 그림 0% · 0원)';
+    bh.textContent = '자료 수집 → 건강 도표 대본 → 합법 무료 실사 사진 + 스틱맨 자세·비교 차트·체크리스트 교차(0원) → 알고보면 TV 워터마크·하단 큰 자막 → 0원 Charon/Aoede 성우 → 영상 조립까지 한 번에. (AI 그림 0% · 0원)';
     return;
   }
   const fast = eng === 'hf' || stick || isSleep() || isChart() || isHealth();
@@ -1592,7 +1626,9 @@ function updateSlotPreview(){
   const el = document.getElementById('slotPreview'); if(!el) return;
   if(S.auto.action!=='scheduled'){ el.textContent=''; return; }
   const iv = {1:'매일',2:'2일마다',3:'3일마다'}[S.auto.interval];
-  el.innerHTML = `${iv} 오전 ${pad2(S.auto.hour)}시에 공개 · ` + autoSlots().map((x,i)=>`${i+1}편 ${x}`).join(' → ');
+  let line = `${iv} 오전 ${pad2(S.auto.hour)}시에 공개 · ` + autoSlots().map((x,i)=>`${i+1}편 ${x}`).join(' → ');
+  if(currentMode()==='health') line += ' — 알고보면 TV 비축 페이스: 본편 이틀에 1편 · 쇼츠 하루 1편 (자동 업로드 기본 꺼짐)';
+  el.innerHTML = line;
 }
 function refreshAutoCost(){
   const el = document.getElementById('autoCostTotal'); if(!el) return;
@@ -1636,6 +1672,7 @@ async function startAuto(){
       category: (document.getElementById('autoCategory')||{}).value || '',
       startDate: document.getElementById('startDate').value,
       intervalDays: S.auto.interval, hour: S.auto.hour,
+      paceSchedule: (document.getElementById('paceOpt')||{}).checked !== false,
       mode: currentMode(),
       preset: currentPreset(),
       subs: subsOn(),
@@ -2008,7 +2045,7 @@ function renderYt(yt){
   if(!yt.mode || yt.mode === currentMode()){
     const dot = document.getElementById('ytDot'), txt = document.getElementById('ytTxt');
     if(dot && txt){
-      const short = isStickman() ? '스틱맨' : (isInfographic() ? '인포그래픽' : (isHealth() ? '건강창고' : (isStory() ? '웹툰' : '역사')));
+      const short = isStickman() ? '스틱맨' : (isInfographic() ? '인포그래픽' : (isHealth() ? '알고보면 TV' : (isStory() ? '웹툰' : '역사')));
       // v2.3.8 — 세 곳(알약·채널줄·작업결과)이 같은 판정을 쓴다: 만료·댓글권한없음 = 재연결 필요(빨강)
       const st = yt.state || (yt.connected ? 'ok' : 'none');
       if(st === 'ok'){ dot.className = 'dot on'; txt.textContent = short + ' · ' + (ch || '유튜브 연결됨'); }
@@ -2026,7 +2063,7 @@ function renderYt(yt){
   if(badge){
     badge.style.display = (yt.connected && !yt.needsReconnect) ? 'inline-block' : 'none';
     badge.textContent = ((yt.mode||currentMode())==='stickman' ? '스틱맨 채널 · '
-      : ((yt.mode||currentMode())==='story' ? '웹툰 채널 · ' : ((yt.mode||currentMode())==='health' ? '건강창고 채널 · ' : '역사 채널 · ')))
+      : ((yt.mode||currentMode())==='story' ? '웹툰 채널 · ' : ((yt.mode||currentMode())==='health' ? '알고보면 TV 채널 · ' : '역사 채널 · ')))
       + ((yt.channel && yt.channel.title) || '연결됨');
   }
   const cs = document.getElementById('ytClientStatus');
@@ -2507,6 +2544,88 @@ async function clearVoiceFile(){
     toast('AI 성우로 돌아갑니다.');
   }catch(e){ toast(e.message); }
 }
+/* ---------------- v2.3.32 Typecast 공식 성우 + 알고보면 페이스 ---------------- */
+function renderTypecast(s){
+  const el = document.getElementById('typecastStatus');
+  const inp = document.getElementById('typecastKey');
+  if(!el) return;
+  const t = (s && s.typecast) || {};
+  if(inp && !inp.value) inp.placeholder = (s && s.typecastKeyMasked) ? `저장됨: ${s.typecastKeyMasked} (바꿀 때만 새로 입력)` : 'Typecast API 키 (비우면 기존 키 그대로)';
+  if(!(s && s.hasTypecastKey)){ el.textContent = '⚪ Typecast API 키 없음'; return; }
+  let line = `✅ Typecast 키 저장됨 (${t.voiceName||'Yongsik'} · ${t.model||'ssfm-v30'})`;
+  if(t.remaining !== null && t.remaining !== undefined){
+    line += ` · 남은 크레딧 ${Number(t.remaining).toLocaleString()}자 / ${Number(t.cap||200000).toLocaleString()}자`;
+    if(t.plan) line += ` (${t.plan}${t.usedCredits!=null ? ' · 사용 ' + Number(t.usedCredits).toLocaleString() + '자' : ''})`;
+  } else line += ' · 잔여 크레딧을 확인해 주세요';
+  el.textContent = line;
+}
+async function saveTypecastKey(){
+  const el = document.getElementById('typecastKey');
+  const v = el ? el.value.trim() : '';
+  if(!v){ toast('Typecast API 키를 입력해 주세요.'); return; }
+  try{
+    const r = await api('/api/settings', {typecastKey: v, validate:false});
+    if(r.state) S.st = Object.assign(S.st||{}, r.state);
+    el.value = '';
+    fillSettings(r.state || S.st);
+    toast('🎙 Typecast API 키를 저장했습니다.');
+    checkTypecastCredits();
+  }catch(e){ toast(e.message); }
+}
+async function clearTypecastKey(){
+  try{
+    const r = await api('/api/settings', {clearTypecastKey: true, validate:false});
+    if(r.state){ S.st = Object.assign(S.st||{}, r.state); fillSettings(r.state); }
+    toast('Typecast API 키를 지웠습니다.');
+  }catch(e){ toast(e.message); }
+}
+async function checkTypecastCredits(){
+  const el = document.getElementById('typecastStatus');
+  if(el) el.textContent = '잔여 크레딧 확인 중…';
+  try{
+    const r = await api('/api/typecast/credits', {});
+    if(r.state) S.st = Object.assign(S.st||{}, r.state);
+    if(r.typecast && S.st) S.st.typecast = r.typecast;
+    if(r.typecast) S.st.hasTypecastKey = !!r.typecast.available;
+    renderTypecast(S.st || {});
+    if(r.ok){
+      const c = r.credit || {};
+      toast(`Typecast 남은 크레딧 ${Number(c.remaining||0).toLocaleString()}자 / ${Number(c.cap||200000).toLocaleString()}자`);
+    } else toast((r.credit||{}).error || '잔여 크레딧을 확인하지 못했습니다', 6000);
+  }catch(e){ if(el) el.textContent = '❌ ' + e.message; }
+}
+async function savePaceOpt(){
+  const el = document.getElementById('paceOpt');
+  try{
+    const r = await api('/api/settings', {paceAutoSchedule: !!(el && el.checked), validate:false});
+    if(r.state){ S.st = Object.assign(S.st||{}, r.state); if(S.st.pace) renderPace(); }
+  }catch(e){ toast(e.message); }
+}
+function renderAxes(s){
+  const ax = (s && s.topicAxes) || (S.st && S.st.topicAxes);
+  if(!ax) return;
+  const cb = document.getElementById('axesOpt'); if(cb) cb.checked = (ax.enabled !== false);
+  const note = document.getElementById('axesNote');
+  if(note){
+    const parts = (ax.axes||[]).map(a=>`${a.emoji||''} ${a.label} ${a.percent}%`.trim());
+    note.textContent = parts.join(' · ') || ax.line || '';
+  }
+}
+async function saveAxesOpt(){
+  const el = document.getElementById('axesOpt');
+  try{
+    const r = await api('/api/settings', {topicAxesEnabled: !!(el && el.checked), validate:false});
+    if(r.state){ S.st = Object.assign(S.st||{}, r.state); renderAxes(r.state); }
+    toast((el && el.checked) ? '황금 3축 로테이션을 켰습니다 (50/30/20).' : '황금 3축 로테이션을 껐습니다.');
+  }catch(e){ toast(e.message); }
+}
+function renderPace(){
+  const p = (S.st||{}).pace; if(!p) return;
+  const po = document.getElementById('paceOpt'); if(po) po.checked = (p.enabled !== false);
+  const pn = document.getElementById('paceNote');
+  if(pn) pn.textContent = `(${p.main} · ${p.shorts} · 자동 업로드 기본 꺼짐 upload:false)`;
+}
+
 async function saveStockKeys(){
   const st = document.getElementById('stockKeyStatus');
   const body = {};

@@ -41,6 +41,10 @@ VOICE_MODELS = {
     "gemini": {"label": "Gemini 다큐 성우 (무료 키 0원 · 유료 키 1,000자 약 59원)",
                "per_1k_chars_usd": 0.0425},
     "elevenlabs": {"label": "ElevenLabs (다국어 다큐 성우)", "per_1k_chars_usd": 0.08},
+    # v2.3.32 — Typecast 공식 API(용식 · ssfm-v30). 라이트 $15/월 = 200,000크레딧(1자=1크레딧)
+    #   한도를 넘기면 $9(100,000크레딧)가 자동 추가 결제 → 20만 자 상한 가드로 미리 차단한다.
+    "typecast": {"label": "Typecast (용식 · ssfm-v30 · 200,000자 안 · 초과 시 $9 자동결제 차단)",
+                 "per_1k_chars_usd": 0.075},
 }
 
 # v2.3.14 — Gemini TTS 요금 근거(공식 가격표 2026-12): 오디오 1초 = 25토큰, $9.00/1M 토큰

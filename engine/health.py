@@ -31,13 +31,23 @@ from .util import ensure_dir
 
 MODE = "health"
 DEFAULT_PRESET = "squat"
-# v2.3.29 — 성재님 확정: 건강 모드 채널 이름은 '건강창고' (역사창고와 분리 — 우상단 워터마크·기본 채널명)
-DEFAULT_CHANNEL_NAME = "건강창고"
+# v2.3.29 — 건강 모드 채널 이름은 역사창고와 분리(우상단 워터마크·기본 채널명)
+# v2.3.32 — 성재님 확정: 채널 이름 '건강창고' → '알고보면 TV' (@algobomyeon_tv)
+#   기존 저장값 '건강창고'·'알고보면'(이전 개명)은 호환 유지 — 새 기본값으로 올린다.
+DEFAULT_CHANNEL_NAME = "알고보면 TV"
+CHANNEL_HANDLE = "@algobomyeon_tv"
+LEGACY_CHANNEL_NAMES = ("건강창고", "알고보면")
 W, H = 1920, 1080
 XFADE = 0.8
 SUB_MARGIN_B = 24
 SUB_LIMIT = 24               # 자막 한 조각 최대 글자 수 (2줄로 나뉜다)
 FOOTER_NOTE = "참고용 건강 정보 · 질병의 진단·치료를 대신하지 않습니다"
+# v2.3.32 — 성재님 "건강영상이니까 영상을밝게만들어"
+#   건강창고 실사 사진은 밝은 자연광·화이트·따뜻한 톤만 고른다(저조도·어두운 사진 제외).
+HEALTH_BRIGHT_MIN = 58.0       # 이보다 어둡면 저조도 사진 — 쓰지 않는다 (v2.3.31 22 → 58)
+HEALTH_BRIGHT_GOOD = 105.0     # 이 이상이면 밝은 자연광 사진 — 바로 고른다 (70 → 105)
+HEALTH_BRIGHT_WORDS = ("bright natural light", "sunny white", "warm daylight")
+HEALTH_BRIGHT_WARM_WORDS = ("bright", "natural light", "sunny", "daylight", "white", "warm")
 
 # ------------------------------------------------------------------ 프리셋
 PRESETS = {
@@ -531,12 +541,21 @@ def resolve_photos(board, folder, settings=None, log=print, progress=None, searc
             resolved += 1
             continue
         qs = []
+        # v2.3.32 — 건강영상은 밝게: 밝은 자연광·화이트·따뜻한 톤 검색어를 먼저 넣는다
+        base_q = str(sl.get("query") or "").strip() or (
+            (PRESET_PHOTO_QUERIES.get(preset) or [""])[0])
+        for bw in HEALTH_BRIGHT_WORDS:
+            q = (base_q + " " + bw).strip()
+            if q not in qs:
+                qs.append(q)
         for q in ([sl.get("query")] + list(PRESET_PHOTO_QUERIES.get(preset) or []) +
                   list(GENERIC_PHOTO_QUERIES)):
             q = str(q or "").strip()
             if q and q not in qs:
                 qs.append(q)
-        rec = None
+        from . import pixabay as _pb
+        rec, fallback = None, None
+        tries = 0
         for q in qs:
             if q not in cache:
                 try:
@@ -548,16 +567,43 @@ def resolve_photos(board, folder, settings=None, log=print, progress=None, searc
                 u = str(cand.get("url") or "")
                 if not u or u in used:
                     continue
+                if tries >= 8 and fallback is not None:
+                    rec = fallback
+                    break
                 dest = os.path.join(pdir, "photo_%02d.jpg" % (i + 1))
                 try:
                     download_photo(u, dest)
                 except Exception:
                     continue
-                rec = dict(cand, path=dest)
+                tries += 1
+                lv = _pb.image_luma(dest)
+                if lv is not None and lv < HEALTH_BRIGHT_MIN:      # 저조도 사진 제외
+                    try:
+                        os.remove(dest)
+                    except Exception:
+                        pass
+                    continue
+                cand_rec = dict(cand, path=dest, brightness=lv, tone=_photo_tone_score(dest))
                 used.add(u)
-                break
+                if lv is None or lv >= HEALTH_BRIGHT_GOOD:
+                    rec = cand_rec
+                    break
+                if fallback is None or (cand_rec.get("tone") or 0) > (fallback.get("tone") or 0):
+                    if fallback is not None:
+                        try:
+                            os.remove(fallback.get("path"))
+                        except Exception:
+                            pass
+                    fallback = cand_rec
+                else:
+                    try:
+                        os.remove(dest)
+                    except Exception:
+                        pass
             if rec:
                 break
+        if rec is None and fallback is not None:
+            rec = fallback
         if rec:
             sl["photo"] = rec["path"]
             sl["photo_url"] = str(rec.get("url") or "")
@@ -603,27 +649,35 @@ def photo_credits(board):
 
 
 def photo_canvas(path, w=W, h=H):
-    """실사 사진을 16:9로 꽉 채워 자르고 어두운 스크림을 깐 배경(PIL Image)."""
-    from PIL import Image, ImageDraw
+    """실사 사진을 16:9로 꽉 채워 자르고 밝은 톤으로 깐 배경(PIL Image).
+
+    v2.3.32 — 성재님 "건강영상이니까 영상을밝게만들어": 사진 자체를 밝고 생기 있게
+    올리고(Brightness 1.08 · Color 1.10 · Contrast 1.03), 스크림은 글씨가 읽힐 만큼만 옅게 깐다.
+    """
+    from PIL import Image, ImageDraw, ImageEnhance
     im = Image.open(path).convert("RGB")
     s = max(w / float(im.width), h / float(im.height))
     im = im.resize((max(w, int(im.width * s + 0.5)), max(h, int(im.height * s + 0.5))), Image.LANCZOS)
     x = (im.width - w) // 2
     y = (im.height - h) // 2
     im = im.crop((x, y, x + w, y + h))
-    # 스크림 — 왼쪽/아래를 어둡게 (글씨·워터마크·자막이 또렷하게)
+    # 밝고 화사하게
+    im = ImageEnhance.Brightness(im).enhance(1.10)
+    im = ImageEnhance.Color(im).enhance(1.10)
+    im = ImageEnhance.Contrast(im).enhance(1.02)
+    # 아주 옅은 스크림 — 글씨가 읽힐 만큼만 (전판 48~198 · 120 → 14~84 · 32)
     ov = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     od = ImageDraw.Draw(ov)
     for yy in range(h):
         t = yy / float(max(1, h - 1))
-        a = int(48 + 150 * max(0.0, (t - 0.35) / 0.65) ** 1.5)
-        od.line([(0, yy), (w, yy)], fill=(4, 10, 20, min(220, a)))
+        a = int(14 + 70 * max(0.0, (t - 0.45) / 0.55) ** 1.5)
+        od.line([(0, yy), (w, yy)], fill=(4, 10, 20, min(90, a)))
     left = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     ld = ImageDraw.Draw(left)
     panel_w = int(w * 0.72)
     for xx in range(panel_w):
         t = xx / float(max(1, panel_w - 1))
-        a = int(120 * (1.0 - t) ** 1.4)
+        a = int(32 * (1.0 - t) ** 1.4)
         ld.line([(xx, 0), (xx, h)], fill=(4, 10, 20, a))
     ov = Image.alpha_composite(ov, left)
     out = Image.alpha_composite(im.convert("RGBA"), ov).convert("RGB")
@@ -907,7 +961,7 @@ def plan_prompt(facts, keyword, minutes, n_scenes, preset="", extra_rules=""):
 {
  "title": "클릭하고 싶은 한국어 제목 (30자 이내, 질문·숫자·반전이 보이게. 낚시 금지)",
  "hook": "질문으로 시작하는 첫 문장 (예: '스쿼트 10주, 왜 엉덩이가 3배 차이 날까?')",
- "theme": "dark 또는 ivory",
+ "theme": "ivory (기본 — 밝고 화사한 화이트·아이보리. 어두운 테마는 꼭 필요할 때만 dark)",
  "slides": [
    {"type": "hook", "big": "큰 후킹 숫자·말 (10자 이내, 예: '3배')", "title": "후킹 한 줄 (36자 이내)", "sub": "보조 한 줄 (40자 이내)", "query": "English stock-photo search terms for a real fitness photo (2~5 words)"},
    {"type": "stick_compare", "title": "자세 비교 제목 (24자 이내)",
@@ -1311,7 +1365,8 @@ def normalize_board(raw, keyword="", n_scenes=0, preset=""):
         slides.append(sl)
     if not slides:
         return None
-    base_theme = theme_of(src.get("theme") or raw.get("theme") or raw.get("palette"), "dark")
+    # v2.3.32 — 건강창고 기본은 밝은 아이보리 (밝고 화사한 영상)
+    base_theme = theme_of(src.get("theme") or raw.get("theme") or raw.get("palette"), "ivory")
     while len(slides) < n:
         slides.extend(_fill_slides(preset, n - len(slides), len(slides)))
     slides = slides[:n]
@@ -1327,8 +1382,8 @@ def fallback_board(keyword="", preset="", n_scenes=6):
     n = max(4, int(n_scenes or 6))
     slides = _fill_slides(preset, n, 0)
     for i, sl in enumerate(slides):
-        sl["theme"] = _theme_for(i, "dark")
-    return {"title": _s(keyword or preset_label(preset), 60), "theme": "dark",
+        sl["theme"] = _theme_for(i, "ivory")
+    return {"title": _s(keyword or preset_label(preset), 60), "theme": "ivory",
             "slides": slides, "preset": normalize_preset(preset),
             "note": "예시 수치", "fallback": True}
 
@@ -1987,7 +2042,7 @@ def draw_slide(slide, idx=0, total=1, w=W, h=H, board_note="", fallback=False,
                watermark=DEFAULT_CHANNEL_NAME, overlay_only=False):
     """슬라이드 하나 = 1920×1080 컷(PIL Image) — 실사 배경 컷 또는 다크/아이보리 도표 컷.
 
-    우상단에 '건강창고' 워터마크가 항상 찍힌다.
+    우상단에 '알고보면 TV' 워터마크가 항상 찍힌다.
     v2.3.31 — overlay_only=True: 배경 사진 없이 글자·뱃지·워터마크만 투명 PNG 로 그린다
     (실사 동영상 클립 위에 겹쳐 쓸 때 쓴다).
     """
@@ -2021,11 +2076,16 @@ def draw_slide(slide, idx=0, total=1, w=W, h=H, board_note="", fallback=False,
     sl_draw = dict(sl, _photo=photo_ok) if photo_ok else sl
     # 머리글 — 왼쪽 태그('건강·운동 도표') · 우상단 워터마크('건강창고') · 장면 번호
     if photo_ok:
+        # v2.3.32 — 화사하고 깔끔한 배지: 크림 화이트 칩 + 골드 테두리 + 짙은 글씨
         f_tag = _font(int(24 * sy), True)
         tw = _text_w(d, "건강·운동 도표", f_tag) if f_tag is not None else 0
-        d.rounded_rectangle([mx, int(42 * sy), mx + tw + int(28 * sx), int(42 * sy) + int(48 * sy)],
-                            radius=int(14 * sy), fill=(255, 204, 64))
-        _draw(d, (mx + int(14 * sx), int(48 * sy)), "건강·운동 도표", f_tag, (16, 22, 32), bold=True)
+        d.rounded_rectangle([mx, int(42 * sy), mx + tw + int(34 * sx), int(42 * sy) + int(48 * sy)],
+                            radius=int(14 * sy), fill=(255, 252, 244),
+                            outline=(255, 190, 70), width=max(2, int(3 * sy)))
+        d.rounded_rectangle([mx + int(11 * sx), int(55 * sy),
+                             mx + int(17 * sx), int(77 * sy)],
+                            radius=int(3 * sy), fill=(255, 176, 32))
+        _draw(d, (mx + int(24 * sx), int(48 * sy)), "건강·운동 도표", f_tag, (24, 30, 40), bold=True)
     else:
         _chip(d, (mx, int(42 * sy)), "건강·운동 도표", th, size=int(24 * sy),
               fg=th["bg_top"], bg=th["accent"], border=th["accent"], pad=(int(14 * sx), int(6 * sy)))
@@ -2187,6 +2247,10 @@ def queries_for_cut(text, base=None, preset=""):
 
     terms = sentence_terms(text)
     if terms:
+        base_q = " ".join(terms[:2]) if len(terms) >= 2 else terms[0]
+        # v2.3.32 — 건강영상은 밝게: 밝은 자연광·화이트·따뜻한 톤 검색어를 먼저 넣는다
+        for bw in HEALTH_BRIGHT_WORDS:
+            add(base_q + " " + bw)
         if len(terms) >= 2:
             add(" ".join(terms[:2]))
             add(" ".join(terms[:2]) + " exercise")
@@ -2302,7 +2366,7 @@ def _find_cut_photo(queries, cache, used_urls, pdir, tag, s, searcher, downloade
                 u = str(cand.get("url") or "")
                 if not u or u in used_urls:
                     continue
-                if tries >= 6 and fallback is not None:
+                if tries >= 8 and fallback is not None:
                     used_urls.add(str(fallback.get("url") or ""))
                     return fallback
                 dest = os.path.join(pdir, "cut_%s.jpg" % tag)
@@ -2312,17 +2376,19 @@ def _find_cut_photo(queries, cache, used_urls, pdir, tag, s, searcher, downloade
                     continue
                 tries += 1
                 lv = _pb.image_luma(dest)
-                if lv is not None and lv < _pb.BRIGHT_MIN:
+                # v2.3.32 — 건강영상은 밝게: 저조도 사진은 바로 버린다(기준 58)
+                if lv is not None and lv < HEALTH_BRIGHT_MIN:
                     try:
                         os.remove(dest)
                     except Exception:
                         pass
                     continue
-                rec = dict(cand, path=dest, brightness=lv)
-                if lv is None or lv >= _pb.BRIGHT_GOOD:
+                rec = dict(cand, path=dest, brightness=lv,
+                           tone=_photo_tone_score(dest))
+                if lv is None or lv >= HEALTH_BRIGHT_GOOD:
                     used_urls.add(u)
                     return rec
-                if fallback is None or (lv or 0) > (fallback.get("brightness") or 0):
+                if fallback is None or (rec.get("tone") or lv or 0) > (fallback.get("tone") or fallback.get("brightness") or 0):
                     if fallback is not None:
                         try:
                             os.remove(fallback.get("path"))
@@ -2337,6 +2403,20 @@ def _find_cut_photo(queries, cache, used_urls, pdir, tag, s, searcher, downloade
     if fallback is not None:
         used_urls.add(str(fallback.get("url") or ""))
     return fallback
+
+
+def _photo_tone_score(path):
+    """밝기 + 따뜻한 톤(R-B) 점수 — 밝은 자연광·화이트·따뜻한 사진을 더 높게."""
+    try:
+        from PIL import Image, ImageStat
+        with Image.open(path) as im:
+            rgb = im.convert("RGB").resize((32, 18))
+            mean = ImageStat.Stat(rgb).mean
+        luma = 0.299 * mean[0] + 0.587 * mean[1] + 0.114 * mean[2]
+        warmth = max(-25.0, min(35.0, mean[0] - mean[2]))
+        return round(luma + warmth * 0.30, 1)
+    except Exception:
+        return 0.0
 
 
 def _attach_photo(sl, rec):
@@ -2481,7 +2561,9 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
                                          list(slv.get("_queries") or []) + [slv.get("query") or ""], preset)
                     video_rec = _pb.pick_video(vq[:3], settings, vid_dir, "%03d_%02d" % (i + 1, j + 1),
                                                log=log, used=used_videos, searcher=video_searcher,
-                                               downloader=video_downloader)
+                                               downloader=video_downloader,
+                                               min_luma=HEALTH_BRIGHT_MIN,
+                                               good_luma=HEALTH_BRIGHT_GOOD)
                 except Exception as ex:
                     video_rec = None
                     log("건강창고 실사 동영상 검색을 건너뜁니다: %s" % str(ex)[:100])
@@ -2582,23 +2664,30 @@ def render_subtitle_png(text, path, parent_w=W, parent_h=H, size=56, max_w=1600)
         return path, {"x": 0, "y": parent_h - 8, "w": 8, "h": 8}
     asc, desc = fp.getmetrics()
     line_h = asc + desc + 2
-    pad_x, pad_y = 36, 16
+    pad_x, pad_y = 44, 18
     tw = int(max(probe.textlength(ln, font=fp) for ln in lines)) if lines else 0
     bw, bh = tw + pad_x * 2, line_h * len(lines) + pad_y * 2
-    im = Image.new("RGBA", (bw, bh), (0, 0, 0, 0))
+    # v2.3.32 — 화사하고 깔끔한 자막: 크림 화이트 둥근 박스 + 따뜻한 골드 테두리 + 짙은 글씨
+    pad = 8
+    im = Image.new("RGBA", (bw + pad * 2, bh + pad * 2), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
-    d.rounded_rectangle([0, 0, bw - 1, bh - 1], radius=16, fill=(0, 0, 0, 172))
-    y = pad_y - 2
-    sw = max(4, int(round(size * 0.085)))
+    # 부드러운 그림자
+    d.rounded_rectangle([pad + 2, pad + 4, pad + bw - 1 + 2, pad + bh - 1 + 4], radius=20,
+                        fill=(40, 30, 10, 46))
+    d.rounded_rectangle([pad, pad, pad + bw - 1, pad + bh - 1], radius=20,
+                        fill=(255, 252, 244, 240), outline=(255, 190, 70, 255), width=4)
+    # 왼쪽 따뜻한 골드 포인트 바
+    d.rounded_rectangle([pad + 12, pad + 14, pad + 22, pad + bh - 15], radius=5,
+                        fill=(255, 176, 32, 255))
+    y = pad + pad_y - 2
     for ln in lines:
         tw_line = d.textlength(ln, font=fp)
-        x = (bw - tw_line) / 2.0
-        d.text((x, y), ln, font=fp, fill=(255, 255, 255, 255),
-               stroke_width=sw, stroke_fill=(0, 0, 0, 255))
+        x = pad + (bw - tw_line) / 2.0
+        d.text((x, y), ln, font=fp, fill=(22, 28, 38, 255))
         y += line_h
     im.save(path, "PNG")
-    ox = max(0, (parent_w - bw) // 2)
-    oy = max(0, parent_h - SUB_MARGIN_B - bh)
+    ox = max(0, (parent_w - bw) // 2 - pad)
+    oy = max(0, parent_h - SUB_MARGIN_B - bh - pad)
     return path, {"x": ox, "y": oy, "w": bw, "h": bh}
 
 
@@ -2660,9 +2749,9 @@ def chapter_markers(scene_plan, scenes):
 
 
 # ------------------------------------------------------------------ 안내문 · 메타
-HEALTH_DISCLAIMER = ("※ '건강창고'의 영상은 건강·운동 정보를 소개하는 참고 자료이며, 의학적 진단이나 치료를 대신하지 않습니다. "
+HEALTH_DISCLAIMER = ("※ '알고보면 TV'의 영상은 건강·운동 정보를 소개하는 참고 자료이며, 의학적 진단이나 치료를 대신하지 않습니다. "
                      "통증이 있거나 질환이 있다면 운동 전에 의사·전문가와 상담하세요.")
-HEALTH_AI_NOTICE = ("[안내] '건강창고'의 도표·스틱맨 그림은 프로그램이 코드로 직접 그렸고(0원), 목소리는 AI로 만들었습니다. "
+HEALTH_AI_NOTICE = ("[안내] '알고보면 TV'의 도표·스틱맨 그림은 프로그램이 코드로 직접 그렸고(0원), 목소리는 AI로 만들었습니다. "
                     "화면의 수치는 공개 자료·권장 기준을 바탕으로 재구성했으며, 일부는 예시 수치로 표시했습니다.")
 
 
@@ -2683,11 +2772,11 @@ def alt_title_hint():
 def thumbnail_hint():
     return ("thumbnail_lines는 핵심 자세·숫자·루틴을 담은 굵은 카피 1~2줄(각 10자 이내). "
             "예: '10초 × 6세트', '무릎? 엉덩이?'. thumbnail_alt_lines에는 결이 다른 대체 카피 1~2줄. "
-            "질병 치료·완치 표현은 쓰지 않는다. 썸네일 왼쪽 위 태그에는 채널 이름 '건강창고'를 쓴다.")
+            "질병 치료·완치 표현은 쓰지 않는다. 썸네일 왼쪽 위 태그에는 채널 이름 '알고보면 TV'를 쓴다.")
 
 
 def meta_prompt_extra():
-    return ("- 채널 이름은 '건강창고'다. 설명란 첫 줄에 건강창고 채널임이 드러나게 쓴다.\n"
+    return ("- 채널 이름은 '알고보면 TV'(@algobomyeon_tv)다. 설명란 첫 줄에 알고보면 TV 채널임이 드러나게 쓴다.\n"
             "- 이 영상은 스틱맨 자세 도해와 비교 도표로 설명하는 건강·운동 영상이다. 제목·설명·태그에 "
             "'스쿼트', '플랭크', '루틴', '자세', '홈트', '30일 루틴', '건강운동' 같은 검색어를 자연스럽게 넣는다.\n"
             "- 설명란에 '이 영상은 참고용 건강 정보이며 의학적 진단·치료를 대신하지 않는다'는 안내를 한 줄 밝힌다.\n"
@@ -2701,7 +2790,7 @@ def first_comment(title="", url="", preset=""):
 
 
 def hashtags(preset=""):
-    return ["#건강", "#운동", "#홈트", "#자세교정", "#루틴"]
+    return ["#건강", "#운동", "#홈트", "#자세교정", "#루틴", "#알고보면TV"]
 
 
 def playlist(preset=""):

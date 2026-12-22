@@ -25,6 +25,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 from . import eleven
 from . import gemini_tts
+from . import typecast_tts
 from .util import ensure_dir, probe_duration, run, sha1_text
 
 # v2.3.14 — Gemini 성우는 호흡이 길어 문장 사이 쉼을 조금 더 준다(급하지 않게)
@@ -106,10 +107,10 @@ def narration_pause(base_pause, engine):
 
 
 def engine_name(engine):
-    """검수보고용 실제 성우 엔진 이름 — gemini | edge-tts | elevenlabs."""
+    """검수보고용 실제 성우 엔진 이름 — gemini | edge-tts | elevenlabs | typecast."""
     e = str(engine or "").strip().lower()
     return {"gemini": "gemini", "elevenlabs": "elevenlabs", "free": "edge-tts",
-            "edge": "edge-tts"}.get(e, e or "")
+            "edge": "edge-tts", "typecast": "typecast"}.get(e, e or "")
 
 
 def resolve_engine(settings):
@@ -126,6 +127,9 @@ def resolve_engine(settings):
     has_gemini = gemini_tts.available(s, free_only=free_only)
     el_key = str(s.get("elevenKey") or "").strip()
     el_voice = str(s.get("elevenVoiceId") or "").strip()
+    # v2.3.32 — Typecast 공식 API(용식 · 유료 크레딧). 직접 고른 경우에만 쓴다.
+    if choice == "typecast":
+        return "typecast" if typecast_tts.available(s) else ("gemini" if has_gemini else "free")
     if choice == "elevenlabs":
         return "elevenlabs" if (el_key and el_voice) else ("gemini" if has_gemini else "free")
     if choice == "gemini":
@@ -632,6 +636,10 @@ def build_narration(scenes, workdir, settings, log=print, progress=None, should_
     el_model = settings.get("elevenModel") or "eleven_multilingual_v2"
     gem_voice = (fix["gemini"] if fix
                  else gemini_tts.voice_for_profile(v.get("profile"), settings))
+    # v2.3.32 — Typecast 공식 성우 설정(보이스 용식 · ssfm-v30 · -13 LUFS)
+    tc_voice = typecast_tts.voice_id(settings or {})
+    tc_model = typecast_tts.model(settings or {})
+    tc_lufs = typecast_tts.target_lufs((settings or {}).get("typecastLufs"))
     health_fix = (mode_key == "health")
     if health_fix:
         hv = gemini_tts.canonical_voice((settings or {}).get("geminiVoice"))
@@ -664,6 +672,15 @@ def build_narration(scenes, workdir, settings, log=print, progress=None, should_
     if engine == "gemini" and mode_key != "sleep":
         # v2.3.30 — 0.18초는 너무 촘촘해 말이 이어 붙는다. Gemini 문서 성우는 0.30초 기본 + 부호별 0.25~0.5초
         sentence_pause = GEMINI_DOC_PAUSE
+    if engine == "typecast":
+        if not typecast_tts.available(settings or {}):
+            log("Typecast API 키가 없어 무료 성우로 진행합니다")
+            engine = "free"
+        else:
+            log("성우 엔진: Typecast (%s · %s · %.1f LUFS + 리미터 · 20만 자 상한 가드)"
+                % (typecast_tts.voice_name(settings or {}), tc_model, tc_lufs))
+            if mode_key != "sleep":
+                sentence_pause = GEMINI_DOC_PAUSE
     if engine == "elevenlabs" and not (el_key and el_voice):
         log("ElevenLabs 키/Voice ID가 없어 무료 성우로 진행합니다")
         engine = "free"
@@ -682,7 +699,7 @@ def build_narration(scenes, workdir, settings, log=print, progress=None, should_
     def make_units(eng):
         out_units = []               # [(scene_idx, 문단)]
         for si, s in enumerate(scenes):
-            if str(eng or "") == "gemini" and mode_key != "sleep":
+            if str(eng or "") in ("gemini", "typecast") and mode_key != "sleep":
                 texts = gemini_units(s["text"])
             else:
                 texts = speech_units(s["text"], sentence_pause=sentence_pause)
@@ -697,6 +714,9 @@ def build_narration(scenes, workdir, settings, log=print, progress=None, should_
         paras = make_units(eng)
         if eng == "elevenlabs":
             tag = "el|%s|%s|%s" % (el_voice, el_model, "0.65/0.75/0.25")
+        elif eng == "typecast":
+            # v2.3.32 — 보이스·모델·음량까지 캐시 키에 넣는다(설정을 바꾸면 새로 만든다)
+            tag = "tc|%s|%s|%.1f" % (tc_voice, tc_model, tc_lufs)
         elif eng == "gemini":
             # v2.3.14 — 모델·목소리·말투까지 캐시 키에 넣는다(설정을 바꾸면 새로 만든다)
             tag = "gem|%s|%s|%s" % (gemini_tts.model_chain(settings or {})[0], gem_voice,
@@ -714,7 +734,19 @@ def build_narration(scenes, workdir, settings, log=print, progress=None, should_
             jobs.append((si, uniq[key]))
         todo = [u for u in uniq.values()
                 if not (os.path.isfile(u["wav"]) and os.path.getsize(u["wav"]) > 2000)]
-        names = {"elevenlabs": "ElevenLabs", "gemini": "Gemini 다큐 성우"}
+        if eng == "typecast" and todo:
+            # v2.3.32 — 20만 자 상한 안전 가드: 남은 크레딧 < 요청 글자 수 + 500자 면 차단
+            need_chars = sum(len(str(u.get("para") or "")) for u in todo)
+            g = typecast_tts.guard_budget(need_chars, settings or {})
+            if not g.get("ok"):
+                if g.get("blocked"):
+                    raise typecast_tts.BudgetError(g.get("message") or "Typecast 크레딧 부족")
+                raise RuntimeError(g.get("message") or "Typecast 잔여 크레딧을 확인하지 못했습니다")
+            log("Typecast 크레딧 확인 ✓ — 이번 %s자 + 안전 버퍼 %s자 ≤ 남은 %s자 (한도 %s자)"
+                % (format(need_chars, ","), format(int(g.get("buffer") or 0), ","),
+                   format(int(g.get("remaining") or 0), ","), format(int(g.get("cap") or 0), ",")))
+        names = {"elevenlabs": "ElevenLabs", "gemini": "Gemini 다큐 성우",
+                 "typecast": "Typecast 성우"}
         log("%s: 문단 %d개 (새로 생성 %d개, 나머지는 캐시)"
             % (names.get(eng, "무료"), len(jobs), len(todo)))
         done = [0]
@@ -731,6 +763,11 @@ def build_narration(scenes, workdir, settings, log=print, progress=None, should_
                 elif eng == "gemini":
                     gemini_tts.synthesize(para, wav, settings or {}, ffmpeg=ffmpeg,
                                           log=log, free_only=free_only, voice=gem_voice)
+                elif eng == "typecast":
+                    # 조각별로는 음량 정규화를 건너뛰고, 전체 내레이션을 한 번에 맞춘다
+                    typecast_tts.synthesize(para, wav, settings or {}, voice=tc_voice,
+                                            model_name=tc_model, ffmpeg=ffmpeg, log=log,
+                                            lufs=tc_lufs, normalize=False)
                 else:
                     tts(para, raw, voice, rate, pitch)
                     _to_wav(raw, wav, ffmpeg)
@@ -748,7 +785,8 @@ def build_narration(scenes, workdir, settings, log=print, progress=None, should_
 
         if todo:
             # Gemini 무료 키는 분당 한도가 있다 — 4개를 한꿈에 던지지 않는다
-            workers = 3 if eng == "gemini" else 4
+            # Typecast Lite 는 동시 요청 5개까지 — 3개씩 안전하게
+            workers = 3 if eng in ("gemini", "typecast") else 4
             with ThreadPoolExecutor(max_workers=workers) as ex:
                 list(ex.map(work, todo))
         if errors:
@@ -773,6 +811,27 @@ def build_narration(scenes, workdir, settings, log=print, progress=None, should_
                 log("Gemini 성우 실패 → 무료 edge-tts 성우로 전환합니다 (%s)" % str(ex2)[:140])
                 engine = "free"
                 sentence_pause = v["sentencePause"]
+                jobs = None
+    if jobs is None and engine == "typecast":
+        try:
+            jobs = run_engine("typecast")
+        except typecast_tts.BudgetError as ex:
+            # 크레딧 상한 가드 — 다른 성우로 조용히 넘기지 않고 멈춘다(추가 결제 방지)
+            raise RuntimeError(str(ex))
+        except Exception as ex:
+            if should_stop and should_stop():
+                raise InterruptedError("사용자가 중지했습니다")
+            log("Typecast 성우 실패 → 다른 성우로 전환합니다 (%s)" % str(ex)[:140])
+            if engine == "typecast" and gemini_tts.available(settings or {}, free_only=free_only):
+                engine = "gemini"
+                try:
+                    jobs = run_engine("gemini")
+                except Exception as ex2:
+                    log("Gemini 성우도 실패 → 무료 edge-tts 성우로 전환합니다 (%s)" % str(ex2)[:140])
+                    engine = "free"
+                    jobs = None
+            else:
+                engine = "free"
                 jobs = None
     if jobs is None and engine == "elevenlabs":
         try:
@@ -877,12 +936,14 @@ def build_narration(scenes, workdir, settings, log=print, progress=None, should_
     raw_full = os.path.join(audio_dir, "narration_raw.wav")
     _concat_wav(all_list, raw_full, ffmpeg)
 
-    # 음량 정규화 (방송 기준 -14 LUFS)
+    # 음량 정규화 — Typecast 는 방송 기준 -13 LUFS + 리미터, 나머지는 -14 LUFS
     wav = os.path.join(audio_dir, "narration.wav")
-    run([ffmpeg, "-v", "error", "-y", "-i", raw_full, "-af",
-         "loudnorm=I=-14:TP=-1.5:LRA=11", "-ar", "48000", "-ac", "1", wav], check=True)
+    norm_af = typecast_tts.lufs_filter(tc_lufs) if engine == "typecast" else "loudnorm=I=-14:TP=-1.5:LRA=11"
+    run([ffmpeg, "-v", "error", "-y", "-i", raw_full, "-af", norm_af,
+         "-ar", "48000", "-ac", "1", wav], check=True)
     total = sum(a["duration"] for a in scene_audio) + gap * (len(scene_audio) - 1)
-    eng_label = {"elevenlabs": "ElevenLabs", "gemini": "Gemini 다큐 성우"}.get(engine, "무료 edge-tts")
+    eng_label = {"elevenlabs": "ElevenLabs", "gemini": "Gemini 다큐 성우",
+                 "typecast": "Typecast 성우 (%s)" % typecast_tts.voice_name(settings or {})}.get(engine, "무료 edge-tts")
     log("내레이션 완성: %d장면 · 약 %d분 %02d초 (%s)"
         % (len(scene_audio), int(total // 60), int(total % 60), eng_label))
     if progress:

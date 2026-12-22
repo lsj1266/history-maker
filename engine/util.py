@@ -90,6 +90,20 @@ DEFAULT_SETTINGS = {
     "elevenKey": "",
     "elevenVoiceId": "",
     "elevenModel": "eleven_multilingual_v2",
+    # v2.3.32 — Typecast 공식 성우 (용식 · ssfm-v30 · 200,000자 상한 가드 · -13 LUFS)
+    "typecastKey": "",
+    "typecastVoiceId": "tc_5feb2085cca1a479e73bac37",
+    "typecastModel": "ssfm-v30",
+    "typecastLufs": -13.0,
+    # v2.3.32 — 건강창고 수익화 업로드 페이스 기본값
+    #   본편 5~7분(2,000~2,400자) 이틀에 1편 · 쇼츠 28~35초(180~230자) 하루 1편 · upload:false 안전
+    "pace": {"enabled": True, "mainEveryDays": 2, "shortsEveryDays": 1,
+             "mainCharsMin": 2000, "mainCharsMax": 2400,
+             "shortsCharsMin": 180, "shortsCharsMax": 230,
+             "shortsSecMin": 28, "shortsSecMax": 35, "upload": False},
+    # v2.3.32 — 🏆 황금 3축 주제 자동 로테이션 기본값 (비용 최저·고RPM)
+    #   중장년 건강·몸 신호 50% · 연금·절약·생활비·지원금 팁 30% · 집 관리·가전·생활 반전 상식 20%
+    "topicAxes": {"enabled": True, "ratios": {"health": 50, "money": 30, "home": 20}},
     # v2.3.4 — 레퍼런스(글로비TV 창경궁) 목소리 기준: 차분한 다큐 남성 · 문장 사이 쉼
     # v2.3.28 — 일반 다큐는 정속(+0% · +0Hz) · 문장 사이 0.18초. 느린 프로파일은 수면 낭독(sleep)만.
     "voiceProfile": "doc_male_calm",   # engine/speech.VOICE_PROFILES
@@ -138,7 +152,7 @@ DEFAULT_SETTINGS = {
 }
 
 ENGINES = ("free", "photo", "nano3", "flash", "local_graphic")
-VOICES = ("free", "gemini", "elevenlabs")
+VOICES = ("free", "gemini", "elevenlabs", "typecast")
 PACES = (18, 12, 8)
 
 

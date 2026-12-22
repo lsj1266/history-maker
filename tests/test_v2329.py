@@ -89,7 +89,7 @@ class ModeTest(unittest.TestCase):
         self.assertTrue(story_mod.has_presets("health"))
         self.assertTrue(story_mod.is_zero_cost("health"))
         self.assertTrue(story_mod.is_text_mode("health"))
-        self.assertIn("건강창고", story_mod.MODE_LABEL["health"])
+        self.assertIn("알고보면 TV", story_mod.MODE_LABEL["health"])
         self.assertEqual(story_mod.MODE_EMOJI["health"], "💪")
         self.assertEqual(story_mod.MODE_TOKEN["health"], "youtube_token_health.json")
         # 역사창고(history) 채널 토큰으로 대신 올리지 않는다 — 폴백 없음
@@ -107,7 +107,7 @@ class ModeTest(unittest.TestCase):
 
     def test_notices_and_meta_texts(self):
         t = " ".join(story_mod.notices("health"))
-        self.assertIn("건강창고", t)
+        self.assertIn("알고보면 TV", t)
         self.assertIn("의학적 진단", t)
         self.assertIn("AI", story_mod.ai_notice("health"))
         self.assertTrue(story_mod.alt_title_hint("health"))
@@ -116,7 +116,7 @@ class ModeTest(unittest.TestCase):
         self.assertIn("#건강", story_mod.hashtags("health"))
         self.assertEqual(story_mod.playlist("health"), "건강·운동 도표")
         self.assertIn("질병", story_mod.meta_extra("health"))
-        self.assertIn("건강창고", health_mod.meta_prompt_extra())
+        self.assertIn("알고보면 TV", health_mod.meta_prompt_extra())
 
 
 # ------------------------------------------------------------------ 3. 대본 규칙
@@ -351,12 +351,12 @@ class RenderTest(unittest.TestCase):
         diff = sum(abs(x[0] - y[0]) + abs(x[1] - y[1]) + abs(x[2] - y[2])
                    for x, y in zip(a.getdata(), b.getdata()))
         self.assertGreater(diff, 5000)      # 실사 배경이 실제로 깔렸다
-        self.assertEqual(health_mod.DEFAULT_CHANNEL_NAME, "건강창고")
+        self.assertEqual(health_mod.DEFAULT_CHANNEL_NAME, "알고보면 TV")
         self.assertEqual(health_mod.PHOTO_TYPES, ("hook", "big_number", "photo"))
-        # 워터마크 이름은 기본 '건강창고' — draw_slide 시그니처 기본값
+        # 워터마크 이름은 기본 '알고보면' — draw_slide 시그니처 기본값
         import inspect
         sig = inspect.signature(health_mod.draw_slide)
-        self.assertEqual(sig.parameters["watermark"].default, "건강창고")
+        self.assertEqual(sig.parameters["watermark"].default, "알고보면 TV")
 
     def test_build_stills_makes_scene_images_and_credits(self):
         from PIL import Image
@@ -531,14 +531,14 @@ class WiringTest(unittest.TestCase):
                   "local_graphic", "건강창고", "healthPhotoCredits", "실사 사진 출처"):
             self.assertIn(w, src, w)
         html = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
-        for w in ('data-v="health"', "isHealth()", "건강창고 도표 만들기", "건강창고 프리셋",
+        for w in ('data-v="health"', "isHealth()", "알고보면 TV 도표 만들기", "알고보면 TV 프리셋",
                   "saveStockKeys", "pexelsKey"):
             self.assertIn(w, html, w)
         # 상태 페이로드에 health 모드·프리셋·채널 이름
         st = srv.state_payload()
         self.assertIn("health", [m["key"] for m in st["modes"]])
         self.assertTrue(st["modePresets"].get("health"))
-        self.assertEqual(st.get("healthChannelName"), "건강창고")
+        self.assertEqual(st.get("healthChannelName"), "알고보면 TV")
         self.assertIn("youtube_token_health.json",
                       [m["tokenFile"] for m in st["modes"] if m["key"] == "health"])
 

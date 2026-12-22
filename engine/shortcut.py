@@ -24,7 +24,7 @@ BASE = util.BASE
 LNK_NAME = "히스토리메이커.lnk"
 BAT_NAME = "히스토리메이커_실행.bat"
 HOME_FOLDER = "히스토리메이커"
-DESCRIPTION = "히스토리메이커 — AI 역사 다큐 스튜디오"
+DESCRIPTION = "알고보면 스튜디오 — AI 건강·다큐 스튜디오"
 TIMEOUT = 25
 CREATE_NO_WINDOW = 0x08000000
 
