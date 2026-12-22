@@ -1,9 +1,9 @@
 {
-  "version": "2.3.30",
-  "released": "2026-12-20",
-  "notes": "v2.3.30 — 🎬 대본 맞춤 다중 컷 전환 · 🖼️ 인포그래픽 실사 사진 중심 · 🎙️ Gemini 성우 AI 티 제거: health·infographic 장면(18~20초)을 대본 문장 경계로 3~6초 서브컷 자동 분할(engine/multicut.py · 최대 컷 ≤7초 · 연속 동일 이미지 0건 · 원래 자막/챕터/타임라인 보존) · 인포그래픽은 만화 일러스트 대신 0원 합법 무료 실사 사진(Pexels/Unsplash 키 → Openverse → Wikimedia Commons · AI 그림 0회)을 문장 키워드별로 4~6초마다 교체, 설명 컷에만 다크 도표 카드(정리·핵심 숫자·핵심 문장) · 건강창고는 실사 풀 확대(프리셋 6~8 검색어+문장 키워드)+스틱맨 좌/우 자세 컷·차트/체크리스트/타임라인 강조 변형 · 자막·워터마크가 묶음 경계에서 사라지던 burn_cues 페이드/묶음 수정 · Gemini 문서 성우 2~3문장 묶음 합성 + 부호별 미세 무음 0.25~0.5초 + 자연스러운 말투 지시(책 읽기 아님·문장 끝 하강·숨) + 실패 시 1회 재시도 후에만 edge 폴백 · 인포그래픽 설명란 실사 사진 출처",
-  "zip": "https://raw.githubusercontent.com/lsj1266/history-maker/dist/history-maker-2.3.30.zip",
-  "zipFallback": "https://github.com/lsj1266/history-maker/raw/refs/heads/dist/history-maker-2.3.30.zip",
-  "sha256": "097882fdf6383a2947ff7a53bd5c35e520606680be988b0cb172a207138f7851",
-  "size": 978846
+  "version": "2.3.31",
+  "released": "2026-12-22",
+  "notes": "v2.3.31 — 🖼 Pixabay 실사 사진·영상 연동 (0원) · 🎙 내 녹음 음성 모드 · 🎬 컷 품질 상향: 설정의 pixabayKey(또는 환경변수 PIXABAY_API_KEY)로 Pixabay 이미지·영상 API를 자동 검색(한국어 lang=ko · AI 생성물 제외 · 밝은 톤 우선 · 1280px 이상) · 24시간 로컬 캐시(cache/pixabay · 키는 캐시 파일 이름·내용에 남기지 않음) · 다운로드는 hotlink 없이 로컬 저장(User-Agent Mozilla/5.0 + Referer https://pixabay.com/ 헤더 필수) · Pexels 키가 없으면 Pixabay 우선, 둘 다 있으면 Pexels 다음 Pixabay 병행/폴백 → Unsplash → Openverse → Wikimedia Commons · 건강창고·인포그래픽 컷에 Pixabay 실사 사진+실사 동영상 클립 혼합(장면당 1컷 · 16:9 scale/crop · 글자·워터마크는 투명 오버레이) · 컷 간 3~5초 호흡 전환(0.8초 페이드) · 사진 컷 부드러운 Ken Burns(줌·패닝) · 하단 고대비 한글 자막(어두운 반투명 박스+흰 글씨·한글 폰트 자동 선택) · 내 녹음 음성 파일(.m4a/.mp3/.wav)을 고르면 AI 성우 대신 그 목소리로 내레이션(건조 EQ+약한 afftdn+deesser+loudnorm -16LUFS, anlmdn 미사용) + 무음 구간·길이 기반 자막·컷 자동 싱크 · 내 녹음 파일은 내목소리/ 폴더(배포 ZIP·깃 제외)에만 저장 · 설정 화면에 Pixabay API 키 입력칸·내 녹음 음성 파일 선택 버튼 추가 · tests/test_v2331.py 추가",
+  "zip": "https://raw.githubusercontent.com/lsj1266/history-maker/dist/history-maker-2.3.31.zip",
+  "zipFallback": "https://github.com/lsj1266/history-maker/raw/refs/heads/dist/history-maker-2.3.31.zip",
+  "sha256": "c105f5b8a9dc2a77f056f50d8837dbf3e5fca364e7b362065d47ea3d033bf9ef",
+  "size": 1005086
 }

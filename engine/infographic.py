@@ -1062,7 +1062,8 @@ def scene_photo_queries(scene, title="", preset="", extra_text=""):
 def photo_credit(rec):
     """설명란·로그에 남길 사진 출처 한 줄."""
     rec = rec if isinstance(rec, dict) else {}
-    src = {"wikimedia": "Wikimedia Commons", "pexels": "Pexels", "unsplash": "Unsplash"}.get(
+    src = {"wikimedia": "Wikimedia Commons", "pexels": "Pexels", "unsplash": "Unsplash",
+           "pixabay": "Pixabay"}.get(
         str(rec.get("source") or "").lower(), str(rec.get("source") or "Openverse").title() or "Openverse")
     bits = [b for b in (str(rec.get("title") or "").strip(), str(rec.get("creator") or "").strip(),
                         str(rec.get("license") or "").strip(), src) if b]
@@ -1139,13 +1140,23 @@ def prepare_photo_pool(scenes, folder, settings=None, log=print, progress=None, 
                         continue
                     if not os.path.isfile(dest):
                         continue
+                    # v2.3.31 — 밝은 톤 우선: 너무 어두운 사진은 빼고 밝기를 기록한다
+                    from . import pixabay as _pb
+                    lv = _pb.image_luma(dest)
+                    if lv is not None and lv < _pb.BRIGHT_MIN:
+                        try:
+                            os.remove(dest)
+                        except Exception:
+                            pass
+                        continue
                     used_urls.add(u)
                     rec = {"query": q, "url": u, "path": dest,
                            "title": _clean_short(cand.get("title") or "", 80),
                            "creator": _clean_short(cand.get("creator") or "", 40),
                            "license": _clean_short(cand.get("license") or "", 30),
                            "source": _clean_short(cand.get("source") or "", 20),
-                           "page": str(cand.get("page") or "")}
+                           "page": str(cand.get("page") or ""),
+                           "brightness": lv}
                     rec["credit"] = photo_credit(rec)
                     got.append(rec)
         pool.append(got)
@@ -1351,28 +1362,81 @@ def render_photo_still(photo_path, out_path, scene=None, text="", point_label=""
     return out_path
 
 
+def render_photo_overlay(out_path, scene=None, text="", point_label="", heading="",
+                         number="", w=W, h=H):
+    """v2.3.31 — 실사 동영상 컷 위에 겹쳐 쓸 투명 PNG(노란 핵심 라벨 + 제목 + 큰 숫자만).
+
+    render_photo_still 의 글자 부분을 배경 사진 없이 투명 바탕에 그대로 그린다.
+    """
+    from PIL import Image, ImageDraw
+    ensure_dir(os.path.dirname(os.path.abspath(out_path)))
+    im = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    fp_b = _font_path(bold=True)
+    sx, sy = w / float(W), h / float(H)
+    probe = _probe_draw()
+    label = _clean_short(point_label, 20) or heading or "핵심 포인트"
+    f_lab = _load_font(fp_b, int(34 * sy))
+    tw = probe.textlength(label, font=f_lab)
+    pad_x, pad_y = int(20 * sx), int(10 * sy)
+    x0, y0 = int(92 * sx), int(42 * sy)
+    bw, bh = int(tw + pad_x * 2), int(34 * sy + pad_y * 2 + 4)
+    d.rounded_rectangle([x0, y0, x0 + bw, y0 + bh], radius=8, fill=YELLOW_BG)
+    _draw_text(d, (x0 + pad_x, y0 + pad_y - 2), label, f_lab, BLACK_TXT)
+    hd = _clean_short(heading, 22)
+    if hd:
+        f_h = _load_font(fp_b, int(30 * sy))
+        hx, hy = x0 + bw + int(22 * sx), y0 + int(8 * sy)
+        d.text((hx + 2, hy + 2), hd, font=f_h, fill=(0, 0, 0))
+        d.text((hx, hy), hd, font=f_h, fill=WHITE, stroke_width=2, stroke_fill=(0, 0, 0))
+    if number:
+        f_n, nlines = _fit_wrapped(number, int(w * 0.66), int(160 * sy), 70, max_lines=1)
+        nx, ny = int(100 * sx), int(640 * sy)
+        d.text((nx + 4, ny + 4), (nlines or [number])[0], font=f_n, fill=(0, 0, 0))
+        d.text((nx, ny), (nlines or [number])[0], font=f_n, fill=(255, 214, 0),
+               stroke_width=4, stroke_fill=(0, 0, 0))
+    im.save(out_path, "PNG")
+    return out_path
+
+
 def _pick_photo(remaining, text):
-    """남은 사진 중 이 문장 키워드와 가장 잘 맞는 것 하나를 꺼낸다."""
+    """남은 사진 중 이 문장 키워드와 가장 잘 맞는 것 하나를 꺼낸다.
+
+    v2.3.31 — 키워드가 맞는 사진들 중에서 밝은 톤(brightness)을 먼저 고른다.
+    """
     if not remaining:
         return None
     terms = [t.lower() for t in sentence_terms(text, limit=4)]
+
+    def _luma(r):
+        try:
+            return float((r or {}).get("brightness") or 0.0)
+        except Exception:
+            return 0.0
+
     if terms:
-        for idx, rec in enumerate(remaining):
-            q = str((rec or {}).get("query") or "").lower()
-            if any(t in q for t in terms):
-                return remaining.pop(idx)
-    return remaining.pop(0)
+        matches = [i for i, r in enumerate(remaining)
+                   if any(t in str((r or {}).get("query") or "").lower() for t in terms)]
+        if matches:
+            idx = max(matches, key=lambda i: _luma(remaining[i]))
+            return remaining.pop(idx)
+    idx = max(range(len(remaining)), key=lambda i: _luma(remaining[i]))
+    return remaining.pop(idx)
 
 
 def expand_cuts(scenes, narration_scenes, scene_plan, scene_photos, folder, gap=0.8,
                 settings=None, log=print, progress=None, watermark=CHANNEL_WATERMARK,
-                preset="", max_seg=None, min_seg=None, fallback_images=None, should_stop=None):
-    """v2.3.30 — 인포그래픽: 긴 장면을 대본 문장 경계로 4~6초 컷으로 나누고
+                preset="", max_seg=None, min_seg=None, fallback_images=None, should_stop=None,
+                videos=True, video_searcher=None, video_downloader=None):
+    """v2.3.30 — 인포그래픽: 긴 장면을 대본 문장 경계로 3~5초 컷으로 나누고
 
     컷마다 다른 실사 사진(합법 무료 스톡)을 배정한다. 설명이 필요한 컷에만 도표 카드.
+    v2.3.31 — Pixabay 실사 사진 + 실사 동영상 클립 혼합: 장면마다 두 번째 실사 컷 하나를
+    실사 동영상 클립으로 바꾼다(동영상은 16:9 크롭 · 라벨은 투명 오버레이로 위에 얹는다).
     반환: (cut_images, cut_plan, info)
     """
     from . import multicut
+    from . import pixabay as _pb
     max_seg = float(max_seg or multicut.MAX_SEG)
     min_seg = float(min_seg or multicut.MIN_SEG)
     scenes = list(scenes or [])
@@ -1382,7 +1446,10 @@ def expand_cuts(scenes, narration_scenes, scene_plan, scene_photos, folder, gap=
     pool_all = list(scene_photos or [])
     cut_images, cut_plan, credits = [], [], []
     prev_path = ""
-    n_photo = n_diag = 0
+    n_photo = n_diag = n_video = 0
+    stock_video_on = bool(videos and isinstance(settings, dict) and _pb.key_from(settings))
+    vid_dir = ensure_dir(os.path.join(folder, "videos")) if stock_video_on else ""
+    used_videos = set()
     cut_no = 0
     for i, scp in enumerate(scene_plan):
         if should_stop and should_stop():
@@ -1429,6 +1496,8 @@ def expand_cuts(scenes, narration_scenes, scene_plan, scene_photos, folder, gap=
                     kinds[j] = "number" if extract_number(segs[j].get("text") or "") else "point"
                     extra_diag -= 1
         items = multicut.items_for_scene(scp, segs)
+        photo_js = [jj for jj in range(k) if kinds[jj] == "photo"]
+        vid_j = photo_js[1] if len(photo_js) >= 2 else None      # 장면당 두 번째 실사 컷 하나만 동영상
         for j in range(k):
             cut_no += 1
             seg = segs[j]
@@ -1449,6 +1518,27 @@ def expand_cuts(scenes, narration_scenes, scene_plan, scene_photos, folder, gap=
                         log("인포그래픽 실사 컷을 그리지 못했습니다: %s" % str(ex)[:100])
                         rec_photo = None
                         kind = "number" if extract_number(text) else "point"
+            # v2.3.31 — 실사 동영상 클립 한 컷(라벨·숫자는 투명 오버레이로 위에 얹는다)
+            video_rec = None
+            ov_path = ""
+            if stock_video_on and kind == "photo" and rec_photo is not None and vid_j is not None and j == vid_j:
+                try:
+                    vq = scene_photo_queries(sc, preset=preset, extra_text=text)[:3]
+                    video_rec = _pb.pick_video(vq, settings, vid_dir, "%03d_%02d" % (i + 1, j + 1),
+                                               log=log, used=used_videos, searcher=video_searcher,
+                                               downloader=video_downloader)
+                except Exception as ex:
+                    video_rec = None
+                    log("인포그래픽 실사 동영상 검색을 건너뜁니다: %s" % str(ex)[:100])
+                if video_rec:
+                    ov_path = os.path.join(out_dir, "ov_%03d_%02d.png" % (i + 1, j + 1))
+                    try:
+                        render_photo_overlay(ov_path, scene=sc, text=text, point_label=label,
+                                             heading=heading, number=extract_number(text))
+                    except Exception as ex:
+                        log("실사 동영상 위 라벨을 만들지 못해 사진 컷으로 남깁니다: %s" % str(ex)[:80])
+                        video_rec = None
+                        ov_path = ""
             if kind == "summary" and summary:
                 nitems = max(1, len(summary.get("items") or []))
                 active = nitems if k <= 2 else min(nitems, max(1, int(round((j + 1) * nitems / float(max(1, k - 1))))))
@@ -1479,13 +1569,22 @@ def expand_cuts(scenes, narration_scenes, scene_plan, scene_photos, folder, gap=
             prev_path = out_path
             is_photo = bool(kind == "photo" and rec_photo)
             credit = (rec_photo or {}).get("credit") or ""
-            cut_images.append({"path": out_path, "source": "infographic",
-                               "credit": credit or "인포그래픽 도표 (Pillow · 0원)",
-                               "license": (rec_photo or {}).get("license") or "자체 제작",
-                               "title": heading, "page": str((rec_photo or {}).get("page") or ""),
-                               "scene": i, "part": j, "seg": seg["seg"],
-                               "kind": "photo" if is_photo else kind, "text": text,
-                               "photo": is_photo})
+            rec_item = {"path": out_path, "source": "infographic",
+                        "credit": credit or "인포그래픽 도표 (Pillow · 0원)",
+                        "license": (rec_photo or {}).get("license") or "자체 제작",
+                        "title": heading, "page": str((rec_photo or {}).get("page") or ""),
+                        "scene": i, "part": j, "seg": seg["seg"],
+                        "kind": "photo" if is_photo else kind, "text": text,
+                        "photo": is_photo}
+            if video_rec:
+                n_video += 1
+                rec_item["video"] = video_rec["path"]
+                rec_item["video_url"] = str(video_rec.get("url") or "")
+                rec_item["video_credit"] = str(video_rec.get("credit") or "")
+                vcredit = "동영상: " + str(video_rec.get("credit") or "")
+                if vcredit.strip() != "동영상:" and vcredit not in credits:
+                    credits.append(vcredit)
+            cut_images.append(rec_item)
             if is_photo:
                 n_photo += 1
                 if credit and credit not in credits:
@@ -1496,6 +1595,14 @@ def expand_cuts(scenes, narration_scenes, scene_plan, scene_photos, folder, gap=
             item["image"] = out_path
             item["camera"] = camera_for(cut_no - 1)
             item.pop("video", None)
+            if video_rec:
+                item["video"] = video_rec["path"]
+                dur_item = float(item.get("duration") or 0.0)
+                if dur_item <= 0:
+                    dur_item = float(seg["seg"]) + float(multicut.XFADE)
+                item["cues"] = list(item.get("cues") or []) + [
+                    {"png": ov_path, "start": 0.0, "end": round(max(0.2, dur_item - 0.05), 3),
+                     "x": 0, "y": 0}]
             cut_plan.append(item)
         if progress:
             progress((i + 1) * 100.0 / max(1, len(scene_plan)),
@@ -1503,14 +1610,18 @@ def expand_cuts(scenes, narration_scenes, scene_plan, scene_photos, folder, gap=
     rep = multicut.report(cut_plan)
     info = {"scenes": len(scene_plan), "cuts": rep["cuts"], "maxSeg": rep["maxSeg"],
             "avgSeg": rep["avgSeg"], "maxShot": rep["maxShot"], "dupes": rep["dupes"],
-            "photos": n_photo, "diagrams": n_diag, "credits": credits, "aiImages": 0}
+            "photos": n_photo, "diagrams": n_diag, "videos": n_video,
+            "credits": credits, "aiImages": 0}
     return cut_images, cut_plan, info
 
 
 def cut_summary(info):
     info = info or {}
-    return ("%d장면 → %d컷 (평균 %.1f초 · 최대 %.1f초 · 실사 %d컷 · 도표 %d컷 · 연속 중복 %d건 · AI 그림 %d장)"
+    base = ("%d장면 → %d컷 (평균 %.1f초 · 최대 %.1f초 · 실사 %d컷 · 도표 %d컷 · 연속 중복 %d건 · AI 그림 %d장)"
             % (int(info.get("scenes") or 0), int(info.get("cuts") or 0),
                float(info.get("avgSeg") or 0.0), float(info.get("maxSeg") or 0.0),
                int(info.get("photos") or 0), int(info.get("diagrams") or 0),
                int(info.get("dupes") or 0), int(info.get("aiImages") or 0)))
+    if int(info.get("videos") or 0) > 0:
+        base += " · 실사 동영상 %d컷" % int(info.get("videos") or 0)
+    return base

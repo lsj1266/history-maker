@@ -365,11 +365,260 @@ def _concat_wav(list_path, out_path, ffmpeg):
          "-c:a", "pcm_s16le", out_path], check=True)
 
 
+# ------------------------------------------------------------------ 🎙 내 녹음 음성 (v2.3.31)
+# 성재님 2026-12-22 — 설정 화면에서 내 녹음 음성 파일(.m4a/.mp3/.wav)을 고르면 AI 성우 대신
+# 그 목소리를 그대로 내레이션으로 쓴다.
+# 성재님 피드백("음성은 잡음이 섞여있네" → 강한 2단 afftdn+agate 는 "너무 울림이 있어"):
+#   가볍고 담백한 건조 EQ + 강한 1단 afftdn · deesser · loudnorm. anlmdn 은 쓰지 않는다(SIGABRT).
+MYVOICE_AF = ("highpass=f=110,lowpass=f=6800,"
+              "equalizer=f=120:t=q:w=3:g=-10,equalizer=f=250:t=q:w=2:g=-7,equalizer=f=420:t=q:w=2:g=-5,"
+              "afftdn=nr=10:nf=-40:tn=0,deesser=i=0.4,equalizer=f=2800:t=q:w=1.5:g=2,"
+              "loudnorm=I=-16:TP=-1.5:LRA=8")
+MYVOICE_NOISE_DB = -35.0       # 무음 기준 (dB)
+MYVOICE_MIN_SILENCE = 0.28     # 이보다 긴 무음만 문장 경계로 본다(초)
+
+
+def my_voice_file(settings):
+    """설정의 내 녹음 음성 파일 경로(있으면). 없거나 파일이 사라졌으면 빈 문자열."""
+    s = settings if isinstance(settings, dict) else {}
+    p = str(s.get("voiceFile") or "").strip().strip('"')
+    if not p:
+        return ""
+    if not os.path.isabs(p):
+        try:
+            from .util import BASE
+            cand = os.path.join(BASE, p)
+            if os.path.isfile(cand):
+                p = cand
+        except Exception:
+            pass
+    return p if os.path.isfile(p) else ""
+
+
+def detect_speech_segments(wav, ffmpeg, total=None, noise_db=MYVOICE_NOISE_DB,
+                           min_silence=MYVOICE_MIN_SILENCE):
+    """ffmpeg silencedetect 로 '말하는 구간' 목록 [(start, end), ...] 를 찾는다."""
+    if total is None or float(total or 0) <= 0:
+        try:
+            from .util import find_ffmpeg
+            _ff, fp = find_ffmpeg(lambda *_: None)
+            total = probe_duration(wav, fp or str(ffmpeg))
+        except Exception:
+            total = 0.0
+    total = float(total or 0.0)
+    if total <= 0:
+        return []
+    p = run([str(ffmpeg), "-hide_banner", "-nostats", "-i", str(wav), "-af",
+             "silencedetect=noise=%.1fdB:d=%.2f" % (float(noise_db), float(min_silence)),
+             "-f", "null", "-"], timeout=300)
+    txt = (p.stderr or "") + "\n" + (p.stdout or "")
+    sil = []
+    cur = None
+    for line in txt.splitlines():
+        m = re.search(r"silence_start:\s*(-?[0-9.]+)", line)
+        if m:
+            cur = max(0.0, min(total, float(m.group(1))))
+            continue
+        m = re.search(r"silence_end:\s*([0-9.]+)", line)
+        if m:
+            en = max(0.0, min(total, float(m.group(1))))
+            st = cur if cur is not None else 0.0
+            if en > st:
+                sil.append((st, en))
+            cur = None
+    if cur is not None and total > cur:
+        sil.append((cur, total))
+    segs = []
+    prev = 0.0
+    for a, b in sil:
+        if a - prev >= 0.22:
+            segs.append((round(prev, 3), round(a, 3)))
+        prev = max(prev, b)
+    if total - prev >= 0.22:
+        segs.append((round(prev, 3), round(total, 3)))
+    if not segs and total > 0.2:
+        segs = [(0.0, round(total, 3))]
+    return segs
+
+
+def align_sentences(sentences, speech_segs):
+    """대본 문장들을 실제 말소리 구간(무음 제외)에 글자 수 비례로 맞춰 시각을 정한다.
+
+    말소리 구간 사이의 무음은 문장 경계로 남기고, 문장이 구간 중간에서 끝나면 그 지점에서
+    다음 문장이 시작한다 — 자막과 컷 타이밍이 실제 녹음의 길이·무음 구간에 맞는다.
+    """
+    sents = [re.sub(r"\s+", " ", str(x or "")).strip() for x in (sentences or [])]
+    sents = [x for x in sents if x]
+    segs = [(float(a), float(b)) for a, b in (speech_segs or []) if float(b) > float(a)]
+    if not sents or not segs:
+        return []
+    cum = [0.0]
+    for a, b in segs:
+        cum.append(cum[-1] + (b - a))
+    speech_total = cum[-1]
+
+    def _t_at(pos, edge):
+        pos = max(0.0, min(speech_total, float(pos)))
+        for idx, (a, b) in enumerate(segs):
+            if pos < cum[idx + 1] - 1e-9:
+                return a + (pos - cum[idx])
+            if abs(pos - cum[idx + 1]) <= 1e-9:
+                if edge == "end":
+                    return b
+                return segs[idx + 1][0] if idx + 1 < len(segs) else b
+        return segs[-1][1]
+
+    weights = [max(2, len(x)) for x in sents]
+    wtot = float(sum(weights)) or 1.0
+    # 말소리 구간이 문장 수 이상이면 구간 경계를 문장 경계로 그대로 쓴다(무음 = 문장 사이).
+    if len(segs) >= len(sents):
+        out = []
+        idx = 0
+        for i, (x, w) in enumerate(zip(sents, weights)):
+            left = len(sents) - i
+            if left == 1:
+                take_until = len(segs)
+            else:
+                target = speech_total * w / wtot
+                take_until = idx + 1
+                while take_until < len(segs) - (left - 1):
+                    cur_d = sum(segs[k][1] - segs[k][0] for k in range(idx, take_until))
+                    if cur_d >= target - 0.05:
+                        break
+                    take_until += 1
+            st = segs[idx][0]
+            en = segs[take_until - 1][1]
+            out.append({"text": x, "start": round(st, 3), "end": round(max(st + 0.05, en), 3)})
+            idx = take_until
+        return out
+    # 말소리 구간이 문장보다 적으면 말소리 시간축을 글자 수 비례로 나눈다.
+    out = []
+    acc = 0.0
+    for x, w in zip(sents, weights):
+        s0 = speech_total * acc / wtot
+        acc += w
+        s1 = speech_total * acc / wtot
+        a = _t_at(s0, "start")
+        b = _t_at(s1, "end")
+        if b < a + 0.05:
+            b = a + 0.05
+        out.append({"text": x, "start": round(a, 3), "end": round(b, 3)})
+    return out
+
+
+def build_my_voice_narration(scenes, workdir, src_path, settings=None, log=print, progress=None,
+                             should_stop=None, gap=None, ffmpeg=None, ffprobe=None):
+    """내 녹음 음성 파일 하나 → 장면별 음성·문장별 실측 시각(자막·컷 싱크).
+
+    ① highpass/lowpass·건조 EQ·약한 1단 afftdn·deesser·loudnorm 으로 정리 → 48kHz 모노 WAV
+    ② silencedetect 무음 구간으로 말소리 구간을 찾고, 대본 문장을 글자 수 비례로 맞춘다
+    ③ 장면별로 잘라 이어 붙인다(장면 사이 쉼은 기존 gap 그대로)
+    """
+    from .util import find_ffmpeg
+    if ffmpeg is None or ffprobe is None:
+        ffmpeg, ffprobe = find_ffmpeg(log)
+    settings = settings or {}
+    if gap is None:
+        try:
+            gap = float(normalize_voice(settings).get("gap") or 0.8)
+        except Exception:
+            gap = 0.8
+    gap = max(0.4, min(1.6, float(gap)))
+    audio_dir = ensure_dir(os.path.join(workdir, "audio"))
+    cleaned = os.path.join(audio_dir, "myvoice_clean.wav")
+    log("🎙 내 녹음 음성 파일로 내레이션: %s (고역 110Hz 컷 · 건조 EQ · 약한 잡음제거 · deesser · loudnorm -16LUFS)"
+        % os.path.basename(str(src_path)))
+    run([str(ffmpeg), "-v", "error", "-y", "-i", str(src_path), "-af", MYVOICE_AF,
+         "-ar", "48000", "-ac", "1", "-c:a", "pcm_s16le", cleaned], check=True)
+    total = float(probe_duration(cleaned, ffprobe) or 0.0)
+    if total < 0.3:
+        raise RuntimeError("음성 파일이 비어 있습니다")
+    if progress:
+        progress(20, "내 녹음 음성 잡음 정리 완료")
+    segs = detect_speech_segments(cleaned, ffmpeg, total=total)
+    if not segs:
+        raise RuntimeError("음성에서 말소리를 찾지 못했습니다")
+    flat = []
+    for si, s in enumerate(scenes or []):
+        for part in _unit_sentences((s or {}).get("text") or ""):
+            flat.append((si, part))
+    if not flat:
+        raise RuntimeError("대본 문장이 없습니다")
+    aligned = align_sentences([p for _si, p in flat], segs)
+    per_scene = {}
+    for (si, _p), a in zip(flat, aligned):
+        per_scene.setdefault(si, []).append(a)
+    scene_audio = []
+    for si, s in enumerate(scenes or []):
+        rows = per_scene.get(si) or []
+        if not rows:
+            raise RuntimeError("내레이션이 비어 있는 장면이 있습니다: %s" % (s or {}).get("heading"))
+        st = max(0.0, min(total - 0.2, float(rows[0]["start"])))
+        en = max(st + 0.2, min(total, float(rows[-1]["end"])))
+        dur = round(en - st, 3)
+        out = os.path.join(audio_dir, "scene_%03d.wav" % (si + 1))
+        run([str(ffmpeg), "-v", "error", "-y", "-ss", "%.3f" % st, "-t", "%.3f" % dur,
+             "-i", cleaned, "-ar", "48000", "-ac", "1", "-c:a", "pcm_s16le", out], check=True)
+        sents = []
+        for r_ in rows:
+            a = max(0.0, min(dur, float(r_["start"]) - st))
+            b = max(a + 0.05, min(dur, float(r_["end"]) - st))
+            sents.append({"text": r_["text"], "start": round(a, 3), "end": round(b, 3)})
+        scene_audio.append({"path": out, "duration": dur, "text": (s or {}).get("text") or "",
+                            "sentences": sents})
+        if should_stop and should_stop():
+            raise InterruptedError("사용자가 중지했습니다")
+        if progress:
+            progress(20 + int(70 * (si + 1) / max(1, len(scenes))), "음성 %d/%d" % (si + 1, len(scenes)))
+    cache_dir = ensure_dir(os.path.join(workdir, ".tts_cache"))
+    gap_file = os.path.join(cache_dir, "_gap%03d.wav" % int(gap * 100))
+    if not os.path.isfile(gap_file):
+        _silence(gap_file, gap, ffmpeg)
+    all_list = os.path.join(audio_dir, "all_myvoice.txt")
+    with open(all_list, "w", encoding="utf-8") as f:
+        for i, a in enumerate(scene_audio):
+            f.write("file '%s'\n" % os.path.abspath(a["path"]).replace("\\", "/"))
+            if i < len(scene_audio) - 1:
+                f.write("file '%s'\n" % os.path.abspath(gap_file).replace("\\", "/"))
+    wav = os.path.join(audio_dir, "narration.wav")
+    _concat_wav(all_list, wav, ffmpeg)
+    dur_total = sum(a["duration"] for a in scene_audio) + gap * (len(scene_audio) - 1)
+    log("내레이션 완성: %d장면 · 약 %d분 %02d초 (내 녹음 음성 · 문장 %d개 싱크)"
+        % (len(scene_audio), int(dur_total // 60), int(dur_total % 60), len(aligned)))
+    if progress:
+        progress(100, "음성 완료")
+    return {"scenes": scene_audio, "wav": wav, "duration": dur_total, "ffmpeg": ffmpeg,
+            "ffprobe": ffprobe, "engine": "myvoice", "gap": gap,
+            "voiceFile": os.path.basename(str(src_path)), "speechSegments": len(segs)}
+
+
+def prepare_my_voice(scenes, workdir, settings, v=None, log=print, progress=None,
+                     should_stop=None):
+    """내 녹음 음성이 설정돼 있으면 그 길로 내레이션을 만든다 — 없거나 실패하면 None(AI 성우로)."""
+    path = my_voice_file(settings)
+    if not path:
+        return None
+    gap = (v or {}).get("gap") if isinstance(v, dict) else None
+    try:
+        return build_my_voice_narration(scenes, workdir, path, settings=settings, log=log,
+                                        progress=progress, should_stop=should_stop, gap=gap)
+    except InterruptedError:
+        raise
+    except Exception as ex:
+        log("내 녹음 음성 파일을 쓰지 못해 AI 성우로 진행합니다: %s" % str(ex)[:140])
+        return None
+
+
 def build_narration(scenes, workdir, settings, log=print, progress=None, should_stop=None):
     """장면별 음성을 만들고 (파일, 길이) 목록을 돌려준다."""
     from .util import find_ffmpeg
     ffmpeg, ffprobe = find_ffmpeg(log)
     v = normalize_voice(settings or {})
+    # v2.3.31 — 🎙 내 녹음 음성 파일이 있으면 AI TTS 대신 그 목소리로 내레이션
+    myvoice = prepare_my_voice(scenes, workdir, settings or {}, v, log=log,
+                               progress=progress, should_stop=should_stop)
+    if myvoice:
+        return myvoice
     mode_key = str((settings or {}).get("mode") or "").strip().lower()
     fix = fixed_doc_voice(mode_key)
     if fix:

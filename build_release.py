@@ -19,7 +19,7 @@ ICON_NAME = "히스토리메이커.ico"
 
 SKIP_DIRS = {"__pycache__", ".git", ".idea", ".vscode", ".venv", "venv",
              "영상", "output", ".tts_cache", "cache", "tools", "logs", "_e2e_tmp",
-             ".yt_story"}          # v2.3.5 — 유튜브 자료 캐시는 이 PC 전용
+             ".yt_story", "내목소리"}          # v2.3.31 — 내 녹음 음성은 이 PC 전용(배포 ZIP 금지)
 SKIP_FILES = {"설정.json", "client_secrets.json", "youtube_token.json", "제작이력.json",
               "version.json", ".update_state.json", ".update_pending", ".update_failed",
               ".remote_seen.json", ".remote_state.json", ".share_done.json", ".history_topics",

@@ -819,7 +819,7 @@ def run_pipeline(job, plan_override=None, script_override=None):
             if sleep_on or chart_on or info_on or health_on:
                 job.log("0원 모드 — AI 움직이는 장면 없이 %s"
                         % ("수면 배경을 숨쉬듯 천천히 줌하며 이어 갑니다" if sleep_on
-                           else ("건강창고 실사·도표 컷(0원 코드 렌더링 — 스틱맨·차트·루틴 + 하단 큰 자막)을 "
+                           else ("건강창고 실사·도표 컷(0원 코드 렌더링 — 스틱맨·차트·루틴 + 하단 큰 자막 · 사진 컷은 부드러운 Ken Burns)을 "
                                  "그대로 영상으로 잇습니다" if health_on
                                  else ("인포그래픽 오버레이(Pillow 0원 — 노란 핵심라벨·요약카드·큰 자막)를 "
                                        "정지 그림 위에 얹습니다" if info_on
@@ -1033,7 +1033,7 @@ def run_pipeline(job, plan_override=None, script_override=None):
                                  should_stop=job.stop.is_set, bgm_volume=bgm_vol,
                                  grade=("null" if (stick or chart_on or health_on) else
                                         (video_mod.SLEEP_GRADE if sleep_on else None)),
-                                 motion=(not stick and not health_on))
+                                 motion=(not stick))
         video_path = os.path.join(job.folder, "본편.mp4")
         if os.path.abspath(final) != os.path.abspath(video_path):
             if os.path.isfile(video_path):
@@ -2652,7 +2652,10 @@ def state_payload():
         "channelName": str(s.get("channelName") or "역사창고"),
         "healthChannelName": str(s.get("healthChannelName") or health_mod.DEFAULT_CHANNEL_NAME),
         "hasPexelsKey": bool(str(s.get("pexelsKey") or "").strip()),
+        "hasPixabayKey": bool(str(s.get("pixabayKey") or os.environ.get("PIXABAY_API_KEY") or "").strip()),
         "hasUnsplashKey": bool(str(s.get("unsplashKey") or "").strip()),
+        "hasVoiceFile": bool(speech_mod.my_voice_file(s)),
+        "voiceFileName": os.path.basename(speech_mod.my_voice_file(s)) if speech_mod.my_voice_file(s) else "",
         "autoComment": bool(s.get("autoComment", True)),
         "modes": [{"key": k, "label": story_mod.MODE_LABEL[k], "short": story_mod.MODE_SHORT[k],
                    "emoji": story_mod.MODE_EMOJI[k], "tokenFile": story_mod.MODE_TOKEN[k]}
@@ -2975,6 +2978,44 @@ class Handler(BaseHTTPRequestHandler):
                     return self._json({"ok": False, "error": str(ex)[:200]}, 400)
                 return self._json({"ok": True, "voice": voice, "seconds": round(dur, 2),
                                    "url": "/voice-preview/%s.wav" % os.path.basename(path)[:-4]})
+            if p == "/api/voice-file":
+                # v2.3.31 — 🎙 내 녹음 음성 파일(.m4a/.mp3/.wav) 선택 — AI 성우 대신 내 목소리로 만든다
+                s = util.load_settings()
+                if b.get("clear"):
+                    old = str(s.get("voiceFile") or "")
+                    s["voiceFile"] = ""
+                    util.save_settings(s)
+                    return self._json({"ok": True, "hasVoiceFile": False, "voiceFileName": "",
+                                       "hadFile": bool(old)})
+                import base64
+                name = str(b.get("name") or "voice.wav").replace("\\", "/").split("/")[-1].strip()
+                ext = os.path.splitext(name)[1].lower()
+                if ext not in (".m4a", ".mp3", ".wav"):
+                    return self._json({"error": "음성 파일은 .m4a / .mp3 / .wav 만 쓸 수 있습니다."}, 400)
+                raw64 = str(b.get("data") or "")
+                if "," in raw64[:80]:
+                    raw64 = raw64.split(",", 1)[1]
+                try:
+                    raw = base64.b64decode(raw64)
+                except Exception:
+                    return self._json({"error": "음성 파일을 읽지 못했습니다."}, 400)
+                if len(raw) < 2000:
+                    return self._json({"error": "음성 파일이 너무 작습니다."}, 400)
+                if len(raw) > 60 * 1024 * 1024:
+                    return self._json({"error": "음성 파일이 너무 큽니다(60MB 이하)."}, 400)
+                vdir = util.ensure_dir(os.path.join(util.BASE, "내목소리"))
+                safe = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", name)[:80].strip(". ")
+                if not safe:
+                    safe = "voice" + ext
+                if not safe.lower().endswith(ext):
+                    safe = re.sub(r"\.[A-Za-z0-9]+$", "", safe) + ext
+                dest = os.path.join(vdir, safe)
+                with open(dest, "wb") as f:
+                    f.write(raw)
+                s["voiceFile"] = dest
+                util.save_settings(s)
+                return self._json({"ok": True, "hasVoiceFile": True, "voiceFileName": safe,
+                                   "voiceFile": dest, "size": len(raw)})
             if p == "/api/settings":
                 s = util.load_settings()
                 if "mode" in b:
@@ -2993,7 +3034,7 @@ class Handler(BaseHTTPRequestHandler):
                 # v2.3.29 — 건강창고 실사 사진 스톡 API 키(선택) · 채널 이름
                 if "healthChannelName" in b:
                     s["healthChannelName"] = str(b.get("healthChannelName") or "").strip()[:20]
-                for _pk in ("pexelsKey", "unsplashKey"):
+                for _pk in ("pexelsKey", "pixabayKey", "unsplashKey"):
                     if _pk in b:
                         s[_pk] = str(b.get(_pk) or "").strip()[:160]
                 if "infoImageCap" in b:

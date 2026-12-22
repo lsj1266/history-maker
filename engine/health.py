@@ -392,35 +392,86 @@ def search_unsplash(query, key, limit=8, timeout=18, page=1):
     return _rank_photos(out, query)
 
 
+def search_pixabay(query, key, limit=10, timeout=18, page=1):
+    """Pixabay 무료 이미지 API — 설정에 pixabayKey(또는 환경변수 PIXABAY_API_KEY)가 있을 때만.
+
+    v2.3.31 — 24시간 로컬 캐시 · UA Mozilla/5.0 + Referer 헤더 · AI 생성물 제외(실사만).
+    """
+    from . import pixabay as _pb
+    return _pb.search_photos(query, key, limit=limit, timeout=timeout, page=page)
+
+
+def search_videos(query, settings=None, limit=8, log=None, page=1, timeout=20):
+    """Pixabay 무료 영상 API — 설정에 pixabayKey 가 있을 때 실사 영상 후보를 돌려준다."""
+    from . import pixabay as _pb
+    key = _pb.key_from(settings or {})
+    if not key:
+        return []
+    try:
+        return _pb.search_videos(query, key, limit=limit, timeout=timeout, page=page)
+    except Exception as ex:
+        if log:
+            log("Pixabay 영상 검색 실패(%s): %s" % (query, _pb._error_text(ex)))
+        return []
+
+
+def _merge_photos(a, b):
+    """두 제공자 결과 합치기 — 같은 URL 은 한 번만."""
+    out = list(a or [])
+    seen = set(str(r.get("url") or "") for r in out if isinstance(r, dict))
+    for r in (b or []):
+        u = str((r or {}).get("url") or "")
+        if u and u not in seen:
+            out.append(r)
+            seen.add(u)
+    return out
+
+
 def search_photos(query, settings=None, limit=8, log=None, page=1):
-    """합법 무료 실사 사진 후보 — Pexels 키 → Unsplash 키 → Openverse → Wikimedia Commons."""
+    """합법 무료 실사 사진 후보 — Pexels 키 → Pixabay 키 → Unsplash 키 → Openverse → Wikimedia.
+
+    v2.3.31 — Pixabay(pixabayKey / 환경변수 PIXABAY_API_KEY) 추가. Pexels 키가 없으면 Pixabay 가
+    가장 먼저 쓰이고, 둘 다 있으면 Pexels 결과가 모자랄 때 Pixabay 결과를 함께 합친다(폴백).
+    """
     s = settings or {}
     pk = str(s.get("pexelsKey") or os.environ.get("PEXELS_API_KEY") or "").strip()
+    from . import pixabay as _pb
+    pb = _pb.key_from(s)
     uk = str(s.get("unsplashKey") or s.get("unsplashAccessKey")
              or os.environ.get("UNSPLASH_ACCESS_KEY") or "").strip()
     try:
         page = max(1, int(page or 1))
     except Exception:
         page = 1
-    memo_key = (str(query), bool(pk), bool(uk), int(limit), page)
+    memo_key = (str(query), bool(pk), bool(pb), bool(uk), int(limit), page)
     if memo_key in _SEARCH_MEMO:
         return list(_SEARCH_MEMO[memo_key])
     errors = []
     import time as _time
-    for name, fn in (("pexels", lambda: search_pexels(query, pk, limit, page=page) if pk else []),
-                     ("unsplash", lambda: search_unsplash(query, uk, limit, page=page) if uk else []),
-                     ("openverse", lambda: search_openverse(query, limit, page=page)),
-                     ("wikimedia", lambda: search_wikimedia(query, limit, page=page))):
+    providers = [("pexels", lambda: search_pexels(query, pk, limit, page=page) if pk else []),
+                 ("pixabay", lambda: search_pixabay(query, pb, limit, page=page) if pb else []),
+                 ("unsplash", lambda: search_unsplash(query, uk, limit, page=page) if uk else []),
+                 ("openverse", lambda: search_openverse(query, limit, page=page)),
+                 ("wikimedia", lambda: search_wikimedia(query, limit, page=page))]
+    for name, fn in providers:
         if _PROVIDER_COOL.get(name, 0.0) > _time.time():
             continue
         try:
             got = fn()
         except Exception as ex:
-            errors.append("%s: %s" % (name, str(ex)[:50]))
+            errors.append("%s: %s" % (name, _pb._error_text(ex)[:50] if name == "pixabay" else str(ex)[:50]))
             if getattr(ex, "code", None) == 429:
                 _PROVIDER_COOL[name] = _time.time() + 900.0   # 15분 쉬고 다음 검색어는 바로 다음 제공자로
             continue
         if got:
+            # 둘 다 키가 있으면 Pexels 가 모자랄 때 Pixabay 를 함께 합친다(병행·폴백)
+            if name == "pexels" and pb and len(got) < int(limit) and _PROVIDER_COOL.get("pixabay", 0.0) <= _time.time():
+                try:
+                    got = _merge_photos(got, search_pixabay(query, pb, limit, page=page))
+                except Exception as ex:
+                    errors.append("pixabay: %s" % _pb._error_text(ex)[:50])
+                    if getattr(ex, "code", None) == 429:
+                        _PROVIDER_COOL["pixabay"] = _time.time() + 900.0
             _SEARCH_MEMO[memo_key] = list(got)
             return got
     _SEARCH_MEMO[memo_key] = []
@@ -430,10 +481,15 @@ def search_photos(query, settings=None, limit=8, log=None, page=1):
 
 
 def download_photo(url, dest, timeout=25):
-    """사진 내려받기 → PIL 로 열어 RGB JPEG 로 저장. 실패하면 예외."""
+    """사진 내려받기 → PIL 로 열어 RGB JPEG 로 저장. 실패하면 예외.
+
+    v2.3.31 — Pixabay CDN 은 User-Agent: Mozilla/5.0 + Referer: https://pixabay.com/ 가 없으면
+    403 Forbidden 을 돌려주므로, Pixabay 주소일 때는 그 헤더를 붙인다(hotlink 대신 로컬 저장).
+    """
     from PIL import Image
     import io
-    raw = _http_get(url, timeout=timeout)
+    from . import pixabay as _pb
+    raw = _http_get(url, headers=_pb.download_headers(url) or None, timeout=timeout)
     if not raw or len(raw) < 8000:
         raise RuntimeError("too small")
     im = Image.open(io.BytesIO(raw))
@@ -1928,31 +1984,40 @@ def _draw_photo(im, d, sl, box, th):
 
 
 def draw_slide(slide, idx=0, total=1, w=W, h=H, board_note="", fallback=False,
-               watermark=DEFAULT_CHANNEL_NAME):
+               watermark=DEFAULT_CHANNEL_NAME, overlay_only=False):
     """슬라이드 하나 = 1920×1080 컷(PIL Image) — 실사 배경 컷 또는 다크/아이보리 도표 컷.
 
     우상단에 '건강창고' 워터마크가 항상 찍힌다.
+    v2.3.31 — overlay_only=True: 배경 사진 없이 글자·뱃지·워터마크만 투명 PNG 로 그린다
+    (실사 동영상 클립 위에 겹쳐 쓸 때 쓴다).
     """
-    from PIL import ImageDraw
+    from PIL import Image, ImageDraw
     sl = slide if isinstance(slide, dict) else {}
     theme = theme_of(sl.get("theme"), "dark" if idx % 2 == 0 else "ivory")
     th = THEMES[theme]
-    im, d = _bg(w, h, theme)
+    photo_ok = False
+    ph = str(sl.get("photo") or "")
+    if overlay_only:
+        im = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        d = ImageDraw.Draw(im)
+        if sl.get("type") in PHOTO_TYPES and ph:
+            th = THEMES["dark"]
+            photo_ok = True
+    else:
+        im, d = _bg(w, h, theme)
+        if sl.get("type") in PHOTO_TYPES and ph and os.path.isfile(ph):
+            try:
+                im = photo_canvas(ph, w, h)
+                d = ImageDraw.Draw(im)
+                th = THEMES["dark"]          # 실사 위 글씨는 밝은 색(흰색·노랑) + 검정 외곽선
+                photo_ok = True
+            except Exception:
+                photo_ok = False
+                im, d = _bg(w, h, theme)
+                th = THEMES[theme]
     sx = w / float(W)
     sy = h / float(H)
     mx = int(110 * sx)
-    photo_ok = False
-    ph = str(sl.get("photo") or "")
-    if sl.get("type") in PHOTO_TYPES and ph and os.path.isfile(ph):
-        try:
-            im = photo_canvas(ph, w, h)
-            d = ImageDraw.Draw(im)
-            th = THEMES["dark"]          # 실사 위 글씨는 밝은 색(흰색·노랑) + 검정 외곽선
-            photo_ok = True
-        except Exception:
-            photo_ok = False
-            im, d = _bg(w, h, theme)
-            th = THEMES[theme]
     sl_draw = dict(sl, _photo=photo_ok) if photo_ok else sl
     # 머리글 — 왼쪽 태그('건강·운동 도표') · 우상단 워터마크('건강창고') · 장면 번호
     if photo_ok:
@@ -2038,6 +2103,16 @@ _DRAWERS = {
 def render_still(slide, idx, total, path, w=W, h=H, fallback=False, watermark=DEFAULT_CHANNEL_NAME):
     im = draw_slide(slide, idx=idx, total=total, w=w, h=h, fallback=fallback, watermark=watermark)
     ensure_dir(os.path.dirname(os.path.abspath(path)))
+    im.save(path, "PNG")
+    return path
+
+
+def render_overlay_still(slide, idx, total, path, w=W, h=H, fallback=False,
+                         watermark=DEFAULT_CHANNEL_NAME):
+    """v2.3.31 — 실사 동영상 컷 위에 겹쳐 쓸 투명 PNG(글자·뱃지·워터마크만)."""
+    im = draw_slide(slide, idx=idx, total=total, w=w, h=h, fallback=fallback,
+                    watermark=watermark, overlay_only=True)
+    ensure_dir(os.path.join(os.path.dirname(os.path.abspath(path))))
     im.save(path, "PNG")
     return path
 
@@ -2209,8 +2284,15 @@ def _search_page(searcher, q, s, limit=12, page=1):
 
 
 def _find_cut_photo(queries, cache, used_urls, pdir, tag, s, searcher, downloader=None):
-    """검색어 후보를 돌며 아직 안 쓴 사진을 하나 내려받는다. """
+    """검색어 후보를 돌며 아직 안 쓴 사진을 하나 내려받는다.
+
+    v2.3.31 — 밝은 톤 우선: 너무 어두운 사진(BRIGHT_MIN 미만)은 버리고, 밝은 사진(BRIGHT_GOOD 이상)을
+    먼저 쓴다. 후보를 몇 장 시도했는데도 그 사이 밝기뿐이면 가장 밝은 것을 되살려 쓴다.
+    """
+    from . import pixabay as _pb
     dl = downloader or download_photo
+    fallback = None
+    tries = 0
     for q in queries:
         for page in (1, 2):
             key = (str(q), page)
@@ -2220,14 +2302,41 @@ def _find_cut_photo(queries, cache, used_urls, pdir, tag, s, searcher, downloade
                 u = str(cand.get("url") or "")
                 if not u or u in used_urls:
                     continue
+                if tries >= 6 and fallback is not None:
+                    used_urls.add(str(fallback.get("url") or ""))
+                    return fallback
                 dest = os.path.join(pdir, "cut_%s.jpg" % tag)
                 try:
                     dl(u, dest)
                 except Exception:
                     continue
-                used_urls.add(u)
-                return dict(cand, path=dest)
-    return None
+                tries += 1
+                lv = _pb.image_luma(dest)
+                if lv is not None and lv < _pb.BRIGHT_MIN:
+                    try:
+                        os.remove(dest)
+                    except Exception:
+                        pass
+                    continue
+                rec = dict(cand, path=dest, brightness=lv)
+                if lv is None or lv >= _pb.BRIGHT_GOOD:
+                    used_urls.add(u)
+                    return rec
+                if fallback is None or (lv or 0) > (fallback.get("brightness") or 0):
+                    if fallback is not None:
+                        try:
+                            os.remove(fallback.get("path"))
+                        except Exception:
+                            pass
+                    fallback = rec
+                else:
+                    try:
+                        os.remove(dest)
+                    except Exception:
+                        pass
+    if fallback is not None:
+        used_urls.add(str(fallback.get("url") or ""))
+    return fallback
 
 
 def _attach_photo(sl, rec):
@@ -2242,13 +2351,18 @@ def _attach_photo(sl, rec):
 
 def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folder, gap=0.8,
                 settings=None, log=print, progress=None, watermark=DEFAULT_CHANNEL_NAME,
-                searcher=None, max_seg=None, min_seg=None):
-    """v2.3.30 — 건강창고: 긴 장면을 대본 문장 경계로 3~6초 컷으로 나누고
+                searcher=None, max_seg=None, min_seg=None, videos=True,
+                video_searcher=None, video_downloader=None):
+    """v2.3.30 — 건강창고: 긴 장면을 대본 문장 경계로 3~5초 컷으로 나누고
     컷마다 다른 실사 사진/스틱맨·도표 변형을 배정한다.
+
+    v2.3.31 — Pixabay 실사 사진 + 실사 동영상 클립 혼합: 장면마다 두 번째 실사 컷 하나를
+    실사 동영상 클립으로 바꾼다(동영상은 16:9 크롭 · 글자는 투명 오버레이로 위에 얹는다).
 
     반환: (cut_images, cut_plan, info) — scene_images/scene_plan 과 같은 모양의 새 목록.
     """
     from . import multicut
+    from . import pixabay as _pb
     max_seg = float(max_seg or multicut.MAX_SEG)
     min_seg = float(min_seg or multicut.MIN_SEG)
     board = board if isinstance(board, dict) else {}
@@ -2261,6 +2375,10 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
     s = settings or {}
     pdir = ensure_dir(os.path.join(folder, "photos"))
     img_dir = ensure_dir(os.path.join(folder, "images"))
+    stock_video_on = bool(videos and isinstance(settings, dict) and _pb.key_from(settings))
+    vid_dir = ensure_dir(os.path.join(folder, "videos")) if stock_video_on else ""
+    used_videos = set()
+    n_video = 0
     if searcher is None:
         searcher = lambda q, st, limit=12, page=1: search_photos(q, st, limit=limit, log=log, page=page)
     orig_photos = {}
@@ -2330,6 +2448,10 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
         segs = [sp["seg"] for sp in specs]
         items = multicut.items_for_scene(scene_plan[i], segs)
         base_img = scene_images[i].get("path") if i < len(scene_images) and isinstance(scene_images[i], dict) else ""
+        photo_js = [jj for jj, sp in enumerate(specs)
+                    if sp["kind"] == "photo" and sp["slide"].get("photo")
+                    and os.path.isfile(str(sp["slide"].get("photo")))]
+        vid_j = photo_js[1] if len(photo_js) >= 2 else None      # 장면당 두 번째 실사 컷 하나만 동영상
         for j, spec in enumerate(specs):
             cut_no += 1
             slv = spec["slide"]
@@ -2350,12 +2472,42 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
                         continue
             is_photo = bool(spec["kind"] == "photo" and slv.get("photo") and os.path.isfile(str(slv.get("photo"))))
             credit = photo_credit_line(slv) if is_photo else ""
+            # v2.3.31 — 실사 동영상 클립 한 컷(투명 오버레이로 글자·워터마크를 위에 얹는다)
+            video_rec = None
+            ov_path = ""
+            if stock_video_on and is_photo and vid_j is not None and j == vid_j:
+                try:
+                    vq = queries_for_cut(spec["text"],
+                                         list(slv.get("_queries") or []) + [slv.get("query") or ""], preset)
+                    video_rec = _pb.pick_video(vq[:3], settings, vid_dir, "%03d_%02d" % (i + 1, j + 1),
+                                               log=log, used=used_videos, searcher=video_searcher,
+                                               downloader=video_downloader)
+                except Exception as ex:
+                    video_rec = None
+                    log("건강창고 실사 동영상 검색을 건너뜁니다: %s" % str(ex)[:100])
+                if video_rec:
+                    ov_path = os.path.join(img_dir, "ov_%03d_%02d.png" % (i + 1, j + 1))
+                    try:
+                        render_overlay_still(slv, cut_no, total_cuts, ov_path,
+                                             fallback=bool(board.get("fallback")), watermark=watermark)
+                    except Exception as ex:
+                        log("실사 동영상 위 글자를 만들지 못해 사진 컷으로 남깁니다: %s" % str(ex)[:80])
+                        video_rec = None
+                        ov_path = ""
             rec = {"path": out_path, "source": "health",
                    "credit": credit or "건강 도표 직접 렌더링 (Pillow · 0원)",
                    "license": str(slv.get("photo_license") or "자체 제작"),
                    "title": slide_heading(slv, i), "page": str(slv.get("photo_page") or ""),
                    "scene": i, "part": j, "seg": spec["seg"]["seg"], "kind": "photo" if is_photo else "diagram",
                    "text": spec["text"], "photo": is_photo}
+            if video_rec:
+                n_video += 1
+                rec["video"] = video_rec["path"]
+                rec["video_url"] = str(video_rec.get("url") or "")
+                rec["video_credit"] = str(video_rec.get("credit") or "")
+                vcredit = "동영상: " + str(video_rec.get("credit") or "")
+                if vcredit.strip() != "동영상:" and vcredit not in credits:
+                    credits.append(vcredit)
             cut_images.append(rec)
             if is_photo:
                 n_photo += 1
@@ -2369,15 +2521,23 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
             item["image"] = out_path
             item["camera"] = ""
             item.pop("video", None)
+            if video_rec:
+                item["video"] = video_rec["path"]
+                dur_item = float(item.get("duration") or 0.0)
+                if dur_item <= 0:
+                    dur_item = float(spec["seg"]["seg"]) + float(multicut.XFADE)
+                item["cues"] = list(item.get("cues") or []) + [
+                    {"png": ov_path, "start": 0.0, "end": round(max(0.2, dur_item - 0.05), 3),
+                     "x": 0, "y": 0}]
             cut_plan.append(item)
         if progress:
             progress((i + 1) * 100.0 / max(1, len(plan_specs)), "건강창고 다중 컷 %d/%d" % (i + 1, len(plan_specs)))
     rep = multicut.report(cut_plan)
     info = {"scenes": len(scene_plan), "cuts": rep["cuts"], "maxSeg": rep["maxSeg"],
             "avgSeg": rep["avgSeg"], "maxShot": rep["maxShot"], "dupes": rep["dupes"],
-            "photos": n_photo, "diagrams": n_diagram, "credits": credits}
+            "photos": n_photo, "diagrams": n_diagram, "videos": n_video, "credits": credits}
     board["cuts"] = {"count": len(cut_plan), "maxSeg": rep["maxSeg"], "avgSeg": rep["avgSeg"],
-                     "photos": n_photo, "diagrams": n_diagram}
+                     "photos": n_photo, "diagrams": n_diagram, "videos": n_video}
     try:
         from .util import write_json
         write_json(os.path.join(folder, "도표.json"), board)
@@ -2388,11 +2548,14 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
 
 def cut_summary(info):
     info = info or {}
-    return ("%d장면 → %d컷 (평균 %.1f초 · 최대 %.1f초 · 실사 %d컷 · 도표 %d컷 · 연속 중복 %d건)"
+    base = ("%d장면 → %d컷 (평균 %.1f초 · 최대 %.1f초 · 실사 %d컷 · 도표 %d컷 · 연속 중복 %d건)"
             % (int(info.get("scenes") or 0), int(info.get("cuts") or 0),
                float(info.get("avgSeg") or 0.0), float(info.get("maxSeg") or 0.0),
                int(info.get("photos") or 0), int(info.get("diagrams") or 0),
                int(info.get("dupes") or 0)))
+    if int(info.get("videos") or 0) > 0:
+        base += " · 실사 동영상 %d컷" % int(info.get("videos") or 0)
+    return base
 
 
 # ------------------------------------------------------------------ 하단 큰 자막 오버레이

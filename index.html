@@ -609,15 +609,16 @@ code{background:#10151f;border:1px solid #414d66;border-radius:5px;padding:2px 6
         <a class="small" style="margin-left:auto" href="https://huggingface.co/settings/tokens" target="_blank">무료 토큰 발급 →</a>
       </div>
       <div class="small" id="hfStatus" style="margin-top:8px"></div>
-      <label class="blk" style="margin-top:16px">🖼 건강창고 실사 사진 무료 API 키 <span class="small">(선택 · 비워도 Openverse·Wikimedia Commons 합법 무료 실사로 동작)</span></label>
-      <input type="password" id="pexelsKey" placeholder="Pexels API 키 (선택 · pexels.com 무료 발급)">
+      <label class="blk" style="margin-top:16px">🖼 건강창고 실사 사진·영상 무료 API 키 <span class="small">(선택 · 비워도 Openverse·Wikimedia Commons 합법 무료 실사로 동작)</span></label>
+      <input type="password" id="pixabayKey" placeholder="Pixabay API 키 (무료 · pixabay.com 무료 발급 · 사진+영상 우선)">
+      <input type="password" id="pexelsKey" placeholder="Pexels API 키 (선택 · pexels.com 무료 발급)" style="margin-top:6px">
       <input type="password" id="unsplashKey" placeholder="Unsplash Access Key (선택 · unsplash.com/developers 무료 발급)" style="margin-top:6px">
       <div class="row" style="margin-top:8px">
-        <button class="btn small" onclick="saveStockKeys()">실사 사진 키 저장</button>
+        <button class="btn small" onclick="saveStockKeys()">실사 사진·영상 키 저장</button>
         <span class="small" id="stockKeyStatus" style="margin-left:auto"></span>
       </div>
-      <div class="hint">건강창고(💪) 모드의 실사 배경 컷은 <b>합법·무료 실사</b>만 씁니다 — Pexels·Unsplash 키가 있으면 가장 먼저 쓰고,
-        키가 없어도 <b>Openverse(CC·퍼블릭도메인)</b> → <b>Wikimedia Commons</b> 로 자동 매칭합니다. AI 그림 서버는 절대 부르지 않습니다(0원).</div>
+      <div class="hint">건강창고(💪)·인포그래픽(📋) 모드의 실사 배경 컷은 <b>합법·무료 실사</b>만 씁니다 — <b>Pixabay 키</b>가 있으면 가장 먼저 쓰고(사진·영상),
+        Pexels·Unsplash 키는 다음 순서로 씁니다. 키가 없어도 <b>Openverse(CC·퍼블릭도메인)</b> → <b>Wikimedia Commons</b> 로 자동 매칭합니다. AI 그림 서버는 절대 부르지 않습니다(0원).</div>
       <label class="row" style="gap:8px;font-size:15px;color:#f8fafc;margin-top:12px;cursor:pointer">
         <input type="checkbox" id="hfMotionOpt" style="width:18px;height:18px;accent-color:#f5b700" onchange="saveHfMotion()">
         <span><b>✨ 무료 AI 움직임</b> <span class="small">(앞 3장 훅만 Wan 2.2 로 살짝 · 0원 · 토큰 필요 · 기본 켜짐)</span></span>
@@ -630,6 +631,13 @@ code{background:#10151f;border:1px solid #414d66;border-radius:5px;padding:2px 6
 
     <section>
       <h4>③ 성우 엔진</h4>
+      <div class="row" style="gap:8px;align-items:center;margin:6px 0 10px;flex-wrap:wrap">
+        <button class="btn small" onclick="document.getElementById('voiceFileInput').click()">🎙 내 녹음 음성 파일 선택</button>
+        <input type="file" id="voiceFileInput" accept=".m4a,.mp3,.wav,audio/*" style="display:none" onchange="uploadVoiceFile(event)">
+        <span class="small" id="voiceFileStatus" style="flex:1;min-width:180px">⚪ AI 성우 사용 중</span>
+        <button class="btn small ghost" id="voiceFileClear" onclick="clearVoiceFile()" style="display:none">지우기</button>
+      </div>
+      <div class="hint">내 녹음 음성(.m4a/.mp3/.wav)을 고르면 AI 성우 대신 <b>그 목소리 그대로</b> 내레이션으로 씁니다 — 잡음 정리 후 무음 구간·길이에 맞춰 자막과 실사 사진·영상 컷을 자동 싱크합니다 (0원). 비워 두면 기존 AI 성우 그대로.</div>
       <div class="opt" data-voice="free"><input type="radio" name="voice" value="free"><div><b>무료 0원 자동 (권장)</b><small>무료 Gemini 키가 있으면 <b>Gemini 다큐 성우</b>(0원) · 없거나 실패하면 edge-tts 차분한 다큐 톤</small></div></div>
       <div class="opt" data-voice="gemini"><input type="radio" name="voice" value="gemini"><div><b>Gemini 다큐 성우</b><small>gemini-3.8-flash-tts · 무료 키 0원 · 유료 키 1,000자 약 59원 · 아래에서 목소리 선택</small></div></div>
       <div class="opt" data-voice="elevenlabs"><input type="radio" name="voice" value="elevenlabs"><div><b>ElevenLabs — 다국어 다큐 성우</b><small>eleven_multilingual_v2 · stability 0.65 · similarity 0.75 · style 0.25 · 1,000자당 약 112원</small></div></div>
@@ -980,7 +988,7 @@ function renderModeUI(){
   const bh = document.getElementById('bigHint');
   if(bh && isSleep()) bh.textContent = '자료 수집 → 잔잔한 30분 대본 → 고화질 배경 1~3장 → 낮고 느린 0원 성우 + 빗소리/벽난로 앰비언트 → 영상 조립까지 한 번에. (0원 · 수면 낭독)';
   if(bh && isInfographic()) bh.textContent = '자료 수집 → 질문·가설·반전·기록/수치 대본 → 수채화·펜화 다큐 일러스트(긴 영상은 저비용 재활용) → 깔끔 모드(우상단 워터마크 + 하단 큰 자막 · 카드/노란 배지는 선택) → 성우·BGM → 영상 조립까지 한 번에. (AI 동영상 0초)';
-  if(bh && isHealth()) bh.textContent = '자료 수집 → 후킹 질문·반전·정확한 루틴(10초×6세트) 대본 → 합법 무료 실사 사진(Openverse·Wikimedia Commons, Pexels·Unsplash 키가 있으면 우선) + 스틱맨 자세·비교 차트·체크리스트 교차 → 건강창고 워터마크·하단 큰 자막 → 0원 Charon/Aoede 정속 성우 → 영상 조립까지 한 번에. (AI 그림 0% · 0원)';
+  if(bh && isHealth()) bh.textContent = '자료 수집 → 후킹 질문·반전·정확한 루틴(10초×6세트) 대본 → 합법 무료 실사 사진(Pixabay·Pexels·Unsplash 키가 있으면 우선, 없으면 Openverse·Wikimedia Commons) + 스틱맨 자세·비교 차트·체크리스트 교차 → 건강창고 워터마크·하단 큰 자막 → 0원 Charon/Aoede 정속 성우 → 영상 조립까지 한 번에. (AI 그림 0% · 0원)';
   renderChannel();
 }
 function channelOf(m){
@@ -1347,6 +1355,9 @@ function fillSettings(s){
   if(hfSt) hfSt.innerHTML = s.hfTokenMasked
     ? `✅ Hugging Face 토큰 저장됨 (${escapeHtml(s.hfTokenMasked)}) — 웹툰 그림을 FLUX.1-schnell 로 그립니다`
     : '⚪ 토큰 없음 — 무료 AI 그림은 기존 Pollinations 로 그립니다';
+  const skSt = document.getElementById('stockKeyStatus');
+  if(skSt) skSt.textContent = 'Pixabay ' + (s.hasPixabayKey?'✅':'—') + ' · Pexels ' + (s.hasPexelsKey?'✅':'—') + ' · Unsplash ' + (s.hasUnsplashKey?'✅':'—');
+  renderVoiceFile(s.voiceFileName || '', !!s.hasVoiceFile);
   document.getElementById('fallbackOpt').checked = !!s.imageFallback;
   document.getElementById('veoOpt').checked = !!s.veoOpening;
   const vcSel = document.getElementById('veoClips');
@@ -2467,19 +2478,51 @@ async function saveSettings(){
   }catch(e){ st.textContent = e.message; }
 }
 
+function renderVoiceFile(name, on){
+  const st = document.getElementById('voiceFileStatus');
+  const cl = document.getElementById('voiceFileClear');
+  if(st) st.textContent = on ? ('🎙 내 목소리: ' + (name||'녹음 파일') + ' (AI 성우 대신 사용)') : '⚪ AI 성우 사용 중';
+  if(cl) cl.style.display = on ? '' : 'none';
+}
+async function uploadVoiceFile(ev){
+  const f = ev.target.files && ev.target.files[0]; ev.target.value = '';
+  if(!f) return;
+  const nm = String(f.name || 'voice.wav');
+  if(!/\.(m4a|mp3|wav)$/i.test(nm)){ toast('음성 파일은 .m4a / .mp3 / .wav 만 됩니다.'); return; }
+  renderVoiceFile(nm, false);
+  const st = document.getElementById('voiceFileStatus'); if(st) st.textContent = '올리는 중… ' + nm;
+  try{
+    const data = await new Promise((res, rej) => { const rd = new FileReader(); rd.onload = ()=>res(String(rd.result||'')); rd.onerror = ()=>rej(new Error('파일을 읽지 못했습니다')); rd.readAsDataURL(f); });
+    const r = await api('/api/voice-file', {name: nm, data});
+    S.st = Object.assign(S.st||{}, {hasVoiceFile: true, voiceFileName: r.voiceFileName || nm});
+    renderVoiceFile(r.voiceFileName || nm, true);
+    toast('🎙 내 녹음 음성 파일을 저장했습니다 — 이제 이 목소리로 만듭니다.');
+  }catch(e){ renderVoiceFile(S.st&&S.st.voiceFileName, !!(S.st&&S.st.hasVoiceFile)); if(st) st.textContent = '❌ ' + e.message; }
+}
+async function clearVoiceFile(){
+  try{
+    await api('/api/voice-file', {clear: true});
+    S.st = Object.assign(S.st||{}, {hasVoiceFile: false, voiceFileName: ''});
+    renderVoiceFile('', false);
+    toast('AI 성우로 돌아갑니다.');
+  }catch(e){ toast(e.message); }
+}
 async function saveStockKeys(){
   const st = document.getElementById('stockKeyStatus');
   const body = {};
+  const pv = (document.getElementById('pixabayKey')||{}).value || '';
   const pk = (document.getElementById('pexelsKey')||{}).value || '';
   const uk = (document.getElementById('unsplashKey')||{}).value || '';
+  if(pv.trim()) body.pixabayKey = pv.trim();
   if(pk.trim()) body.pexelsKey = pk.trim();
   if(uk.trim()) body.unsplashKey = uk.trim();
   if(!Object.keys(body).length){ if(st) st.textContent = '키를 입력해 주세요.'; return; }
   try{
     const r = await api('/api/settings', body);
     S.st = Object.assign(S.st||{}, r.state||{});
-    if(st) st.textContent = '저장됨 · Pexels ' + ((r.state||{}).hasPexelsKey?'✅':'—') + ' · Unsplash ' + ((r.state||{}).hasUnsplashKey?'✅':'—');
-    toast('실사 사진 API 키를 저장했습니다.');
+    ['pixabayKey','pexelsKey','unsplashKey'].forEach(id => { const el = document.getElementById(id); if(el) el.value = ''; });
+    if(st) st.textContent = '저장됨 · Pixabay ' + ((r.state||{}).hasPixabayKey?'✅':'—') + ' · Pexels ' + ((r.state||{}).hasPexelsKey?'✅':'—') + ' · Unsplash ' + ((r.state||{}).hasUnsplashKey?'✅':'—');
+    toast('실사 사진·영상 API 키를 저장했습니다.');
   }catch(e){ if(st) st.textContent = e.message; }
 }
 async function saveHfToken(){

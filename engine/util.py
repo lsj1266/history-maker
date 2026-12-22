@@ -66,6 +66,8 @@ DEFAULT_SETTINGS = {
     "paidGeminiKey": "",
     "imageEngine": "free",        # free(0원 AI 그림) | photo(옛 사진+컬러 복원) | hf | nano3 | flash | local_graphic(건강 도표 코드 렌더링)
     # v2.3.29 — 건강창고 실사 사진: 합법 무료 스톡 API 키(없어도 Openverse·Wikimedia Commons 로 동작)
+    # v2.3.31 — Pixabay 무료 API 키(사진·영상). 비워 두면 환경변수 PIXABAY_API_KEY 를 읽는다.
+    "pixabayKey": "",
     "pexelsKey": "",
     "unsplashKey": "",
     # v2.3.16 — 화풍: cinematic(실사 영화 스틸, 기본) | editorial(옛 편집 다큐 일러스트)
@@ -76,6 +78,8 @@ DEFAULT_SETTINGS = {
     "veoOpening": False,          # 오프닝 움직이는 영상 (유료)
     # v2.3.14 — free=0원 자동(무료 Gemini 키가 있으면 Gemini 다큐 성우 · 없으면 edge-tts) | gemini | elevenlabs
     "voiceEngine": "free",        # free | gemini | elevenlabs
+    # v2.3.31 — 🎙 내 녹음 음성 파일(.m4a/.mp3/.wav) 경로. 비어 있으면 AI 성우를 그대로 쓴다.
+    "voiceFile": "",
     "voiceAuto": True,            # 'free' 일 때 Gemini 키가 있으면 Gemini(0원)를 먼저 쓴다
     "freeOnly": False,            # 원클릭 0원 고정 — 유료 키·유료 그림·오프닝 영상을 쓰지 않는다
     "geminiVoice": "",            # Gemini 성우 이름(비우면 프로파일 기본 Charon)
