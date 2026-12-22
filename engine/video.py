@@ -39,6 +39,11 @@ SLEEP_GRADE = "eq=contrast=0.98:brightness=-0.02:saturation=0.93,vignette=PI/6"
 # v2.3.32 — 성재님 "건강영상이니까 영상을밝게만들어": 건강창고 기본 색보정
 #   밝기 +0.055 · 채도 1.16 · 대비 1.04 · 미세 선명도 (화사한 자연광 톤)
 HEALTH_GRADE = "eq=contrast=1.04:saturation=1.16:brightness=0.055,unsharp=3:3:0.40:3:3:0.0"
+# v2.3.33 — 첫 화면(0.0초·썸네일 프레임)은 검게 페이드인하지 않고 화사하게 시작한다
+#   성재님 "첫화면이 어두워": 첫 장면에만 밝기 +0.08 · 채도 ×1.10 보정을 더한다.
+FIRST_FRAME_BOOST = "eq=brightness=0.08:saturation=1.10"
+FIRST_FRAME_MIN_LUMA = 120.0      # 첫 장면 사진 최소 평균 휘도 (저조도·역광 제외)
+FIRST_FRAME_GOOD_LUMA = 150.0     # 이 이상이면 화사한 자연광 — 더 찾지 않는다
 W, H, SW, SH = 1920, 1080, 2048, 1152
 # v2.3.15 — zoompan 떨림 제거: zoompan 에 넣기 전에 입력을 3배(6144×3456)로 업스케일한다.
 #   zoompan 의 x/y 는 입력 픽셀 단위 정수로 반올림돼 느린 패닝에서 화면이 한 픽셀씩 튀었다.
@@ -265,13 +270,14 @@ def _input_slots(inputs, idxs, stills=None):
 
 
 def _scene_graph(inputs, durs, idxs, w=W, h=H, sw=SW, sh=SH, grade=GRADE, motion=True,
-                 sweeps=None, cams=None, stills=None, clip_durs=None):
+                 sweeps=None, cams=None, stills=None, clip_durs=None, first_boost=False):
     """묶음 하나의 필터 그래프 문자열(한 줄) + 마지막 라벨 + 길이.
 
     sweeps: {전체 장면 번호: 흑백→컬러 살아나는 시간(초)} — v2.3.7 옛 사진 복원 연출.
     cams  : {전체 장면 번호: 카메라 움직임 이름} — v2.3.8 대사에 맞춘 카메라.
     stills / clip_durs — v2.3.21: 짧은 동영상 클립이 끝나면(stills[장면]=정지그림)으로
         클립 끝 무렵 디졸브해 정지 그림 슬로우 줌이 이어받는다. 반복 재생은 하지 않는다.
+    first_boost — v2.3.33: 첫 장면(gi==0)에 밝기·채도 보정을 더한다(첫 화면 밝게).
     """
     sweeps = sweeps or {}
     cams = cams or {}
@@ -279,6 +285,9 @@ def _scene_graph(inputs, durs, idxs, w=W, h=H, sw=SW, sh=SH, grade=GRADE, motion
     parts = []
     for k, (gi, main_i, extra_i) in enumerate(_input_slots(inputs, idxs, stills)):
         D = durs[gi]
+        g = grade
+        if first_boost and gi == 0:
+            g = (str(grade or "").strip() + "," + FIRST_FRAME_BOOST).strip(",")
         if inputs[gi][0] == "video":
             mix = None
             cd = clip_durs.get(gi)
@@ -286,20 +295,20 @@ def _scene_graph(inputs, durs, idxs, w=W, h=H, sw=SW, sh=SH, grade=GRADE, motion
                 mix = _tail_crossfade(cd, D)
             if mix:
                 clen, rem, vx, off = mix
-                parts.append(_video_filter(main_i, clen, w, h, sw, sh, grade,
+                parts.append(_video_filter(main_i, clen, w, h, sw, sh, g,
                                            out_label="c%d" % k) + ";")
                 frames = max(2, int(round(rem * FPS)))
-                parts.append(_image_filter(extra_i, frames, rem, w, h, sw, sh, grade, motion,
+                parts.append(_image_filter(extra_i, frames, rem, w, h, sw, sh, g, motion,
                                            sweep=sweeps.get(gi, 0.0), cam=cams.get(gi),
                                            out_label="s%d" % k) + ";")
                 parts.append("[c%d][s%d]xfade=transition=fade:duration=%.3f:offset=%.3f[v%d];"
                              % (k, k, vx, off, k))
             else:
-                parts.append(_video_filter(main_i, D, w, h, sw, sh, grade,
+                parts.append(_video_filter(main_i, D, w, h, sw, sh, g,
                                            out_label="v%d" % k) + ";")
         else:
             frames = max(2, int(round(D * FPS)))
-            parts.append(_image_filter(main_i, frames, D, w, h, sw, sh, grade, motion,
+            parts.append(_image_filter(main_i, frames, D, w, h, sw, sh, g, motion,
                                        sweep=sweeps.get(gi, 0.0), cam=cams.get(gi),
                                        out_label="v%d" % k) + ";")
     chain, last, total = _xfade_chain(len(idxs), [durs[i] for i in idxs])
@@ -409,7 +418,7 @@ def _encode_group(ffmpeg, ffprobe, work, inputs, durs, idxs, tag, log, progress,
                   should_stop, base_pct, span_pct,
                   crf="20", maxrate="6M", bufsize="12M", depth=0,
                   w=W, h=H, sw=SW, sh=SH, grade=GRADE, motion=True, sweeps=None, cams=None,
-                  stills=None, clip_durs=None):
+                  stills=None, clip_durs=None, first_boost=False):
     """장면 묶음 하나를 mp4로 굽는다.
 
     · 필터는 인라인 -filter_complex (모든 ffmpeg 빌드에 있음)
@@ -422,7 +431,7 @@ def _encode_group(ffmpeg, ffprobe, work, inputs, durs, idxs, tag, log, progress,
     out = tag + ".mp4"
     text, last, total = _scene_graph(inputs, durs, idxs, w=w, h=h, sw=sw, sh=sh,
                                      grade=grade, motion=motion, sweeps=sweeps, cams=cams,
-                                     stills=stills, clip_durs=clip_durs)
+                                     stills=stills, clip_durs=clip_durs, first_boost=first_boost)
     cmd = _encode_cmd(ffmpeg, inputs, idxs, text, last, total, out,
                       crf=crf, maxrate=maxrate, bufsize=bufsize, stills=stills)
     if len(idxs) > 1 and cmd_length(cmd) > MAX_CMD:
@@ -431,7 +440,8 @@ def _encode_group(ffmpeg, ffprobe, work, inputs, durs, idxs, tag, log, progress,
         return _encode_split(ffmpeg, ffprobe, work, inputs, durs, idxs, tag, log, progress,
                              should_stop, base_pct, span_pct, crf, maxrate, bufsize, depth,
                              w=w, h=h, sw=sw, sh=sh, grade=grade, motion=motion,
-                             sweeps=sweeps, cams=cams, stills=stills, clip_durs=clip_durs)
+                             sweeps=sweeps, cams=cams, stills=stills, clip_durs=clip_durs,
+                             first_boost=first_boost)
     try:
         _run_ffmpeg(cmd, work, total, log, progress, should_stop, base_pct, span_pct, ffmpeg)
         return out
@@ -442,22 +452,25 @@ def _encode_group(ffmpeg, ffprobe, work, inputs, durs, idxs, tag, log, progress,
         return _encode_split(ffmpeg, ffprobe, work, inputs, durs, idxs, tag, log, progress,
                              should_stop, base_pct, span_pct, crf, maxrate, bufsize, depth,
                              w=w, h=h, sw=sw, sh=sh, grade=grade, motion=motion,
-                             sweeps=sweeps, cams=cams, stills=stills, clip_durs=clip_durs)
+                             sweeps=sweeps, cams=cams, stills=stills, clip_durs=clip_durs,
+                             first_boost=first_boost)
 
 
 def _encode_split(ffmpeg, ffprobe, work, inputs, durs, idxs, tag, log, progress,
                   should_stop, base_pct, span_pct, crf, maxrate, bufsize, depth=0,
                   w=W, h=H, sw=SW, sh=SH, grade=GRADE, motion=True, sweeps=None, cams=None,
-                  stills=None, clip_durs=None):
+                  stills=None, clip_durs=None, first_boost=False):
     a, b = _split2(idxs)
     fa = _encode_group(ffmpeg, ffprobe, work, inputs, durs, a, tag + "a", log, progress,
                        should_stop, base_pct, span_pct, crf, maxrate, bufsize, depth + 1,
                        w=w, h=h, sw=sw, sh=sh, grade=grade, motion=motion,
-                       sweeps=sweeps, cams=cams, stills=stills, clip_durs=clip_durs)
+                       sweeps=sweeps, cams=cams, stills=stills, clip_durs=clip_durs,
+                       first_boost=first_boost)
     fb = _encode_group(ffmpeg, ffprobe, work, inputs, durs, b, tag + "b", log, progress,
                        should_stop, base_pct, span_pct, crf, maxrate, bufsize, depth + 1,
                        w=w, h=h, sw=sw, sh=sh, grade=grade, motion=motion,
-                       sweeps=sweeps, cams=cams, stills=stills, clip_durs=clip_durs)
+                       sweeps=sweeps, cams=cams, stills=stills, clip_durs=clip_durs,
+                       first_boost=first_boost)
     return _xfade_merge(ffmpeg, ffprobe, work, [fa, fb], tag + ".mp4", log, progress,
                         should_stop, base_pct, span_pct * 0.2)
 
@@ -711,7 +724,7 @@ def _burn_rows(ffmpeg, work, src, rows, out, crf="20", fps=FPS, w=W, h=H,
 
 
 def render(scene_plan, workdir, audio_wav, log=print, progress=None, should_stop=None,
-           bgm_volume=0.11, size=None, grade=None, motion=True, fallback=True):
+           bgm_volume=0.11, size=None, grade=None, motion=True, fallback=True, first_boost=False):
     """영상 조립 — 고급 렌더(줌·디졸브·챕터 자막) → 실패하면 기본 렌더로 반드시 mp4 를 만든다.
 
     v2.3.6 — 성재님 "사진만있고 영상이없니" · "아예없어". 어떤 이유로든 고급 렌더가
@@ -722,7 +735,7 @@ def render(scene_plan, workdir, audio_wav, log=print, progress=None, should_stop
     try:
         return _render_main(scene_plan, workdir, audio_wav, log=log, progress=progress,
                             should_stop=should_stop, bgm_volume=bgm_volume, size=size,
-                            grade=grade, motion=motion)
+                            grade=grade, motion=motion, first_boost=first_boost)
     except InterruptedError:
         raise
     except Exception as ex:
@@ -740,7 +753,7 @@ def render(scene_plan, workdir, audio_wav, log=print, progress=None, should_stop
 
 
 def _render_main(scene_plan, workdir, audio_wav, log=print, progress=None, should_stop=None,
-                 bgm_volume=0.11, size=None, grade=None, motion=True):
+                 bgm_volume=0.11, size=None, grade=None, motion=True, first_boost=False):
     """
     scene_plan: [{"image": path, "duration": sec, "cues": [{png,start,end}]}] 또는
                 [{"video": path, "duration": sec}]
@@ -820,7 +833,8 @@ def _render_main(scene_plan, workdir, audio_wav, log=print, progress=None, shoul
         out = _encode_group(ffmpeg, ffprobe, work, inputs, durs, idxs, "batch_%02d" % bi,
                             log, progress, should_stop, base, span,
                             w=w, h=h, sw=sw, sh=sh, grade=grade, motion=motion,
-                            sweeps=sweeps, cams=cams, stills=stills, clip_durs=clip_durs)
+                            sweeps=sweeps, cams=cams, stills=stills, clip_durs=clip_durs,
+                            first_boost=first_boost)
         # 이 묶음에 속한 자막을 묶음 시작 기준 시간으로 옮겨 얹는다
         cue_rows, acc = [], 0.0
         for gi in idxs:
@@ -1022,18 +1036,30 @@ def make_card_shorts(video, out_path, ffmpeg, start, dur, frame=None, end_card=N
     if not path or not os.path.isfile(path):
         return make_shorts(video, out_path, ffmpeg, start, dur, card=end_card,
                            card_sec=end_sec, fps=fps)
-    mx, my, mw, mh = [int(v) for v in (frame.get("media") or (92, 526, 896, 504))]
-    seg = (
-        "[0:v]split=2[bgs][fgs];"
-        "[bgs]scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d,"
-        "boxblur=luma_radius=34:luma_power=2,eq=brightness=-0.22:saturation=0.72[bg];"
-        "[fgs]scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d,setsar=1,"
-        "unsharp=5:5:0.7:5:5:0.0[fgs2];"
-        "[bg][fgs2]overlay=%d:%d:shortest=1[b1];"
-        "[1:v]format=rgba[cd];"
-        "[b1][cd]overlay=0:0:format=auto,setsar=1,format=yuv420p[v0]"
-        % (CARD_W, CARD_H, CARD_W, CARD_H, mw, mh, mw, mh, mx, my)
-    )
+    full = bool((frame or {}).get("full"))
+    if full:
+        # v2.3.33 — 건강(알고보면) 세로 쇼츠: 실사 영상을 9:16 화면 전체에 꽉 채우고
+        # 안전 구역 안에만 그린 투명 프레임(배지·제목·자막)을 그대로 덮는다.
+        seg = (
+            "[0:v]scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d,setsar=1,"
+            "format=yuv420p[bg];"
+            "[1:v]scale=%d:%d:flags=lanczos[fr];"
+            "[bg][fr]overlay=0:0:format=auto,setsar=1,format=yuv420p[v0]"
+            % (CARD_W, CARD_H, CARD_W, CARD_H, CARD_W, CARD_H)
+        )
+    else:
+        mx, my, mw, mh = [int(v) for v in (frame.get("media") or (92, 526, 896, 504))]
+        seg = (
+            "[0:v]split=2[bgs][fgs];"
+            "[bgs]scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d,"
+            "boxblur=luma_radius=34:luma_power=2,eq=brightness=-0.22:saturation=0.72[bg];"
+            "[fgs]scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d,setsar=1,"
+            "unsharp=5:5:0.7:5:5:0.0[fgs2];"
+            "[bg][fgs2]overlay=%d:%d:shortest=1[b1];"
+            "[1:v]format=rgba[cd];"
+            "[b1][cd]overlay=0:0:format=auto,setsar=1,format=yuv420p[v0]"
+            % (CARD_W, CARD_H, CARD_W, CARD_H, mw, mh, mw, mh, mx, my)
+        )
     with_end = bool(end_card) and os.path.isfile(str(end_card)) and float(end_sec or 0) > 0.2
     if with_end:
         fc = (seg + ";"

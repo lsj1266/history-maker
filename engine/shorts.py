@@ -260,6 +260,210 @@ def make_card_frame(path, title="", caption="", w=CARD_W, h=CARD_H, media=None,
     return {"path": path, "media": box, "size": (w, h), "title": title, "caption": caption}
 
 
+# ---- v2.3.33 건강(알고보면) 9:16 쇼츠 안전 구역 레이아웃 (720×1280 기준)
+# 성재님 2026-12-22 실제 폰 캡처(attachments/2026-12-22/3193-b1d8af616f8b4284990bf7a040eefd87.jpg):
+#   · 하단 자막 박스가 유튜브 쇼츠 하단 UI(@handle · 제목 · 조회수 · 동영상 공유)와 겹침
+#   · 좌상단 배지가 ← 뒤로가기 화살표와 겹침 · 우측 좋아요/댓글/공유 버튼 열 주의
+#   → 아래 비율 밖에는 아무것도 그리지 않는다(720×1280 기준 픽셀: 배지 y>=122 · 제목 179~307 ·
+#     자막 박스 하단 <=864 · 가로 58~605 = 우측 여백 16%)
+VERT_W, VERT_H = 720, 1280
+SAFE_BADGE_MIN_Y = 0.095        # 좌상단 ← 화살표(≈6~9.5%) 아래 — 1280 기준 122px
+SAFE_TITLE_TOP = 0.14           # 상단 상태바·뒤로가기 화살표 피해 후킹 제목 시작 (179px)
+SAFE_TITLE_BOTTOM = 0.24        # 후킹 제목 박스 끝 (307px)
+SAFE_SUB_TOP = 0.56             # 하단 자막 박스가 올라올 수 있는 맨 위
+SAFE_SUB_BOTTOM = 0.675         # 하단 자막 박스 아랫선 — 1280 기준 864px (<= 870px · 하단 32.5% 비움)
+SAFE_LEFT = 0.08                # 720 기준 58px
+SAFE_RIGHT = 0.84               # 720 기준 605px — 우측 좋아요·댓글·공유 버튼 피해 16% 여백
+VERT_BADGE_SIZE = 24
+VERT_TITLE_SIZE = 36
+VERT_SUB_SIZE = 34
+VERT_CHIP_FILL = (255, 252, 244, 242)      # v2.3.32 건강화사 크림 화이트 칩
+VERT_CHIP_LINE = (255, 190, 70, 255)       # 따뜻한 골드 테두리
+VERT_INK = (16, 86, 60)                    # 짙은 그린 글씨
+VERT_INK_DARK = (22, 28, 38)
+VERT_DOT = (255, 176, 32)
+
+
+def vertical_safe_zone(w=VERT_W, h=VERT_H):
+    """세로 쇼츠 안전 구역 픽셀 사각형 (720×1280 기준)."""
+    w, h = int(w), int(h)
+    return {"w": w, "h": h,
+            "badgeMinY": int(round(h * SAFE_BADGE_MIN_Y)),      # 1280 → 122
+            "titleTop": int(round(h * SAFE_TITLE_TOP)),          # 1280 → 179
+            "titleBottom": int(round(h * SAFE_TITLE_BOTTOM)),    # 1280 → 307
+            "subTop": int(round(h * SAFE_SUB_TOP)),              # 1280 → 717
+            "subBottom": int(round(h * SAFE_SUB_BOTTOM)),        # 1280 → 864
+            "left": int(round(w * SAFE_LEFT)),                    # 720 → 58
+            "right": int(round(w * SAFE_RIGHT))}                  # 720 → 605
+
+
+def _v_bbox_h(draw, text, font):
+    bb = draw.textbbox((0, 0), str(text or ""), font=font)
+    return max(1, bb[3] - bb[1]), bb[1]
+
+
+def _fit_vertical_lines(draw, text, font_path, max_w, max_lines, sizes, gap,
+                        pad_t, pad_b, max_h=None):
+    """세로 쇼츠 글자 맞춤 — 폭·줄 수·높이(max_h)에 드는 가장 큰 글씨를 고른다."""
+    raw = str(text or "").strip()
+    if not raw:
+        return None, [], 0
+    explicit = [ln.strip() for ln in raw.split("\n") if ln.strip()] or [raw]
+    fallback = None
+    for size in sizes:
+        font = ImageFont.truetype(font_path, int(size))
+        lines = []
+        for ln in explicit:
+            for wln in _wrap(draw, ln, font, max_w):
+                lines.append(wln)
+        if len(lines) > max_lines:
+            continue
+        if any(draw.textlength(ln, font=font) > max_w + 0.5 for ln in lines):
+            continue
+        ths = [_v_bbox_h(draw, ln, font)[0] for ln in lines]
+        pt, pb = int(round(size * pad_t)), int(round(size * pad_b))
+        total = sum(t + pt + pb for t in ths) + gap * max(0, len(lines) - 1)
+        if max_h is None or total <= max_h:
+            return font, lines, total
+        if fallback is None:
+            fallback = (font, lines, total)
+    if fallback is not None:
+        if max_h is None or fallback[2] <= max_h:
+            return fallback
+    font = ImageFont.truetype(font_path, int(min(sizes)))
+    lines = []
+    for ln in explicit:
+        lines.extend(_wrap(draw, ln, font, max_w))
+    lines = lines[:max_lines]
+    ths = [_v_bbox_h(draw, ln, font)[0] for ln in lines]
+    pt, pb = int(round(min(sizes) * pad_t)), int(round(min(sizes) * pad_b))
+    total = sum(t + pt + pb for t in ths) + gap * max(0, len(lines) - 1)
+    return font, lines, total
+
+
+def _v_chip(draw, box, radius):
+    """화사한 크림 화이트 칩 + 골드 테두리 + 옅은 그림자."""
+    x0, y0, x1, y1 = box
+    draw.rounded_rectangle([x0 + 2, y0 + 4, x1 + 2, y1 + 4], radius=radius, fill=(0, 0, 0, 46))
+    draw.rounded_rectangle(box, radius=radius, fill=VERT_CHIP_FILL,
+                           outline=VERT_CHIP_LINE, width=3)
+
+
+def _draw_v_badge(draw, font_path, text, x, y, size=VERT_BADGE_SIZE):
+    """채널 배지('● 알고보면') — 좌상단 ← 화살표 아래(y>=0.095H)에만 그린다. → (x0,y0,x1,y1)"""
+    label = str(text or "알고보면").strip() or "알고보면"
+    font = ImageFont.truetype(font_path, int(size))
+    bb = draw.textbbox((0, 0), label, font=font)
+    tw, th = max(1, bb[2] - bb[0]), max(1, bb[3] - bb[1])
+    dot = max(8, int(round(size * 0.46)))
+    pad_l = dot + int(size * 0.62)
+    pad_r = int(size * 0.62)
+    pad_y = int(round(size * 0.42))
+    bw, bh = pad_l + tw + pad_r, th + pad_y * 2
+    box = [int(x), int(y), int(x + bw), int(y + bh)]
+    _v_chip(draw, box, radius=max(8, int(round(size * 0.62))))
+    cy = box[1] + bh // 2
+    draw.ellipse([box[0] + int(size * 0.34), cy - dot // 2,
+                  box[0] + int(size * 0.34) + dot, cy - dot // 2 + dot], fill=VERT_DOT)
+    draw.text((box[0] + pad_l, box[1] + pad_y - bb[1]), label, font=font, fill=VERT_INK)
+    return tuple(box)
+
+
+def make_health_frame(path, title="", subtitle="", badge="알고보면", w=VERT_W, h=VERT_H,
+                      title_lines=2, subtitle_lines=2):
+    """v2.3.33 — 건강(알고보면) 9:16 쇼츠 안전 구역 프레임 (투명 PNG · 기본 720×1280).
+
+    유튜브 쇼츠 UI와 절대 겹치지 않게 세 요소만 안전 구역 안에 그린다:
+      ① 채널 배지 '● 알고보면' — 좌상단, y >= 0.095H (← 화살표 아래)
+      ② 상단 후킹 제목 박스 — 가운데 정렬, y = 0.14H ~ 0.24H
+      ③ 하단 자막 박스 — 가운데 정렬, 가로 0.08W ~ 0.84W · 박스 하단 <= 0.675H (720×1280 → 864px)
+    배경은 투명 — 실사 사진/영상 위에 그대로 얹는다(frame['full'] = True).
+    반환: {path, size, full, media, safe, badge, title, titleBoxes, subtitle, badgeText, subtitleText}
+    """
+    w, h = int(w), int(h)
+    zone = vertical_safe_zone(w, h)
+    img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(img)
+    fp = thumb_mod.find_font(bold=True) or thumb_mod.find_font()
+    info = {"path": path, "size": (w, h), "full": True, "media": (0, 0, w, h),
+            "safe": zone, "badge": (0, 0, 0, 0), "title": (0, 0, 0, 0),
+            "titleBoxes": [], "subtitle": (0, 0, 0, 0),
+            "badgeText": str(badge or "알고보면"), "subtitleText": str(subtitle or ""),
+            "titleText": str(title or "")}
+    if not fp:
+        img.save(path, "PNG")
+        return info
+    max_w = max(40, zone["right"] - zone["left"])
+
+    # ① 채널 배지 — ← 화살표 아래 (y >= badgeMinY)
+    info["badge"] = _draw_v_badge(draw, fp, badge, zone["left"], zone["badgeMinY"])
+
+    # ② 상단 후킹 제목 — y = 0.14H ~ 0.24H, 가운데 정렬
+    t_title = str(title or "").strip()
+    if t_title:
+        t_top = max(zone["titleTop"], int(info["badge"][3]) + 12)
+        t_max_h = max(24, zone["titleBottom"] - t_top)
+        tf, tlines, _tot = _fit_vertical_lines(
+            draw, t_title, fp, max_w, int(title_lines),
+            sizes=range(VERT_TITLE_SIZE, 21, -2), gap=6, pad_t=0.30, pad_b=0.34, max_h=t_max_h)
+        boxes, ty = [], t_top
+        for ln in tlines:
+            th, top = _v_bbox_h(draw, ln, tf)
+            tw = draw.textlength(ln, font=tf)
+            pt, pb = int(round(tf.size * 0.30)), int(round(tf.size * 0.34))
+            bw = tw + (tf.size * 0.9)
+            cx = w / 2.0
+            x0 = max(zone["left"], int(round(cx - bw / 2.0)))
+            x1 = min(zone["right"], int(round(cx + bw / 2.0)))
+            if x1 - x0 < bw and x0 == zone["left"]:
+                x1 = min(zone["right"], x0 + int(round(bw)))
+            elif x1 - x0 < bw:
+                x0 = max(zone["left"], x1 - int(round(bw)))
+            box = [x0, ty, x1, ty + th + pt + pb]
+            _v_chip(draw, box, radius=16)
+            draw.text(((x0 + x1 - tw) / 2.0, box[1] + pt - top), ln, font=tf, fill=VERT_INK)
+            boxes.append(tuple(box))
+            ty = box[3] + 6
+        if boxes:
+            info["titleBoxes"] = boxes
+            info["title"] = (min(b[0] for b in boxes), boxes[0][1],
+                             max(b[2] for b in boxes), boxes[-1][3])
+
+    # ③ 하단 자막 — 가로 0.08W~0.84W · 박스 하단 <= 0.675H
+    t_sub = str(subtitle or "").strip()
+    if t_sub:
+        pad_x, pad_y, gap, bar_w, bar_gap = 20, 12, 4, 8, 10
+        inner_w = max(60, max_w - 2 * pad_x - bar_w - bar_gap)
+        sf, slines, _tot = _fit_vertical_lines(
+            draw, t_sub, fp, inner_w, int(subtitle_lines),
+            sizes=range(VERT_SUB_SIZE, 19, -2), gap=gap, pad_t=0.28, pad_b=0.30,
+            max_h=max(20, zone["subBottom"] - zone["subTop"]))
+        if sf is not None and slines:
+            ths = [_v_bbox_h(draw, ln, sf) for ln in slines]
+            pt, pb = int(round(sf.size * 0.28)), int(round(sf.size * 0.30))
+            bh = sum(th[0] + pt + pb for th in ths) + gap * max(0, len(slines) - 1)
+            tw = max(draw.textlength(ln, font=sf) for ln in slines)
+            bw = min(max_w, int(round(tw + 2 * pad_x + bar_w + bar_gap)))
+            bx0 = int(round((w - bw) / 2.0))
+            bx0 = max(zone["left"], min(bx0, zone["right"] - bw))
+            bx1 = bx0 + bw
+            by1 = zone["subBottom"]
+            by0 = by1 - bh
+            box = (bx0, by0, bx1, by1)
+            _v_chip(draw, box, radius=20)
+            draw.rounded_rectangle([bx0 + 12, by0 + 12, bx0 + 12 + bar_w, by1 - 12],
+                                   radius=4, fill=VERT_DOT)
+            cy = by0
+            for ln, (th, top) in zip(slines, ths):
+                lw = draw.textlength(ln, font=sf)
+                lx = bx0 + bar_w + bar_gap + pad_x + (inner_w - lw) / 2.0
+                draw.text((lx, cy + pt - top), ln, font=sf, fill=VERT_INK_DARK)
+                cy += th + pt + pb + gap
+            info["subtitle"] = box
+    img.save(path, "PNG")
+    return info
+
+
 def inflow_note(title="", url=""):
     """쇼츠 설명·고정 문구에 들어가는 본편 안내."""
     head = "본편에서 이어집니다"

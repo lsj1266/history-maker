@@ -26,10 +26,86 @@ MIN_SEG = 3.0        # 너무 짧은 컷(플래시) 방지
 
 _CONJ_RE = re.compile(r"(?<=\s)(?=(?:그리고|하지만|그런데|그래서|그러나|또는|혹은|즉|다만)\s)")
 _SENT_RE = re.compile(r"(?<=[.!?。…])\s+")
+# v2.3.33 — 항목 나열(첫째·둘째·셋째 / 첫 번째·두 번째 / 1.·2. / 1단계·2단계)을
+#   각각 별도 장면·컷으로 쪼갠다. 성재님 "첫째.둘째. ..해당사진"
+_ENUM_TOKEN = re.compile(
+    r"(?:첫째|둘째|셋째|넷째|다섯째|여섯째|일곱째|여덟째|아홉째|열째)"
+    r"|(?:첫 번째|두 번째|세 번째|네 번째|다섯 번째|여섯 번째|일곱 번째|여덟 번째|아홉 번째|열 번째)"
+    r"|(?:[1-9]\d?\s*(?:단계|번째|번))"
+    r"|(?:[1-9]\d?\s*\.(?=\s))"
+)
+_ENUM_ORD = {
+    "첫째": 1, "둘째": 2, "셋째": 3, "넷째": 4, "다섯째": 5,
+    "여섯째": 6, "일곱째": 7, "여덟째": 8, "아홉째": 9, "열째": 10,
+    "첫 번째": 1, "두 번째": 2, "세 번째": 3, "네 번째": 4, "다섯 번째": 5,
+    "여섯 번째": 6, "일곱 번째": 7, "여덟 번째": 8, "아홉 번째": 9, "열 번째": 10,
+}
 
 
 def _clean(txt):
     return re.sub(r"\s+", " ", str(txt or "")).strip()
+
+
+def _enum_ordinal(label):
+    lb = re.sub(r"\s+", " ", str(label or "")).strip()
+    if lb in _ENUM_ORD:
+        return _ENUM_ORD[lb]
+    m = re.match(r"(\d+)", lb)
+    return int(m.group(1)) if m else 0
+
+
+def enum_label(text):
+    """문장이 항목 표시로 시작하면 그 라벨(첫째·둘째·1단계…)을 돌려준다."""
+    t = str(text or "").lstrip(" \t\n-·•\"'‘“(")
+    m = _ENUM_TOKEN.match(t)
+    return m.group(0).strip() if m else ""
+
+
+def split_enumeration(text):
+    """대본 한 덩어리를 항목 나열로 쪼갠다 → [{'label','ordinal','text','raw'}].
+
+    첫째·둘째·셋째 / 첫 번째·두 번째 / 1.·2. / 1단계·2단계 / 1번·2번 이 2개 이상 나오면
+    항목마다 별도 항목으로 나눈다. 항목이 2개 미만이면 빈 목록.
+    """
+    t = _clean(text)
+    if not t:
+        return []
+    ms = list(_ENUM_TOKEN.finditer(t))
+    if len(ms) < 2:
+        return []
+    idxs = []
+    last_ord = 0
+    for m in ms:
+        lb = m.group(0).strip()
+        o = _enum_ordinal(lb)
+        # 번호가 실제로 커지는 흐름만 인정 (문장 속 우연한 '1.' 등 오검출 방지)
+        if o > last_ord:
+            idxs.append((m, lb, o))
+            last_ord = o
+    if len(idxs) < 2:
+        return []
+    out = []
+    for k, (m, lb, o) in enumerate(idxs):
+        start = 0 if k == 0 else m.start()
+        end = idxs[k + 1][0].start() if k + 1 < len(idxs) else len(t)
+        raw = t[start:end].strip(" ,.;")
+        body = t[m.end():end].strip(" ,.;:")
+        if not body and not raw:
+            continue
+        out.append({"label": lb, "ordinal": o, "text": body or raw, "raw": raw})
+    return out
+
+
+def _sentences_of(text):
+    """문장 경계로 나누기 — 단, '1. 의자…' 처럼 번호 나열의 '1.' 뒤에서는 자르지 않는다(v2.3.33)."""
+    t = _clean(text)
+    prot = re.sub(r"(?:^|(?<=\s))([1-9]\d?)\.(?=\s)", lambda m: m.group(1) + "\u2024", t)
+    parts = [p.replace("\u2024", ".").strip() for p in _SENT_RE.split(prot) if p.strip()]
+    return parts or [t]
+
+
+def _starts_enum(text):
+    return bool(enum_label(text))
 
 
 def _text_pieces(text, k):
@@ -84,7 +160,7 @@ def sentence_spans(scene, duration):
         sens.append([st, en, tx])
     if not sens:
         text = _clean((scene or {}).get("text")) or "장면"
-        parts = [p.strip() for p in _SENT_RE.split(text) if p.strip()] or [text]
+        parts = _sentences_of(text) or [text]
         w = [max(2, len(p)) for p in parts]
         tot = float(sum(w)) or 1.0
         acc = 0.0
@@ -119,8 +195,16 @@ def _split_long_piece(st, en, tx, max_seg):
     d = en - st
     if d <= max_seg + 1e-6:
         return [[st, en, tx]]
+    label = enum_label(tx)
+    body = tx
+    if label:
+        body = tx[len(label):].lstrip(" ,.;:")
+        if not body:
+            body = tx
     k = int(math.ceil(d / max_seg))
-    pieces = _text_pieces(tx, k)
+    pieces = _text_pieces(body, k)
+    if label and pieces:
+        pieces[0] = (label + " " + pieces[0]).strip()
     w = [max(2, len(p)) for p in pieces]
     tot = float(sum(w)) or 1.0
     out, acc = [], st
@@ -155,6 +239,19 @@ def scene_cuts(scene, duration=None, gap=0.8, max_seg=MAX_SEG, min_seg=MIN_SEG):
     min_seg = max(0.0, min(float(min_seg), max_seg - 0.5))
     pieces = []
     for st, en, tx in sentence_spans(scene, d):
+        items = split_enumeration(tx)
+        if len(items) >= 2:
+            # v2.3.33 — 항목 나열은 항목마다 별도 조각으로 (문장 안에 붙어 있어도 쪼갠다)
+            wts = [max(2, len(it.get("raw") or it.get("text") or "")) for it in items]
+            tot = float(sum(wts)) or 1.0
+            acc = st
+            for it, w0 in zip(items, wts):
+                dd = (en - st) * w0 / tot
+                piece = list(_split_long_piece(acc, acc + dd, it.get("raw") or it.get("text") or "", max_seg))
+                pieces.extend(piece)
+                acc += dd
+            pieces[-1][1] = en
+            continue
         pieces.extend(_split_long_piece(st, en, tx, max_seg))
     if not pieces:
         pieces = [[0.0, d, _clean((scene or {}).get("text")) or "장면"]]
@@ -174,8 +271,8 @@ def scene_cuts(scene, duration=None, gap=0.8, max_seg=MAX_SEG, min_seg=MIN_SEG):
             need = min_seg - (gap if i == len(pieces) - 1 else 0.0)
             if ln >= need:
                 continue
-            # 다음 조각과 합치기
-            if i + 1 < len(pieces):
+            # 다음 조각과 합치기 — 단, 다음 조각이 항목 표시(첫째·둘째…)로 시작하면 합치지 않는다
+            if i + 1 < len(pieces) and not _starts_enum(pieces[i + 1][2]):
                 merged_end = pieces[i + 1][1]
                 if fits(merged_end, pieces[i][0], i + 1 == len(pieces) - 1, 1):
                     pieces[i][1] = merged_end
@@ -183,8 +280,8 @@ def scene_cuts(scene, duration=None, gap=0.8, max_seg=MAX_SEG, min_seg=MIN_SEG):
                     pieces.pop(i + 1)
                     changed = True
                     break
-            # 앞 조각에 합치기
-            if i > 0:
+            # 앞 조각에 합치기 — 현재 조각이 항목 표시로 시작하면 앞 항목에 붙이지 않는다
+            if i > 0 and not _starts_enum(pieces[i][2]):
                 if fits(pieces[i][1], pieces[i - 1][0], i == len(pieces) - 1, 0):
                     pieces[i - 1][1] = pieces[i][1]
                     pieces[i - 1][2] = (pieces[i - 1][2] + " " + pieces[i][2]).strip()
@@ -205,7 +302,8 @@ def scene_cuts(scene, duration=None, gap=0.8, max_seg=MAX_SEG, min_seg=MIN_SEG):
         mid = a + (b - a) / 2.0
         k2 = _text_pieces(pieces[0][2], 2)
         pieces = [[a, mid, k2[0]], [mid, b, k2[-1]]]
-    elif len(pieces) >= 2 and (pieces[-1][1] - pieces[-1][0] + gap) > max_seg + 1e-6:
+    elif len(pieces) >= 2 and (pieces[-1][1] - pieces[-1][0] + gap) > max_seg + 1e-6 \
+            and not _starts_enum(pieces[-1][2]):
         st, en, tx = pieces[-1]
         mid = st + (en - st) / 2.0
         k2 = _text_pieces(tx, 2)

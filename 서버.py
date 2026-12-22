@@ -1053,7 +1053,7 @@ def run_pipeline(job, plan_override=None, script_override=None):
                                  grade=("null" if (stick or chart_on) else
                                         (video_mod.SLEEP_GRADE if sleep_on else
                                          (video_mod.HEALTH_GRADE if health_on else None))),
-                                 motion=(not stick))
+                                 motion=(not stick), first_boost=bool(health_on))
         video_path = os.path.join(job.folder, "본편.mp4")
         if os.path.abspath(final) != os.path.abspath(video_path):
             if os.path.isfile(video_path):
@@ -1136,10 +1136,17 @@ def run_pipeline(job, plan_override=None, script_override=None):
                     caption = ""
                     try:
                         caption = shorts_mod.pick_caption(scene_plan, scenes, start, sec)
-                        frame = shorts_mod.make_card_frame(
-                            os.path.join(job.folder, "쇼츠_카드.png"),
-                            title=hook, caption=caption,
-                            badge=("알고보면" if health_on else "역사 다큐"))
+                        if health_on:
+                            # v2.3.33 — 알고보면(건강) 쇼츠는 유튜브 쇼츠 안전 구역 프레임(720×1280)
+                            #   배지 y>=0.095H · 제목 0.14~0.24H · 자막 하단<=0.675H · 우측 여백 16%
+                            frame = shorts_mod.make_health_frame(
+                                os.path.join(job.folder, "쇼츠_프레임.png"),
+                                title=hook, subtitle=caption, badge=("알고보면"))
+                        else:
+                            frame = shorts_mod.make_card_frame(
+                                os.path.join(job.folder, "쇼츠_카드.png"),
+                                title=hook, caption=caption,
+                                badge="역사 다큐")
                         card = shorts_mod.make_card(
                             os.path.join(job.folder, "쇼츠_끝카드.png"),
                             hook, line2="본편 전체 보기")

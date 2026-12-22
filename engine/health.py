@@ -48,6 +48,14 @@ HEALTH_BRIGHT_MIN = 58.0       # 이보다 어둡면 저조도 사진 — 쓰지
 HEALTH_BRIGHT_GOOD = 105.0     # 이 이상이면 밝은 자연광 사진 — 바로 고른다 (70 → 105)
 HEALTH_BRIGHT_WORDS = ("bright natural light", "sunny white", "warm daylight")
 HEALTH_BRIGHT_WARM_WORDS = ("bright", "natural light", "sunny", "daylight", "white", "warm")
+# v2.3.33 — 첫 화면(0.0초·썸네일 프레임) 밝기 보장 · 성재님 "첫화면이 어두워"
+FIRST_FRAME_MIN = 120.0       # 첫 장면 사진 최소 평균 휘도 (저조도·역광·실내 어두운 사진 제외)
+FIRST_FRAME_GOOD = 150.0      # 이 이상이면 화사한 자연광 — 더 찾지 않는다
+FIRST_FRAME_EXCLUDE_WORDS = ("silhouette", "backlit", "backlight", "back light", "dark room",
+                             "dim", "night", "midnight", "sunset", "dusk", "dawn",
+                             "candle", "moody", "low key", "low-key", "black background")
+FIRST_FRAME_BRIGHT = 1.16     # 첫 장면 사진 밝기 ×1.16 (+0.08 보정 상당)
+FIRST_FRAME_SATURATION = 1.13 # 첫 장면 채도 ×1.13 (×1.10 보정 이상)
 
 # ------------------------------------------------------------------ 프리셋
 PRESETS = {
@@ -192,6 +200,69 @@ KO_EN_TERMS = (
     ("1분", "one minute exercise"), ("체중", "body weight scale"), ("물", "water bottle"),
     ("단백질", "protein food"), ("식단", "healthy meal"), ("수면", "sleep"),
 )
+# v2.3.33 — 대본의 핵심 동작·소재 → 전용 실사 검색어 (일반 건강·빵·식탁 사진보다 우선)
+#   성재님 "그리고 의자 스쿼드 와 해당사진이 들어가면좋을듯" · "첫째.둘째. ..해당사진"
+ACTION_QUERIES = (
+    (("의자 스쿼트", "의자스쿼트", "체어 스쿼트", "의자에서 일어", "앉았다 일어",
+      "의자에 앉아", "의자 운동", "의자에서 앉"), "senior chair squat exercise"),
+    (("허벅지", "다리 근육", "다리 운동", "하체 운동", "하체 근육", "다리 힘"),
+     "senior leg exercise"),
+    (("벌떡", "기상", "침대에서", "아침에 일어", "잠에서 깨", "아침에 눈을"),
+     "morning wake up bed senior"),
+    (("물 마시", "물을 마시", "물 한 잔", "물을 한 잔", "물 한잔", "물을 한잔", "물마시",
+      "수분 보충"), "drinking water glass morning"),
+    (("산책", "걷기", "걸어", "걷는", "만보", "만 보"), "senior walking park"),
+    (("계단",), "stairs walking senior"),
+    (("까치발", "발뒤꿈치 들", "종아리 들", "종아리 운동"), "calf raise exercise senior"),
+    (("플랭크",), "plank exercise senior"),
+    (("스트레칭", "목 돌리", "어깨 돌리"), "senior stretching exercise"),
+    (("스쿼트",), "squat exercise senior"),
+    (("혈압",), "blood pressure check senior"),
+    (("재활", "물리치료"), "senior physical therapy exercise"),
+    (("단백질", "달걀", "계란", "두부"), "protein food healthy"),
+    (("숙면", "수면", "잠들"), "senior sleeping bed night"),
+    (("아침 식사", "아침밥", "아침 식탁"), "healthy breakfast senior"),
+)
+# 운동·동작 설명 구간에 들어오면 안 되는 무관한 음식 사진 (빵·버터·아침상 등)
+FOOD_OFFTOPIC_WORDS = ("bread", "butter", "toast", "bakery", "pastry", "croissant", "bagel",
+                       "pancake", "cereal", "jam", "cheese board", "breakfast table",
+                       "breakfast in bed", "dining table", "table setting", "dessert", "cake",
+                       "donut", "doughnut", "sandwich", "burger", "pizza", "pasta", "noodle",
+                       "coffee break", "brunch")
+EXERCISE_QUERY_WORDS = ("exercise", "workout", "squat", "walking", "walk", "stretch",
+                        "leg", "thigh", "calf", "plank", "stairs", "training", "gym",
+                        "physical therapy", "posture", "muscle", "cardio", "yoga", "core",
+                        "sit to stand", "chair")
+# 이미 운동 검색어가 있으면 덮지 않는 범용 동작 검색어
+GENERIC_ACTION_QUERIES = ("squat exercise senior", "plank exercise senior",
+                          "senior stretching exercise")
+
+
+def action_queries(text, limit=2):
+    """대본 문장의 핵심 동작·소재 → 전용 실사 검색어 목록 (앞쪽이 가장 구체적)."""
+    t = str(text or "")
+    out = []
+    for keys, q in ACTION_QUERIES:
+        if any(k in t for k in keys) and q not in out:
+            out.append(q)
+            if len(out) >= limit:
+                break
+    return out
+
+
+def _is_exercise_query(query):
+    q = str(query or "").lower()
+    return any(w in q for w in EXERCISE_QUERY_WORDS)
+
+
+def _is_food_offtopic(rec):
+    hay = " ".join(str((rec or {}).get(k) or "") for k in ("title", "tags", "description")).lower()
+    return any(w in hay for w in FOOD_OFFTOPIC_WORDS)
+
+
+def _is_dark_first_frame(rec):
+    hay = " ".join(str((rec or {}).get(k) or "") for k in ("title", "tags", "description")).lower()
+    return any(w in hay for w in FIRST_FRAME_EXCLUDE_WORDS)
 _SEARCH_MEMO = {}
 _PROVIDER_COOL = {}          # v2.3.30 — 429(한도) 제공자는 잠시 건너뛰고 다음 무료 소스로
 _BAD_PHOTO_WORDS = ("logo", "icon", "map", "diagram", "chart", "graph", "poster", "banner",
@@ -253,12 +324,16 @@ def _rank_photos(recs, query):
 
     v2.3.30 — 검색어가 2개 이상 낱말이면 가능한 한 2개 이상 맞는 사진을 우선한다
     ('ice crystals window' 검색에 'Crystals 1.jpg' 같은 엉뚱한 사진이 오지 않게).
+    v2.3.33 — 운동·동작 검색어면 빵·버터 같은 무관한 음식 사진은 버린다.
     """
     q = str(query or "").lower()
     toks = [w for w in re.split(r"[^a-z0-9가-힣]+", q) if len(w) >= 3]
     core = [w for w in toks if w not in _STOP_TOKENS] or toks
     want = min(2, len(core))
-    scored = [(_relevance(r, query), i, r) for i, r in enumerate(recs or [])]
+    recs = list(recs or [])
+    if _is_exercise_query(q):
+        recs = [r for r in recs if not _is_food_offtopic(r)]
+    scored = [(_relevance(r, query), i, r) for i, r in enumerate(recs)]
     ranked = [r for sc, _i, r in sorted(scored, key=lambda x: (-x[0], x[1])) if sc > 0]
     if want >= 2:
         strong = [r for sc, _i, r in sorted(scored, key=lambda x: (-x[0], x[1])) if sc >= want]
@@ -266,11 +341,13 @@ def _rank_photos(recs, query):
             return strong
     if ranked:
         return ranked
-    return list(recs or [])
+    return recs
 
 
-def _photo_ok(rec):
+def _photo_ok(rec, query=""):
     """실사 배경으로 쓸 수 있는 사진인가 — 가로형·큰 해상도·사진 확장자·금지어 없음."""
+    if query and _is_exercise_query(query) and _is_food_offtopic(rec):
+        return False
     url = str(rec.get("url") or "").split("?")[0].lower()
     if not url.startswith("http"):
         return False
@@ -541,6 +618,16 @@ def resolve_photos(board, folder, settings=None, log=print, progress=None, searc
             resolved += 1
             continue
         qs = []
+        first = (i == 0)          # v2.3.33 — 첫 장면은 가장 밝은 자연광 사진으로 강제
+        # v2.3.33 — 슬라이드의 한국어 제목·라벨에 핵심 동작이 있으면 전용 검색어를 맨 앞에
+        ko_txt = " ".join(str(sl.get(k) or "") for k in ("big", "number", "title", "label", "sub"))
+        for aq in action_queries(ko_txt):
+            for bw in HEALTH_BRIGHT_WORDS:
+                q = (aq + " " + bw).strip()
+                if q not in qs:
+                    qs.append(q)
+            if aq not in qs:
+                qs.append(aq)
         # v2.3.32 — 건강영상은 밝게: 밝은 자연광·화이트·따뜻한 톤 검색어를 먼저 넣는다
         base_q = str(sl.get("query") or "").strip() or (
             (PRESET_PHOTO_QUERIES.get(preset) or [""])[0])
@@ -555,7 +642,11 @@ def resolve_photos(board, folder, settings=None, log=print, progress=None, searc
                 qs.append(q)
         from . import pixabay as _pb
         rec, fallback = None, None
+        fallback_dark = None
         tries = 0
+        bmin = FIRST_FRAME_MIN if first else HEALTH_BRIGHT_MIN
+        good = 200.0 if first else HEALTH_BRIGHT_GOOD
+        try_limit = 4 if first else 8
         for q in qs:
             if q not in cache:
                 try:
@@ -567,7 +658,11 @@ def resolve_photos(board, folder, settings=None, log=print, progress=None, searc
                 u = str(cand.get("url") or "")
                 if not u or u in used:
                     continue
-                if tries >= 8 and fallback is not None:
+                if _is_exercise_query(q) and _is_food_offtopic(cand):
+                    continue
+                if first and _is_dark_first_frame(cand):
+                    continue
+                if tries >= try_limit and fallback is not None:
                     rec = fallback
                     break
                 dest = os.path.join(pdir, "photo_%02d.jpg" % (i + 1))
@@ -585,25 +680,48 @@ def resolve_photos(board, folder, settings=None, log=print, progress=None, searc
                     continue
                 cand_rec = dict(cand, path=dest, brightness=lv, tone=_photo_tone_score(dest))
                 used.add(u)
-                if lv is None or lv >= HEALTH_BRIGHT_GOOD:
+                if first and lv is not None and lv < bmin:
+                    # 첫 장면은 더 밝은 사진이 있는지 끝까지 찾아본다
+                    if fallback_dark is None or lv > (fallback_dark.get("brightness") or 0):
+                        if fallback_dark is not None and \
+                                os.path.abspath(fallback_dark.get("path")) != os.path.abspath(dest):
+                            try:
+                                os.remove(fallback_dark.get("path"))
+                            except Exception:
+                                pass
+                        fallback_dark = cand_rec
+                    else:
+                        if os.path.abspath(fallback_dark.get("path")) != os.path.abspath(dest):
+                            try:
+                                os.remove(dest)
+                            except Exception:
+                                pass
+                    continue
+                if lv is None or lv >= good:
                     rec = cand_rec
                     break
-                if fallback is None or (cand_rec.get("tone") or 0) > (fallback.get("tone") or 0):
-                    if fallback is not None:
+                if fallback is None or ((cand_rec.get("brightness") or 0) > (fallback.get("brightness") or 0)
+                                        if first else
+                                        (cand_rec.get("tone") or 0) > (fallback.get("tone") or 0)):
+                    if fallback is not None and \
+                            os.path.abspath(fallback.get("path")) != os.path.abspath(dest):
                         try:
                             os.remove(fallback.get("path"))
                         except Exception:
                             pass
                     fallback = cand_rec
                 else:
-                    try:
-                        os.remove(dest)
-                    except Exception:
-                        pass
+                    if fallback is None or os.path.abspath(fallback.get("path")) != os.path.abspath(dest):
+                        try:
+                            os.remove(dest)
+                        except Exception:
+                            pass
             if rec:
                 break
         if rec is None and fallback is not None:
             rec = fallback
+        if rec is None and fallback_dark is not None:
+            rec = fallback_dark
         if rec:
             sl["photo"] = rec["path"]
             sl["photo_url"] = str(rec.get("url") or "")
@@ -648,11 +766,13 @@ def photo_credits(board):
     return out
 
 
-def photo_canvas(path, w=W, h=H):
+def photo_canvas(path, w=W, h=H, first=False):
     """실사 사진을 16:9로 꽉 채워 자르고 밝은 톤으로 깐 배경(PIL Image).
 
     v2.3.32 — 성재님 "건강영상이니까 영상을밝게만들어": 사진 자체를 밝고 생기 있게
     올리고(Brightness 1.08 · Color 1.10 · Contrast 1.03), 스크림은 글씨가 읽힐 만큼만 옅게 깐다.
+    v2.3.33 — first=True(첫 화면 0.0초): 더 밝게(×1.16 · 채도 ×1.13) 올리고 어두운 그라데이션을
+    대폭 약하게 해 모바일 피드 첫 프레임이 화사하게 보이게 한다.
     """
     from PIL import Image, ImageDraw, ImageEnhance
     im = Image.open(path).convert("RGB")
@@ -662,22 +782,24 @@ def photo_canvas(path, w=W, h=H):
     y = (im.height - h) // 2
     im = im.crop((x, y, x + w, y + h))
     # 밝고 화사하게
-    im = ImageEnhance.Brightness(im).enhance(1.10)
-    im = ImageEnhance.Color(im).enhance(1.10)
+    im = ImageEnhance.Brightness(im).enhance(FIRST_FRAME_BRIGHT if first else 1.10)
+    im = ImageEnhance.Color(im).enhance(FIRST_FRAME_SATURATION if first else 1.10)
     im = ImageEnhance.Contrast(im).enhance(1.02)
     # 아주 옅은 스크림 — 글씨가 읽힐 만큼만 (전판 48~198 · 120 → 14~84 · 32)
     ov = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     od = ImageDraw.Draw(ov)
+    top_a, grad_a, cap_a = (5, 34, 40) if first else (14, 70, 90)
     for yy in range(h):
         t = yy / float(max(1, h - 1))
-        a = int(14 + 70 * max(0.0, (t - 0.45) / 0.55) ** 1.5)
-        od.line([(0, yy), (w, yy)], fill=(4, 10, 20, min(90, a)))
+        a = int(top_a + grad_a * max(0.0, (t - 0.45) / 0.55) ** 1.5)
+        od.line([(0, yy), (w, yy)], fill=(4, 10, 20, min(cap_a, a)))
     left = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     ld = ImageDraw.Draw(left)
     panel_w = int(w * 0.72)
+    left_a = 12 if first else 32
     for xx in range(panel_w):
         t = xx / float(max(1, panel_w - 1))
-        a = int(32 * (1.0 - t) ** 1.4)
+        a = int(left_a * (1.0 - t) ** 1.4)
         ld.line([(xx, 0), (xx, h)], fill=(4, 10, 20, a))
     ov = Image.alpha_composite(ov, left)
     out = Image.alpha_composite(im.convert("RGBA"), ov).convert("RGB")
@@ -1202,6 +1324,17 @@ def normalize_slide(raw, i=0, keyword="", preset=""):
             return None
         out["title"] = _s(raw.get("title") or raw.get("headline") or "정리", 24)
         out["items"] = clean
+    if t in PHOTO_TYPES:
+        # v2.3.33 — 화면 문구에 '의자 스쿼트'·'물 마시기' 같은 핵심 동작이 있으면
+        #   AI 가 준 일반 검색어 대신 그 동작 전용 검색어를 쓴다.
+        ko_txt = " ".join(str(out.get(k) or "") for k in ("big", "number", "title", "label", "sub"))
+        aq = action_queries(ko_txt)
+        if aq:
+            orig = str(out.get("query") or "").strip()
+            # 이미 구체적인 운동 검색어가 있으면 일반 동작 검색어(스쿼트·플랭크·스트레칭)는 덮지 않는다
+            if not (aq[0] in GENERIC_ACTION_QUERIES and _is_exercise_query(orig)):
+                out["query"] = aq[0]
+                out["_queries"] = [q for q in (aq + ([orig] if orig else [])) if q]
     return out
 
 
@@ -2062,7 +2195,8 @@ def draw_slide(slide, idx=0, total=1, w=W, h=H, board_note="", fallback=False,
         im, d = _bg(w, h, theme)
         if sl.get("type") in PHOTO_TYPES and ph and os.path.isfile(ph):
             try:
-                im = photo_canvas(ph, w, h)
+                first_frame = bool(sl.get("_first")) or int(idx or 0) == 0
+                im = photo_canvas(ph, w, h, first=first_frame)
                 d = ImageDraw.Draw(im)
                 th = THEMES["dark"]          # 실사 위 글씨는 밝은 색(흰색·노랑) + 검정 외곽선
                 photo_ok = True
@@ -2236,8 +2370,13 @@ def sentence_terms(text, limit=3):
     return out
 
 
-def queries_for_cut(text, base=None, preset=""):
-    """컷 하나에 쓸 검색어 후보 — 문장 키워드 우선 → 프리셋 → 일반 풀."""
+def queries_for_cut(text, base=None, preset="", strict_action=False):
+    """컷 하나에 쓸 검색어 후보 — 핵심 동작 전용 검색어 → 문장 키워드 → 프리셋 → 일반 풀.
+
+    v2.3.33 — '의자 스쿼트'·'허벅지'·'물 마시기'·'산책' 같은 핵심 동작·소재가 있으면
+    일반 건강·아침식사 사진보다 그 동작 전용 검색어를 가장 먼저 쓴다.
+    strict_action=True 면 동작 전용 검색어만 돌려준다(항목별 다른 사진 강제).
+    """
     out = []
 
     def add(q):
@@ -2245,6 +2384,17 @@ def queries_for_cut(text, base=None, preset=""):
         if q and q not in out:
             out.append(q)
 
+    acts = action_queries(text)
+    if acts:
+        for bw in HEALTH_BRIGHT_WORDS:
+            add(acts[0] + " " + bw)
+        add(acts[0])
+        if "exercise" not in acts[0].lower():
+            add(acts[0] + " exercise")
+        for a in acts[1:]:
+            add(a)
+    if strict_action and acts:
+        return out
     terms = sentence_terms(text)
     if terms:
         base_q = " ".join(terms[:2]) if len(terms) >= 2 else terms[0]
@@ -2347,14 +2497,73 @@ def _search_page(searcher, q, s, limit=12, page=1):
         return []
 
 
-def _find_cut_photo(queries, cache, used_urls, pdir, tag, s, searcher, downloader=None):
+def _find_cut_photo(queries, cache, used_urls, pdir, tag, s, searcher, downloader=None,
+                    best_bright=False):
     """검색어 후보를 돌며 아직 안 쓴 사진을 하나 내려받는다.
 
     v2.3.31 — 밝은 톤 우선: 너무 어두운 사진(BRIGHT_MIN 미만)은 버리고, 밝은 사진(BRIGHT_GOOD 이상)을
     먼저 쓴다. 후보를 몇 장 시도했는데도 그 사이 밝기뿐이면 가장 밝은 것을 되살려 쓴다.
+    v2.3.33 — best_bright=True(첫 장면·첫 컷): 후보 중 가장 밝은 자연광 사진을 고른다
+    (저조도·역광·실내 어두운 사진 제외 · FIRST_FRAME_MIN/GOOD).
     """
     from . import pixabay as _pb
     dl = downloader or download_photo
+    if best_bright:
+        bright_best = None
+        trial = 0
+        for q in queries:
+            for page in (1, 2):
+                key = (str(q), page)
+                if key not in cache:
+                    cache[key] = _search_page(searcher, q, s, 12, page)
+                for cand in cache[key]:
+                    u = str(cand.get("url") or "")
+                    if not u or u in used_urls:
+                        continue
+                    if _is_exercise_query(q) and _is_food_offtopic(cand):
+                        continue
+                    if _is_dark_first_frame(cand):
+                        continue
+                    dest = os.path.join(pdir, "first_%s_%d.jpg" % (tag, trial))
+                    try:
+                        dl(u, dest)
+                    except Exception:
+                        continue
+                    trial += 1
+                    lv = _pb.image_luma(dest)
+                    if lv is not None and lv < FIRST_FRAME_MIN:
+                        try:
+                            os.remove(dest)
+                        except Exception:
+                            pass
+                        if trial >= 4:
+                            break
+                        continue
+                    rec = dict(cand, path=dest, brightness=lv, tone=_photo_tone_score(dest))
+                    if bright_best is None or (lv or 0) > (bright_best.get("brightness") or 0):
+                        if bright_best is not None:
+                            try:
+                                os.remove(bright_best.get("path"))
+                            except Exception:
+                                pass
+                        bright_best = rec
+                    else:
+                        try:
+                            os.remove(dest)
+                        except Exception:
+                            pass
+                    if (bright_best is not None
+                            and (bright_best.get("brightness") or 0) >= 200.0) or trial >= 4:
+                        break
+                if trial >= 4 or (bright_best is not None
+                                  and (bright_best.get("brightness") or 0) >= 200.0):
+                    break
+            if trial >= 4 or (bright_best is not None
+                              and (bright_best.get("brightness") or 0) >= 200.0):
+                break
+        if bright_best is not None:
+            used_urls.add(str(bright_best.get("url") or ""))
+        return bright_best
     fallback = None
     tries = 0
     for q in queries:
@@ -2365,6 +2574,8 @@ def _find_cut_photo(queries, cache, used_urls, pdir, tag, s, searcher, downloade
             for cand in cache[key]:
                 u = str(cand.get("url") or "")
                 if not u or u in used_urls:
+                    continue
+                if _is_exercise_query(q) and _is_food_offtopic(cand):
                     continue
                 if tries >= 8 and fallback is not None:
                     used_urls.add(str(fallback.get("url") or ""))
@@ -2389,17 +2600,19 @@ def _find_cut_photo(queries, cache, used_urls, pdir, tag, s, searcher, downloade
                     used_urls.add(u)
                     return rec
                 if fallback is None or (rec.get("tone") or lv or 0) > (fallback.get("tone") or fallback.get("brightness") or 0):
-                    if fallback is not None:
+                    if fallback is not None and \
+                            os.path.abspath(fallback.get("path")) != os.path.abspath(dest):
                         try:
                             os.remove(fallback.get("path"))
                         except Exception:
                             pass
                     fallback = rec
                 else:
-                    try:
-                        os.remove(dest)
-                    except Exception:
-                        pass
+                    if fallback is None or os.path.abspath(fallback.get("path")) != os.path.abspath(dest):
+                        try:
+                            os.remove(dest)
+                        except Exception:
+                            pass
     if fallback is not None:
         used_urls.add(str(fallback.get("url") or ""))
     return fallback
@@ -2481,9 +2694,23 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
             sl = sl or dict(_fill_slides(preset, 1, i)[0])
             sl["theme"] = _theme_for(i, "dark")
         k = len(segs)
+        enum_items = multicut.split_enumeration(nar.get("text") or "")
+        enum_labels = [it["label"] for it in enum_items] if len(enum_items) >= 2 else []
         specs = []
         for j, seg in enumerate(segs):
             text = seg.get("text") or ""
+            elabel = multicut.enum_label(text) if enum_labels else ""
+            if elabel and elabel in enum_labels:
+                # v2.3.33 — 첫째·둘째·셋째 항목마다 별도 장면(컷) + 항목 전용 사진
+                qe = queries_for_cut(text, [], preset, strict_action=True)
+                sp_slide = {"type": "photo", "big": elabel,
+                            "title": _sentence_title(text, ""), "sub": "",
+                            "query": qe[0] if qe else "", "_queries": qe,
+                            "_enum": elabel, "_variant": j,
+                            "theme": sl.get("theme") or "dark"}
+                specs.append({"slide": sp_slide, "kind": "photo", "seg": seg, "text": text,
+                              "enum": elabel})
+                continue
             if sl.get("type") in PHOTO_TYPES:
                 specs.append({"slide": variant_slide(sl, j, k, text, preset),
                               "kind": "photo", "seg": seg, "text": text})
@@ -2498,18 +2725,30 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
         plan_specs.append(specs)
     # 2) 사진 없는 실사 컷에 합법 무료 실사 사진 배정 (중복 금지)
     total_cuts = sum(len(x) for x in plan_specs)
+    first_cut_done = False
     for i, specs in enumerate(plan_specs):
         for j, spec in enumerate(specs):
             if spec["kind"] != "photo":
+                first_cut_done = first_cut_done or (i == 0 and j == 0)
                 continue
             slv = spec["slide"]
             if slv.get("photo") and os.path.isfile(str(slv.get("photo"))):
+                if i == 0 and j == 0:
+                    slv["_first"] = True
+                first_cut_done = first_cut_done or (i == 0 and j == 0)
                 continue
-            qs = queries_for_cut(spec["text"],
-                                 list(slv.get("_queries") or []) + [slv.get("query") or ""], preset)
-            rec = _find_cut_photo(qs, cache, used_urls, pdir, "%03d_%02d" % (i + 1, j + 1), s, searcher)
+            if spec.get("enum") and list(slv.get("_queries") or []):
+                qs = list(slv.get("_queries") or [])
+            else:
+                qs = queries_for_cut(spec["text"],
+                                     list(slv.get("_queries") or []) + [slv.get("query") or ""], preset)
+            is_first = (not first_cut_done) and i == 0 and j == 0
+            rec = _find_cut_photo(qs, cache, used_urls, pdir, "%03d_%02d" % (i + 1, j + 1), s, searcher,
+                                  best_bright=is_first)
             if rec:
                 _attach_photo(slv, rec)
+                if is_first:
+                    slv["_first"] = True
                 if j == 0 and i < len(slides) and isinstance(slides[i], dict):
                     _attach_photo(slides[i], rec)
             else:
@@ -2520,6 +2759,7 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
                 else:
                     spec["slide"] = variant_slide(base or slv, max(2, j), len(specs), spec["text"], preset)
                     spec["kind"] = "diagram"
+            first_cut_done = first_cut_done or (i == 0 and j == 0)
     # 3) 렌더링 + scene_plan 항목 만들기
     cut_images, cut_plan, credits = [], [], []
     n_photo = n_diagram = 0
@@ -2537,6 +2777,8 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
             slv = spec["slide"]
             reuse = (j == 0 and base_img and os.path.isfile(base_img)
                      and slv.get("photo") == orig_photos.get(i))
+            if i == 0 and j == 0 and not reuse:
+                slv["_first"] = True
             out_path = base_img if reuse else os.path.join(img_dir, "cut_%03d_%02d.png" % (i + 1, j + 1))
             if not reuse:
                 try:
