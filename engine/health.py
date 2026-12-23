@@ -28,6 +28,13 @@ import urllib.parse
 import urllib.request
 
 from .util import ensure_dir
+from . import pace as pace_mod
+
+
+def is_midroll_minutes(minutes):
+    """v2.3.39 — 8~9분(중간광고) 본편 프로필인가 (health.script_rules·plan_prompt 공용)."""
+    return pace_mod.is_midroll_minutes(minutes)
+
 
 MODE = "health"
 DEFAULT_PRESET = "squat"
@@ -58,6 +65,78 @@ SUBTITLE_MATCH_MIN = 0.34       # 자막 검색어 핵심 낱말 ∩ Pixabay 태
 SUBTITLE_MATCH_WARN = 0.80      # 자막-화면 일치율이 이 아래면 경고 로그
 ASSET_REUSE_MAX_RATIO = 0.05    # 진짜 고갈 시 허용하는 자산 재사용 상한(전체 컷 대비)
 VIDEO_EVERY = 4                 # 장편 실사 컷 중 몇 번째마다 Pixabay 영상 클립을 섞을지(기본 ON·실패 시 사진)
+
+# v2.3.39 — 자막↔화면 일치 강화 · 동작 문장 영상 클립 우선 · 8~9분 미드롤 본편
+GENERIC_MATCH_TAGS = frozenset((
+    # 'senior·elderly·man·woman·home·room' 같은 광범위 일반 태그 1개만으로는 통과 금지
+    "senior", "elderly", "old", "adult", "couple", "home", "room", "house", "indoor", "inside",
+    "human", "lifestyle", "life", "living", "family", "friend", "smile", "happy", "portrait",
+    "face", "hand", "morning", "day", "time", "care", "person", "people", "man", "woman",
+    "men", "women", "healthy", "health",
+))
+SUBTITLE_CONCRETE_MIN = 1       # 구체 핵심어(예: bathroom·heater·cuff·water·pill·ankle·chair) 최소 1개 일치
+LOW_MATCH_RETRY = 1             # 저일치 컷은 구체 동의어·보조 검색어로 1회 재검색
+# v2.3.39 — 대사 문장의 한국어 개념 → 구체적 영어 핵심어 (일반 태그가 아닌 '그 장면의 사물·동작')
+CONCRETE_KO_EN = (
+    ("화장실", ("bathroom", "toilet", "sink")), ("난방", ("heater", "radiator", "heating")),
+    ("온수", ("hot water", "faucet", "tap")), ("세수", ("washing", "sink", "face")),
+    ("양치", ("toothbrush", "teeth", "brushing")), ("샤워", ("shower", "bathroom")),
+    ("혈압", ("blood", "pressure", "cuff", "monitor")), ("맥박", ("pulse", "heart")),
+    ("심장", ("heart", "pulse")), ("혈관", ("blood", "vessel", "circulation")),
+    ("혈액", ("blood", "circulation")),
+    ("물을", ("water", "glass", "cup")), ("물이", ("water", "glass")),
+    ("물 한", ("water", "glass")), ("물도", ("water", "glass")),
+    ("물잔", ("water", "glass")), ("수분", ("water", "hydration")),
+    ("약을", ("pill", "medicine", "capsule", "medication")),
+    ("약효", ("pill", "medicine", "medication")), ("혈압약", ("pill", "medicine", "blood")),
+    ("약은", ("pill", "medicine")), ("약이", ("pill", "medicine")),
+    ("약도", ("pill", "medicine")), ("복용", ("pill", "medicine", "medication")),
+    ("발목", ("ankle", "foot", "feet")), ("발끝", ("toe", "foot")),
+    ("뒤꿈치", ("heel", "calf")), ("뒷꿈치", ("heel", "calf")),
+    ("까치발", ("heel", "calf", "raise")), ("종아리", ("calf", "leg")),
+    ("무릎", ("knee", "leg")), ("허벅지", ("thigh", "leg")), ("엉덩이", ("glute", "hip")),
+    ("어깨", ("shoulder",)), ("목을", ("neck",)), ("목이", ("neck",)),
+    ("거북목", ("neck", "posture")), ("목덜미", ("neck",)), ("허리", ("back", "waist")),
+    ("의자", ("chair", "seat")), ("스쿼트", ("squat",)), ("플랭크", ("plank",)),
+    ("계단", ("stairs", "steps")), ("침대", ("bed", "bedroom")),
+    ("단백질", ("protein",)), ("계란", ("egg",)), ("두부", ("tofu",)),
+    ("물병", ("bottle", "water")), ("수건", ("towel",)), ("체중계", ("scale",)),
+    ("혈당", ("glucose", "blood")), ("호흡", ("breathing", "breath")),
+    ("손을", ("hand",)), ("손이", ("hand",)), ("손가락", ("finger",)), ("손목", ("wrist",)),
+    ("손바닥", ("palm", "hand")), ("발을", ("foot", "feet")), ("발이", ("foot", "feet")),
+    ("발가락", ("toe",)), ("발바닥", ("sole", "foot")), ("눈을", ("eye",)),
+)
+# v2.3.39 — 동작·움직임 문장 감지 → Pixabay videos 최우선 검색 (고정 주기 기다리지 않음)
+MOTION_WORDS = ("운동", "스트레칭", "뒤꿈치", "뒷꿈치", "까치발", "의자", "스쿼트", "걷기", "걷습니다",
+                "걸어", "산책", "호흡", "마시", "씻", "세수", "일어나", "일어서", "굽히", "돌리",
+                "누르", "마사지", "플랭크", "런지", "계단", "기상", "벌떡", "제자리", "발목",
+                "까딱", "걸터앉", "짚고", "잡고", "들어 올", "들어올", "뻗", "젖히", "구부")
+MOTION_QUERIES = (
+    (("뒤꿈치", "뒷꿈치", "까치발"), ("heel raise", "calf raise", "standing calf raise")),
+    (("의자", "앉았다 일어", "일어서", "스쿼트"), ("chair exercise senior", "chair squat", "sit to stand")),
+    (("발목", "까딱", "발끝"), ("ankle rotation", "ankle exercise", "foot exercise")),
+    (("플랭크",), ("plank exercise", "core exercise")),
+    (("런지",), ("lunge exercise",)),
+    (("목 돌리", "목을 돌", "목을 젖히", "목을 좌우"), ("neck stretch", "neck rotation")),
+    (("어깨", "돌리"), ("shoulder roll", "shoulder stretch")),
+    (("허리", "굽히", "구부"), ("back stretch", "bending exercise")),
+    (("스트레칭",), ("stretching exercise", "senior stretching")),
+    (("걷기", "걸어", "산책"), ("walking outdoor", "senior walking")),
+    (("계단",), ("stairs walking", "climbing stairs")),
+    (("호흡", "숨"), ("deep breathing", "breathing exercise")),
+    (("마시",), ("drinking water",)),
+    (("씻", "세수"), ("washing face", "washing hands")),
+    (("일어나", "기상", "벌떡", "일어서"), ("waking up morning", "getting out of bed")),
+    (("누르", "마사지"), ("massage", "hand massage")),
+    (("스쿼트",), ("squat exercise",)),
+    (("팔", "들어 올", "들어올", "뻗"), ("arm raise exercise",)),
+)
+VIDEO_TARGET_RATIO = 0.30      # 8~9분 본편: 실사 컷의 약 30%를 움직이는 클립으로
+VIDEO_MIN_RATIO = 0.25         # 최소 25% 이상
+VIDEO_MAX_RATIO = 0.35         # 최대 35% — 동작 문장이 너무 많으면 고르게 솎아 낸다
+VIDEO_SLOW_MAX = 1.45          # 짧은 클립은 최대 1.45배 천천히 (정지 화면 늘리지 않게)
+
+# v2.3.39 — 8~9분 미드롤 본편: 알짜 챕터 · 심화 품질 기준 (성재님 "내용도 다아는수준보다는 좀깊어야돼")
 # v2.3.33 — 첫 화면(0.0초·썸네일 프레임) 밝기 보장 · 성재님 "첫화면이 어두워"
 FIRST_FRAME_MIN = 120.0       # 첫 장면 사진 최소 평균 휘도 (저조도·역광·실내 어두운 사진 제외)
 FIRST_FRAME_GOOD = 150.0      # 이 이상이면 화사한 자연광 — 더 찾지 않는다
@@ -228,6 +307,9 @@ ACTION_QUERIES = (
     (("산책", "걷기", "걸어", "걷는", "만보", "만 보"), "senior walking park"),
     (("계단",), "stairs walking senior"),
     (("까치발", "발뒤꿈치 들", "종아리 들", "종아리 운동"), "calf raise exercise senior"),
+    # v2.3.39 — '의자 짚고 뒤꿈치 운동' 같은 구체 동작 문장 (동작별 사진 검색어)
+    (("의자 짚", "의자를 짚", "의자 잡", "의자를 잡", "의자에 손"), "chair exercise senior"),
+    (("뒤꿈치", "뒷꿈치"), "heel raise exercise senior"),
     (("플랭크",), "plank exercise senior"),
     (("스트레칭", "목 돌리", "어깨 돌리"), "senior stretching exercise"),
     (("스쿼트",), "squat exercise senior"),
@@ -354,10 +436,63 @@ def _query_keywords(query):
     return core or toks
 
 
-def _subtitle_relevance(query, rec):
-    """v2.3.35 — 자막 검색어 핵심 낱말 ∩ Pixabay 태그 겹침 비율(0~1).
+def _query_is_generic_only(query):
+    """v2.3.39 — 'senior·person·home·room' 같은 광범위 일반 태그만 있는 검색어인가."""
+    core = _query_keywords(query)
+    return bool(core) and all(t in GENERIC_MATCH_TAGS for t in core)
 
-    태그가 없으면 제목·설명으로 대신하고, 메타데이터가 아예 없으면 None(판단 불가).
+
+def concrete_keywords(text):
+    """v2.3.39 — 대사 문장에서 뽑은 구체적 핵심어(영어) — 일반 태그(senior·person·room…)는 뺀다.
+
+    예: '화장실에서 난방을 켜세요' → bathroom·toilet·heater·radiator ·
+        '혈압을 재어 보세요' → blood·pressure·cuff·monitor · '의자 짚고 뒤꿈치 운동' → chair·heel·calf·raise
+    """
+    t = str(text or "")
+    out = []
+
+    def add(w):
+        w = str(w or "").lower().strip()
+        if not w or w in out:
+            return
+        if w in GENERIC_MATCH_TAGS or w in _STOP_TOKENS or w in _TONE_TOKENS:
+            return
+        out.append(w)
+
+    for ko, ens in CONCRETE_KO_EN:
+        if ko in t:
+            for e in ens:
+                for w in str(e).lower().split():
+                    if len(w) >= 3:
+                        add(w)
+    for q in action_queries(t, limit=4):
+        for w in re.split(r"[^a-z0-9]+", q.lower()):
+            if len(w) >= 3:
+                add(w)
+    return out
+
+
+def _concrete_hits(query, rec, text=None):
+    """v2.3.39 — 광범위 일반 태그를 뺀 '구체 핵심어' 일치 목록."""
+    core = [t for t in _query_keywords(query) if t not in GENERIC_MATCH_TAGS]
+    tags = str((rec or {}).get("tags") or "").strip().lower()
+    if not tags:
+        tags = " ".join(str((rec or {}).get(k) or "") for k in ("title", "description")).lower()
+    if not tags.strip():
+        return []
+    hits = [t for t in core if t in tags]
+    if not hits and text:
+        hits = [k for k in concrete_keywords(text) if k in tags]
+    return hits
+
+
+def _subtitle_relevance(query, rec, text=None):
+    """v2.3.39 — 자막 검색어 핵심 낱말 ∩ Pixabay 태그 겹침 비율(0~1) · 일반 태그 단독 통과 금지.
+
+    'senior·elderly·man·woman·home·room' 같은 광범위 일반 태그 1개만으로는 통과하지 않는다.
+    구체 핵심어(bathroom·heater·cuff·water glass·pill·ankle·chair squat …)가 최소 1개
+    맞아야 점수를 주며, 없으면 0.0(저일치)이다. text 를 주면 대사 문장의 구체 핵심어도 본다.
+    태그·제목·설명이 아예 없으면 None(판단 불가).
     """
     core = _query_keywords(query)
     if not core:
@@ -367,8 +502,131 @@ def _subtitle_relevance(query, rec):
         tags = " ".join(str((rec or {}).get(k) or "") for k in ("title", "description")).lower()
     if not tags.strip():
         return None
-    hits = sum(1 for t in core if t in tags)
-    return round(hits / float(len(core)), 3)
+    hits = [t for t in core if t in tags]
+    concrete = [t for t in hits if t not in GENERIC_MATCH_TAGS]
+    if not concrete and text:
+        concrete = [k for k in concrete_keywords(text) if k in tags]
+        if concrete:
+            return round(min(1.0, max(0.5, len(hits) / float(len(core)))), 3)
+    if not concrete:
+        return 0.0
+    return round(len(hits) / float(len(core)), 3)
+
+
+def is_motion_text(text):
+    """v2.3.39 — 대사에 운동·움직임 키워드가 있나(동작 문장) — 영상 클립 최우선 배치용."""
+    t = str(text or "")
+    return any(w in t for w in MOTION_WORDS)
+
+
+def _motion_group_queries(text):
+    """동작 문장에서 맞는 MOTION_QUERIES 그룹을 인터리브(각 그룹 첫 검색어를 먼저)해 돌려준다."""
+    t = str(text or "")
+    groups = [list(qs) for keys, qs in MOTION_QUERIES if any(k in t for k in keys)]
+    out = []
+    for g in groups:
+        if g:
+            out.append(g[0])
+    for g in groups:
+        for q in g[1:]:
+            out.append(q)
+    return out
+
+
+def motion_video_queries(text, limit=6):
+    """v2.3.39 — 동작 문장 → 구체 동작 클립 검색어 (예: '의자 짚고 뒤꿈치 운동' → heel raise·chair exercise senior·calf raise)."""
+    t = str(text or "")
+    out = []
+
+    def add(q):
+        q = re.sub(r"\s+", " ", str(q or "")).strip().lower()
+        if q and q not in out:
+            out.append(q)
+
+    for q in _motion_group_queries(t):
+        add(q)
+    # 동작 전용 검색어를 먼저, 그 다음 자막 주제 검색어·보조 검색어
+    for q in action_queries(t, limit=3):
+        add(q)
+    for q in aux_queries(t, limit=3):
+        add(q)
+    return out[:max(1, int(limit))] if out else []
+
+
+def aux_queries(text, limit=3):
+    """v2.3.39 — 저일치 컷 재검색용 구체 동의어·보조 검색어 (한국어 개념 → 다른 영어 표현)."""
+    t = str(text or "")
+    out = []
+
+    def add(q):
+        q = re.sub(r"\s+", " ", str(q or "")).strip()
+        if q and q not in out:
+            out.append(q)
+
+    for q in _motion_group_queries(t):
+        add(q)
+    for ko, ens in CONCRETE_KO_EN:
+        if ko in t:
+            add(" ".join(ens[:2]))
+    for q in sentence_terms(t, limit=3):
+        add(q + " photo")
+    return out[:max(1, int(limit))]
+
+
+def clip_fit(cut_dur, clip_dur):
+    """v2.3.39 — 대사 컷 길이에 맞추는 클립 보정 계획.
+
+    · 클립이 길면 그대로 트림(trim=duration),
+    · 짧으면 최대 1.45배 천천히 재생해 꼭 필요한 만큼만 늘리고(정지 화면 최소),
+      그래도 모자라면 마지막 프레임을 이어 붙인다(tpad·정지그림 크로스페이드 · 검은 화면 없음).
+    반환: {mode, speed, trim, holdSec}
+    """
+    try:
+        D = max(0.2, float(cut_dur or 0.0))
+    except Exception:
+        D = 0.2
+    try:
+        C = max(0.0, float(clip_dur or 0.0))
+    except Exception:
+        C = 0.0
+    if C <= 0.2:
+        return {"mode": "unknown", "speed": 1.0, "trim": round(D, 2), "holdSec": 0.0}
+    if C >= D:
+        return {"mode": "trim", "speed": 1.0, "trim": round(D, 2), "holdSec": 0.0}
+    speed = round(max(1.0 / VIDEO_SLOW_MAX, C / D), 3)      # 0.69~1.0
+    eff = C / speed
+    hold = max(0.0, round(D - eff, 2))
+    return {"mode": "slow" if hold <= 0.05 else "slow+hold", "speed": speed,
+            "trim": round(D, 2), "holdSec": hold}
+
+
+def video_schedule(motion_flags, target_ratio=VIDEO_TARGET_RATIO, max_ratio=VIDEO_MAX_RATIO):
+    """v2.3.39 — 영상 클립 배치 계획: 동작 문장은 전부 즉시, 나머지는 고르게 채워 약 30%(25~35%).
+
+    motion_flags: 실사 컷 순서대로 [동작 문장인가] · 반환: (동작 인덱스 set, 정기 슬롯 set, 목표 수)
+    동작 문장이 최대 비율(35%)을 넘으면 고르게 솎아 내되 첫 동작 문장은 반드시 남긴다.
+    """
+    flags = [bool(x) for x in (motion_flags or [])]
+    total = len(flags)
+    if not total:
+        return set(), set(), 0
+    max_n = max(1, int(total * float(max_ratio)))
+    all_motion = [i for i, f in enumerate(flags) if f]
+    if len(all_motion) > max_n:
+        step = len(all_motion) / float(max_n)
+        motion_idx = set(all_motion[int(k * step)] for k in range(max_n))
+    else:
+        motion_idx = set(all_motion)
+    target = min(max_n, int(round(total * float(target_ratio))))
+    need = max(0, target - len(motion_idx))
+    periodic = set()
+    if need > 0:
+        cands = [i for i, f in enumerate(flags) if (not f) and i not in motion_idx]
+        if cands:
+            for t in range(min(need, len(cands))):
+                k = int((t + 0.5) * len(cands) / float(need))
+                periodic.add(cands[min(len(cands) - 1, k)])
+    return motion_idx, periodic, target
 _SEARCH_MEMO = {}
 _PROVIDER_COOL = {}          # v2.3.30 — 429(한도) 제공자는 잠시 건너뛰고 다음 무료 소스로
 _BAD_PHOTO_WORDS = ("logo", "icon", "map", "diagram", "chart", "graph", "poster", "banner",
@@ -432,6 +690,8 @@ def _rank_photos(recs, query):
     ('ice crystals window' 검색에 'Crystals 1.jpg' 같은 엉뚱한 사진이 오지 않게).
     v2.3.33 — 운동·동작 검색어면 빵·버터 같은 무관한 음식 사진은 버린다.
     v2.3.35 — 모든 검색어에서 자막 주제와 무관한 음식·사물 태그를 차단한다.
+    v2.3.39 — 구체 핵심어(bathroom·heater·cuff·water·pill·ankle·chair …)가 맞는 사진을 먼저,
+              일반 태그(senior·person·room)만 맞는 사진은 뒤로 보낸다.
     """
     q = str(query or "").lower()
     toks = [w for w in re.split(r"[^a-z0-9가-힣]+", q) if len(w) >= 3]
@@ -439,10 +699,13 @@ def _rank_photos(recs, query):
     want = min(2, len(core))
     recs = list(recs or [])
     recs = [r for r in recs if not _is_offtopic(r, q)]
-    scored = [(_relevance(r, query), i, r) for i, r in enumerate(recs)]
-    ranked = [r for sc, _i, r in sorted(scored, key=lambda x: (-x[0], x[1])) if sc > 0]
+    scored = [((len(_concrete_hits(query, r)), _relevance(r, query)), i, r)
+              for i, r in enumerate(recs)]
+    ranked = [r for sc, _i, r in sorted(scored, key=lambda x: (-x[0][0], -x[0][1], x[1]))
+              if sc[1] > 0]
     if want >= 2:
-        strong = [r for sc, _i, r in sorted(scored, key=lambda x: (-x[0], x[1])) if sc >= want]
+        strong = [r for sc, _i, r in sorted(scored, key=lambda x: (-x[0][0], -x[0][1], x[1]))
+                  if sc[1] >= want]
         if strong:
             return strong
     if ranked:
@@ -1159,19 +1422,249 @@ PRESET_RULES = {
 }
 
 
-def script_rules(preset=""):
+def script_rules(preset="", minutes=None):
     p = normalize_preset(preset)
-    return (HEALTH_RULES + "\n" + (PRESET_RULES.get(p) or "") +
-            "\n[시리즈·습관형 마무리] 마지막 1문장은 오늘 바로 해 볼 동작을 한 번 더 짚고, "
-            "다음 편 예고(또는 이 시리즈의 다음 루틴)로 자연스럽게 닫는다. 억지 '구독과 좋아요'는 쓰지 않는다.")
+    out = (HEALTH_RULES + "\n" + (PRESET_RULES.get(p) or "") +
+           "\n[시리즈·습관형 마무리] 마지막 1문장은 오늘 바로 해 볼 동작을 한 번 더 짚고, "
+           "다음 편 예고(또는 이 시리즈의 다음 루틴)로 자연스럽게 닫는다. 억지 '구독과 좋아요'는 쓰지 않는다.")
+    if is_midroll_minutes(minutes):
+        out += "\n" + MIDROLL_RULES
+    return out
 
 
-def narration_hint(preset=""):
-    return ("- 화면에는 스틱맨 자세 도해·비교 막대/꺾은선 차트·체크리스트·30일 타임라인·큰 숫자가 함께 뜬다. "
-            "그 숫자와 자세 이름을 그대로 말로 확인해 준다.\n"
-            "- 루틴은 정확히 말한다. (예: \"10초×6세트, 세트 사이 30초 휴식\")\n"
-            "- 질병 치료·완치 효능은 말하지 않는다. 몸의 감각·자세·습관·연구 수치 중심으로만 말한다.\n"
-            "- 통증이 있으면 전문가와 상담하라는 안내를 한 번은 넣는다.")
+def narration_hint(preset="", minutes=None):
+    out = ("- 화면에는 스틱맨 자세 도해·비교 막대/꺾은선 차트·체크리스트·30일 타임라인·큰 숫자가 함께 뜬다. "
+           "그 숫자와 자세 이름을 그대로 말로 확인해 준다.\n"
+           "- 루틴은 정확히 말한다. (예: \"10초×6세트, 세트 사이 30초 휴식\")\n"
+           "- 질병 치료·완치 효능은 말하지 않는다. 몸의 감각·자세·습관·연구 수치 중심으로만 말한다.\n"
+           "- 통증이 있으면 전문가와 상담하라는 안내를 한 번은 넣는다.")
+    if is_midroll_minutes(minutes):
+        out += ("\n- [8~9분 얼짜 본편] 뻔한 상투어(\"물을 많이 마시세요\"·\"꾸준히 운동하세요\"·"
+                "\"균형 잡힌 식단\"·\"스트레스를 줄이세요\")를 반복하지 않는다.\n"
+                "- 작동 원리(왜 그렇게 되는지) · 구체 수치·시간 · 흔한 오해 반박 · 개인차·위험 신호를 "
+                "장면마다 하나씩 닮아 넣는다.\n"
+                "- '주의할 점 · 금기' · '하루 실천 체크리스트' · '자주 묻는 질문 Q&A' 장면은 화면의 "
+                "항목을 그대로 짚으며 설명한다.")
+    return out
+
+
+# ------------------------------------------------------------------ v2.3.39 8~9분 미드롤 본편 · 심화 품질
+MIDROLL_RULES = """[8~9분 미드롤 본편 — 깊이 있는 대본 필수 기준]
+누구나 아는 수준의 말만 늘어놓지 않는다. 8분 30초(4,400~5,000자)를 아래 네 가지로 채운다.
+1) 작동 원리(메커니즘): 몸이 '왜' 그렇게 되는지 단계별로 설명한다. (예: "아침에 천천히 일어나라"로 끝내지 않고, 누워 있다가 서면 중력으로 피가 다리로 쏠리고, 나이가 들면 혈관이 빨리 조여들지 못해 뇌에 피가 잠깐 부족해진다고 풀어 준다)
+2) 구체적 수치·기준·타이밍: "조금·자주" 대신 몇 초·몇 분·몇 %·얼마나·언제부터 언제까지·기준 수치를 댄다. (예: "기상 직후 30초 앉기", "기상 후 1분 안", "수축기 혈압 20 mmHg", "아침 6시~10시", "물 200ml")
+3) 흔한 오해 반박(반전): 대부분이 잘못 알거나 그냥 넘기는 상식을 1~2개 골라 근거와 함께 뒤집는다. ("~라고 생각하기 쉽지만 실은 ~입니다")
+4) 개인별 차이·위험 신호·숨은 예외: 바로 병원·기관에 확인해야 하는 경고 증상, 사람마다 다른 기준, 놓치기 쉬운 예외 조건을 넣는다. 과장하거나 진단을 단정하지 않고 "전문의·병원 상담" 수준으로 말한다.
+[금지 — 뻔한 상투어]
+- "물을 많이 마시세요", "꾸준히 운동하세요", "균형 잡힌 식단을 드세요", "스트레스를 줄이세요", "잘 주무세요", "규칙적으로 운동하세요" 같은 표면 조언만 늘어놓지 않는다.
+[얼짜 챕터 — 8~9분 본편에 반드시 포함]
+- '주의할 점 · 금기' 체크리스트 (그 동작을 하면 안 되는 경우·즉시 멈춰야 할 신호)
+- '하루 실천 체크리스트' (오늘부터 바로 해 볼 것을 시간·횟수와 함께)
+- '자주 묻는 질문 Q&A' (시청자가 가장 많이 묻는 질문 3~4개와 답)
+같은 말을 반복해 길이를 늘리지 않는다 — 새 정보(원리·수치·예외)로 채운다."""
+
+# 뻔한 상투어 — 표면적 조언만 반복되는 구간을 읽은 대본으로 판정한다
+SHALLOW_ADVICE_PHRASES = (
+    ("물을 많이 마시", "물을 많이 마시세요"), ("물 많이 마시", "물을 많이 마시세요"),
+    ("수분을 충분히", "수분을 충분히 드세요"), ("꾸준히 운동", "꾸준히 운동하세요"),
+    ("운동을 꾸준히", "꾸준히 운동하세요"), ("규칙적으로 운동", "규칙적으로 운동하세요"),
+    ("균형 잡힌 식단", "균형 잡힌 식단"), ("균형잡힌 식단", "균형 잡힌 식단"),
+    ("스트레스를 줄", "스트레스를 줄이세요"), ("스트레스 받지 않", "스트레스 받지 마세요"),
+    ("잘 주무", "잘 주무세요"), ("푹 주무", "푹 주무세요"),
+    ("충분히 주무", "충분히 주무세요"), ("충분한 수면", "충분한 수면"),
+    ("충분히 쉬", "충분히 쉬세요"), ("규칙적인 생활", "규칙적인 생활"),
+    ("금연", "금연"), ("절주", "절주"), ("싱겁게 먹", "싱겁게 드세요"),
+    ("담배를 끊", "금연"), ("술을 줄", "절주"), ("긍정적으로 생각", "긍정적으로 생각하세요"),
+    ("마음을 편하", "마음을 편하게"), ("자주 움직", "자주 움직이세요"), ("오래 앉지", "오래 앉지 마세요"),
+)
+SHALLOW_MIN_HITS = 2               # 한 장면에 표면 조언이 2개 이상이면 '얕은 구간'
+DEPTH_MIN_SCORE = 70               # 100점 만점 — 이 아래면 재작성이 필요
+_MECHANISM_MARKERS = ("때문에", "탓에", "원리", "작동", "반사", "자율신경", "교감신경", "부교감",
+                      "혈관", "혈액", "호르몬", "신경", "수축", "이완", "펌프", "압력", "산소",
+                      "흡수", "분해", "대사", "체온", "혈당", "인슐린", "조절", "작용", "메커니즘",
+                      "중력", "면역", "신호", "배출", "순환", "공급", "긴장", "자극")
+_MYTH_MARKERS = ("오해", "속설", "착각", "정반대", "틀렸", "잘못 알", "사실은", "반전")
+_WARNING_MARKERS = ("병원", "전문의", "전문가", "상담", "진료", "위험 신호", "위험", "즉시 멈",
+                    "중단", "개인차", "사람마다", "체질", "질환", "복용", "임신", "예외", "해당")
+_NUM_RE = re.compile(r"\d+(?:\.\d+)?\s*(?:시간|분|초|번|회|세트|일|주|개월|년|개|%|퍼센트|mmHg|mg|ml|mL|리터|ℓ|cm|kg|도|℃|걸음|보)")
+
+
+def shallow_advice_hits(text):
+    """v2.3.39 — 뻔한 상투어(표면 조언)만 반복되는 표현을 찾는다."""
+    t = str(text or "")
+    out = []
+    for key, label in SHALLOW_ADVICE_PHRASES:
+        if key in t and label not in out:
+            out.append(label)
+    return out
+
+
+def is_shallow_text(text, min_hits=SHALLOW_MIN_HITS):
+    return len(shallow_advice_hits(text)) >= int(min_hits)
+
+
+def depth_elements(text):
+    """v2.3.39 — 필수 심화 요소 4가지 판정(불리언) + 근거 개수."""
+    t = str(text or "")
+    mech_marks = [m for m in _MECHANISM_MARKERS if m in t]
+    nums = _NUM_RE.findall(t)
+    myth = [m for m in _MYTH_MARKERS if m in t]
+    warn = [m for m in _WARNING_MARKERS if m in t]
+    mechanism = len(mech_marks) >= 2 or ("때문에" in t and len(mech_marks) >= 1)
+    numbers = len(nums) >= 3
+    myth_ok = bool(myth) or ("생각하기 쉽" in t and any(x in t for x in ("아닙니다", "아니다", "않습니다")))
+    warning = bool(warn)
+    return {"mechanism": bool(mechanism), "numbers": bool(numbers),
+            "myth": bool(myth_ok), "warning": bool(warning),
+            "counts": {"mechanism": len(mech_marks), "numbers": len(nums),
+                       "myth": len(myth), "warning": len(warn)}}
+
+
+def depth_report(scenes):
+    """v2.3.39 — 대본 전체의 심화 품질 점수(100점) · 뻔한 상투어 구간 · 빠진 요소.
+
+    반환: {ok, score, elements, missing, shallow[], shallowHits, shallowRate,
+           chars, numbers, minScore}
+    """
+    rows = list(scenes or [])
+    texts = [str((s or {}).get("text") or "") for s in rows] if rows else [str(scenes or "")]
+    all_text = " ".join(texts)
+    el = depth_elements(all_text)
+    shallow = []
+    total_hits = 0
+    for i, t in enumerate(texts):
+        hits = shallow_advice_hits(t)
+        total_hits += len(hits)
+        if len(hits) >= SHALLOW_MIN_HITS:
+            no = (rows[i].get("no") if rows and isinstance(rows[i], dict) else None) or (i + 1)
+            shallow.append({"scene": no, "text": t[:120], "hits": hits})
+    missing = [k for k in ("mechanism", "numbers", "myth", "warning") if not el.get(k)]
+    score = 25 * sum(1 for k in ("mechanism", "numbers", "myth", "warning") if el.get(k))
+    score = max(0, score - min(40, 10 * len(shallow)))
+    return {"ok": bool(score >= DEPTH_MIN_SCORE and not missing),
+            "score": score, "minScore": DEPTH_MIN_SCORE,
+            "elements": {k: bool(el.get(k)) for k in ("mechanism", "numbers", "myth", "warning")},
+            "counts": el.get("counts") or {}, "missing": missing,
+            "shallow": shallow, "shallowHits": total_hits,
+            "shallowRate": round(len(shallow) / float(max(1, len(texts))), 3),
+            "chars": len(all_text), "numbers": int((el.get("counts") or {}).get("numbers") or 0)}
+
+
+def depth_text(rep):
+    """점검 결과 한 줄 — 로그·검수보고용."""
+    r = rep or {}
+    el = r.get("elements") or {}
+    mark = lambda k: ("✓" if el.get(k) else "✗") + {"mechanism": "원리", "numbers": "수치",
+                                                                      "myth": "반전", "warning": "경고"}[k]
+    return ("심화 품질 %d/100점 (기준 %d점) · %s %s %s %s · 뻔한 상투어 구간 %d곳(%d회)"
+            % (int(r.get("score") or 0), int(r.get("minScore") or DEPTH_MIN_SCORE),
+               mark("mechanism"), mark("numbers"), mark("myth"), mark("warning"),
+               len(r.get("shallow") or []), int(r.get("shallowHits") or 0)))
+
+
+# ------------------------------------------------------------------ v2.3.39 얼짜 챕터 (8~9분 보강)
+EXTRA_CHAPTERS = ("caution", "daily_checklist", "faq")
+CHAPTER_TITLES = {"caution": "주의할 점 · 금기",
+                   "daily_checklist": "하루 실천 체크리스트",
+                   "faq": "자주 묻는 질문 Q&A"}
+CHAPTER_MATCH = {"caution": ("주의", "금기"),
+                 "daily_checklist": ("실천", "체크리스트"),
+                 "faq": ("Q&A", "자주 묻는", "FAQ")}
+_CHAPTER_ITEMS = {
+    "caution": {
+        "squat": ("무릎·허리 통증이 오면 즉시 멈추기", "식사 직후 1시간은 피하기",
+                   "어지러우면 바로 의자에 앉기", "무릎 수술 이력은 전문의 상담"),
+        "core": ("허리가 쏴하면 즉시 멈추기", "숨을 참지 않고 호흡 유지하기",
+                  "식사 직후 1시간은 피하기", "디스크 진단은 전문의 상담"),
+        "walk": ("가슴 통증이 오면 즉시 멈추기", "어지럼이 반복되면 병원 상담",
+                  "한 번에 30분 넘기지 않기", "미끄러운 길·야간은 피하기"),
+        "posture": ("목·어깨 통증이 심하면 중단", "어지러우면 바로 그만두기",
+                     "식사 직후 1시간은 피하기", "디스크·협착증은 전문의 상담"),
+    },
+    "daily_checklist": {
+        "squat": ("기상 후 30초 앉기", "의자 짚고 뒤꿈치 들기 10회",
+                   "스쿼트 10초×5세트", "저녁 8시 물 한 잔 200ml"),
+        "core": ("기상 후 30초 앉기", "플랭크 30초×3세트",
+                  "서서 1분 제자리 걷기", "저녁 8시 물 한 잔 200ml"),
+        "walk": ("기상 후 30초 앉기", "식후 10분 걷기 20분",
+                  "하루 만보 30분 나누기", "저녁 8시 물 한 잔 200ml"),
+        "posture": ("기상 후 30초 앉기", "목 돌리기 30초×3회",
+                     "어깨 돌리기 30초×3회", "저녁 8시 물 한 잔 200ml"),
+    },
+    "faq": {
+        "squat": ("매일 해도 되나요?", "무릎이 아프면 어떻게 하죠?",
+                   "물은 얼마나 마셔야 하나요?", "약 먹는 날도 해도 되나요?"),
+        "core": ("매일 해도 되나요?", "허리가 아프면 어떻게 하죠?",
+                  "물은 얼마나 마셔야 하나요?", "약 먹는 날도 해도 되나요?"),
+        "walk": ("매일 해도 되나요?", "무릎이 아프면 어떻게 하죠?",
+                  "언제 걸어야 좋나요?", "약 먹는 날도 해도 되나요?"),
+        "posture": ("매일 해도 되나요?", "어지러우면 어떻게 하죠?",
+                     "한 번에 얼마나 하나요?", "약 먹는 날도 해도 되나요?"),
+    },
+}
+
+
+def chapter_title(kind):
+    return CHAPTER_TITLES.get(str(kind), "")
+
+
+def chapter_slide(kind, keyword="", preset="", idx=0):
+    """v2.3.39 — 얼짜 챕터 1장면의 도표 슬라이드 (checklist 모양 · 화면에 그대로 그려진다)."""
+    k = str(kind or "")
+    p = normalize_preset(preset)
+    items = list((_CHAPTER_ITEMS.get(k) or {}).get(p) or ())
+    if not items:
+        items = ("통증이 오면 즉시 멈추기", "전문의와 상담하기")
+    raw = {"type": "checklist", "title": CHAPTER_TITLES.get(k, k), "items": items,
+           "theme": _theme_for(int(idx or 0), "ivory")}
+    sl = normalize_slide(raw, int(idx or 0), keyword, preset)
+    if sl is None:
+        sl = {"type": "checklist", "title": CHAPTER_TITLES.get(k, k), "items": items}
+    sl["chapter"] = k
+    sl["theme"] = _theme_for(int(idx or 0), "ivory")
+    return sl
+
+
+def chapter_narration(kind, keyword="", preset=""):
+    """v2.3.39 — 얼짜 챕터 보강용 기본 내레이션 (AI가 못 쓸 때의 안전 대체 · 시범/시험용)."""
+    k = str(kind or "")
+    p = normalize_preset(preset)
+    lab = preset_label(p)
+    topic = str(keyword or lab or "이 동작").strip()
+    if k == "caution":
+        return ("이제 주의할 점과 금기를 짚어 드리겠습니다. 가장 흔한 오해가 '조금만 아파도 참으면 된다'는 생각입니다. "
+                "그런데 통증은 몸이 보내는 신호라서, 무릎이나 허리에서 날카로운 통증이 나면 3초 안에 멈추셔야 합니다. "
+                "거기다 식사 바로 뒤 30분 안에는 혈액이 위장으로 몰려 있어 어지럽기 쉽습니다. "
+                "어지럼이 1분 안에도 가라앉지 않으면 바로 의자에 앉으시고, 같은 증상이 2번 이상 반복되면 병원에서 전문의 상담을 받아 보십시오. "
+                "수술 이력이나 디스크 진단이 있다면 무리하기 전에 꼭 진료를 먼저 받으시기 바랍니다.")
+    if k == "daily_checklist":
+        return ("오늘부터 바로 해 볼 하루 실천 체크리스트입니다. 첫째, 눈을 뜬 뒤 30초는 그대로 누워 발목을 10번 움직입니다. "
+                "중력 때문에 피가 다리로 쏠려 있는 시간이라 천천히 일어나는 게 좋습니다. "
+                "둘째, 의자나 벽을 짚고 뒤꿈치를 올렸다 내리기를 10회, 세트 사이 30초 쉬면서 3세트 합니다. "
+                "종아리 근육이 펌프처럼 피를 위로 밀어 올려 주기 때문입니다. "
+                "셋째, 자기 전 물 한 잔 200ml를 마시고, 일어나서 1분 안에 어지럽지 않은지 확인하시면 됩니다.")
+    if k == "faq":
+        return ("마지막으로 시청자들이 가장 많이 묻는 질문에 답해 드리겠습니다. 매일 해도 되느냐고 많이 물으시는데, "
+                "네, 하루 10분·3세트면 충분합니다. 다만 같은 동작을 2시간 안에 몰아서 하면 관절에 부담이 됩니다. "
+                "무릎이 아프면 어떻게 하냐는 질문도 많습니다. 통증이 3일 이상 계속되면 그 동작을 멈추고 병원에서 진료를 받으셔야 합니다. "
+                "물은 얼마나 마시냐는 질문에는 기상 후 200ml, 하루 6~8잔 정도를 기준으로 맞추시면 됩니다. "
+                "약을 먹는 날에도 운동은 가능하지만, 어지럽거나 가슴이 두근거리면 전문의와 상담하시기 바랍니다.")
+    return ("%s에 대해 꼭 기억하실 점을 정리합니다. 몸의 반응은 사람마다 달라서, 같은 기준이라도 2~3일은 지켜보시고 "
+            "증상이 이어지면 병원 상담을 받아 보시기 바랍니다." % topic)
+
+
+def missing_chapters(slides):
+    """v2.3.39 — 이미 있는 얼짜 챕터(주의·체크리스트·Q&A)를 빼고 모자란 것 목록."""
+    titles = []
+    for sl in (slides or []):
+        if isinstance(sl, dict):
+            titles.append(str(sl.get("title") or "") + " " + str(sl.get("chapter") or ""))
+    blob = " ".join(titles)
+    out = []
+    for k in EXTRA_CHAPTERS:
+        if not any(w.lower() in blob.lower() for w in CHAPTER_MATCH.get(k) or ()):
+            out.append(k)
+    return out
 
 
 # ------------------------------------------------------------------ 설계도 프롬프트
@@ -1181,7 +1674,8 @@ def plan_prompt(facts, keyword, minutes, n_scenes, preset="", extra_rules=""):
     n = max(4, int(n_scenes or 5))
     tail = ("\n\n" + str(extra_rules).strip()) if extra_rules else ""
     poses = ", ".join(SUPPORTED_POSES)
-    return script_rules(p) + """
+    mid = midroll_plan_block(keyword) if is_midroll_minutes(minutes) else ""
+    return script_rules(p, minutes) + """
 [임무] 아래 자료로 유튜브 '건강·운동 도표'(건강시간 결) 영상의 설계도를 만든다. 주제는 **%s** 하나다.
 [영상 길이] 약 %d분 → slides 는 정확히 %d개, 각 slide 가 한 장면(약 18초 호흡)이다.
 [자료]
@@ -1217,7 +1711,23 @@ def plan_prompt(facts, keyword, minutes, n_scenes, preset="", extra_rules=""):
 - bar.items 는 2~5개, 값은 숫자만. line.labels 와 values 는 길이가 같게 3~6개. 0이나 음수는 쓰지 않는다.
 - 의료·질병 치료·완치·예방 효능 표현은 쓰지 않는다. 운동·자세·생활습관·연구 수치 중심의 안전한 톤.
 - 모든 글자는 위 글자 수 안의 한국어. 영어·이모지·마크다운 금지.%s""" % (
-        keyword, minutes, n, facts, n, poses, tail)
+        keyword, minutes, n, facts, n, poses, mid + tail)
+
+
+def midroll_plan_block(keyword=""):
+    """v2.3.39 — 8~9분 미드롤 설계도에 반드시 넣을 얼짜 챕터·심화 요소 지시."""
+    return ("\n- [8~9분 미드롤 본편 — 필수 얼짜 챕터 3장을 slides 안에 반드시 포함한다]\n"
+            "  · {\"type\": \"checklist\", \"title\": \"주의할 점 · 금기\", \"items\": [\"... <- 금기·즉시 중단 신호 4개 (26자 이내)\"]}\n"
+            "  · {\"type\": \"checklist\", \"title\": \"하루 실천 체크리스트\", \"items\": [\"... <- 오늘 할 일을 시간·횟수와 함께 4개\"]}\n"
+            "  · {\"type\": \"checklist\", \"title\": \"자주 묻는 질문 Q&A\", \"items\": [\"... <- 시청자가 많이 묻는 질문 4개\"]}\n"
+            "- 같은 말을 반복해 장면 수를 늘리지 않는다. 장면마다 새 정보(원리·수치·반전·예외)를 담는다.\n"
+            "- 슬라이드 제목·sub·note·items 에 구체 동작과 사물 이름을 넣는다 (예: '의자 직고 뒤꿈치 운동', '혈압', '발목', '화장실 난방'). "
+            "그래야 실사 사진·영상이 자막과 1:1로 맞춰진다.\n"
+            "- query 는 그 장면의 구체 사물·동작을 그대로 영어로 쓴다 (예: \"chair squat senior\", \"calf raise exercise\", \"bathroom sink morning\", \"blood pressure cuff\"). "
+            "'senior'·'person'·'home' 같은 범용 단어만 쓰지 않는다.\n")
+
+
+
 
 
 # ------------------------------------------------------------------ 정규화 도우미
@@ -1443,6 +1953,13 @@ def normalize_slide(raw, i=0, keyword="", preset=""):
             if not (aq[0] in GENERIC_ACTION_QUERIES and _is_exercise_query(orig)):
                 out["query"] = aq[0]
                 out["_queries"] = [q for q in (aq + ([orig] if orig else [])) if q]
+        # v2.3.39 — 'senior·person·home·room' 같은 범용 검색어만 있으면 구체 핵심어로 바꾼다
+        q_now = str(out.get("query") or "").strip()
+        if q_now and _query_is_generic_only(q_now) and not aq:
+            up = concrete_keywords(ko_txt)
+            if up:
+                out["query"] = " ".join(up[:2])
+                out["_queries"] = [out["query"]] + list(out.get("_queries") or [])
     return out
 
 
@@ -2544,6 +3061,8 @@ def video_queries_for_cut(text, base=None, preset=""):
             return
         out.append(q)
 
+    for a in motion_video_queries(text, limit=3):
+        add(a)
     for a in action_queries(text, limit=3):
         add(a)
         if "senior" in a.lower():
@@ -2644,7 +3163,8 @@ def _search_page(searcher, q, s, limit=12, page=1):
 
 def _find_cut_photo(queries, cache, used_urls, pdir, tag, s, searcher, downloader=None,
                     best_bright=False, used_ids=None, match_query=None, per_page=12,
-                    max_pages=2, used_records=None, allow_reuse=False, strict=True):
+                    max_pages=2, used_records=None, allow_reuse=False, strict=True,
+                    aux_queries=None, match_text=None):
     """검색어 후보를 돌며 아직 안 쓴 자막-맞춤 사진을 하나 내려받는다.
 
     v2.3.31 — 밝은 톤 우선: 너무 어두운 사진(BRIGHT_MIN 미만)은 버리고, 밝은 사진(BRIGHT_GOOD 이상)을
@@ -2656,6 +3176,10 @@ def _find_cut_photo(queries, cache, used_urls, pdir, tag, s, searcher, downloade
       · match_query(자막 핵심 검색어)와 Pixabay 태그의 겹침(SUBTITLE_MATCH_MIN)을 먼저 보고,
         안 맞으면 오프토픽을 거른 두 번째 완화 패스에서만 받는다.
       · 후보가 진짜 바닥나 allow_reuse=True 일 때만 used_records 의 기존 자산을 재사용한다.
+    v2.3.39 — 자막↔화면 일치 강화:
+      · 일반 태그(senior·person·home·room)만 맞는 후보는 통과하지 않는다(구체 핵심어 1개 이상).
+      · 임계치 미달 시 aux_queries(구체 동의어·보조 검색어)로 1회 재검색 (rescued=True 로 표시).
+      · match_text(대사 문장)를 주면 그 문장의 구체 핵심어도 함께 본다.
     """
     from . import pixabay as _pb
     dl = downloader or download_photo
@@ -2664,6 +3188,22 @@ def _find_cut_photo(queries, cache, used_urls, pdir, tag, s, searcher, downloade
     per_page = max(3, int(per_page or 12))
     pages = max(1, int(max_pages or 2))
     match_q = str(match_query or (queries[0] if queries else ""))
+    aux = [str(a).strip() for a in (aux_queries or []) if str(a or "").strip()]
+    aux_set = set(aux)
+    qlist = [str(q) for q in (queries or [])]
+    for a in aux[:int(LOW_MATCH_RETRY)] if LOW_MATCH_RETRY else []:
+        if a not in qlist:
+            qlist.append(a)
+
+    def _rel(cand, q=""):
+        r1 = _subtitle_relevance(match_q, cand, match_text)
+        if q and q != match_q:
+            r2 = _subtitle_relevance(q, cand, match_text)
+            if r1 is None:
+                r1 = r2
+            elif r2 is not None and r2 > r1:
+                r1 = r2
+        return r1
 
     def _used_flag(cand):
         u = str(cand.get("url") or "")
@@ -2680,7 +3220,7 @@ def _find_cut_photo(queries, cache, used_urls, pdir, tag, s, searcher, downloade
     if best_bright:
         bright_best = None
         trial = 0
-        for q in queries:
+        for q in qlist:
             for page in range(1, pages + 1):
                 key = (str(q), page, per_page)
                 if key not in cache:
@@ -2710,11 +3250,11 @@ def _find_cut_photo(queries, cache, used_urls, pdir, tag, s, searcher, downloade
                         if trial >= 4:
                             break
                         continue
-                    rel = _subtitle_relevance(match_q, cand)
+                    rel = _rel(cand, q)
                     rec = dict(cand, path=dest, brightness=lv, tone=_photo_tone_score(dest),
                                query=q, tags=_s(cand.get("tags") or "", 300),
                                relevance=rel, match_ok=(rel is None or rel >= SUBTITLE_MATCH_MIN),
-                               reused=False)
+                               reused=False, rescued=bool(q in aux_set))
                     if bright_best is None or (lv or 0) > (bright_best.get("brightness") or 0):
                         if bright_best is not None:
                             try:
@@ -2745,7 +3285,7 @@ def _find_cut_photo(queries, cache, used_urls, pdir, tag, s, searcher, downloade
     for strict_pass in passes:
         fallback = None
         tries = 0
-        for q in queries:
+        for q in qlist:
             for page in range(1, pages + 1):
                 key = (str(q), page, per_page)
                 if key not in cache:
@@ -2758,7 +3298,7 @@ def _find_cut_photo(queries, cache, used_urls, pdir, tag, s, searcher, downloade
                         continue
                     if _is_offtopic(cand, q):
                         continue
-                    rel = _subtitle_relevance(match_q, cand)
+                    rel = _rel(cand, q)
                     matched = (rel is None) or (rel >= SUBTITLE_MATCH_MIN)
                     if strict_pass and not matched:
                         continue
@@ -2790,7 +3330,8 @@ def _find_cut_photo(queries, cache, used_urls, pdir, tag, s, searcher, downloade
                     rec = dict(cand, path=dest, brightness=lv,
                                tone=_photo_tone_score(dest), query=q,
                                tags=_s(cand.get("tags") or "", 300),
-                               relevance=rel, match_ok=matched, reused=False)
+                               relevance=rel, match_ok=matched, reused=False,
+                               rescued=bool(q in aux_set))
                     if lv is None or lv >= HEALTH_BRIGHT_GOOD:
                         _mark_used(rec)
                         return rec
@@ -2814,7 +3355,8 @@ def _find_cut_photo(queries, cache, used_urls, pdir, tag, s, searcher, downloade
     if allow_reuse and best_used is not None:
         rec0, rel, q = best_used[1], best_used[2], best_used[3]
         return dict(rec0, query=q, relevance=rel,
-                    match_ok=(rel is None or rel >= SUBTITLE_MATCH_MIN), reused=True)
+                    match_ok=(rel is None or rel >= SUBTITLE_MATCH_MIN), reused=True,
+                    rescued=bool(q in aux_set))
     return None
 
 
@@ -2948,6 +3490,7 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
     else:
         per_page = max(12, min(SEARCH_PER_PAGE_MIN, total_cuts + 4))
         max_pages = MAX_SEARCH_PAGES_SHORT
+    n_rescued = 0
     # 2) 사진 없는 실사 컷에 합법 무료 실사 사진 배정 (중복 금지 · 자막 1:1 바인딩)
     first_cut_done = False
     used_ids = set(str(sl.get("photo_id") or "") for sl in slides
@@ -2995,11 +3538,13 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
                                      list(slv.get("_queries") or []) + [slv.get("query") or ""], preset)
             match_q = qs[0] if qs else ""
             is_first = (not first_cut_done) and i == 0 and j == 0
+            _aux = aux_queries(spec["text"], limit=3)
             rec = _find_cut_photo(qs, cache, used_urls, pdir, "%03d_%02d" % (i + 1, j + 1), s, searcher,
                                   best_bright=is_first, used_ids=used_ids, match_query=match_q,
                                   per_page=per_page, max_pages=max_pages,
                                   used_records=used_records,
-                                  allow_reuse=(reuse_used < reuse_max))
+                                  allow_reuse=(reuse_used < reuse_max),
+                                  aux_queries=_aux, match_text=spec["text"])
             if rec:
                 _attach_photo(slv, rec, query=str(rec.get("query") or match_q),
                               segment_idx=spec["_seg_idx"])
@@ -3010,6 +3555,9 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
                 slv["match_ok"] = bool(rec.get("match_ok"))
                 slv["_match_query"] = match_q
                 slv["_reused"] = bool(rec.get("reused"))
+                slv["_rescued"] = bool(rec.get("rescued"))
+                if rec.get("rescued"):
+                    n_rescued += 1
                 if rec.get("reused"):
                     reuse_used += 1
                 if rec.get("id") is not None and str(rec.get("id")) != "":
@@ -3030,6 +3578,14 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
                     spec["slide"] = variant_slide(base or slv, max(2, j), len(specs), spec["text"], preset)
                     spec["kind"] = "diagram"
             first_cut_done = first_cut_done or (i == 0 and j == 0)
+    # v2.3.39 — 동작 문장은 즉시 영상 클립 · 나머지 정기 혼합으로 전체 약 30%(25~35%)까지
+    photo_flags = []
+    for specs in plan_specs:
+        for spec in specs:
+            if spec["kind"] == "photo" and (spec["slide"].get("photo")
+                                             and os.path.isfile(str(spec["slide"].get("photo")))):
+                photo_flags.append(is_motion_text(spec["text"]))
+    motion_video_idx, periodic_video_idx, video_target = video_schedule(photo_flags, VIDEO_TARGET_RATIO)
     # 3) 렌더링 + scene_plan 항목 만들기
     cut_images, cut_plan, credits = [], [], []
     n_photo = n_diagram = 0
@@ -3070,14 +3626,19 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
             video_query = video_tags = video_asset_id = ""
             video_rel = None
             video_match_ok = False
-            video_slot = bool(stock_video_on and is_photo and not reuse and photo_seq > 0
-                              and (photo_seq % VIDEO_EVERY == 1))
+            # v2.3.39 — 동작 문장(motion)은 즉시, 나머지는 고른 정기 슬롯에서 영상 클립 우선
+            _is_motion_cut = bool(is_photo and photo_seq in motion_video_idx)
+            _slot_ok = bool(is_photo and not reuse and (_is_motion_cut or photo_seq in periodic_video_idx))
+            video_slot = bool(stock_video_on and _slot_ok)
             vq = []
             if video_slot:
                 try:
-                    vq = video_queries_for_cut(spec["text"],
-                                               list(slv.get("_queries") or []) + [slv.get("query") or ""],
-                                               preset)
+                    if _is_motion_cut:
+                        vq = motion_video_queries(spec["text"], limit=4)
+                    if not vq:
+                        vq = video_queries_for_cut(spec["text"],
+                                                   list(slv.get("_queries") or []) + [slv.get("query") or ""],
+                                                   preset)
                     before_urls = set(used_videos)
                     before_ids = set(used_video_ids)
                     cand_v = _pb.pick_video(vq[:4], settings, vid_dir, "%03d_%02d" % (i + 1, j + 1),
@@ -3101,8 +3662,13 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
                     video_query = str(video_rec.get("query") or (vq[0] if vq else ""))
                     video_tags = str(video_rec.get("tags") or "")
                     mq = str(slv.get("_match_query") or "")
-                    video_rel = (_subtitle_relevance(mq, {"tags": video_tags})
+                    video_rel = (_subtitle_relevance(mq, {"tags": video_tags}, spec["text"])
                                  if video_tags.strip() else None)
+                    if video_rel is not None and video_rel < SUBTITLE_MATCH_MIN:
+                        # 검색어(q) 자체와 맞는 클립이면 그것도 인정 (동작 전용 쿼리)
+                        vr2 = _subtitle_relevance(video_query, {"tags": video_tags}, spec["text"])
+                        if vr2 is not None and vr2 > video_rel:
+                            video_rel = vr2
                     video_match_ok = (video_rel is None or video_rel >= SUBTITLE_MATCH_MIN)
                     if not video_match_ok:
                         video_rec = None
@@ -3135,6 +3701,7 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
                             "relevance": slv.get("asset_relevance"),
                             "match_ok": bool(slv.get("match_ok")),
                             "reused": bool(slv.get("_reused")),
+                            "rescued": bool(slv.get("_rescued")),
                             "photo_asset_id": photo_asset_id,
                             "photo_query": str(slv.get("asset_query") or ""),
                             "photo_tags": str(slv.get("asset_tags") or ""),
@@ -3148,6 +3715,11 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
                 rec["video"] = video_rec["path"]
                 rec["video_url"] = str(video_rec.get("url") or "")
                 rec["video_credit"] = str(video_rec.get("credit") or "")
+                _cut_dur = float(spec["seg"].get("seg") or 0.0)
+                _clip_dur = float(video_rec.get("duration") or 0.0)
+                _fit = clip_fit(_cut_dur, _clip_dur)
+                rec["video_motion"] = bool(_is_motion_cut)
+                rec["video_fit"] = _fit
                 rec.update({"asset_id": video_asset_id, "asset_kind": "video",
                             "asset_url": str(video_rec.get("url") or ""),
                             "query": video_query, "tags": video_tags,
@@ -3174,6 +3746,12 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
             item.pop("video", None)
             if video_rec:
                 item["video"] = video_rec["path"]
+                try:
+                    _sp = float((rec.get("video_fit") or {}).get("speed") or 1.0)
+                except Exception:
+                    _sp = 1.0
+                if 0.5 < _sp < 0.999:
+                    item["video_speed"] = _sp      # v2.3.39 — 짧은 클립을 천천히 재생해 컷 길이에 맞춤
                 dur_item = float(item.get("duration") or 0.0)
                 if dur_item <= 0:
                     dur_item = float(spec["seg"]["seg"]) + float(multicut.XFADE)
@@ -3214,6 +3792,32 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
                    matched_cuts, len(asset_cuts)))
         except Exception:
             pass
+    # v2.3.39 — 저일치도 목록(lowMatchScenes) · 동작 문장 영상 클립 비율
+    low_match = []
+    for c in asset_cuts:
+        if c.get("match_ok"):
+            continue
+        low_match.append({"scene": int(c.get("scene") or 0) + 1,
+                          "cut": int(c.get("cut_no") or 0),
+                          "text": str(c.get("text") or "")[:120],
+                          "query": str(c.get("query") or ""),
+                          "tags": str(c.get("tags") or "")[:120],
+                          "relevance": c.get("relevance")})
+    video_ratio = round(n_video / float(max(1, len(asset_cuts))), 3)
+    motion_video_cuts = sum(1 for c in asset_cuts if c.get("asset_kind") == "video" and c.get("video_motion"))
+    try:
+        log("건강창고 영상 클립: %d컷 (실사 컷의 %.1f%% · 동작 문장 우선 %d컷 · 목표 %d컷) · 저일치 %d컷 · 보조 검색어로 살림 %d컷"
+            % (n_video, video_ratio * 100.0, motion_video_cuts, int(video_target),
+               len(low_match), int(n_rescued)))
+        if stock_video_on and asset_cuts and video_ratio < VIDEO_MIN_RATIO:
+            log("⚠ [경고] 영상 클립 비율이 %.0f%% 아래입니다: %.1f%% (목표 25~35%%)"
+                % (VIDEO_MIN_RATIO * 100.0, video_ratio * 100.0))
+        for row in low_match[:6]:
+            log("  저일치 장면 %d컷: %s → 선택 태그 [%s] (일치 %.2f)"
+                % (row["scene"], row["text"][:40], row["tags"][:60],
+                   float(row["relevance"] or 0.0)))
+    except Exception:
+        pass
     info = {"scenes": len(scene_plan), "cuts": rep["cuts"], "maxSeg": rep["maxSeg"],
             "avgSeg": rep["avgSeg"], "maxShot": rep["maxShot"], "dupes": rep["dupes"],
             "photos": n_photo, "diagrams": n_diagram, "videos": n_video, "credits": credits,
@@ -3222,11 +3826,15 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
             "assetReuseRate": asset_reuse_rate, "assetCuts": len(asset_cuts),
             "matchedCuts": matched_cuts, "subtitleMatchRate": subtitle_match_rate,
             "longForm": bool(long_form), "perPage": int(per_page), "maxPages": int(max_pages),
-            "assetLine": asset_line}
+            "assetLine": asset_line,
+            "lowMatchScenes": low_match, "lowMatchCount": len(low_match),
+            "rescuedCuts": int(n_rescued), "videoRatio": video_ratio,
+            "videoTarget": int(video_target), "motionVideoCuts": motion_video_cuts}
     board["cuts"] = {"count": len(cut_plan), "maxSeg": rep["maxSeg"], "avgSeg": rep["avgSeg"],
                      "photos": n_photo, "diagrams": n_diagram, "videos": n_video,
                      "uniqueAssets": unique_assets, "totalCuts": len(cut_plan),
-                     "reusedAssets": reused_assets, "subtitleMatchRate": subtitle_match_rate}
+                     "reusedAssets": reused_assets, "subtitleMatchRate": subtitle_match_rate,
+                     "videoRatio": video_ratio, "lowMatchScenes": low_match}
     try:
         from .util import write_json
         write_json(os.path.join(folder, "도표.json"), board)
@@ -3244,6 +3852,11 @@ def cut_summary(info):
                int(info.get("dupes") or 0)))
     if int(info.get("videos") or 0) > 0:
         base += " · 실사 동영상 %d컷" % int(info.get("videos") or 0)
+    if info.get("videoRatio") is not None:
+        base += " (%d%% · 동작 문장 우선 %d컷)" % (int(round(float(info.get("videoRatio") or 0.0) * 100)),
+                                               int(info.get("motionVideoCuts") or 0))
+    if int(info.get("lowMatchCount") or 0) > 0:
+        base += " · 저일치 %d컷" % int(info.get("lowMatchCount") or 0)
     if info.get("totalCuts") is not None:
         base += (" · 고유 자산 %d/%d · 자막 일치 %.0f%%"
                  % (int(info.get("uniqueAssets") or 0), int(info.get("totalCuts") or 0),

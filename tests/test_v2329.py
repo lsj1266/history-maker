@@ -523,7 +523,9 @@ class WiringTest(unittest.TestCase):
         srv = _server()
         self.assertEqual(srv._norm_minutes(60, "health"), 30)
         self.assertEqual(srv._norm_minutes(15, "health"), 15)
-        self.assertEqual(srv._norm_minutes(0, "health"), 5)
+        # v2.3.39 — 본편 기본이 8~9분(중간광고)으로 오르고, 0(미지정)은 그 기본값을 따른다 · 5는 5~6분 선택 옵션
+        self.assertEqual(srv._norm_minutes(0, "health"), 9)
+        self.assertEqual(srv._norm_minutes(5, "health"), 5)
         self.assertEqual(srv._health_budget(5)[0], 17)
         src = open(os.path.join(ROOT, "서버.py"), encoding="utf-8").read()
         for w in ("health_mod.build_stills", "health_mod.render_scene_overlays",

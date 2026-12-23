@@ -36,6 +36,7 @@ from . import infographic as info_mod
 from . import health as health_mod
 from . import essay as essay_mod
 from . import topics as topics_mod
+from . import pace as pace_mod
 
 API = "https://generativelanguage.googleapis.com/v1beta/models/"
 
@@ -1706,6 +1707,8 @@ def write_scenes(g: Gemini, plan, facts, minutes, chars_per_scene, log=print, pr
     health_mode = story_mod.is_health(mode)
     essay_mode = story_mod.is_essay(mode)
     head = story_mod.script_rules(mode, preset) if story_mod.has_presets(mode) else STYLE
+    if health_mode and health_mod.is_midroll_minutes(minutes):
+        head = head + "\n" + health_mod.MIDROLL_RULES     # v2.3.39 — 8~9분 미드롤·심화 기준
     stick = story_mod.is_stickman(mode)
     doc = doc_block(mode)            # v2.3.4 — 역사 다큐 모드 전용 다큐 해설 규칙
     ctone = topics_mod.category_tone(cat)
@@ -1776,7 +1779,7 @@ def write_scenes(g: Gemini, plan, facts, minutes, chars_per_scene, log=print, pr
 {facts}
 
 [임무] 이번 장면들의 건강·운동 도표 해설 내레이션을 쓴다. 장면당 약 {per}자(±15%), 문장 {lo if not per_scene else 2}~{hi if not per_scene else 4}개.
-{health_mod.narration_hint(preset)}{last_cl}
+{health_mod.narration_hint(preset, minutes)}{last_cl}
 - 화면 도표에 있는 숫자·자세 이름·루틴(예: "10초×6세트")을 그대로 말로 풀어 준다. 도표를 읽지 말고("화면 보시면") 내용을 문장으로 설명한다.
 - 장면 사이가 매끄럽게 이어지게 쓴다. 각 장면 첫 문장은 앞 장면의 마지막 상황을 말하듯 받아 시작한다.
 - 장면 제목·번호("1장", "다음 장면에서는")를 읽지 않는다. 이야기가 저절로 이어지듯 넘긴다.
@@ -2573,25 +2576,36 @@ def ensure_dialogue(g, plan, scenes, facts, chars_per_scene, log=print, should_s
     return scenes
 
 
-def script_health(scenes, minutes=5, n_scenes=None, check_chars=True):
+def script_health(scenes, minutes=5, n_scenes=None, check_chars=True, mode=""):
 
     """대본이 '완성된 요청 분량'인지 점검한다 (v2.3.3 렌더 전 관문 · v2.3.11 상한 추가).
 
     v2.3.11 — 전에는 '짧은지'만 봤다. 그래서 5분 설정에 9분치 대본이 나가도 통과했고,
     영상이 두 배 길어졌다. 지금은 실측 성우 속도(초당 5.6자)로 목표 글자수를 잡고
     상·하한(±15%)을 같이 본다.
+    v2.3.39 — 건강창고 8~9분 미드롤 본편이면 Typecast 용식 속도(초당 9자)로 예상 낭독 길이를
+      계산해 480초(8분) 미만을 belowMidroll 로 표시한다(관문에서 멈추지 않고 얼짜 챕터로 보강).
 
     반환: {ok, scenes, chars, minScenes, minChars, targetChars, maxChars, seconds,
-            cut[], short[], long[], over, reasons[]}
+            cut[], short[], long[], over, reasons[], midroll, midrollReady, belowMidroll}
     """
     texts = [str(s.get("text") or "") for s in (scenes or [])]
     total = sum(len(t) for t in texts)
     mins = float(minutes or 5)
     want = int(n_scenes or max(8, round(mins * 60 / 12.0)))
     min_scenes = max(3, int(math.floor(want * 0.8)))
-    target = cost_mod.chars_for(mins, len(texts) or want)
-    min_chars = int(target * 0.72)   # 크게 모자랄 때만 멈춘다(살짝 짧으면 그대로 만든다)
-    max_chars = int(target * 1.15)
+    midroll = bool(story_mod.is_health(mode) and pace_mod.is_midroll_minutes(minutes))
+    if midroll:
+        spec = pace_mod.midroll_spec()
+        target = int(spec["chars"])
+        min_chars = pace_mod.midroll_chars_for_sec(spec["minSec"])     # 480초 = 4,320자
+        max_chars = int(spec["charsMax"] * 1.15)
+        seconds = pace_mod.midroll_seconds(total)
+    else:
+        target = cost_mod.chars_for(mins, len(texts) or want)
+        min_chars = int(target * 0.72)   # 크게 모자랄 때만 멈춘다(살짝 짧으면 그대로 만든다)
+        max_chars = int(target * 1.15)
+        seconds = cost_mod.seconds_for(total, len(texts))
     cut = [i + 1 for i, t in enumerate(texts) if is_cut_sentence(t)]
     short = [i + 1 for i, t in enumerate(texts) if len(t.strip()) < MIN_SCENE_CHARS]
     long = [i + 1 for i, t in enumerate(texts) if len(t.strip()) > max(60, target / max(1, len(texts)) * 1.35)] if texts else []
@@ -2600,17 +2614,21 @@ def script_health(scenes, minutes=5, n_scenes=None, check_chars=True):
         reasons.append("대본이 비어 있습니다")
     if len(texts) < min_scenes:
         reasons.append("장면 %d개(최소 %d개)" % (len(texts), min_scenes))
-    if check_chars and total < min_chars:
+    if check_chars and total < min_chars and not midroll:
         reasons.append("대본 %d자(최소 %d자)" % (total, min_chars))
     if cut:
         reasons.append("문장이 중간에 끊긴 장면 %d개 (%s)"
                        % (len(cut), ", ".join(str(x) for x in cut[:6])))
     over = max(0, total - max_chars)
+    below = bool(midroll and seconds < float(pace_mod.MIDROLL_MIN_SEC))
     return {"ok": not reasons, "scenes": len(texts), "chars": total,
             "minScenes": min_scenes, "minChars": min_chars,
             "targetChars": target, "maxChars": max_chars,
-            "seconds": cost_mod.seconds_for(total, len(texts)),
-            "cut": cut, "short": short, "long": long, "over": over, "reasons": reasons}
+            "seconds": seconds,
+            "cut": cut, "short": short, "long": long, "over": over, "reasons": reasons,
+            "midroll": midroll, "midrollReady": (not below) if midroll else None,
+            "belowMidroll": below, "minSec": int(pace_mod.MIDROLL_MIN_SEC) if midroll else 0,
+            "shortOfMidroll": max(0, int(round(float(pace_mod.MIDROLL_MIN_SEC) * pace_mod.MIDROLL_CHARS_PER_SEC)) - total) if midroll else 0}
 
 
 def health_text(h):
@@ -2618,11 +2636,189 @@ def health_text(h):
     h = h or {}
     mins, secs = divmod(int(round(float(h.get("seconds") or 0))), 60)
     tail = " · 예상 %d분 %02d초" % (mins, secs) if h.get("seconds") else ""
+    if h.get("midroll"):
+        tail += (" · 중간광고 가능(8분+)" if h.get("midrollReady") else " · ⚠ 8분 미만 — 얼짜 챕터 보강 필요")
     if h.get("ok"):
         return "대본 점검 통과: %d장면 · %d자 (목표 %d자 · 최소 %d자)%s" % (
             h.get("scenes", 0), h.get("chars", 0), h.get("targetChars", 0),
             h.get("minChars", 0), tail)
     return "대본 점검 실패: " + " · ".join(h.get("reasons") or []) + tail
+
+
+def _chapter_narration(g, kind, slide, heads, facts, per, preset, keyword, prev_tail, log=print):
+    """v2.3.39 — 얼짜 챕터 1장면 내레이션 (AI가 못 쓰면 기본 문장으로 안전 대체)."""
+    text = ""
+    if g is not None:
+        prompt = health_mod.MIDROLL_RULES + f"""
+[영상 제목] {keyword}
+[전체 장면 목록] {heads}
+[앞 장면 끝부분] {(str(prev_tail or ''))[-200:] or "(없음)"}
+[자료]
+{facts}
+
+[임무] 8~9분 미들롤 본편의 얼짜 챕터 '{health_mod.chapter_title(kind)}' 장면 내레이션 하나만 쓴다. 약 {per}자(±15%), 문장 4~6개.
+화면 도표: {health_mod.slide_text(slide)}
+{health_mod.narration_hint(preset, 8.5)}
+- 반드시 원리(왜) · 수치·시간 · 흔한 오해 반박 · 위험 신호(병원·전문의 상담 수준) 중 2가지를 넣는다.
+- 뻔한 상투어("물을 많이 마시세요", "꾸준히 운동하세요", "균형 잡힌 식단", "스트레스를 줄이세요")를 반복하지 않는다.
+- 모든 문장을 마침표·물음표로 끝낸다. 장면 제목·번호를 읽지 않는다.
+
+[출력 형식] 정확히 이 형식만.
+[장면: {keyword} | ]
+(내레이션)
+"""
+        try:
+            raw = _ask(g, prompt, max_tokens=int(per * 2.6) + 500, temperature=0.8, want_complete=True)
+            got = parse_script(raw)
+            if got:
+                text = max(got, key=lambda x: len(str(x.get("text") or ""))).get("text") or ""
+            if not str(text).strip():
+                text = _clean_narration(raw)
+        except Exception as ex:
+            log("얼짜 챕터(%s) 대본을 받지 못해 기본 문장으로 채웁니다: %s"
+                % (health_mod.chapter_title(kind), str(ex)[:80]))
+    text = str(text or "").strip()
+    if (len(text) < 60 or is_cut_sentence(text)
+            or len(health_mod.shallow_advice_hits(text)) >= health_mod.SHALLOW_MIN_HITS):
+        text = health_mod.chapter_narration(kind, keyword, preset)
+    return text
+
+
+def boost_health_midroll(g, plan, scenes, facts, minutes=None, per=None, preset="", keyword="",
+                         log=print, should_stop=None, max_chapters=6):
+    """v2.3.39 — 8분(480초) 미만 본편: 얼짜 챕터(주의·금기 / 하루 실천 체크리스트 / Q&A)로
+    8분 이상을 채운다. 도표 슬라이드 · 대본 장면 · 설계도 장면을 함께 늘려 1:1을 지킨다.
+
+    반환: {"added": n, "kinds": [...], "chars": int, "seconds": float, "midrollReady": bool}
+    """
+    from collections import deque
+    board = plan.setdefault("board", {}) if isinstance(plan, dict) else {}
+    slides = board.setdefault("slides", []) if isinstance(board, dict) else []
+    pscenes = plan.setdefault("scenes", []) if isinstance(plan, dict) else []
+    kw = str(keyword or (plan.get("title") if isinstance(plan, dict) else "") or "").strip()
+    per = int(per or 0) or pace_mod.midroll_budget()[1]
+    target_chars = pace_mod.midroll_chars_for_sec(pace_mod.MIDROLL_MIN_SEC)   # 480초 = 4,320자
+    total_chars = sum(len(str((s or {}).get("text") or "")) for s in (scenes or []))
+    missing = health_mod.missing_chapters(slides)
+    order = list(missing) or list(health_mod.EXTRA_CHAPTERS)
+    queue = deque(order)
+    uses = {}
+    added, kinds = 0, []
+    while queue and added < int(max_chapters) and total_chars < target_chars:
+        if should_stop and should_stop():
+            raise InterruptedError("사용자가 중지했습니다")
+        kind = queue.popleft()
+        idx = len(slides)
+        slide = health_mod.chapter_slide(kind, kw, preset, idx)
+        uses[kind] = uses.get(kind, 0) + 1
+        if uses[kind] > 1:
+            # 같은 얼짜 챕터가 또 필요할 만큼 짧으면 ② ③ 으로 구분한다
+            mark = (" ②", " ③", " ④")[min(2, uses[kind] - 2)]
+            slide["title"] = (str(slide.get("title") or health_mod.chapter_title(kind)) + mark)[:30]
+        title = str(slide.get("title") or health_mod.chapter_title(kind))
+        heads = " / ".join("%d. %s" % (i + 1, (s or {}).get("heading") or "")
+                          for i, s in enumerate(scenes or []))
+        prev_tail = str((scenes[-1] or {}).get("text") or "") if scenes else ""
+        text = _chapter_narration(g, kind, slide, heads, facts, per, preset, kw, prev_tail, log=log)
+        heading = health_mod.slide_heading(slide, idx)
+        scenes.append({"no": len(scenes) + 1, "heading": heading, "keyword_ko": kw,
+                       "keyword_en": "", "imagePromptEn": "", "shot": "",
+                       "text": text, "slide": slide})
+        pscenes.append({"no": len(pscenes) + 1, "heading": heading, "keyword_ko": kw,
+                        "keyword_en": "", "imagePromptEn": "", "shot": "", "slide": slide,
+                        "category": (plan or {}).get("category")})
+        slides.append(slide)
+        added += 1
+        kinds.append(kind)
+        total_chars += len(text)
+        log("얼짜 챕터 보강 %d: '%s' %d자 추가 → 누적 %d자 (예상 %.0f초)"
+            % (added, title, len(text), total_chars, pace_mod.midroll_seconds(total_chars)))
+        if not queue and added < int(max_chapters) and total_chars < target_chars:
+            queue.extend(list(health_mod.EXTRA_CHAPTERS))
+    secs = pace_mod.midroll_seconds(total_chars)
+    return {"added": added, "kinds": kinds, "chars": total_chars, "seconds": secs,
+            "midrollReady": bool(secs >= float(pace_mod.MIDROLL_MIN_SEC))}
+
+
+def _deepen_prompt(src, prev_tail, facts, per, preset=""):
+    """v2.3.39 — 뻔한 상투어만 반복하는 장면 하나를 심화 기준으로 다시 쓰게 하는 지시."""
+    slide = health_mod.slide_text((src or {}).get("slide") or {})
+    return (health_mod.script_rules(preset, 8.5) + f"""
+[이번 장면] {(src or {}).get('no', '')}. {(src or {}).get('heading', '')} — 화면 도표: {slide}
+[지금 대본 — 뻔한 상투어만 반복됨]
+{str((src or {}).get('text') or '').strip() or '(없음)'}
+[앞 장면 끝부분] {(str(prev_tail or ''))[-200:] or "(없음)"}
+[자료]
+{facts}
+
+[임무] 이 장면 하나를 훨씬 깊이 있는 내레이션으로 다시 쓴다. 약 {per}자(±15%), 문장 3~5개.
+- "물을 많이 마시세요", "꾸준히 운동하세요", "균형 잡힌 식단", "스트레스를 줄이세요" 같은 뻔한 조언만 남기지 않는다.
+- ① 왜 그렇게 되는지(작동 원리) ② 몇 초·몇 분·몇 %·기준 수치 ③ 흔한 오해를 뒤집는 반전 ④ 병원·전문의 상담 수준의 위험 신호·예외 — 이 중 최소 2가지를 반드시 넣는다.
+- 질병 완치·치료 효능을 단정하지 않는다. 모든 문장을 마침표·물음표로 끝낸다. 장면 제목·번호를 읽지 않는다.
+
+[출력 형식] 정확히 이 형식만.
+[장면: {src.get('keyword_ko', '')} | ]
+(내레이션 문장들)
+""")
+
+
+def deepen_health_scenes(g, plan, scenes, facts, per, preset="", report=None, log=print,
+                         should_stop=None, limit=6):
+    """v2.3.39 — 뻔한 상투어 구간·빈약한 장면을 심화 기준으로 다시 쓴다(최대 limit장면).
+
+    길이가 크게 달라지거나(0.6~1.45배 밖) 잘린 문장·상투어 반복이면 쓰지 않는다.
+    반환: 다시 쓴 장면 수
+    """
+    scenes = scenes if isinstance(scenes, list) else []
+    if not scenes or g is None:
+        return 0
+    rep = report or health_mod.depth_report(scenes)
+    picks = [int(x.get("scene") or 0) for x in (rep.get("shallow") or [])]
+    if rep.get("missing"):
+        # 빠진 요소가 있으면 가장 짧은 장면 2개도 함께 보강한다
+        order = sorted(range(len(scenes)), key=lambda i: len(str(scenes[i].get("text") or "")))
+        for i in order[:2]:
+            if (i + 1) not in picks:
+                picks.append(i + 1)
+    done = 0
+    for no in picks[:max(1, int(limit))]:
+        i = int(no) - 1
+        if i < 0 or i >= len(scenes):
+            continue
+        if should_stop and should_stop():
+            raise InterruptedError("사용자가 중지했습니다")
+        src = scenes[i]
+        old = str(src.get("text") or "")
+        prev = str(scenes[i - 1].get("text") or "") if i > 0 else ""
+        try:
+            prompt = _deepen_prompt(src, prev, facts, per, preset=preset)
+            raw = _ask(g, prompt, max_tokens=int(per * 2.6) + 600, temperature=0.8, want_complete=True)
+            got = parse_script(raw)
+            txt = ""
+            if got:
+                txt = max(got, key=lambda x: len(str(x.get("text") or ""))).get("text") or ""
+            if not str(txt).strip():
+                txt = _clean_narration(raw)
+        except Exception as ex:
+            log("장면 %s 심화 재작성을 건너뜁니다: %s" % (no, str(ex)[:80]))
+            continue
+        txt = str(txt or "").strip()
+        if len(txt) < MIN_SCENE_CHARS or is_cut_sentence(txt):
+            continue
+        if old and not (len(old) * 0.6 <= len(txt) <= max(len(old) * 1.8, 400)):
+            continue
+        if len(health_mod.shallow_advice_hits(txt)) >= health_mod.SHALLOW_MIN_HITS:
+            continue
+        el_new = health_mod.depth_elements(txt)
+        el_old = health_mod.depth_elements(old)
+        if sum(1 for k in ("mechanism", "numbers", "myth", "warning") if el_new.get(k)) \
+                <= sum(1 for k in ("mechanism", "numbers", "myth", "warning") if el_old.get(k)):
+            continue                 # 심화 요소가 늘지 않으면 그대로 둔다
+        scenes[i] = dict(src, text=txt)
+        done += 1
+        log("장면 %s(%s)를 심화 기준으로 다시 썼습니다 (%d자 → %d자)"
+            % (no, str(src.get("heading") or "")[:14], len(old), len(txt)))
+    return done
 
 
 def _repair_prompt(src, prev_tail, facts, chars_per_scene, mode, preset):

@@ -357,15 +357,28 @@ SUPPORTED_MINUTES = (5, 15, 30, 60)
 
 
 def _norm_minutes(v, mode=""):
-    """v2.3.23 — 분량 검사. 수면 낭독은 기본 30분, 60분까지 허용한다."""
+    """v2.3.23 — 분량 검사. 수면 낭독은 기본 30분, 60분까지 허용한다.
+
+    v2.3.39 — 알고보면 TV(health) 본편 기본은 8~9분(중간광고): 8·8.5·9 → 9, 5는 기존 5~6분 선택.
+    """
     try:
         m = int(v or 0)
     except Exception:
         m = 0
-    if story_mod.is_infographic(mode) or story_mod.is_health(mode):
+    if story_mod.is_infographic(mode):
         # v2.3.28 — 인포그래픽 다큐는 5·15·30분. 60분을 고르면 30분으로 내린다.
-        # v2.3.29 — 건강창고 도표도 5·15·30분
         return 30 if m >= 30 else (15 if m >= 15 else 5)
+    if story_mod.is_health(mode):
+        # v2.3.39 — 8~9분(중간광고) 기본 · 5는 5~6분 선택 · 15·30은 기존 호흡
+        if m <= 0:
+            return int(pace_mod.MIDROLL_MINUTES)
+        if m >= 30:
+            return 30
+        if m >= 15:
+            return 15
+        if pace_mod.is_midroll_minutes(m):
+            return int(pace_mod.MIDROLL_MINUTES)
+        return 5
     if story_mod.is_essay(mode):
         # v2.3.34 — 교양·철학 만화 정리는 10~12분 비교 정리(15분 슬롯 → 실제 11.5분 호흡), 5분은 짧은 판
         return 15 if m >= 10 else 5
@@ -411,7 +424,10 @@ def _health_budget(minutes):
 
     v2.3.32 — 5분(기본)이면 페이스 기본값 '5~7분 풀 대본 2,000~2,400자'로 잡는다
     (2,200자 → 24장면 · 장면당 약 92자). 15·30분은 기존 호흡 그대로.
+    v2.3.39 — 8~9분(중간광고) 본편이면 28장면 · 장면당 약 164자 = 약 4,600자.
     """
+    if pace_mod.is_midroll_minutes(minutes):
+        return pace_mod.midroll_budget()
     if int(minutes or 5) <= 5:
         return pace_mod.health_main_budget(5)
     target = float(minutes or 5) * 60
@@ -817,7 +833,8 @@ def run_pipeline(job, plan_override=None, script_override=None):
             # v2.3.11 — 3.4자가 아니라 실측 5.6자/초로 계산한다.
             per_cap = (260 if story_mod.is_sleep(mode) else
                        (220 if story_mod.is_chart(mode) else
-                        (200 if story_mod.is_essay(mode) else 160)))
+                        (200 if story_mod.is_essay(mode) else
+                         (240 if (story_mod.is_health(mode) and pace_mod.is_midroll_minutes(job.minutes)) else 160))))
             if story_mod.is_essay(mode):
                 # v2.3.34 — 교양·철학 만화: 10~12분(11.5분 호흡) 비교 정리 분량
                 _em = _essay_effective_minutes(job.minutes)
@@ -825,12 +842,22 @@ def run_pipeline(job, plan_override=None, script_override=None):
                     float(cost_mod.chars_for(_em, len(plan["scenes"])))
                     / max(1, len(plan["scenes"]))))))
                 job.log("교양 만화 페이스: 약 %.1f분 목표 · 장면당 약 %d자" % (_em, per))
+            elif story_mod.is_health(mode) and pace_mod.is_midroll_minutes(job.minutes):
+                # v2.3.39 — 8~9분 미드롤 본편: 4,400~5,000자 (목표 4,600자 · 약 510초 · 중간광고 가능)
+                _ms = pace_mod.midroll_spec()
+                per = max(25, min(per_cap, int(round(float(_ms["chars"]) / max(1, len(plan["scenes"]))))))
+                job.log("알고보면 TV 본편 페이스: 8~9분(중간광고) 목표 %s자(범위 %s~%s자 · 약 %d초) · 장면당 약 %d자"
+                        % (format(_ms["chars"], ","), format(_ms["charsMin"], ","),
+                           format(_ms["charsMax"], ","), int(_ms["targetSec"]), per))
+                job.log("Typecast 예상 사용: 이번 편 약 %s자 (월 %s자 상한의 %.1f%%)"
+                        % (format(_ms["chars"], ","), format(typecast_mod.MONTHLY_CAP, ","),
+                           _ms["chars"] * 100.0 / float(typecast_mod.MONTHLY_CAP)))
             elif story_mod.is_health(mode) and int(job.minutes or 5) <= 5:
                 # v2.3.32 — 건강창고 기본 페이스: 본편 2,000~2,400자(5~7분) 풀 대본
                 _pl, _ph = pace_mod.main_chars_range(s)
                 _pt = max(_pl, min(_ph, pace_mod.MAIN_CHARS_TARGET))
                 per = max(25, min(per_cap, int(round(float(_pt) / max(1, len(plan["scenes"]))))))
-                job.log("건강창고 페이스: 본편 %s자(5~7분) 목표 · 장면당 약 %d자"
+                job.log("건강창고 페이스: 본편 %s자(5~6분) 목표 · 장면당 약 %d자"
                         % (format(_pt, ","), per))
             else:
                 per = max(25, min(per_cap, int(round(
@@ -852,7 +879,7 @@ def run_pipeline(job, plan_override=None, script_override=None):
                 scenes,
                 _essay_effective_minutes(job.minutes) if story_mod.is_essay(mode) else job.minutes,
                 len(plan["scenes"]),
-                check_chars=not story_mod.is_stickman(mode))
+                check_chars=not story_mod.is_stickman(mode), mode=mode)
             job.log(script_mod.health_text(health))
             if health.get("over"):
                 secs = int(round(float(health.get("seconds") or 0)))
@@ -863,6 +890,50 @@ def run_pipeline(job, plan_override=None, script_override=None):
                     "대본이 완성되지 않아 그림·렌더로 넘어가지 않고 멈췄습니다 — %s. "
                     "무료 AI가 응답을 중간에 끊었을 때 생기는 일입니다. 다시 시작하면 이어서 새로 씁니다."
                     % " · ".join(health["reasons"]))
+            # v2.3.39 — 8분 미만이면 얼짜 챕터 보강 + 심화 품질(원리·수치·반전·경고) 점검·재작성
+            if story_mod.is_health(mode) and pace_mod.is_midroll_minutes(job.minutes):
+                if health.get("belowMidroll"):
+                    job.log("⚠ [8분 미만] 예상 낭독 %.0f초(%.1f분) — 얼짜 챕터(주의·금기 / 실천 체크리스트 / Q&A)로 보강합니다"
+                            % (float(health.get("seconds") or 0),
+                               float(health.get("seconds") or 0) / 60.0))
+                    try:
+                        _bst = script_mod.boost_health_midroll(
+                            g, plan, scenes, facts, minutes=job.minutes, per=per,
+                            preset=preset, keyword=topic_text, log=job.log,
+                            should_stop=job.stop.is_set)
+                        if _bst.get("added"):
+                            job.log("얼짜 챕터 보강 완료: %d장면 추가 (%s) → %d자 · 예상 %.0f초 · %s"
+                                    % (_bst["added"], ", ".join(health_mod.chapter_title(k) for k in _bst["kinds"]),
+                                       _bst["chars"], _bst["seconds"],
+                                       "중간광고 가능(8분+)" if _bst.get("midrollReady") else "아직 8분 미만"))
+                        else:
+                            job.log("보강할 얼짜 챕터가 남아 있지 않아 그대로 진행합니다")
+                    except Exception as ex:
+                        job.log("얼짜 챕터 보강을 건너뜁니다: %s" % str(ex)[:120])
+                    health = script_mod.script_health(
+                        scenes, job.minutes, len(plan["scenes"]),
+                        check_chars=False, mode=mode)
+                    job.log(script_mod.health_text(health))
+                try:
+                    _drep = health_mod.depth_report(scenes)
+                    job.log("심화 품질: " + health_mod.depth_text(_drep))
+                    job.log("  요소: 원리=%s · 수치=%s · 반전=%s · 경고=%s · 숫자 %d개 · 상투어 구간 %d곳"
+                            % ("✓" if _drep["elements"]["mechanism"] else "✗",
+                               "✓" if _drep["elements"]["numbers"] else "✗",
+                               "✓" if _drep["elements"]["myth"] else "✗",
+                               "✓" if _drep["elements"]["warning"] else "✗",
+                               int(_drep.get("numbers") or 0), len(_drep.get("shallow") or [])))
+                    if _drep.get("shallow") or _drep.get("missing"):
+                        _fixed = script_mod.deepen_health_scenes(
+                            g, plan, scenes, facts, per, preset=preset, report=_drep,
+                            log=job.log, should_stop=job.stop.is_set)
+                        if _fixed:
+                            _drep = health_mod.depth_report(scenes)
+                            job.log("심화 재작성 %d장면 후: %s" % (_fixed, health_mod.depth_text(_drep)))
+                    job.result["depthReport"] = _drep
+                    job.result["depthText"] = health_mod.depth_text(_drep)
+                except Exception as ex:
+                    job.log("심화 품질 점검을 건너뜁니다: %s" % str(ex)[:120])
             # v2.3.8 — 장면 ↔ 그림 프롬프트·검색어·카메라 매핑 점검 (대사가 바뀌었으니 그림도 맞춘다)
             # v2.3.23 — 스틱맨·수면 낭독·랭킹 차트는 AI 그림 장면 매핑을 쓰지 않는다
             if not story_mod.is_zero_cost(mode) and not story_mod.is_story(mode) \
@@ -880,6 +951,8 @@ def run_pipeline(job, plan_override=None, script_override=None):
                 f.write(script_text)
             job.result = {"script": script_text, "title": plan["title"],
                           "folder": job.folder, "mode": mode, "preset": preset,
+                          "depthReport": job.result.get("depthReport") or {},
+                          "depthText": job.result.get("depthText") or "",
                           "plan": {"title": plan["title"], "hook": plan.get("hook", ""),
                                                          "scenes": plan_slim(plan, scenes)}}
 
@@ -1463,6 +1536,9 @@ def run_pipeline(job, plan_override=None, script_override=None):
             "healthPhotoCredits": list(job.result.get("healthPhotoCredits") or []),
             "infographicPhotoCredits": list(job.result.get("infographicPhotoCredits") or []),
             "healthCuts": job.result.get("healthCuts") or {},
+            "lowMatchScenes": (job.result.get("healthCuts") or {}).get("lowMatchScenes") or [],
+            "videoRatio": (job.result.get("healthCuts") or {}).get("videoRatio"),
+            "depthReport": job.result.get("depthReport") or {},
             "infographicCuts": job.result.get("infographicCuts") or {},
             # v2.3.15 — 품질 게이트(검수보고에 그대로 기록)
             "actualVoiceEngine": qgate.get("actualVoiceEngine") or "",
@@ -2064,8 +2140,16 @@ def start_auto_batch(b):
                                           (" · 쇼츠 " + sh[:16].replace("T", " ")) if sh else ""))
         batch.log("  자동 업로드 안전 기본값: upload:false (내 PC에만 저장이 기본 · 예약 발행을 고른 편만 업로드)")
     if story_mod.is_health(mode):
-        batch.log("알고보면 TV 대본 페이스: 본편 5~7분 풀 대본 %s~%s자"
-                  % (format(pace_mod.MAIN_CHARS_MIN, ","), format(pace_mod.MAIN_CHARS_MAX, ",")))
+        if pace_mod.is_midroll_minutes(minutes):
+            _ms = pace_mod.midroll_spec()
+            batch.log("알고보면 TV 대본 페이스: 본편 8~9분(중간광고 기본) %s~%s자 (목표 %s자 · 약 %d초 · 1편당 Typecast 약 %s자)"
+                      % (format(_ms["charsMin"], ","), format(_ms["charsMax"], ","),
+                         format(_ms["chars"], ","), int(_ms["targetSec"]), format(_ms["chars"], ",")))
+            batch.log("  기존 5~6분 본편(%s~%s자)은 길이 선택지에서 그대로 고를 수 있습니다"
+                      % (format(pace_mod.MAIN_CHARS_MIN, ","), format(pace_mod.MAIN_CHARS_MAX, ",")))
+        else:
+            batch.log("알고보면 TV 대본 페이스: 본편 5~6분 풀 대본 %s~%s자"
+                      % (format(pace_mod.MAIN_CHARS_MIN, ","), format(pace_mod.MAIN_CHARS_MAX, ",")))
         batch.log("황금 3축 주제 로테이션: " + axes_mod.ratio_line(s))
         batch.log(axes_mod.how_line(s))
         if _axes_on:

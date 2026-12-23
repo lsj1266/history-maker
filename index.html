@@ -443,6 +443,7 @@ code{background:#10151f;border:1px solid #414d66;border-radius:5px;padding:2px 6
     <label class="blk">영상 길이</label>
     <div class="seg" id="seg">
       <button data-v="5" class="on"><b>5분</b><small>쇼츠보다 긴 몰입형</small></button>
+      <button data-v="9" id="segMidroll" style="display:none" title="8~9분 (중간광고 추천 · 기본)"><b>8~9분</b><small>중간광고 추천 · 기본</small></button>
       <button data-v="15"><b>15분</b><small>수익형 롱폼 표준</small></button>
       <button data-v="30"><b>30분</b><small>광고 수익 극대화</small></button>
       <button data-v="60"><b>60분</b><small>수면 낭독 1시간</small></button>
@@ -950,6 +951,15 @@ async function setMode(m){
     S.minutes = 15;
     document.querySelectorAll('#seg button').forEach(x=>x.classList.toggle('on', x.dataset.v==='15'));
   }
+  // v2.3.39 — 알고보면 TV 본편 기본 8~9분 (중간광고 추천) · 5~6분은 선택 옵션
+  if(m==='health' && S.minutes < 8){
+    S.minutes = 9;
+    document.querySelectorAll('#seg button').forEach(x=>x.classList.toggle('on', x.dataset.v==='9'));
+  }
+  if(m!=='health' && S.minutes === 9){
+    S.minutes = 5;
+    document.querySelectorAll('#seg button').forEach(x=>x.classList.toggle('on', x.dataset.v==='5'));
+  }
   renderModeUI();
   renderYt((((S.st||{}).youtubeByMode)||{})[m] || (S.st||{}).youtube);
   renderHeroStatus();
@@ -969,6 +979,15 @@ function fillPresetSelect(sel, list, value, keepFirst){
 function renderModeUI(){
   const m = currentMode();
   document.querySelectorAll('#modeSeg button').forEach(b=>b.classList.toggle('on', b.dataset.v===m));
+  // v2.3.39 — 알고보면 TV 에만 '8~9분 (중간광고 추천 · 기본)' 길이 선택지 · 5분 버튼은 '5~6분'으로
+  const _sm = document.getElementById('segMidroll');
+  if(_sm) _sm.style.display = isHealth() ? '' : 'none';
+  const _s5 = document.querySelector('#seg button[data-v="5"]');
+  if(_s5){
+    const _b5 = _s5.querySelector('b'), _sub5 = _s5.querySelector('small');
+    if(_b5) _b5.textContent = isHealth() ? '5~6분' : '5분';
+    if(_sub5) _sub5.textContent = isHealth() ? '짧은 판 (중간광고 없음)' : '쇼츠보다 긴 몰입형';
+  }
   const so = document.getElementById('storyOpts');
   if(so) so.style.display = (isStory() || isStickman() || isSleep() || isChart() || isInfographic() || isHealth() || isEssay()) ? 'block' : 'none';
   const pl = document.getElementById('presetLabel');

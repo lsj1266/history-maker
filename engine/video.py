@@ -174,12 +174,23 @@ def _video_tail(dur):
     return "tpad=stop_mode=clone:stop_duration=%.3f," % (d + 1.0)
 
 
-def _video_filter(k, dur, w, h, sw, sh, grade, out_label=None):
+def _video_filter(k, dur, w, h, sw, sh, grade, out_label=None, speed=1.0):
+    """v2.3.39 — speed<1 이면 짧은 클립을 천천히 재생해 컷 길이에 맞춘다(setpts=PTS/speed).
+
+    speed=1.0 이면 예전과 문자열이 똑같다. trim 뒤에 tpad 로 끝을 채우므로 검은 화면이 생기지 않는다.
+    """
     lab = out_label or ("v%d" % k)
+    sp = ""
+    try:
+        s = float(speed if speed is not None else 1.0)
+    except Exception:
+        s = 1.0
+    if 0.5 < s < 0.999:
+        sp = "setpts=PTS/%.4f," % s
     return ("[%d:v]scale=%d:%d:force_original_aspect_ratio=increase:flags=lanczos,"
-            "crop=%d:%d,setsar=1,fps=%d,%s,%strim=duration=%.3f,setpts=PTS-STARTPTS,"
+            "crop=%d:%d,setsar=1,fps=%d,%s,%s%strim=duration=%.3f,setpts=PTS-STARTPTS,"
             "scale=%d:%d,format=yuv420p[%s]"
-            % (k, sw, sh, sw, sh, FPS, grade, _video_tail(dur), dur, w, h, lab))
+            % (k, sw, sh, sw, sh, FPS, grade, sp, _video_tail(dur), dur, w, h, lab))
 
 
 def _tail_crossfade(clip_dur, scene_dur, extra=0.08):
@@ -275,7 +286,8 @@ def _input_slots(inputs, idxs, stills=None):
 
 
 def _scene_graph(inputs, durs, idxs, w=W, h=H, sw=SW, sh=SH, grade=GRADE, motion=True,
-                 sweeps=None, cams=None, stills=None, clip_durs=None, first_boost=False):
+                 sweeps=None, cams=None, stills=None, clip_durs=None, first_boost=False,
+                 clip_speeds=None):
     """묶음 하나의 필터 그래프 문자열(한 줄) + 마지막 라벨 + 길이.
 
     sweeps: {전체 장면 번호: 흑백→컬러 살아나는 시간(초)} — v2.3.7 옛 사진 복원 연출.
@@ -287,6 +299,7 @@ def _scene_graph(inputs, durs, idxs, w=W, h=H, sw=SW, sh=SH, grade=GRADE, motion
     sweeps = sweeps or {}
     cams = cams or {}
     clip_durs = clip_durs or {}
+    clip_speeds = clip_speeds or {}
     parts = []
     for k, (gi, main_i, extra_i) in enumerate(_input_slots(inputs, idxs, stills)):
         D = durs[gi]
@@ -296,12 +309,13 @@ def _scene_graph(inputs, durs, idxs, w=W, h=H, sw=SW, sh=SH, grade=GRADE, motion
         if inputs[gi][0] == "video":
             mix = None
             cd = clip_durs.get(gi)
+            spd = float(clip_speeds.get(gi) or 1.0)
             if extra_i is not None and cd:
                 mix = _tail_crossfade(cd, D)
             if mix:
                 clen, rem, vx, off = mix
                 parts.append(_video_filter(main_i, clen, w, h, sw, sh, g,
-                                           out_label="c%d" % k) + ";")
+                                           out_label="c%d" % k, speed=spd) + ";")
                 frames = max(2, int(round(rem * FPS)))
                 parts.append(_image_filter(extra_i, frames, rem, w, h, sw, sh, g, motion,
                                            sweep=sweeps.get(gi, 0.0), cam=cams.get(gi),
@@ -310,7 +324,7 @@ def _scene_graph(inputs, durs, idxs, w=W, h=H, sw=SW, sh=SH, grade=GRADE, motion
                              % (k, k, vx, off, k))
             else:
                 parts.append(_video_filter(main_i, D, w, h, sw, sh, g,
-                                           out_label="v%d" % k) + ";")
+                                           out_label="v%d" % k, speed=spd) + ";")
         else:
             frames = max(2, int(round(D * FPS)))
             parts.append(_image_filter(main_i, frames, D, w, h, sw, sh, g, motion,
@@ -423,7 +437,7 @@ def _encode_group(ffmpeg, ffprobe, work, inputs, durs, idxs, tag, log, progress,
                   should_stop, base_pct, span_pct,
                   crf="20", maxrate="6M", bufsize="12M", depth=0,
                   w=W, h=H, sw=SW, sh=SH, grade=GRADE, motion=True, sweeps=None, cams=None,
-                  stills=None, clip_durs=None, first_boost=False):
+                  stills=None, clip_durs=None, first_boost=False, clip_speeds=None):
     """장면 묶음 하나를 mp4로 굽는다.
 
     · 필터는 인라인 -filter_complex (모든 ffmpeg 빌드에 있음)
@@ -436,7 +450,8 @@ def _encode_group(ffmpeg, ffprobe, work, inputs, durs, idxs, tag, log, progress,
     out = tag + ".mp4"
     text, last, total = _scene_graph(inputs, durs, idxs, w=w, h=h, sw=sw, sh=sh,
                                      grade=grade, motion=motion, sweeps=sweeps, cams=cams,
-                                     stills=stills, clip_durs=clip_durs, first_boost=first_boost)
+                                     stills=stills, clip_durs=clip_durs, first_boost=first_boost,
+                                     clip_speeds=clip_speeds)
     cmd = _encode_cmd(ffmpeg, inputs, idxs, text, last, total, out,
                       crf=crf, maxrate=maxrate, bufsize=bufsize, stills=stills)
     if len(idxs) > 1 and cmd_length(cmd) > MAX_CMD:
@@ -446,7 +461,7 @@ def _encode_group(ffmpeg, ffprobe, work, inputs, durs, idxs, tag, log, progress,
                              should_stop, base_pct, span_pct, crf, maxrate, bufsize, depth,
                              w=w, h=h, sw=sw, sh=sh, grade=grade, motion=motion,
                              sweeps=sweeps, cams=cams, stills=stills, clip_durs=clip_durs,
-                             first_boost=first_boost)
+                             first_boost=first_boost, clip_speeds=clip_speeds)
     try:
         _run_ffmpeg(cmd, work, total, log, progress, should_stop, base_pct, span_pct, ffmpeg)
         return out
@@ -458,24 +473,24 @@ def _encode_group(ffmpeg, ffprobe, work, inputs, durs, idxs, tag, log, progress,
                              should_stop, base_pct, span_pct, crf, maxrate, bufsize, depth,
                              w=w, h=h, sw=sw, sh=sh, grade=grade, motion=motion,
                              sweeps=sweeps, cams=cams, stills=stills, clip_durs=clip_durs,
-                             first_boost=first_boost)
+                             first_boost=first_boost, clip_speeds=clip_speeds)
 
 
 def _encode_split(ffmpeg, ffprobe, work, inputs, durs, idxs, tag, log, progress,
                   should_stop, base_pct, span_pct, crf, maxrate, bufsize, depth=0,
                   w=W, h=H, sw=SW, sh=SH, grade=GRADE, motion=True, sweeps=None, cams=None,
-                  stills=None, clip_durs=None, first_boost=False):
+                  stills=None, clip_durs=None, first_boost=False, clip_speeds=None):
     a, b = _split2(idxs)
     fa = _encode_group(ffmpeg, ffprobe, work, inputs, durs, a, tag + "a", log, progress,
                        should_stop, base_pct, span_pct, crf, maxrate, bufsize, depth + 1,
                        w=w, h=h, sw=sw, sh=sh, grade=grade, motion=motion,
                        sweeps=sweeps, cams=cams, stills=stills, clip_durs=clip_durs,
-                       first_boost=first_boost)
+                       first_boost=first_boost, clip_speeds=clip_speeds)
     fb = _encode_group(ffmpeg, ffprobe, work, inputs, durs, b, tag + "b", log, progress,
                        should_stop, base_pct, span_pct, crf, maxrate, bufsize, depth + 1,
                        w=w, h=h, sw=sw, sh=sh, grade=grade, motion=motion,
                        sweeps=sweeps, cams=cams, stills=stills, clip_durs=clip_durs,
-                       first_boost=first_boost)
+                       first_boost=first_boost, clip_speeds=clip_speeds)
     return _xfade_merge(ffmpeg, ffprobe, work, [fa, fb], tag + ".mp4", log, progress,
                         should_stop, base_pct, span_pct * 0.2)
 
@@ -782,6 +797,7 @@ def _render_main(scene_plan, workdir, audio_wav, log=print, progress=None, shoul
     inputs = []
     stills = {}          # v2.3.21 — 짧은 움직임 클립 뒤에 이어받을 정지 그림(장면 번호 → 상대경로)
     clip_durs = {}        # v2.3.21 — 장면별 동영상 클립 실제 길이(초)
+    clip_speeds = {}      # v2.3.39 — 짧은 클립을 천천히 재생할 때의 속도 계수(setpts=PTS/speed)
     for i, s in enumerate(scene_plan):
         if s.get("video"):
             vpath = s["video"]
@@ -790,6 +806,13 @@ def _render_main(scene_plan, workdir, audio_wav, log=print, progress=None, shoul
                 cd = float(_dur(os.path.abspath(vpath), ffprobe) or 0.0)
             except Exception:
                 cd = 0.0
+            try:
+                spd = float(s.get("video_speed") or 1.0)
+            except Exception:
+                spd = 1.0
+            if 0.5 < spd < 0.999:
+                clip_speeds[i] = spd
+                cd = cd / spd
             if cd > 0.2:
                 clip_durs[i] = cd
             img = s.get("image") or s.get("img") or ""
@@ -839,7 +862,7 @@ def _render_main(scene_plan, workdir, audio_wav, log=print, progress=None, shoul
                             log, progress, should_stop, base, span,
                             w=w, h=h, sw=sw, sh=sh, grade=grade, motion=motion,
                             sweeps=sweeps, cams=cams, stills=stills, clip_durs=clip_durs,
-                            first_boost=first_boost)
+                            first_boost=first_boost, clip_speeds=clip_speeds)
         # 이 묶음에 속한 자막을 묶음 시작 기준 시간으로 옮겨 얹는다
         cue_rows, acc = [], 0.0
         for gi in idxs:

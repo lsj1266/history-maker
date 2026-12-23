@@ -12,6 +12,10 @@ from datetime import date, datetime, timedelta, timezone
 
 KST = timezone(timedelta(hours=9))
 
+# v2.3.39 — 본편 기본을 8분 30초(중간광고 · 미드롤)로 올리고, 기존 5~6분은 선택 옵션으로 남긴다.
+#   · 8~9분 프로필: 4,400~5,000자 (목표 4,600자) · 목표 510초 · 8분(480초) 이상이면 중간광고 가능
+#   · 자수→초 환산은 Typecast 용식 실측 기준(초당 약 9자 · 2편 2,389자 → 5:11 @ tempo 0.9 → tempo 1 환산)
+#   · 기존 5~6분 프로필(2,000~2,400자)의 기본 상수는 그대로 둔다 (v2.3.32 계약 유지)
 MAIN_MINUTES_MIN = 5
 MAIN_MINUTES_MAX = 7
 MAIN_CHARS_MIN = 2000
@@ -19,6 +23,19 @@ MAIN_CHARS_MAX = 2400
 MAIN_CHARS_TARGET = 2200
 MAIN_EVERY_DAYS = 2            # 이틀에 1편
 MAIN_PER_WEEK = "3~4편"
+
+# ---------------------------------------------------------------- v2.3.39 미드롤(8~9분) 본편
+MIDROLL_MINUTES = 9            # UI '8~9분 (중간광고 추천 · 기본)' 버튼의 minutes 값 (8·8.5 도 같은 프로필)
+MIDROLL_TARGET_SEC = 510       # 8분 30초
+MIDROLL_MIN_SEC = 480          # 유튜브 중간광고 기준 8분
+MIDROLL_CHARS_MIN = 4400
+MIDROLL_CHARS_MAX = 5000
+MIDROLL_CHARS_TARGET = 4600
+MIDROLL_CHARS_PER_SEC = 9.0    # Typecast 용식 실측 환산 (초당 약 9자)
+MIDROLL_READY = True
+MIDROLL_SCENE_SEC = 18.0       # 건강창고 도표 장면 호흡
+MIDROLL_PROFILE_LABEL = "8~9분 (중간광고 추천 · 기본)"
+LEGACY_PROFILE_LABEL = "5~6분 (선택)"
 
 SHORTS_SEC_MIN = 28
 SHORTS_SEC_MAX = 35
@@ -138,17 +155,75 @@ def check_chars(text, kind="main", settings=None):
     return {"ok": lo <= chars <= hi, "chars": chars, "min": lo, "max": hi, "kind": kind}
 
 
+def is_midroll_minutes(minutes):
+    """v2.3.39 — minutes 가 8~9분(중간광고) 본편 프로필인가 (8 · 8.5 · 9)."""
+    try:
+        m = float(minutes or 0)
+    except Exception:
+        return False
+    return 8.0 <= m < 10.0
+
+
+def midroll_spec():
+    """v2.3.39 — 8~9분 본편 프로필 한 묶음 (target 510초 · midrollReady)."""
+    return {"minutes": 8.5, "profile": "8~9분", "label": MIDROLL_PROFILE_LABEL,
+            "targetSec": MIDROLL_TARGET_SEC, "minSec": MIDROLL_MIN_SEC,
+            "chars": MIDROLL_CHARS_TARGET, "charsMin": MIDROLL_CHARS_MIN,
+            "charsMax": MIDROLL_CHARS_MAX, "charsPerSec": MIDROLL_CHARS_PER_SEC,
+            "midrollReady": bool(MIDROLL_READY), "midrollMinutes": MIDROLL_MINUTES}
+
+
+def legacy_spec():
+    """v2.3.32 — 기존 5~6분 본편 프로필 (선택 옵션으로 유지)."""
+    return {"minutes": 5, "profile": "5~6분", "label": LEGACY_PROFILE_LABEL,
+            "chars": MAIN_CHARS_TARGET, "charsMin": MAIN_CHARS_MIN,
+            "charsMax": MAIN_CHARS_MAX, "midrollReady": False, "midrollMinutes": 5}
+
+
+def midroll_seconds(chars):
+    """v2.3.39 — 본편 대본 글자수 → 예상 낭독 길이(초) · Typecast 용식 기준(초당 9자)."""
+    try:
+        c = float(chars or 0)
+    except Exception:
+        c = 0.0
+    return round(c / float(MIDROLL_CHARS_PER_SEC), 1)
+
+
+def midroll_ready(chars):
+    """v2.3.39 — 8분(480초) 이상인가 = 유튜브 중간광고(미드롤)를 붙일 수 있는가."""
+    return midroll_seconds(chars) >= float(MIDROLL_MIN_SEC)
+
+
+def midroll_chars_for_sec(sec):
+    """초 → 글자수 (480초면 4,320자)."""
+    try:
+        s = float(sec or 0)
+    except Exception:
+        s = 0.0
+    return int(round(s * float(MIDROLL_CHARS_PER_SEC)))
+
+
+def midroll_budget():
+    """v2.3.39 — 8~9분 본편 장면 수·장면당 글자 수 (28장면 × 약 164자 = 4,592자)."""
+    n = max(10, int(round(MIDROLL_TARGET_SEC / float(MIDROLL_SCENE_SEC))))
+    per = max(40, min(260, int(round(float(MIDROLL_CHARS_TARGET) / n))))
+    return n, per
+
+
 def health_main_budget(minutes=5, settings=None):
     """건강창고 본편 분량 — 5분(기본)이면 2,000~2,400자(5~7분) 풀 대본.
 
     장면 호흡은 기존 그대로(18초 → 5분이면 17장면 · v2.3.29 시험 고정값)이고,
-    장면당 글자 수를 올려 2,200자를 채운다(17장면 × 129자 = 2,193자 → 약 7분).
+    장면 글자 수를 올려 2,200자를 채운다(17장면 × 129자 = 2,193자 → 약 7분).
     15·30분을 고르면 기존 호흡(18초 · 5.2자/초) 그대로. 반환: (장면 수, 장면당 글자 수)
+    v2.3.39 — 8~9분(중간광고) 프로필이면 28장면 × 약 164자 = 약 4,600자.
     """
     try:
         m = int(minutes or 5)
     except Exception:
         m = 5
+    if is_midroll_minutes(minutes):
+        return midroll_budget()
     if m <= 5:
         lo, hi = main_chars_range(settings)
         target = max(lo, min(hi, MAIN_CHARS_TARGET))
