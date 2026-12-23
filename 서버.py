@@ -124,6 +124,7 @@ from engine import essay as essay_mod          # noqa: E402  v2.3.34 📚 교양
 from engine import pace as pace_mod            # noqa: E402  v2.3.32 건강창고 업로드 페이스
 from engine import typecast_tts as typecast_mod  # noqa: E402  v2.3.32 Typecast 공식 성우
 from engine import golden_axes as axes_mod     # noqa: E402  v2.3.32 황금 3축 주제 로테이션
+from engine import how_it_works as how_mod    # noqa: E402  v2.3.36 원리·공학 쇼츠 템플릿
 from engine import story as story_mod          # noqa: E402
 from engine import subtitle as sub_mod        # noqa: E402
 from engine import thumbnail as thumb_mod      # noqa: E402
@@ -239,6 +240,8 @@ class BatchJob:
         self.current = None
         self.episodes = [{"no": i + 1, "topic": t.get("title", ""), "hook": t.get("hook", ""),
                           "keys": t.get("keys") or [], "ytPart": int(t.get("ytPart") or 0),
+                          "format": t.get("format") or "", "seedKey": t.get("seedKey") or "",
+                          "howItWorks": t.get("howItWorks") or {},
                           "status": "pending", "title": "", "folder": "", "error": "",
                           "jobId": "", "upload": {}, "duration": 0}
                          for i, t in enumerate(topics)]
@@ -621,6 +624,10 @@ def run_pipeline(job, plan_override=None, script_override=None):
                         % (_essay_effective_minutes(job.minutes), n_scenes, per))
             if g is None:
                 g = _script_gemini(s, log=job.log)
+            if (job.base or {}).get("format") == how_mod.FORMAT:
+                job.log("원리·공학 쇼츠 템플릿: " + how_mod.summary_line())
+                job.log("  단계: " + " → ".join("%s(%s)" % (how_mod.STAGE_LABELS.get(k, k), k)
+                                                for k in how_mod.STAGES))
             cat = topics_mod.detect_category(job.input, (job.base or {}).get("category"))
             if topics_mod.is_case(cat):
                 job.log("사건·미스터리 편 — 공식 기록 기반 다큐 톤 · 노란딱지/명예훼손 가드 적용")
@@ -1423,6 +1430,10 @@ def run_batch(batch):
                 job.base["keywords"] = ep.get("keys") or []
                 if (batch.base or {}).get("yt"):
                     job.base["ytPart"] = int(ep.get("ytPart") or 0)
+                if ep.get("format"):
+                    job.base["format"] = ep.get("format")
+                    job.base["seedKey"] = ep.get("seedKey") or ""
+                    job.base["howItWorks"] = ep.get("howItWorks") or {}
                 job.base["deferShare"] = True      # 업로드 주소까지 보고 나서 검수 배달
                 JOBS[job.id] = job
                 ep["jobId"] = job.id
@@ -1859,6 +1870,7 @@ def start_auto_batch(b):
         batch.log("알고보면 TV 대본 페이스: 본편 5~7분 풀 대본 %s~%s자"
                   % (format(pace_mod.MAIN_CHARS_MIN, ","), format(pace_mod.MAIN_CHARS_MAX, ",")))
         batch.log("황금 3축 주제 로테이션: " + axes_mod.ratio_line(s))
+        batch.log(axes_mod.how_line(s))
     batch.log("제작 모드: %s%s" % (story_mod.MODE_LABEL[mode],
                                   (" · " + story_mod.preset_label(preset, mode)) if story_mod.has_presets(mode) else ""))
     if b.get("veoOpening") is not None or b.get("openingClips") is not None:
@@ -1898,8 +1910,10 @@ def start_auto_batch(b):
     for i, t in enumerate(topics, 1):
         _axl = (" [%s %s %d%%]" % (t.get("axisEmoji") or "", t.get("axisLabel") or "",
                                     int(t.get("ratio") or 0))) if t.get("axis") else ""
-        batch.log("  %d편 주제: %s%s%s" % (i, t["title"], _axl,
-                                          (" — " + t["hook"]) if t.get("hook") else ""))
+        _fml = (" [%s %s]" % (t.get("formatEmoji") or "", t.get("formatLabel") or "")
+                if t.get("format") == how_mod.FORMAT else "")
+        batch.log("  %d편 주제: %s%s%s%s" % (i, t["title"], _axl, _fml,
+                                            (" — " + t["hook"]) if t.get("hook") else ""))
     BATCHES[batch.id] = batch
     with LOCK:
         RUNNING["id"] = batch.id
@@ -3290,10 +3304,24 @@ class Handler(BaseHTTPRequestHandler):
                         rr = dict(cur.get("ratios") or {})
                         rr.update(raw_ax.get("ratios"))
                         cur["ratios"] = rr
+                    if isinstance(raw_ax.get("howItWorks"), dict):
+                        hw = dict(cur.get("howItWorks") or {})
+                        hw.update(raw_ax.get("howItWorks"))
+                        cur["howItWorks"] = hw
                     s["topicAxes"] = axes_mod.normalize({"topicAxes": cur})
                 if "topicAxesEnabled" in b:
                     cur = dict(axes_mod.normalize(s))
                     cur["enabled"] = bool(b.get("topicAxesEnabled"))
+                    s["topicAxes"] = axes_mod.normalize({"topicAxes": cur})
+                # v2.3.36 — 원리·공학 쇼츠 템플릿 토글·생활상식 축 안 비율(0~100%)
+                if "howItWorksEnabled" in b or "howItWorksShare" in b:
+                    cur = dict(axes_mod.normalize(s))
+                    hw = dict(cur.get("howItWorks") or {})
+                    if "howItWorksEnabled" in b:
+                        hw["enabled"] = bool(b.get("howItWorksEnabled"))
+                    if "howItWorksShare" in b:
+                        hw["share"] = b.get("howItWorksShare")
+                    cur["howItWorks"] = hw
                     s["topicAxes"] = axes_mod.normalize({"topicAxes": cur})
                 if "infoImageCap" in b:
                     try:

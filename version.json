@@ -1,9 +1,9 @@
 {
-  "version": "2.3.35",
+  "version": "2.3.36",
   "released": "2026-12-23",
-  "notes": "v2.3.35 — 🖼 장편 건강 영상 화면 반복 제거 · 자막↔화면 1:1 매칭 · Pixabay 영상 클립 혼합 — health.expand_cuts 영상 전체 used_urls/used_ids 공유로 같은 Pixabay 사진/영상 ID 재사용 금지 · 컷 수 기반 동적 per_page 20~50·페이지 최대 4·폴백 검색어로 고유 사진 풀 확충 · 고유성 가드 로그(고유 자산/전체 컷·재사용·자막-화면 일치율) 및 5% 초과 재사용·80% 미만 일치 경고 · 자막 구간별 핵심 동작·사물 ACTION_QUERIES 확장(기상·발목·걸터앉기·서기·어지럼·혈압·약·병원·화장실·세수·겨울·햇살·호흡·연금·지원금·공과금·보험 등) · 컷마다 segment_idx·query·tags·asset_id·relevance·match_ok 직접 바인딩 · 검색어 핵심 낱말∩Pixabay 태그 겹침 검사 · 오프토픽 음식·사물 태그 차단 · Pixabay videos API medium/small(960×540 이상) 밝은 첫 프레임 검사 기본 ON + 실패 시 고유 사진 폴백 · 4번째 실사 컷마다 영상 클립 혼합 · tests/test_v2335.py 추가 · 기존 v2.3.32/33/34 회귀 유지",
-  "zip": "https://raw.githubusercontent.com/lsj1266/history-maker/dist/history-maker-2.3.35.zip",
-  "zipFallback": "https://github.com/lsj1266/history-maker/raw/refs/heads/dist/history-maker-2.3.35.zip",
-  "sha256": "b9c6cfd362ad3fd5212c31570c553fda569954bdc4d663eb5e06762befc06503",
-  "size": 1113876
+  "notes": "v2.3.36 — 🛠 원리·공학 「시도 → 실패 → 다음 해법 → 완성」 쇼츠 템플릿 (생활상식 20% 축 안 50:50 자동 혼합) — engine/how_it_works.py 신규: 예시 주제 시드 16개(바다 교각 코퍼댐·비행기 둥근 창문·지하철 터널·현수교·테트라포드·고층빌딩 댐퍼·에스컬레이터 손잡이·압력밥솥 안전밸브·아파트 내진·신축이음·연속 용접 레일·이중창·냉각탑·LED 전구·동파 수도관·배의 방수 격벽) · 5단계 구조 강제(hook → attempt1_fail → attempt2_fail → breakthrough → complete) · 길이 60~72초(384~460자 · 6.4자/초) · 단계별 최소 글자 · 대본 프롬프트(build_prompt) · 구조 검증기(validate) · 폴백(fallback_script) · 단계별 장면 계획(scene_plan) · 밝은 실사 Pixabay 사진+영상 검색어(중복 0) · 9:16 알고보면 TV 안전 구역(배지 y≥122 · 제목 179~307 · 자막 하단≤864 · 가로 58~605 @ 720×1280) · 배지 '알고보면' 크림화이트·골드·그린 색감 유지 · golden_axes 생활상식 20% 축 안에서 기존 생활 주제와 50:50 로테이션(설정 topicAxes.howItWorks {enabled, share} · 기본 ON·50% · 화면 토글 howOpt·비율 howShare) · 주제 항목에 format='how_it_works'·stageOrder·seedKey·howItWorks(5단계 대본·검색어) 첨부 · 서버 로그·설정 API·배치 에피소드 연결 · tests/test_v2336.py 추가 · 기존 건강 50% · 연금 30% · essay 모드 · 첫 프레임 밝기 · 안전 구역 회귀 유지",
+  "zip": "https://raw.githubusercontent.com/lsj1266/history-maker/dist/history-maker-2.3.36.zip",
+  "zipFallback": "https://github.com/lsj1266/history-maker/raw/refs/heads/dist/history-maker-2.3.36.zip",
+  "sha256": "deb804eace3616e5d64e804e6f2715c3dcc748162eb0a17a71b5483add167a01",
+  "size": 1142487
 }

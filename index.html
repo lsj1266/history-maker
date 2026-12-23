@@ -347,6 +347,15 @@ code{background:#10151f;border:1px solid #414d66;border-radius:5px;padding:2px 6
         <span>🏆 황금 3축 주제 자동 로테이션 <span class="small">(비용 최저 · 고RPM · 알고보면 TV 기본)</span></span>
       </label>
       <div class="small" id="axesNote" style="margin-top:6px;line-height:1.7">🩺 중장년 건강·몸 신호 50% · 💰 연금·절약·생활비·지원금 팁 30% · 🏠 집 관리·가전·생활 반전 상식 20%</div>
+      <!-- v2.3.36 — 🛠 생활상식 20% 축 안에 원리·공학 「시도→실패→해결」 쇼츠 템플릿 혼합 -->
+      <label style="display:flex;gap:8px;align-items:center;margin-top:8px;font-size:14px;font-weight:700;color:#cbd5e1;cursor:pointer">
+        <input type="checkbox" id="howOpt" checked style="width:18px;height:18px;accent-color:#f5b700" onchange="saveHowOpt()">
+        <span>🛠 생활상식 축 안에 원리·공학 「시도→실패→해결」 쇼츠 섞기
+          <span class="small" id="howNote">(기본 50:50 번갈아 · 60~72초 384~460자 · 5단계 hook→attempt1_fail→attempt2_fail→breakthrough→complete)</span></span>
+      </label>
+      <label class="small" style="display:flex;gap:6px;align-items:center;margin-top:4px;color:#94a3b8">원리·공학 비율
+        <input type="number" id="howShare" min="0" max="100" step="10" value="50" style="width:64px" onchange="saveHowOpt()"> % <span class="small">(생활상식 축 안 · 0=끄기와 같음 · 50=절반)</span>
+      </label>
     </div>
 
     <label class="blk">주제 (선택 — 비우면 AI가 자동으로 고름)</label>
@@ -2654,8 +2663,26 @@ function renderAxes(s){
   const note = document.getElementById('axesNote');
   if(note){
     const parts = (ax.axes||[]).map(a=>`${a.emoji||''} ${a.label} ${a.percent}%`.trim());
+    const hw = ax.howItWorks || {};
+    if(hw.enabled !== false && Number(hw.share||0) > 0) parts.push(`🛠 원리·공학 ${Number(hw.share)}%`);
     note.textContent = parts.join(' · ') || ax.line || '';
   }
+  const hc = document.getElementById('howOpt'); if(hc) hc.checked = ((ax.howItWorks||{}).enabled !== false);
+  const hs = document.getElementById('howShare');
+  if(hs) hs.value = ((ax.howItWorks||{}).share != null ? (ax.howItWorks||{}).share : 50);
+  const hn = document.getElementById('howNote');
+  if(hn && ax.howLine) hn.title = ax.howLine;
+}
+async function saveHowOpt(){
+  const el = document.getElementById('howOpt');
+  const sh = document.getElementById('howShare');
+  try{
+    const body = {howItWorksEnabled: !!(el && el.checked), validate:false};
+    if(sh && sh.value !== '') body.howItWorksShare = Number(sh.value);
+    const r = await api('/api/settings', body);
+    if(r.state){ S.st = Object.assign(S.st||{}, r.state); renderAxes(r.state); }
+    toast(body.howItWorksEnabled ? `원리·공학 쇼츠 템플릿을 켰습니다 (생활상식 축 안 ${sh ? sh.value : 50}%).` : '원리·공학 쇼츠 템플릿을 껐습니다.');
+  }catch(e){ toast(e.message); }
 }
 async function saveAxesOpt(){
   const el = document.getElementById('axesOpt');

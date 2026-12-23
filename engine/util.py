@@ -103,7 +103,9 @@ DEFAULT_SETTINGS = {
              "shortsSecMin": 28, "shortsSecMax": 35, "upload": False},
     # v2.3.32 — 🏆 황금 3축 주제 자동 로테이션 기본값 (비용 최저·고RPM)
     #   중장년 건강·몸 신호 50% · 연금·절약·생활비·지원금 팁 30% · 집 관리·가전·생활 반전 상식 20%
-    "topicAxes": {"enabled": True, "ratios": {"health": 50, "money": 30, "home": 20}},
+    # v2.3.36 — 생활상식 20% 축 안에서 기존 생활 주제 ↔ 원리·공학 「시도→실패→해결」 50:50 로테이션
+    "topicAxes": {"enabled": True, "ratios": {"health": 50, "money": 30, "home": 20},
+                  "howItWorks": {"enabled": True, "share": 50}},
     # v2.3.4 — 레퍼런스(글로비TV 창경궁) 목소리 기준: 차분한 다큐 남성 · 문장 사이 쉼
     # v2.3.28 — 일반 다큐는 정속(+0% · +0Hz) · 문장 사이 0.18초. 느린 프로파일은 수면 낭독(sleep)만.
     "voiceProfile": "doc_male_calm",   # engine/speech.VOICE_PROFILES
