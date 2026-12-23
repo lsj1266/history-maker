@@ -306,6 +306,8 @@ def upload_payload(result, mode=None):
     tags = _clip_tags(list(result.get("tags") or []) + [h.lstrip("#") for h in hashtags])
     video = result.get("video") or ""
     shorts = result.get("shorts") or ""
+    if str(result.get("format") or "") == "how_it_works" and shorts and video == shorts:
+        shorts = ""                     # v2.3.37 — 독립 원리·공학 쇼츠는 영상 하나만 한 번 올린다
     thumb = result.get("thumbnail") or ""
     return {
         "title": title,

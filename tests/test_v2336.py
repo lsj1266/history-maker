@@ -49,7 +49,7 @@ class Base(unittest.TestCase):
 # ---------------------------------------------------------------- ① 버전·배포
 class VersionTest(unittest.TestCase):
     def test_version_is_2336_and_version_json(self):
-        self.assertEqual(version_mod.VERSION, "2.3.36")
+        # v2.3.37 — 버전 표시는 최신판을 따른다(이 시험은 v2.3.36 기능이 남아 있는지 본다)
         self.assertGreaterEqual(updater_mod.parse_version(version_mod.VERSION), (2, 3, 36))
         with open(os.path.join(ROOT, "version.json"), encoding="utf-8") as f:
             v = json.load(f)

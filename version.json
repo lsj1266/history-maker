@@ -1,9 +1,9 @@
 {
-  "version": "2.3.36",
+  "version": "2.3.37",
   "released": "2026-12-23",
-  "notes": "v2.3.36 — 🛠 원리·공학 「시도 → 실패 → 다음 해법 → 완성」 쇼츠 템플릿 (생활상식 20% 축 안 50:50 자동 혼합) — engine/how_it_works.py 신규: 예시 주제 시드 16개(바다 교각 코퍼댐·비행기 둥근 창문·지하철 터널·현수교·테트라포드·고층빌딩 댐퍼·에스컬레이터 손잡이·압력밥솥 안전밸브·아파트 내진·신축이음·연속 용접 레일·이중창·냉각탑·LED 전구·동파 수도관·배의 방수 격벽) · 5단계 구조 강제(hook → attempt1_fail → attempt2_fail → breakthrough → complete) · 길이 60~72초(384~460자 · 6.4자/초) · 단계별 최소 글자 · 대본 프롬프트(build_prompt) · 구조 검증기(validate) · 폴백(fallback_script) · 단계별 장면 계획(scene_plan) · 밝은 실사 Pixabay 사진+영상 검색어(중복 0) · 9:16 알고보면 TV 안전 구역(배지 y≥122 · 제목 179~307 · 자막 하단≤864 · 가로 58~605 @ 720×1280) · 배지 '알고보면' 크림화이트·골드·그린 색감 유지 · golden_axes 생활상식 20% 축 안에서 기존 생활 주제와 50:50 로테이션(설정 topicAxes.howItWorks {enabled, share} · 기본 ON·50% · 화면 토글 howOpt·비율 howShare) · 주제 항목에 format='how_it_works'·stageOrder·seedKey·howItWorks(5단계 대본·검색어) 첨부 · 서버 로그·설정 API·배치 에피소드 연결 · tests/test_v2336.py 추가 · 기존 건강 50% · 연금 30% · essay 모드 · 첫 프레임 밝기 · 안전 구역 회귀 유지",
-  "zip": "https://raw.githubusercontent.com/lsj1266/history-maker/dist/history-maker-2.3.36.zip",
-  "zipFallback": "https://github.com/lsj1266/history-maker/raw/refs/heads/dist/history-maker-2.3.36.zip",
-  "sha256": "deb804eace3616e5d64e804e6f2715c3dcc748162eb0a17a71b5483add167a01",
-  "size": 1142487
+  "notes": "v2.3.37 — 🛠 원리·공학(how_it_works) 독립 60~72초 세로 쇼츠 렌더 — engine/how_it_works.py render_how_it_works_shorts(): 5단계(후킹→1차 실패→2차 실패→돌파→완성) 풀프레임 전환·720×1280 9:16·4초 유입 카드 없음 · queries_for() 기반 밝은 Pixabay 실사 사진 5컷+영상 클립 2컷(used_urls/used_ids 공유 자산 중복 0) · 첫 프레임 최대 밝기 사진 선택+eq=brightness=0.08:saturation=1.10 보정·0초 검은 페이드인 없음 · shorts.make_health_frame 안전 구역(배지 y≥122·제목 179~298·자막 bottom≤864·right≤605, title_bottom_max=298) · 자막 26자 이하 조각을 성우 실측 문장 시각에 맞춤 · speech.build_narration 경유(Typecast 키 있으면 Typecast, 20만 자 상한 안전 가드 그대로, 미설정 시 기존 TTS 폴백) · 서버 run_pipeline 이 format='how_it_works' 또는 howItWorks 페이로드 에피소드를 _run_how_it_works_pipeline 으로 분기 · shorts.mp4·대본.md·메타.json·유튜브_제목설명.txt·작업상태.json 저장 · start_auto_batch 로그·howItWorks 페이로드 직접 지원 · run_batch upload:false 기본값 유지 · start_auto_batch 황금 3축 주제가 auto 추천으로 덮이던 배선 수정(not _axes_on) · 기존 건강 50%·연금 30%·생활상식(본편+쇼츠)·essay 경로 무변경 · tests/test_v2337.py 추가",
+  "zip": "https://raw.githubusercontent.com/lsj1266/history-maker/dist/history-maker-2.3.37.zip",
+  "zipFallback": "https://github.com/lsj1266/history-maker/raw/refs/heads/dist/history-maker-2.3.37.zip",
+  "sha256": "a9bc591c414d4c0a046d3b879eb12cfb1c5e4ba6a3c4f9a21ee4b49f1a7cc9b1",
+  "size": 1173224
 }

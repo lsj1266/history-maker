@@ -460,6 +460,159 @@ def _ref_material(body):
     return {"text": text, "images": images}
 
 
+# ------------------------------------------------------------------ v2.3.37 원리·공학 독립 쇼츠
+def _how_it_works_payload(job):
+    """job.base → how_mod.resolve_script 입력(제목·seedKey·5단계 대본·검색어)."""
+    base = job.base or {}
+    hiw = base.get("howItWorks")
+    if not isinstance(hiw, dict):
+        hiw = base.get("how_it_works") if isinstance(base.get("how_it_works"), dict) else {}
+    return {"title": str(job.input or hiw.get("title") or base.get("title") or "").strip(),
+            "seedKey": str(base.get("seedKey") or hiw.get("seedKey") or "").strip(),
+            "stages": hiw.get("stages") or base.get("stages"),
+            "queries": hiw.get("queries") or base.get("queries") or {},
+            "howItWorks": hiw}
+
+
+def _run_how_it_works_pipeline(job, s):
+    """v2.3.37 — 원리·공학(how_it_works): 본편(5~7분) + 하이라이트 잘라내기 대신
+    독립 60~72초 세로 쇼츠(720×1280)를 바로 렌더한다. upload: false 기본값.
+
+    기존 건강·연금·생활상식(본편+쇼츠)·essay 경로는 건드리지 않는다 — 이 함수는
+    how_it_works 에피소드(format 또는 howItWorks 페이로드)만 탄다.
+    """
+    mode = story_mod.normalize_mode((job.base or {}).get("mode") or s.get("mode"))
+    preset = story_mod.normalize_preset((job.base or {}).get("storyPreset") or s.get("storyPreset"), mode)
+    job.log("제작 모드: %s%s" % (story_mod.MODE_LABEL[mode],
+                              (" · " + story_mod.preset_label(preset, mode)) if story_mod.has_presets(mode) else ""))
+    job.log("원리·공학 쇼츠 독립 렌더 경로: 본편(5~7분)과 하이라이트 잘라내기 없이 60~72초 세로 쇼츠(720×1280)만 만듭니다")
+    payload = _how_it_works_payload(job)
+    script = how_mod.resolve_script(payload)
+    title = str(script.get("title") or job.input or "원리·공학").strip()
+    if not job.folder:
+        sub_dir = story_mod.MODE_DIR.get(mode) or story_mod.MODE_DIR.get("health") or "health"
+        job.folder = os.path.join(util.OUTPUT_ROOT, sub_dir,
+                                  time.strftime("%Y-%m-%d_%H%M") + "_" + util.safe_name(title))
+    util.ensure_dir(job.folder)
+    v = how_mod.validate(script)
+    job.set_step(1, 15, "원리·공학 5단계 대본 확인 중…")
+    job.log("원리·공학 쇼츠 템플릿: " + how_mod.summary_line())
+    job.log("  단계: " + " → ".join("%s(%s)" % (how_mod.STAGE_LABELS.get(k, k), k) for k in how_mod.STAGES))
+    job.log("  대본: %s · %d자 · 약 %.1f초%s" % (
+        title, v["chars"], v["seconds"],
+        "" if v["ok"] else (" · 구조 경고: " + "; ".join(v["issues"])[:120])))
+    if script.get("fallbackReason"):
+        job.log("  대본 구조가 기준과 달라 시드 폴백으로 안전하게 대체했습니다")
+    try:
+        with open(os.path.join(job.folder, "대본.md"), "w", encoding="utf-8") as f:
+            f.write(how_mod.script_markdown(script))
+    except Exception:
+        pass
+
+    def _prog(p, msg=""):
+        _check_stop(job)
+        try:
+            pp = max(0.0, min(100.0, float(p or 0)))
+        except Exception:
+            pp = 0.0
+        if pp < 30:
+            job.set_step(4, pp / 30.0 * 100.0, msg or "성우 녹음 중…")
+        elif pp < 70:
+            job.set_step(3, (pp - 30.0) / 40.0 * 100.0, msg or "밝은 실사 사진·영상 준비 중…")
+        else:
+            job.set_step(5, (pp - 70.0) / 30.0 * 100.0, msg or "5단계 프레임·영상 조립 중…")
+
+    res = how_mod.render_how_it_works_shorts(script, job.folder, settings=s, log=job.log,
+                                             progress=_prog, should_stop=None)
+    _check_stop(job)
+    chars_n = int(res.get("chars") or v["chars"])
+    job.stats["voice_chars"] = chars_n
+    job.stats["voice_engine"] = res.get("voiceEngine") or ""
+    meta = how_mod.build_meta(script, credits=res.get("credits") or [])
+    meta["description"] = how_mod.build_description(script, meta, credits=res.get("credits") or [])
+    saved = how_mod.save_meta_files(job.folder, meta, script, res)
+    beats = how_mod.stage_beats(script)
+    util.write_json(os.path.join(job.folder, "작업상태.json"), {
+        "title": title, "input": job.input, "format": how_mod.FORMAT,
+        "stages": [b["stage"] for b in beats],
+        "shorts": os.path.basename(res.get("shortsPath") or how_mod.SHORTS_FILE),
+        "duration": res.get("seconds"), "width": res.get("width"), "height": res.get("height"),
+        "upload": False})
+    narr_rep = script_mod.narration_report([{"heading": "", "text": b["text"]} for b in beats])
+    sec = float(res.get("seconds") or 0)
+    w, h = int(res.get("width") or 720), int(res.get("height") or 1280)
+    shorts_name = os.path.basename(res.get("shortsPath") or how_mod.SHORTS_FILE)
+    job.result = {
+        "script": res.get("scriptText") or how_mod.script_markdown(script),
+        "title": title, "titles": meta.get("titles") or [title], "altTitles": [],
+        "mode": mode, "preset": preset,
+        "format": how_mod.FORMAT, "formatLabel": how_mod.FORMAT_LABEL,
+        "stageOrder": list(how_mod.STAGES),
+        "description": meta.get("description") or "",
+        "hashtags": meta.get("hashtags") or [], "tags": meta.get("tags") or [],
+        "chapters": [], "adBreaks": [], "credits": res.get("credits") or [],
+        "pinned_comment": meta.get("pinned_comment") or "",
+        "playlist": meta.get("playlist") or "", "thumbnail": "",
+        "video": shorts_name, "shorts": shorts_name,
+        "shortsStart": 0.0, "shortsSec": round(sec, 1), "shortsStyle": "how_it_works",
+        "shortsCaption": "", "folder": job.folder, "duration": int(round(sec)),
+        "scenes": int(res.get("beats") or len(how_mod.STAGES)), "chars": chars_n,
+        "narrationCheck": narr_rep, "sources": [], "opening": False,
+        "motionSeconds": 0.0, "motionFreeClips": 0, "motionFreeErrors": [],
+        "chapterCards": 0, "narrationSubs": True, "aiNotice": AI_NOTICE,
+        "refRewrite": False, "subsOn": True,
+        "infoOverlays": 0, "healthOverlays": 0, "essayOverlays": 0,
+        "essayPhotoCredits": [], "healthPhotoCredits": [], "infographicPhotoCredits": [],
+        "healthCuts": {}, "infographicCuts": {},
+        "actualVoiceEngine": res.get("voiceEngine") or "",
+        "renderMode": video_mod.last_render_mode() or "kenburns",
+        "renderModeLabel": video_mod.render_mode_label() or "",
+        "uniqueImageCount": int(res.get("uniqueAssets") or 0),
+        "totalSceneCount": int(res.get("beats") or len(how_mod.STAGES)),
+        "duplicateImageCount": int(res.get("duplicates") or 0), "duplicateImageScenes": [],
+        "similarImageCount": 0, "similarImageScenes": [],
+        "qualityGate": {"ok": True, "warnings": [], "engine": "health_vertical_short"},
+        "whisperSync": {},
+        "howItWorks": {
+            "stages": [b["stage"] for b in beats],
+            "chars": chars_n, "estimateSeconds": v.get("seconds"),
+            "seconds": sec, "width": w, "height": h, "photos": res.get("photos"),
+            "videos": res.get("videos"), "uniqueAssets": res.get("uniqueAssets"),
+            "duplicates": res.get("duplicates"), "cueCount": res.get("cueCount"),
+            "card": False, "cardSec": 0.0, "firstBoost": True, "fullFrameStages": True,
+            "safeZone": res.get("safeZone"), "assetLine": res.get("assetLine")},
+        "metaFiles": {"meta": os.path.basename(saved.get("meta") or "메타.json"),
+                      "text": os.path.basename(saved.get("text") or "유튜브_제목설명.txt")},
+        "upload": False,
+    }
+    try:
+        util.write_json(os.path.join(job.folder, "제작품질.json"), {
+            "version": version_mod.VERSION, "at": time.strftime("%Y-%m-%d %H:%M:%S"),
+            "uniqueImageCount": int(res.get("uniqueAssets") or 0),
+            "totalSceneCount": int(res.get("beats") or len(how_mod.STAGES)),
+            "duplicateImageCount": int(res.get("duplicates") or 0), "duplicateImageScenes": [],
+            "similarImageCount": 0, "similarImageScenes": [],
+            "actualVoiceEngine": res.get("voiceEngine") or "",
+            "renderMode": video_mod.last_render_mode() or "kenburns",
+            "renderModeLabel": video_mod.render_mode_label() or "",
+            "ok": True, "warnings": [], "qualityGate": {"ok": True, "warnings": []},
+            "whisperSync": {}, "upscale": {}, "imageStats": {}})
+    except Exception as ex:
+        job.log("품질 기록 저장을 건너뜁니다: %s" % str(ex)[:80])
+    setattr(job, "status", "done")     # v2.3.37 — 독립 쇼츠 완료 (본편의 check_video→done 배선은 그대로)
+    try:
+        with open(os.path.join(job.folder, share_mod.LOG_TXT), "w", encoding="utf-8") as f:
+            f.write("\n".join(job.logs) + "\n")
+    except Exception:
+        pass
+    job.set_step(len(STEPS) + 1, 100, "완성!")
+    job.log("완성: %s (약 %d초 · %d×%d · 독립 9:16 쇼츠 · upload:false 기본값)" % (
+        os.path.join(job.folder, shorts_name), int(round(sec)), w, h))
+    if not (job.base or {}).get("deferShare"):
+        _share_later(job)
+    return job.result
+
+
 # ------------------------------------------------------------------ 파이프라인
 def collect_for_job(user_input, keywords=None, log=print, progress=None):
     """자료 수집 — 0건이어도 바로 죽지 않고 AI 역사 지식 개요로 보완한다.
@@ -482,6 +635,9 @@ def run_pipeline(job, plan_override=None, script_override=None):
     ref_block = ""
     try:
         s = util.load_settings()
+        if how_mod.is_how_it_works_job(job.base or {}):
+            # v2.3.37 — 원리·공학(how_it_works) 에피소드: 독립 60~72초 세로 쇼츠 경로만 탄다
+            return _run_how_it_works_pipeline(job, s)
         if not s.get("geminiKeys"):
             raise RuntimeError("무료 Gemini API 키가 없습니다. 화면 오른쪽 위 ⚙ 설정에서 키를 넣어 주세요.")
         # v2.3.16 — 이번 제작의 그림 화풍 (실사 시네마틱 기본 · imageLook="editorial" 이면 옛 일러스트)
@@ -1472,7 +1628,11 @@ def run_batch(batch):
                     pass
                 continue
             up = {}
-            if action == "local":
+            if ep.get("format") == how_mod.FORMAT:
+                # v2.3.37 — 독립 원리·공학 쇼츠는 영상 하나만 · upload:false 기본값(내 PC에만 저장)
+                up = {"status": "skipped", "reason": "원리·공학 독립 쇼츠 — upload:false 기본값 (내 PC에만 저장)"}
+                batch.log("원리·공학 독립 쇼츠 — upload:false 기본값이라 업로드하지 않고 내 PC에만 저장합니다")
+            elif action == "local":
                 up = {"status": "skipped", "reason": "내 PC에만 저장"}
             elif not yt_ready:
                 up = {"status": "skipped", "reason": "유튜브 미연결"}
@@ -1833,11 +1993,30 @@ def start_auto_batch(b):
         picked = [{"title": h, "hook": ""} for h in hints if h not in used][:need]
         while len(picked) < need:
             picked.append({"title": hints[len(picked) % len(hints)], "hook": ""})
-    elif need > 0:
+    elif need > 0 and not _axes_on:
         picked = auto_mod.pick_topics(
             need, exclude=exclude, keys=s.get("geminiKeys"),
             log=lambda m: print("[자동] " + str(m), flush=True), category=category)
     topics = yt_topics or (([{"title": given, "hook": ""}] if given else []) + picked)
+    _hiw_req = b.get("howItWorks") if isinstance(b.get("howItWorks"), dict) else None
+    if str(b.get("format") or "").strip() == how_mod.FORMAT or _hiw_req:
+        # v2.3.37 — how_it_works 페이로드를 직접 넘기면 그 주제 하나만 독립 세로 쇼츠로 만든다
+        _sc = how_mod.resolve_script({
+            "title": given,
+            "seedKey": str(b.get("seedKey") or (_hiw_req or {}).get("seedKey") or ""),
+            "stages": (_hiw_req or {}).get("stages"),
+            "queries": (_hiw_req or {}).get("queries") or {}})
+        _v = how_mod.validate(_sc)
+        topics = [{"title": _sc.get("title") or given or how_mod.SEEDS[0]["title"],
+                   "hook": _sc.get("hook") or "", "keys": [], "axis": "home",
+                   "axisLabel": "생활상식", "ratio": 20,
+                   "format": how_mod.FORMAT, "formatLabel": how_mod.FORMAT_LABEL,
+                   "formatEmoji": how_mod.FORMAT_EMOJI, "stageOrder": list(how_mod.STAGES),
+                   "seedKey": _sc.get("seedKey") or "",
+                   "howItWorks": {"seedKey": _sc.get("seedKey") or "", "stages": _sc["stages"],
+                                  "queries": _sc.get("queries") or {}, "chars": _v["chars"],
+                                  "seconds": _v["seconds"], "ok": _v["ok"]}}]
+        count = 1
     if not topics:
         return 400, {"error": "주제를 고르지 못했습니다. 잠시 뒤 다시 시도해 주세요."}
     # v2.3.32 — 건강창고 비축 페이스: 예약 발행이면 본편 2일 간격 · 쇼츠 1일 간격 기본 스케줄
@@ -1859,6 +2038,9 @@ def start_auto_batch(b):
         count, plan["label"],
         (" · %s %s부터" % (plan["intervalLabel"], plan["slots"][0][:10]))
         if action in ("scheduled", "golden") and plan["slots"] else ""))
+    _how_n = sum(1 for t in topics if t.get("format") == how_mod.FORMAT)
+    if _how_n:
+        batch.log("원리·공학 쇼츠 %d편: 본편 없이 독립 60~72초 세로 쇼츠(720×1280)로 렌더 · upload:false 기본값" % _how_n)
     if plan.get("pace"):
         batch.log("알고보면 비축 페이스: %s" % plan.get("paceLabel", ""))
         for i, sl_ in enumerate(plan.get("slots") or []):

@@ -31,7 +31,9 @@ https://youtube.com/shorts/UXx64MLdweA)를 보내며 "이것도 좋네" → 선�
     hiw.style_spec()               → 9:16 안전 구역 · 배지 · 밝은 실사 규칙
 """
 import json
+import os
 import re
+import time
 
 from . import shorts as shorts_mod
 
@@ -789,3 +791,873 @@ def topic_payload(seed):
             "howItWorks": {"seedKey": seed.get("key") or "", "stages": sc["stages"],
                            "queries": sc.get("queries") or {},
                            "chars": v["chars"], "seconds": v["seconds"], "ok": v["ok"]}}
+
+
+# ================================================================ v2.3.37
+# 독립 60~72초 세로 쇼츠(720×1280) — 본편(5~7분) 없이 5단계 풀프레임으로 바로 굽는다.
+#  · 시각: queries_for() 기반 밝은 Pixabay 실사 사진 + 영상 클립 · used_urls/used_ids 중복 0
+#  · 레이아웃: v2.3.33 9:16 안전 구역(배지 y≥122 · 제목 179~298 · 자막 하단≤864 · 가로 58~605)
+#  · 전환: 5단계(hook → attempt1_fail → attempt2_fail → breakthrough → complete) 풀프레임
+#          · 기존 4초 유입 카드 없음(끝 카드 0초)
+#  · 첫 프레임: 가장 밝은 자연광 사진 + first_boost(eq=brightness=0.08:saturation=1.10)
+#          · 0초 검은 페이드인 없음
+SHORTS_FILE = "shorts.mp4"
+SHORTS_W, SHORTS_H = FRAME_W, FRAME_H              # 720×1280 (9:16)
+TITLE_BOTTOM_MAX = 298                              # 제목 박스 아랫선(px) — 안전 구역 179~298
+SUB_MAX_CHARS = 26                                  # 자막 한 조각 최대 글자 수 (2줄 · 34px)
+SUB_TAIL_SEC = 0.6                                  # 마지막 자막 뒤 여운
+SHORTS_PHOTO_PER_PAGE = 12
+SHORTS_PHOTO_MAX_PAGES = 2
+SHORTS_PHOTO_MAX_TRIES = 8
+SHORTS_VIDEO_EVERY = 2                              # 5단계 중 2·4단계(1·3번째 인덱스)에 영상 클립 혼합
+SHORTS_BGM_VOLUME = 0.11
+FIRST_FRAME_MIN_LUMA = 120.0                        # 첫 장면 사진 최소 평균 휘도 (video.FIRST_FRAME_MIN_LUMA)
+FIRST_FRAME_GOOD_LUMA = 150.0                       # 이 이상이면 화사한 자연광 — 더 찾지 않는다
+DEFAULT_HASHTAGS = ("#알고보면", "#원리공학", "#알고보면TV", "#지식쇼츠")
+DEFAULT_PLAYLIST = "원리·공학 「시도→실패→해결」"
+DEFAULT_PINNED = ("여기서 처음 시도했던 방법은 무엇이었나요? 댓글로 함께 이야기해 주세요. "
+                  "구독하시면 매일 60초 원리·공학 쇼츠가 올라옵니다.")
+SHORTS_AI_NOTICE = ("[안내] 이 영상의 목소리·자막·편집은 AI 프로그램이 만들었고, "
+                    "실사 사진·영상은 무료 스톡 라이선스 자료입니다.")
+
+
+def is_how_it_works_job(base):
+    """job.base 가 how_it_works 에피소드인가 — format 또는 howItWorks 페이로드가 있으면 참."""
+    if not isinstance(base, dict):
+        return False
+    if str(base.get("format") or "").strip().lower() == FORMAT:
+        return True
+    for key in ("howItWorks", "how_it_works"):
+        p = base.get(key)
+        if isinstance(p, dict) and (p.get("stages") or p.get("queries") or p.get("seedKey")):
+            return True
+        if isinstance(p, list) and p:
+            return True
+    if base.get("stages") and (base.get("queries") or base.get("hook")):
+        return True
+    return False
+
+
+# ---------------------------------------------------------------- 대본 확정
+def _finalize_script(sc, sd=None, title_hint="", seed_key=""):
+    """파싱한 대본을 검증 — 구조·길이가 어긋나면 시드 폴백 대본으로 안전하게 내려간다."""
+    sc = dict(sc or {})
+    sc["title"] = _clean(sc.get("title") or title_hint)
+    sc.setdefault("queries", {})
+    if not sc["queries"] and isinstance(sd, dict) and isinstance(sd.get("queries"), dict):
+        sc["queries"] = dict(sd["queries"])
+    if not sc.get("seedKey"):
+        if isinstance(sd, dict) and sd.get("key"):
+            sc["seedKey"] = sd.get("key")
+        elif seed_key in SEED_BY_KEY:
+            sc["seedKey"] = seed_key
+    v = validate(sc)
+    if v["ok"]:
+        if not sc["title"]:
+            sc["title"] = _clean((SEED_BY_KEY.get(sc.get("seedKey") or "") or {}).get("title")) or "원리·공학"
+        return sc
+    fb_sd = sd
+    if fb_sd is None and sc.get("seedKey") in SEED_BY_KEY:
+        fb_sd = SEED_BY_KEY.get(sc["seedKey"])
+    fb = fallback_script(fb_sd or SEEDS[0])
+    fb["fallbackReason"] = list(v.get("issues") or [])
+    return fb
+
+
+def resolve_script(payload=None, seed=None, seed_key=""):
+    """how_it_works 주제/에피소드 페이로드 → 검증된 5단계 대본.
+
+    허용 입력:
+      · {"title", "howItWorks": {"seedKey", "stages", "queries"}}  (golden_axes 주제 항목 · job.base)
+      · {"title", "stages": [...] / {...}, "queries": {...}}       (5단계 JSON 대본)
+      · JSON 문자열 또는 5단계 라벨 줄글 ("① 후킹 질문: ...")
+      · {"title", "seedKey": "sea_bridge"} · 시드 제목만 · 시드 dict · None
+    구조·길이가 맞지 않으면 시드 폴백 대본(fallback_script)으로 안전하게 내려간다.
+    """
+    title_hint = ""
+    p = payload
+    sd = None
+    if isinstance(seed, dict):
+        sd = seed
+    elif isinstance(seed, str) and seed:
+        sd = SEED_BY_KEY.get(seed) or next(
+            (s for s in SEEDS if _norm_key(s["title"]) == _norm_key(seed)), None)
+    if isinstance(p, str):
+        txt = p.strip()
+        if txt.startswith("{") or ("stages" in txt) or re.search(r"(hook|attempt1_fail|후킹)", txt):
+            parsed = parse_script(txt)
+            if parsed.get("stages"):
+                return _finalize_script(parsed, sd, title_hint="", seed_key=seed_key)
+        title_hint = txt
+        p = {"title": txt}
+    if isinstance(p, dict):
+        title_hint = _clean(p.get("title") or p.get("topic") or "") or title_hint
+        qs = p.get("queries") if isinstance(p.get("queries"), dict) else {}
+        raw_stages = p.get("stages")
+        if raw_stages:
+            sc = parse_script({"title": title_hint, "stages": raw_stages, "queries": qs})
+            if sc.get("stages"):
+                return _finalize_script(sc, sd, title_hint,
+                                        seed_key=str(seed_key or p.get("seedKey") or ""))
+        hiw = p.get("howItWorks") if isinstance(p.get("howItWorks"), dict) else (
+            p.get("how_it_works") if isinstance(p.get("how_it_works"), dict) else None)
+        if hiw:
+            raw_stages = hiw.get("stages")
+            if raw_stages:
+                sc = parse_script({"title": title_hint or hiw.get("title") or "",
+                                   "stages": raw_stages,
+                                   "queries": hiw.get("queries") or qs})
+                if sc.get("stages"):
+                    return _finalize_script(
+                        sc, sd, title_hint,
+                        seed_key=str(seed_key or hiw.get("seedKey") or p.get("seedKey") or ""))
+        key = str(seed_key or p.get("seedKey") or (hiw or {}).get("seedKey") or "").strip()
+        if key in SEED_BY_KEY:
+            sd = SEED_BY_KEY[key]
+        if sd is None and title_hint:
+            sd = next((s for s in SEEDS if _norm_key(s["title"]) == _norm_key(title_hint)), None)
+        if sd is not None:
+            return fallback_script(sd)
+        if title_hint:
+            fb = fallback_script(SEEDS[0])
+            fb["requestedTitle"] = title_hint
+            return fb
+    if sd is None and isinstance(payload, dict):
+        key = str(payload.get("seedKey") or "").strip()
+        if key in SEED_BY_KEY:
+            sd = SEED_BY_KEY[key]
+    return fallback_script(sd or SEEDS[0])
+
+
+def stage_beats(script):
+    """5단계 비트 목록 — scene_plan 에서 한 단계씩(라벨·글자·예상 초·검색어)."""
+    out = []
+    for i, sp in enumerate(scene_plan(script)):
+        out.append({"index": i, "stage": sp["stage"], "label": sp["label"],
+                    "text": sp["text"], "chars": sp["chars"],
+                    "seconds": sp["seconds"], "query": sp["query"]})
+    return out
+
+
+# ---------------------------------------------------------------- 밝은 실사 소재 (사진 + 영상 클립)
+def _rm(path):
+    try:
+        if path and os.path.exists(path):
+            os.remove(path)
+    except Exception:
+        pass
+
+
+def _photo_hay(rec):
+    return " ".join(str((rec or {}).get(k) or "") for k in ("title", "tags", "description")).lower()
+
+
+def _photo_ok_for_short(rec):
+    """밝은 실사 후보 필터 — 역광·어두운 태그, 도표·로고 같은 금지어, 확장자 확인."""
+    hay = _photo_hay(rec)
+    if any(w in hay for w in PHOTO_EXCLUDE_WORDS):
+        return False
+    from . import health as _health
+    if any(w in hay for w in _health._BAD_PHOTO_WORDS):
+        return False
+    url = str(rec.get("url") or "").split("?")[0].lower()
+    if not url.startswith("http"):
+        return False
+    if not url.endswith((".jpg", ".jpeg", ".png", ".webp")):
+        return False
+    return True
+
+
+def photo_credit_line(rec):
+    """사진·영상 출처 한 줄 — 제목 · 만든이 · 라이선스 · 제공처."""
+    src = str(rec.get("source") or "").strip().lower()
+    src_name = {"pixabay": "Pixabay", "openverse": "Openverse",
+                "wikimedia": "Wikimedia Commons", "pexels": "Pexels",
+                "unsplash": "Unsplash"}.get(src, str(rec.get("source") or "").strip())
+    bits = [str(rec.get("title") or "").strip()[:60], str(rec.get("creator") or "").strip(),
+            str(rec.get("license") or "").strip() or ("Pixabay License" if src == "pixabay" else ""),
+            src_name]
+    out = []
+    for b in bits:
+        if b and b not in out:
+            out.append(b)
+    return " · ".join(out)
+
+
+def _photo_search_call(searcher, q, settings, limit, page, log=None):
+    if searcher is None:
+        from . import pixabay as _pb
+        if _pb.key_from(settings):
+            return _pb.search_photos_for(q, settings, limit=limit, page=page, log=log) or []
+        from . import health as _health
+        return _health.search_photos(q, settings, limit=limit, log=log, page=page) or []
+    try:
+        return list(searcher(q, settings, limit, page=page) or [])
+    except TypeError:
+        try:
+            return list(searcher(q, settings, limit) or [])
+        except TypeError:
+            return list(searcher(q) or [])
+
+
+def _default_photo_download(url, dest):
+    from . import pixabay as _pb
+    if _pb.is_pixabay_url(url):
+        return _pb.download_photo(url, dest)
+    from . import health as _health
+    return _health.download_photo(url, dest)
+
+
+def _mark_used(rec, used_urls, used_ids):
+    u = str((rec or {}).get("url") or "")
+    if u:
+        used_urls.add(u)
+    cid = str((rec or {}).get("id") or "")
+    if cid:
+        used_ids.add(cid)
+
+
+def pick_photo(queries, settings, dest_dir, tag, log=None, used_urls=None, used_ids=None,
+               searcher=None, downloader=None, luma_fn=None, best_bright=False,
+               max_tries=SHORTS_PHOTO_MAX_TRIES, per_page=SHORTS_PHOTO_PER_PAGE,
+               max_pages=SHORTS_PHOTO_MAX_PAGES,
+               min_luma=PHOTO_BRIGHT_MIN, good_luma=PHOTO_BRIGHT_GOOD):
+    """queries_for() 검색어로 밝은 Pixabay 실사 사진 하나 — 중복 금지 · 첫 컷은 가장 밝게.
+
+    · used_urls · used_ids 를 영상 전체에서 공유해 같은 자산을 두 번 쓰지 않는다(v2.3.35 동일).
+    · best_bright=True(첫 프레임): 평균 휘도 120(FIRST_FRAME_MIN_LUMA) 이상 중 가장 밝은 후보를 고른다.
+    · 후보가 어둡거나(PHOTO_BRIGHT_MIN 58 미만) 역광·어두운 태그면 버리고 다음 후보를 본다.
+    """
+    from . import pixabay as _pb
+    used_urls = used_urls if used_urls is not None else set()
+    used_ids = used_ids if used_ids is not None else set()
+    dl = downloader or _default_photo_download
+    lv_fn = luma_fn or _pb.image_luma
+    try:
+        os.makedirs(dest_dir, exist_ok=True)
+    except Exception:
+        pass
+    qs = []
+    for q in (queries or []):
+        q = _clean(q)
+        if q and q not in qs:
+            qs.append(q)
+    if not qs:
+        return None
+    safe_tag = re.sub(r"[^A-Za-z0-9_-]", "_", str(tag or "p"))[:24] or "p"
+    tried_urls, tries = set(), 0
+    best_bright_rec = None
+    best_soft_rec = None
+    n_file = 0
+    for q in qs[:3]:
+        stop_all = False
+        for page in range(1, max(1, int(max_pages)) + 1):
+            if tries >= int(max_tries):
+                break
+            cands = _photo_search_call(searcher, q, settings or {}, per_page, page, log=log)
+            for cand in (cands or []):
+                if not isinstance(cand, dict) or tries >= int(max_tries):
+                    continue
+                url = str(cand.get("url") or "").strip()
+                cid = str(cand.get("id") or "").strip()
+                if not url or url in tried_urls:
+                    continue
+                if url in used_urls or (cid and cid in used_ids):
+                    continue
+                if not _photo_ok_for_short(cand):
+                    continue
+                tried_urls.add(url)
+                n_file += 1
+                dest = os.path.join(dest_dir, "photo_%s_%d.jpg" % (safe_tag, n_file))
+                try:
+                    dl(url, dest)
+                except Exception:
+                    continue
+                tries += 1
+                if not os.path.isfile(dest):
+                    continue
+                try:
+                    lv = lv_fn(dest)
+                except Exception:
+                    lv = None
+                if lv is not None and float(lv) < float(min_luma):
+                    _rm(dest)
+                    continue
+                rec = dict(cand, path=dest, brightness=lv, query=q,
+                           credit=photo_credit_line(cand))
+                if best_bright:
+                    if lv is None or float(lv) >= FIRST_FRAME_MIN_LUMA:
+                        if best_bright_rec is None or float(lv or 0) > float(best_bright_rec.get("brightness") or 0):
+                            if best_bright_rec is not None:
+                                _rm(best_bright_rec.get("path"))
+                            best_bright_rec = rec
+                        else:
+                            _rm(dest)
+                        if best_bright_rec is not None and float(best_bright_rec.get("brightness") or 0) >= 180.0:
+                            _mark_used(best_bright_rec, used_urls, used_ids)
+                            return best_bright_rec
+                    else:
+                        _rm(dest)
+                    continue
+                if lv is None or float(lv) >= float(good_luma):
+                    _mark_used(rec, used_urls, used_ids)
+                    return rec
+                if best_soft_rec is None or float(lv or 0) > float(best_soft_rec.get("brightness") or 0):
+                    if best_soft_rec is not None:
+                        _rm(best_soft_rec.get("path"))
+                    best_soft_rec = rec
+                else:
+                    _rm(dest)
+            if best_bright and best_bright_rec is not None \
+                    and float(best_bright_rec.get("brightness") or 0) >= FIRST_FRAME_GOOD_LUMA:
+                stop_all = True
+                break
+        if stop_all:
+            break
+    chosen = best_bright_rec if best_bright else None
+    if chosen is None:
+        chosen = best_soft_rec
+    if chosen is not None:
+        _mark_used(chosen, used_urls, used_ids)
+    return chosen
+
+
+def pick_clip(queries, settings, dest_dir, tag, log=None, used_urls=None, used_ids=None,
+              searcher=None, downloader=None, luma_fn=None):
+    """queries_for() 단계 검색어로 Pixabay 실사 영상 클립 하나 — 없으면 None(사진 폴백)."""
+    from . import pixabay as _pb
+    used_urls = used_urls if used_urls is not None else set()
+    used_ids = used_ids if used_ids is not None else set()
+    qs = [q for q in (_clean(x) for x in (queries or [])) if q]
+    if not qs:
+        return None
+    try:
+        rec = _pb.pick_video(qs[:3], settings or {}, dest_dir, tag, log=log,
+                             used=used_urls, used_ids=used_ids,
+                             searcher=searcher, downloader=downloader,
+                             min_luma=PHOTO_BRIGHT_MIN, good_luma=PHOTO_BRIGHT_GOOD,
+                             luma_fn=luma_fn or _pb.video_luma, max_tries=3)
+    except Exception as ex:
+        if log:
+            log("  Pixabay 영상 클립을 건너뜁니다: %s" % str(ex)[:100])
+        return None
+    if rec and not rec.get("credit"):
+        rec["credit"] = photo_credit_line(rec)
+    return rec
+
+
+def make_fallback_background(path, index=0, w=SHORTS_W, h=SHORTS_H):
+    """실사 소재를 하나도 못 구했을 때의 밝은 코드 배경(0원 · 하늘/햇살 그라데이션)."""
+    from PIL import Image, ImageDraw
+    palettes = (((214, 236, 255), (255, 250, 238)),
+                ((255, 243, 214), (232, 246, 255)),
+                ((225, 245, 235), (255, 252, 244)),
+                ((255, 238, 228), (236, 246, 255)),
+                ((234, 244, 255), (255, 247, 230)))
+    top, bot = palettes[int(index or 0) % len(palettes)]
+    img = Image.new("RGB", (int(w), int(h)), top)
+    d = ImageDraw.Draw(img)
+    for y in range(int(h)):
+        r = y / float(max(1, int(h) - 1))
+        col = tuple(int(top[i] + (bot[i] - top[i]) * r) for i in range(3))
+        d.line([(0, y), (int(w), y)], fill=col)
+    for cx, cy, rad in ((0.78, 0.22, 0.30), (0.18, 0.62, 0.26), (0.55, 0.86, 0.20)):
+        rr = int(rad * int(w))
+        x, y = int(cx * w), int(cy * h)
+        d.ellipse([x - rr, y - rr, x + rr, y + rr], outline=(255, 255, 255), width=6)
+    os.makedirs(os.path.dirname(os.path.abspath(path)) or ".", exist_ok=True)
+    img.save(path, "PNG")
+    return path
+
+
+def collect_assets(beats, folder, settings=None, log=print, searcher=None, downloader=None,
+                   video_searcher=None, video_downloader=None, luma_fn=None, video_luma_fn=None,
+                   make_clips=True, video_every=SHORTS_VIDEO_EVERY):
+    """5단계 검색어로 밝은 실사 사진(전 단계) + 영상 클립(선별 단계)을 모은다 → (assets, info).
+
+    used_urls·used_ids 를 5단계 전체에서 공유해 사진·영상 자산 중복 0 (v2.3.35 와 동일).
+    """
+    pdir = os.path.join(folder, "assets", "photos")
+    vdir = os.path.join(folder, "assets", "videos")
+    os.makedirs(pdir, exist_ok=True)
+    os.makedirs(vdir, exist_ok=True)
+    used_urls, used_ids = set(), set()
+    assets, credits, ids = [], [], []
+    n_photo = n_video = n_fallback = 0
+    for i, beat in enumerate(beats):
+        q = _clean(beat.get("query"))
+        qs = [q] if q else []
+        is_first = (i == 0)
+        photo = pick_photo(qs, settings or {}, pdir, "%02d" % (i + 1), log=log,
+                           used_urls=used_urls, used_ids=used_ids, searcher=searcher,
+                           downloader=downloader, luma_fn=luma_fn, best_bright=is_first)
+        if photo is None:
+            fb = os.path.join(pdir, "fallback_%02d.png" % (i + 1))
+            make_fallback_background(fb, i)
+            photo = {"path": fb, "url": "", "id": "", "title": "코드 배경 %d" % (i + 1),
+                     "creator": "", "license": "자체 제작", "source": "own", "page": "",
+                     "tags": "", "query": q, "brightness": None,
+                     "credit": "코드 생성 배경 (0원)", "fallback": True}
+            n_fallback += 1
+        else:
+            n_photo += 1
+        clip = None
+        want_clip = bool(make_clips) and int(video_every or 0) > 0 \
+            and (i % int(video_every)) == 1 and q and not photo.get("fallback")
+        if want_clip:
+            clip = pick_clip(qs, settings or {}, vdir, "%02d" % (i + 1), log=log,
+                             used_urls=used_urls, used_ids=used_ids,
+                             searcher=video_searcher, downloader=video_downloader,
+                             luma_fn=video_luma_fn)
+        if clip:
+            n_video += 1
+            ids.append(str(clip.get("id") or clip.get("url") or ""))
+            cred = "동영상: " + str(clip.get("credit") or "")
+            if cred.strip() != "동영상:" and cred not in credits:
+                credits.append(cred)
+        if not photo.get("fallback"):
+            ids.append(str(photo.get("id") or photo.get("url") or ""))
+        pc = str(photo.get("credit") or "")
+        if pc and pc not in credits:
+            credits.append(pc)
+        assets.append({"index": i, "stage": beat.get("stage"), "label": beat.get("label"),
+                       "query": q, "photo": photo, "video": clip,
+                       "asset_id": str((clip or photo).get("id") or (clip or photo).get("url") or "")})
+    uniq = [x for x in ids if x]
+    unique_n = len(set(uniq))
+    dup = max(0, len(uniq) - unique_n)
+    line = ("원리·공학 실사 소재: 사진 %d · 영상 클립 %d · 코드 배경 %d · "
+            "고유 자산 %d / %d (중복 %d)" % (n_photo, n_video, n_fallback, unique_n, len(uniq), dup))
+    if log:
+        log(line)
+    info = {"photos": n_photo, "videos": n_video, "fallbackBackgrounds": n_fallback,
+            "ids": ids, "uniqueAssets": unique_n, "duplicates": dup, "credits": credits,
+            "uniqueOk": dup == 0, "line": line}
+    return assets, info
+
+
+# ---------------------------------------------------------------- 자막 조각 · 장면 타임라인
+def _pack_words(text, limit):
+    out, cur = [], ""
+    for w in str(text or "").split():
+        trial = (cur + " " + w).strip() if cur else w
+        if len(trial) <= limit:
+            cur = trial
+            continue
+        if cur:
+            out.append(cur)
+            cur = ""
+        while len(w) > limit:
+            out.append(w[:limit])
+            w = w[limit:]
+        cur = w
+    if cur:
+        out.append(cur)
+    return out
+
+
+def split_subtitles(text, max_chars=SUB_MAX_CHARS):
+    """한 단계 대본을 자막 한 조각(≤max_chars)으로 나눈다 — 문장 → 쉼표 구절 → 낱말 단위."""
+    limit = max(8, int(max_chars or SUB_MAX_CHARS))
+    t = _clean(text)
+    if not t:
+        return []
+    out = []
+    for sent in [x for x in re.split(r"(?<=[.!?。？！])\s+", t) if x]:
+        phrases = [p.strip() for p in re.split(r"(?<=[,，·])\s+", sent) if p.strip()] or [sent]
+        cur = ""
+        for ph in phrases:
+            if len(ph) > limit:
+                if cur:
+                    out.append(cur)
+                    cur = ""
+                out.extend(_pack_words(ph, limit))
+                continue
+            trial = (cur + " " + ph).strip() if cur else ph
+            if len(trial) <= limit:
+                cur = trial
+            else:
+                if cur:
+                    out.append(cur)
+                cur = ph
+        if cur:
+            out.append(cur)
+    return [x for x in out if x]
+
+
+def beat_cues(beat, nscene=None, max_chars=SUB_MAX_CHARS):
+    """한 단계(비트)의 자막 조각 목록 [{text,start,end}] — 성우 실측 문장 시각에 맞춘다."""
+    dur = float((nscene or {}).get("duration") or beat.get("seconds") or 1.0)
+    dur = max(0.3, dur)
+    text = _clean((beat or {}).get("text") or "")
+    sents = []
+    for s in ((nscene or {}).get("sentences") or []):
+        st = _clean((s or {}).get("text"))
+        if st:
+            sents.append({"text": st, "start": s.get("start"), "end": s.get("end")})
+    if sents:
+        joined = _clean(" ".join(s["text"] for s in sents))
+        if _norm_key(joined) != _norm_key(text):
+            sents = []                     # 성우 문장이 이 단계 대본과 다르면 글자 비례로 대체
+    if not sents:
+        sents = [{"text": text, "start": 0.0, "end": dur}]
+    out = []
+    for s in sents:
+        try:
+            st = max(0.0, float(s.get("start") or 0.0))
+            en = min(dur, float(s.get("end") or dur))
+        except Exception:
+            st, en = 0.0, dur
+        if en <= st + 0.02:
+            en = min(dur, st + 0.3)
+        chunks = split_subtitles(s["text"], max_chars)
+        tot = float(sum(len(c) for c in chunks) or 1)
+        t = st
+        for c in chunks:
+            d = max(0.05, (en - st) * len(c) / tot)
+            out.append({"text": c, "start": round(max(0.0, t), 3),
+                        "end": round(min(dur, t + d), 3)})
+            t += d
+    if out:
+        out[0]["start"] = 0.0
+        for a, b in zip(out, out[1:]):
+            a["end"] = max(a["start"] + 0.05, b["start"])
+        out[-1]["end"] = max(out[-1]["start"] + 0.05, round(dur, 3))
+    return out
+
+
+def scene_timeline(beats, narration_scenes=None, gap=0.8, xfade=None, tail=SUB_TAIL_SEC):
+    """5단계 비트 → 장면별 그림 길이(초)와 시작 시각 — xfade 0.8초 겹침을 보정한다."""
+    from . import video as _video
+    xf = float(_video.XFADE if xfade is None else xfade)
+    n = len(beats or [])
+    durs = []
+    for i, b in enumerate(beats or []):
+        ns = narration_scenes[i] if (narration_scenes and i < len(narration_scenes)) else None
+        d = float((ns or {}).get("duration") or (b or {}).get("seconds") or 1.0)
+        durs.append(max(0.3, round(d, 3)))
+    out = []
+    acc = 0.0
+    for i, d in enumerate(durs):
+        if i < n - 1:
+            pd = round(d + float(gap) + xf, 3)
+        else:
+            pd = round(d + xf + float(tail or 0.0), 3)
+        out.append({"index": i, "stage": (beats[i] or {}).get("stage") if i < n else "",
+                    "voiceStart": round(acc, 3), "audio": d, "duration": pd})
+        acc = round(acc + pd - xf, 3)
+    return out
+
+
+# ---------------------------------------------------------------- 9:16 프레임 (배지 · 제목 · 하단 자막)
+def make_beat_frame(path, title, subtitle, badge=BADGE, w=SHORTS_W, h=SHORTS_H,
+                    title_bottom_max=TITLE_BOTTOM_MAX):
+    """v2.3.37 — 5단계 풀프레임 위에 얹는 9:16 안전 구역 프레임(배지·제목·하단 자막).
+
+    배지 y≥122 · 제목 179~298 · 자막 하단≤864 · 가로 58~605 — shorts.make_health_frame 그대로.
+    """
+    return shorts_mod.make_health_frame(path, title=title, subtitle=subtitle, badge=badge,
+                                        w=w, h=h, title_lines=2, subtitle_lines=2,
+                                        title_bottom_max=title_bottom_max)
+
+
+def make_stage_frames(cues_by_beat, title, out_dir, badge=BADGE, max_chars=SUB_MAX_CHARS):
+    """단계별 자막 조각마다 투명 프레임 PNG 를 만든다 → cues_by_beat 에 png·box 를 채운다."""
+    fdir = os.path.join(out_dir, "프레임")
+    os.makedirs(fdir, exist_ok=True)
+    frames = []
+    for i, cues in enumerate(cues_by_beat):
+        for j, cue in enumerate(cues):
+            png = os.path.join(fdir, "frame_%02d_%02d.png" % (i + 1, j + 1))
+            info = make_beat_frame(png, title, cue["text"], badge=badge)
+            cue["png"] = png
+            cue["box"] = {"badge": list(info.get("badge") or ()),
+                          "titleBoxes": [list(b) for b in (info.get("titleBoxes") or [])],
+                          "subtitle": list(info.get("subtitle") or ()),
+                          "titleText": str(info.get("titleText") or ""),
+                          "subtitleText": str(info.get("subtitleText") or ""),
+                          "size": list(info.get("size") or (SHORTS_W, SHORTS_H))}
+            frames.append(png)
+    return frames
+
+
+# ---------------------------------------------------------------- 메타 · 대본 파일
+def script_markdown(script):
+    """5단계 대본 → 대본.md 문자열."""
+    v = validate(script)
+    lines = ["# " + (_clean((script or {}).get("title")) or "원리·공학"), "",
+             "- 형식: %s · %s" % (FORMAT_LABEL, ASPECT),
+             "- 길이: 약 %.1f초 · %d자 (%d~%d자 기준)" % (v["seconds"], v["chars"],
+                                                    CHARS_MIN, CHARS_MAX), ""]
+    by = {}
+    for it in _stage_items(script):
+        if it.get("stage") and it["stage"] not in by:
+            by[it["stage"]] = it.get("text") or ""
+    qs = (script or {}).get("queries") or {}
+    for k in STAGES:
+        lines += ["## " + STAGE_LABELS[k], "", _clean(by.get(k)) or "(없음)", ""]
+        if _clean(qs.get(k)):
+            lines += ["- 검색어: " + _clean(qs.get(k)), ""]
+    return "\n".join(lines).rstrip() + "\n"
+
+
+def build_meta(script, credits=None):
+    """메타(제목·해시태그·태그·재생목록·고정 댓글) — AI 호출 0원 결정적 생성."""
+    sc = script if isinstance(script, dict) else resolve_script(script)
+    title = _clean(sc.get("title")) or "원리·공학"
+    v = validate(sc)
+    words = [w for w in re.findall(r"[가-힣]{2,}|[A-Za-z]{2,}", title)
+             if w not in ("어떻게", "무엇", "왜")]
+    tags = []
+    for t in ["알고보면 TV", FORMAT_LABEL, "원리", "공학", "원리공학", "과학상식",
+              "지식쇼츠", "60초"] + words:
+        if t and t not in tags:
+            tags.append(t)
+    return {"title": title, "titles": [title], "altTitles": [], "description": "",
+            "hashtags": list(DEFAULT_HASHTAGS), "tags": tags[:12],
+            "playlist": DEFAULT_PLAYLIST, "pinned_comment": DEFAULT_PINNED,
+            "credits": list(credits or []), "format": FORMAT, "formatLabel": FORMAT_LABEL,
+            "chars": v["chars"], "seconds": v["seconds"], "upload": False}
+
+
+def build_description(script, meta=None, credits=None):
+    """유튜브 설명란 — 5단계 한 줄 요약 · 실사 출처 · 해시태그 · AI 안내."""
+    sc = script if isinstance(script, dict) else resolve_script(script)
+    meta = meta or build_meta(sc, credits=credits)
+    title = meta.get("title") or "원리·공학"
+    by = {}
+    for it in _stage_items(sc):
+        if it.get("stage") and it["stage"] not in by:
+            by[it["stage"]] = it.get("text") or ""
+    lines = [title, "", "5단계로 보는 원리"]
+    for k in STAGES:
+        txt = _clean(by.get(k))
+        if txt:
+            lines.append("· %s — %s" % (STAGE_LABELS[k], txt))
+    lines += ["", SHORTS_AI_NOTICE]
+    creds = [str(c).strip() for c in (credits if credits is not None
+                                      else (meta.get("credits") or [])) if str(c or "").strip()]
+    if creds:
+        lines += ["", "🖼 실사 사진·영상 출처 (무료 스톡)"]
+        lines += ["· " + c for c in creds[:20]]
+    if meta.get("hashtags"):
+        lines += ["", " ".join(meta["hashtags"][:5])]
+    return "\n".join(lines).strip()
+
+
+def save_meta_files(folder, meta, script, info=None):
+    """메타.json · 유튜브_제목설명.txt 저장 → 경로 dict."""
+    from . import util
+    util.ensure_dir(folder)
+    info = info or {}
+    sc = script if isinstance(script, dict) else resolve_script(script)
+    v = validate(sc)
+    desc = meta.get("description") or build_description(sc, meta, credits=meta.get("credits"))
+    meta = dict(meta, description=desc)
+    by = {}
+    for it in _stage_items(sc):
+        if it.get("stage") and it["stage"] not in by:
+            by[it["stage"]] = it.get("text") or ""
+    sec_by = {p["stage"]: p["seconds"] for p in scene_plan(sc)}
+    stages = [{"stage": k, "label": STAGE_LABELS[k], "text": _clean(by.get(k)),
+               "seconds": sec_by.get(k, 0.0)} for k in STAGES]
+    payload = {"title": meta.get("title"), "titles": meta.get("titles") or [meta.get("title")],
+               "altTitles": meta.get("altTitles") or [], "format": FORMAT,
+               "formatLabel": FORMAT_LABEL, "description": desc,
+               "hashtags": meta.get("hashtags") or [], "tags": meta.get("tags") or [],
+               "playlist": meta.get("playlist") or "", "pinned_comment": meta.get("pinned_comment") or "",
+               "credits": meta.get("credits") or [], "stages": stages,
+               "chars": int(info.get("chars") or v["chars"]),
+               "seconds": float(info.get("seconds") or v["seconds"]),
+               "width": int(info.get("width") or SHORTS_W),
+               "height": int(info.get("height") or SHORTS_H),
+               "voiceEngine": info.get("voiceEngine") or "",
+               "upload": False, "created": time.strftime("%Y-%m-%d %H:%M")}
+    util.write_json(os.path.join(folder, "메타.json"), payload)
+    text = ["■ 제목", str(meta.get("title") or ""), "", "■ 설명란", desc, "",
+            "■ 해시태그", " ".join(meta.get("hashtags") or []), "",
+            "■ 검색 태그", ", ".join(meta.get("tags") or []), "",
+            "■ 재생목록 추천", meta.get("playlist") or "", "",
+            "■ 고정 댓글 초안", meta.get("pinned_comment") or ""]
+    with open(os.path.join(folder, "유튜브_제목설명.txt"), "w", encoding="utf-8") as f:
+        f.write("\n".join(text) + "\n")
+    return {"meta": os.path.join(folder, "메타.json"),
+            "text": os.path.join(folder, "유튜브_제목설명.txt"), "data": payload}
+
+
+# ---------------------------------------------------------------- 독립 세로 쇼츠 렌더
+def render_how_it_works_shorts(payload=None, out_dir=None, settings=None, log=print,
+                               progress=None, should_stop=None, narrator=None, searcher=None,
+                               downloader=None, video_searcher=None, video_downloader=None,
+                               luma_fn=None, video_luma_fn=None, bgm=True, motion=True,
+                               make_clips=True, video_every=SHORTS_VIDEO_EVERY,
+                               max_chars=SUB_MAX_CHARS, seed=None, seed_key="",
+                               tail=SUB_TAIL_SEC):
+    """v2.3.37 — how_it_works 5단계를 독립 60~72초 세로 쇼츠 MP4(720×1280)로 굽는다.
+
+    · 입력: how_it_works 주제/대본(5단계 JSON · howItWorks 페이로드 · fallback_script(seed)).
+    · 음성: speech.build_narration 경유 — Typecast 키가 있으면 Typecast(20만 자 상한 가드 그대로),
+            미설정이면 기존 TTS 폴백. narrator 로 갈아 끼울 수 있다(시험용).
+    · 시각: queries_for() 기반 밝은 Pixabay 실사 사진 + 영상 클립(중복 0) · 첫 프레임 밝기 보정.
+    · 화면: 5단계(hook → attempt1_fail → attempt2_fail → breakthrough → complete) 풀프레임 전환,
+            9:16 안전 구역 프레임(shorts.make_health_frame), 4초 유입 카드 없음.
+    반환: {ok, shorts, shortsPath, title, script, beats, chars, seconds, width, height, ...}
+    """
+    from . import util
+    from . import video as video_mod
+    from . import speech as speech_mod
+    from . import music as music_mod
+
+    def _p(pct, msg=""):
+        if progress:
+            try:
+                progress(float(pct), str(msg or ""))
+            except Exception:
+                pass
+
+    out_dir = out_dir or os.path.join(os.getcwd(), "원리공학_쇼츠")
+    util.ensure_dir(out_dir)
+    script = resolve_script(payload, seed=seed, seed_key=seed_key)
+    title = _clean(script.get("title")) or "원리·공학"
+    beats = stage_beats(script)
+    v = validate(script)
+    log("원리·공학 독립 쇼츠: " + title)
+    log("  5단계 %s · %d자 · 약 %.1f초 (%d~%d초 목표) · 720×1280 9:16"
+        % (" → ".join(STAGES), v["chars"], v["seconds"], SEC_MIN, SEC_MAX))
+    _p(2, "5단계 대본 확인 완료")
+
+    # 1) 성우 — speech.build_narration 경유 (Typecast 키 있으면 Typecast · 20만 자 상한 가드 포함)
+    st = dict(settings or {})
+    if not st.get("mode"):
+        st["mode"] = "health"
+    narr_scenes_in = [{"heading": STAGE_LABELS.get(b["stage"], b["stage"]),
+                       "text": b["text"]} for b in beats]
+    narrator_fn = narrator or speech_mod.build_narration
+    narr = narrator_fn(narr_scenes_in, out_dir, st, log=log,
+                       progress=lambda p, m="": _p(2 + 28.0 * float(p or 0) / 100.0,
+                                                   m or "성우 녹음 중…"),
+                       should_stop=should_stop)
+    if not isinstance(narr, dict) or not narr.get("wav"):
+        raise RuntimeError("원리·공학 쇼츠 성우 음성을 만들지 못했습니다")
+    narr_scenes = list(narr.get("scenes") or [])
+    if len(narr_scenes) != len(beats):
+        raise RuntimeError("원리·공학 쇼츠 성우 장면 수가 5단계와 다릅니다 (%d≠%d)"
+                           % (len(narr_scenes), len(beats)))
+    if should_stop and should_stop():
+        raise InterruptedError("사용자가 중지했습니다")
+    try:
+        ffmpeg, ffprobe = util.find_ffmpeg(log)
+    except Exception:
+        ffmpeg, ffprobe = None, None
+    ffmpeg = narr.get("ffmpeg") or ffmpeg or "ffmpeg"
+    ffprobe = narr.get("ffprobe") or ffprobe or "ffprobe"
+    try:
+        gap = float(narr.get("gap") or 0.8)
+    except Exception:
+        gap = 0.8
+    _p(32, "성우 녹음 완료 · 밝은 실사 사진·영상 소재를 모으는 중…")
+
+    # 2) 시각 소재 — queries_for() 기반 밝은 Pixabay 실사 사진 + 영상 클립, 중복 0
+    assets, ainfo = collect_assets(beats, out_dir, settings=st, log=log, searcher=searcher,
+                                   downloader=downloader, video_searcher=video_searcher,
+                                   video_downloader=video_downloader, luma_fn=luma_fn,
+                                   video_luma_fn=video_luma_fn, make_clips=make_clips,
+                                   video_every=video_every)
+    if should_stop and should_stop():
+        raise InterruptedError("사용자가 중지했습니다")
+    _p(62, "실사 소재 준비 완료 · 5단계 자막 프레임을 그리는 중…")
+
+    # 3) 5단계 자막 조각 + 9:16 안전 구역 프레임(배지·제목·하단 자막)
+    cues_by_beat = [beat_cues(b, narr_scenes[i] if i < len(narr_scenes) else None, max_chars)
+                    for i, b in enumerate(beats)]
+    frames = make_stage_frames(cues_by_beat, title, out_dir)
+    _p(75, "프레임 %d장 완료 · 영상 조립 중…" % len(frames))
+
+    # 4) 장면 계획 — 5단계 풀프레임 전환 · 끝 카드 없음
+    timeline = scene_timeline(beats, narr_scenes, gap=gap, tail=tail)
+    scene_plan = []
+    for i, tl in enumerate(timeline):
+        a = assets[i]
+        cues = [{"png": c["png"], "start": float(c["start"]), "end": float(c["end"])}
+                for c in cues_by_beat[i] if c.get("png")]
+        item = {"duration": float(tl["duration"]), "cues": cues, "image": a["photo"]["path"]}
+        if a.get("video") and a["video"].get("path"):
+            item["video"] = a["video"]["path"]
+        scene_plan.append(item)
+
+    # 5) BGM(0원 합성) + 최종 렌더 — first_boost(첫 프레임 밝기 보정) · 0초 검은 페이드인 없음
+    audio_for_render = narr.get("wav")
+    bgm_vol = SHORTS_BGM_VOLUME
+    try:
+        audio_total = float(narr.get("duration") or 0.0)
+    except Exception:
+        audio_total = 0.0
+    if audio_total <= 0:
+        audio_total = sum(t["audio"] for t in timeline) + gap * max(0, len(timeline) - 1)
+    if bgm:
+        adir = os.path.join(out_dir, "audio")
+        util.ensure_dir(adir)
+        bgm_path = os.path.join(adir, "bgm.wav")
+        mixed = os.path.join(adir, "mix.wav")
+        music_mod.make_bgm(bgm_path, audio_total + 6, volume=bgm_vol, style="doc")
+        music_mod.mix_audio(narr["wav"], bgm_path, mixed, ffmpeg, volume=bgm_vol, total=audio_total)
+        audio_for_render = mixed
+        log("내레이션 + 잔잔한 첼로 BGM 믹싱 완료 (%.0f초 · 0원 자체 합성)" % audio_total)
+    final = video_mod.render(
+        scene_plan, out_dir, audio_for_render, log=log,
+        progress=lambda p, m="": _p(75 + 23.0 * float(p or 0) / 100.0, m or "영상 조립 중…"),
+        should_stop=should_stop, bgm_volume=bgm_vol, size=(SHORTS_W, SHORTS_H),
+        grade=video_mod.HEALTH_GRADE, motion=bool(motion), first_boost=True)
+    shorts_path = os.path.join(out_dir, SHORTS_FILE)
+    if os.path.abspath(final) != os.path.abspath(shorts_path):
+        if os.path.isfile(shorts_path):
+            os.remove(shorts_path)
+        os.replace(final, shorts_path)
+    vok, vinfo = video_mod.check_video(shorts_path, ffprobe)
+    if not vok:
+        raise RuntimeError("원리·공학 쇼츠 mp4 를 완성하지 못했습니다 — %s (%s)"
+                           % (vinfo.get("reason"), shorts_path))
+    _p(100, "원리·공학 쇼츠 완성")
+
+    clips = [a for a in assets if a.get("video")]
+    seconds = round(float(vinfo.get("duration") or 0.0), 1)
+    log("원리·공학 쇼츠 완성: %d초 · %d×%d · 5단계 풀프레임 · 끝 카드 없음 · 사진 %d + 영상 클립 %d · 자막 %d조각"
+        % (round(seconds), int(vinfo.get("width") or 0), int(vinfo.get("height") or 0),
+           ainfo["photos"], ainfo["videos"], len(frames)))
+    asset_rows = []
+    for a in assets:
+        ph, vd = a.get("photo") or {}, a.get("video")
+        asset_rows.append({
+            "index": a["index"], "stage": a["stage"], "query": a["query"],
+            "photo": {k: ph.get(k) for k in ("path", "url", "id", "title", "creator", "license",
+                                             "source", "page", "query", "brightness", "credit", "fallback")},
+            "video": ({k: vd.get(k) for k in ("path", "url", "id", "title", "creator", "license",
+                                              "source", "page", "query", "credit")} if vd else None)})
+    cue_rows = []
+    for i, cues in enumerate(cues_by_beat):
+        for c in cues:
+            cue_rows.append({"stage": beats[i]["stage"], "text": c["text"],
+                             "start": c["start"], "end": c["end"], "png": c.get("png"),
+                             "box": c.get("box")})
+    info = {"ok": True, "shorts": SHORTS_FILE, "shortsPath": shorts_path, "folder": out_dir,
+            "title": title, "script": script, "scriptText": script_text(script),
+            "stages": [b["stage"] for b in beats], "beats": len(beats),
+            "stageOrder": list(STAGES), "chars": v["chars"], "estimateSeconds": v["seconds"],
+            "seconds": seconds, "width": int(vinfo.get("width") or SHORTS_W),
+            "height": int(vinfo.get("height") or SHORTS_H),
+            "voiceEngine": str(narr.get("engine") or ""),
+            "audioDuration": round(audio_total, 1),
+            "photos": ainfo["photos"], "videos": ainfo["videos"],
+            "fallbackBackgrounds": ainfo["fallbackBackgrounds"],
+            "assets": asset_rows, "assetIds": ainfo["ids"],
+            "uniqueAssets": ainfo["uniqueAssets"], "duplicates": ainfo["duplicates"],
+            "credits": ainfo["credits"], "assetLine": ainfo["line"],
+            "card": False, "endCard": "", "cardSec": 0.0,
+            "fullFrameStages": True, "firstBoost": True,
+            "firstFrameBoost": video_mod.FIRST_FRAME_BOOST,
+            "cueCount": len(cue_rows), "cues": cue_rows, "frames": frames,
+            "timeline": timeline,
+            "safeZone": shorts_mod.vertical_safe_zone(SHORTS_W, SHORTS_H),
+            "targetSec": [SEC_MIN, SEC_MAX], "targetChars": [CHARS_MIN, CHARS_MAX],
+            "upload": False}
+    return info

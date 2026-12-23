@@ -370,7 +370,7 @@ def _draw_v_badge(draw, font_path, text, x, y, size=VERT_BADGE_SIZE):
 
 
 def make_health_frame(path, title="", subtitle="", badge="알고보면", w=VERT_W, h=VERT_H,
-                      title_lines=2, subtitle_lines=2):
+                      title_lines=2, subtitle_lines=2, title_bottom_max=None):
     """v2.3.33 — 건강(알고보면) 9:16 쇼츠 안전 구역 프레임 (투명 PNG · 기본 720×1280).
 
     유튜브 쇼츠 UI와 절대 겹치지 않게 세 요소만 안전 구역 안에 그린다:
@@ -378,6 +378,8 @@ def make_health_frame(path, title="", subtitle="", badge="알고보면", w=VERT_
       ② 상단 후킹 제목 박스 — 가운데 정렬, y = 0.14H ~ 0.24H
       ③ 하단 자막 박스 — 가운데 정렬, 가로 0.08W ~ 0.84W · 박스 하단 <= 0.675H (720×1280 → 864px)
     배경은 투명 — 실사 사진/영상 위에 그대로 얹는다(frame['full'] = True).
+    v2.3.37 — title_bottom_max(px) 를 주면 제목 박스 아랫선을 그 안으로 더 조인다
+    (기본 None → 기존 0.24H(307px) 그대로 · 원리·공학 독립 쇼츠는 298px).
     반환: {path, size, full, media, safe, badge, title, titleBoxes, subtitle, badgeText, subtitleText}
     """
     w, h = int(w), int(h)
@@ -402,7 +404,10 @@ def make_health_frame(path, title="", subtitle="", badge="알고보면", w=VERT_
     t_title = str(title or "").strip()
     if t_title:
         t_top = max(zone["titleTop"], int(info["badge"][3]) + 12)
-        t_max_h = max(24, zone["titleBottom"] - t_top)
+        t_bottom = zone["titleBottom"]
+        if title_bottom_max is not None:
+            t_bottom = min(t_bottom, int(title_bottom_max))
+        t_max_h = max(24, t_bottom - t_top)
         tf, tlines, _tot = _fit_vertical_lines(
             draw, t_title, fp, max_w, int(title_lines),
             sizes=range(VERT_TITLE_SIZE, 21, -2), gap=6, pad_t=0.30, pad_b=0.34, max_h=t_max_h)
