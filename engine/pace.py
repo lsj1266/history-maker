@@ -114,8 +114,8 @@ def summary(settings=None):
         "mainCharsMin": p["mainCharsMin"], "mainCharsMax": p["mainCharsMax"],
         "shortsCharsMin": p["shortsCharsMin"], "shortsCharsMax": p["shortsCharsMax"],
         "shortsSecMin": p["shortsSecMin"], "shortsSecMax": p["shortsSecMax"],
-        "main": "본편 %d~%d분 · %s자 · %s에 1편 (주 %s)"
-                % (MAIN_MINUTES_MIN, MAIN_MINUTES_MAX, format(MAIN_CHARS_TARGET, ","),
+        "main": "본편 8~9분(중간광고) %s자 · 5~6분 %s자 선택 · %s에 1편 (주 %s)"
+                % (format(MIDROLL_CHARS_TARGET, ","), format(MAIN_CHARS_TARGET, ","),
                    "이틀" if p["mainEveryDays"] == 2 else "%d일" % p["mainEveryDays"], MAIN_PER_WEEK),
         "shorts": "쇼츠 %d~%d초 · %s자 · %s (본편 링크 자동)"
                   % (SHORTS_SEC_MIN, SHORTS_SEC_MAX, SHORTS_CHARS_TARGET,
