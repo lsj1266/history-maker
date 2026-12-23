@@ -3104,6 +3104,45 @@ def _hb_event(reason=""):
         pass
 
 
+def _has_any_key(s):
+    """v2.3.40 — 무료 Gemini 키 말고도 저장된 열쇠가 하나라도 있는지(값은 내보내지 않는다)."""
+    s = s or {}
+    return bool(
+        s.get("geminiKeys")
+        or str(s.get("paidGeminiKey") or "").strip()
+        or typecast_mod.available(s)
+        or str(s.get("pixabayKey") or os.environ.get("PIXABAY_API_KEY") or "").strip()
+        or str(s.get("pexelsKey") or "").strip()
+        or str(s.get("unsplashKey") or "").strip()
+        or str(s.get("hfToken") or "").strip()
+        or str(s.get("elevenKey") or "").strip()
+    )
+
+
+def _key_summary(s):
+    """v2.3.40 — 저장된 키 종류 요약(값 없이 이름·개수만) — 상단 알약 말풍선·설정 화면용."""
+    s = s or {}
+    parts = []
+    n = len(s.get("geminiKeys") or [])
+    if n:
+        parts.append("무료 Gemini %d개" % n)
+    if str(s.get("paidGeminiKey") or "").strip():
+        parts.append("유료 Gemini")
+    if typecast_mod.available(s):
+        parts.append("Typecast")
+    if str(s.get("pixabayKey") or os.environ.get("PIXABAY_API_KEY") or "").strip():
+        parts.append("Pixabay")
+    if str(s.get("pexelsKey") or "").strip():
+        parts.append("Pexels")
+    if str(s.get("unsplashKey") or "").strip():
+        parts.append("Unsplash")
+    if str(s.get("hfToken") or "").strip():
+        parts.append("Hugging Face")
+    if str(s.get("elevenKey") or "").strip():
+        parts.append("ElevenLabs")
+    return " · ".join(parts)
+
+
 def _health_channel_name(settings=None):
     """v2.3.32 — 건강(알고보면) 채널 이름 · 워터마크.
 
@@ -3176,6 +3215,9 @@ def state_payload():
         "hasKey": bool(s.get("geminiKeys")),
         "keyCount": len(s.get("geminiKeys") or []),
         "keys": [util.mask_key(k) for k in s.get("geminiKeys") or []],
+        # v2.3.40 — 상단 'API 키' 알약: 무료 Gemini 키가 없어도 저장된 다른 키(유료·Typecast·Pixabay·HF 등)를 빨간불로 오인하지 않게
+        "hasAnyKey": _has_any_key(s),
+        "keySummary": _key_summary(s),
         "paidKeyMasked": util.mask_key(s.get("paidGeminiKey")) if s.get("paidGeminiKey") else "",
         "hfTokenMasked": util.mask_key(s.get("hfToken")) if s.get("hfToken") else "",
         "hasHfToken": bool(s.get("hfToken")),
@@ -3432,12 +3474,15 @@ class Handler(BaseHTTPRequestHandler):
                 if isinstance(keys, str):
                     keys = re.split(r"[\n,;]+", keys)
                 keys = [str(k).strip() for k in (keys or []) if str(k).strip()]
+                # v2.3.40 — 화면에 보이던 가림 표시(AIzaSy…abcd · '…' 포함)를 실제 키로 저장해 원래 키를 덮어쓰는 사고 방지
+                keys = [k for k in keys if "…" not in k and "..." not in k]
                 s = util.load_settings()
                 s["geminiKeys"] = list(dict.fromkeys(keys))
                 util.save_settings(s)
                 status = _validate_keys(s["geminiKeys"])
                 return self._json({"ok": True, "count": len(s["geminiKeys"]), "status": status,
-                                   "keys": [util.mask_key(k) for k in s["geminiKeys"]]})
+                                   "keys": [util.mask_key(k) for k in s["geminiKeys"]],
+                                   "hasAnyKey": _has_any_key(s), "keySummary": _key_summary(s)})
             if p == "/api/preset/free":
                 # v2.3.14 — 🎁 0원 최고품질 프리셋 (원클릭): 무료 고화질 그림 + 무료 움직임 + Gemini 0원 성우
                 s = util.load_settings()

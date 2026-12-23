@@ -2,6 +2,8 @@
 설정.json
 client_secrets.json
 youtube_token.json
+youtube_token_*.json
+client_secrets_*.json
 제작이력.json
 .update_state.json
 .update_pending

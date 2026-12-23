@@ -24,11 +24,13 @@ SKIP_FILES = {"설정.json", "client_secrets.json", "youtube_token.json", "제�
               "version.json", ".update_state.json", ".update_pending", ".update_failed",
               ".remote_seen.json", ".remote_state.json", ".share_done.json", ".history_topics",
               ".auto_state.json", ".DS_Store", "Thumbs.db"}
+# v2.3.40 — 모드별 유튜브 토큰(youtube_token_history/story/health/essay….json)과 client_secrets 변형도 배포 ZIP에 넣지 않는다
+SKIP_PREFIXES = ("youtube_token", "client_secrets")
 SKIP_EXT = (".pyc", ".pyo", ".log", ".tmp")
 
 
 def wanted(rel, name):
-    if name in SKIP_FILES or name.startswith(".upd_"):
+    if name in SKIP_FILES or name.startswith(".upd_") or name.startswith(SKIP_PREFIXES):
         return False
     if name.endswith(SKIP_EXT):
         return False

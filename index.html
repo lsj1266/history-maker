@@ -593,6 +593,7 @@ code{background:#10151f;border:1px solid #414d66;border-radius:5px;padding:2px 6
       <textarea id="keysBox" rows="4" placeholder="AIza...&#10;AIza..."></textarea>
       <div class="row" style="margin-top:10px">
         <button class="btn small" onclick="saveKeys()">무료 키 저장</button>
+        <button class="btn small ghost" onclick="clearKeys()">키 지우기</button>
         <a class="small" style="margin-left:auto" href="https://aistudio.google.com/apikey" target="_blank">키 발급받기 →</a>
       </div>
       <div class="small" id="keyStatus" style="margin-top:8px"></div>
@@ -865,8 +866,7 @@ async function boot(){
     const s = await api('/api/state');
     S.st = s; S.topics = s.topics||[];
     S.mode = s.mode || 'history';
-    document.getElementById('keyDot').className = 'dot' + (s.hasKey?' on':'');
-    document.getElementById('keyTxt').textContent = s.hasKey ? `키 ${s.keyCount}개 연결됨` : 'API 키 등록 필요';
+    renderKeyPill(s);
     fillSettings(s);
     renderChips();
     fillCategories(s);
@@ -1037,7 +1037,7 @@ function renderModeUI(){
             ? '이슈·실화 한 줄 또는 기사 URL — 예: 이삭토스트 본사 직원이 본 가맹점 정산'
             : '주제 한 줄 또는 기사·유튜브 URL — 비우면 AI가 새 주제를 고릅니다'))))));
   const go = document.getElementById('go');
-  if(go) go.textContent = isSleep() ? '🎬 수면 낭독 만들기' : (isChart() ? '🎬 랭킹 차트 만들기' : (isStickman() ? '🎬 스틱맨 비교 영상 만들기' : (isInfographic() ? '🎬 인포그래픽 다큐 만들기' : (isHealth() ? '🎬 알고보면 TV 도표 만들기' : (isEssay() ? '🎬 교양·철학 만화 정리 만들기' : (isStory() ? '🎬 스토리 영상 만들기' : '🎬 다큐 영상 만들기')))))));
+  if(go) go.textContent = isSleep() ? '🎬 수면 낭독 만들기' : (isChart() ? '🎬 랭킹 차트 만들기' : (isStickman() ? '🎬 스틱맨 비교 영상 만들기' : (isInfographic() ? '🎬 인포그래픽 다큐 만들기' : (isHealth() ? '🎬 알고보면 TV 도표 만들기' : (isEssay() ? '🎬 교양·철학 만화 정리 만들기' : (isStory() ? '🎬 스토리 영상 만들기' : '🎬 다큐 영상 만들기'))))));
   const tp = document.getElementById('topic');
   if(tp) tp.placeholder = isSleep()
     ? '수면 낭독 주제 (예: 밤에 듣는 실크로드 이야기)'
@@ -1437,8 +1437,41 @@ function renderChips(){
   });
 }
 
+/* v2.3.40 — 상단 'API 키' 알약: 저장된 키 상태를 정직하게(빨간불 오인·가림 키 재저장 방지) */
+function renderKeyPill(s){
+  s = s || S.st || {};
+  const dot = document.getElementById('keyDot'), txt = document.getElementById('keyTxt'), pill = document.getElementById('keyPill');
+  const n = Number(s.keyCount || ((s.keys || []).length) || 0);
+  const summary = s.keySummary || '';
+  if(s.hasKey || n > 0){
+    if(dot) dot.className = 'dot on';
+    if(txt) txt.textContent = `키 ${n}개 연결됨`;
+    if(pill) pill.title = '무료 Gemini 키 ' + n + '개 저장됨' + ((s.keys && s.keys.length) ? ' (' + s.keys.join(', ') + ')' : '');
+  } else if(s.hasAnyKey){
+    if(dot) dot.className = 'dot wait';
+    if(txt) txt.textContent = 'API 키 연결됨 · Gemini 키 필요';
+    if(pill) pill.title = '저장된 키: ' + (summary || '있음') + ' — 대본·주제 추천용 무료 Gemini 키를 설정 ①에서 넣어 주세요 (0원)';
+  } else {
+    if(dot) dot.className = 'dot';
+    if(txt) txt.textContent = 'API 키 등록 필요';
+    if(pill) pill.title = '설정 ①에서 무료 Gemini 키를 넣어 주세요 (0원)';
+  }
+}
+function renderKeyStatus(s){
+  s = s || S.st || {};
+  const kst = document.getElementById('keyStatus');
+  const kb = document.getElementById('keysBox');
+  const masked = (s.keys || []).filter(Boolean);
+  if(kb && document.activeElement !== kb) kb.value = '';
+  if(kb) kb.placeholder = masked.length ? (masked.join('\n') + '\n(저장됨 — 바꿀 때만 새 키를 넣어 주세요)') : 'AIza...\nAIza...';
+  if(kst) kst.innerHTML = masked.length
+    ? `✅ 무료 Gemini 키 ${masked.length}개 저장됨 (${masked.map(escapeHtml).join(', ')}) — 0원으로 대본·주제 추천`
+    : (s.hasAnyKey ? `⚪ 무료 Gemini 키 없음 — 다른 키 저장됨 (${escapeHtml(s.keySummary || '')})` : '⚪ 무료 Gemini 키 없음 — 대본·주제 추천에 필요합니다 (0원)');
+}
+
 function fillSettings(s){
-  document.getElementById('keysBox').value = s.keys ? s.keys.join('\n') : '';
+  renderKeyStatus(s);
+  renderKeyPill(s);
   document.getElementById('paidKey').value = '';
   document.getElementById('paidKey').placeholder = s.paidKeyMasked ? `저장됨: ${s.paidKeyMasked} (바꿀 때만 새로 입력)` : '결제 켜진 API 키 (AIza...)';
   document.getElementById('paidStatus').innerHTML = s.paidKeyMasked ? `✅ 유료 키 저장됨 (${s.paidKeyMasked})` : '⚠ 유료 키 없음 — 그림은 무료 모드만 가능';
@@ -1546,6 +1579,8 @@ async function refreshEstimate(){
 }
 function updateTimeHint(){
   // 그림 엔진에 따라 소요 시간이 크게 다르다 — 무료 AI 그림은 장당 약 45초
+  const bh = document.getElementById('bigHint');   // v2.3.40 — 아래 if(isSleep/isHealth/isEssay) 분기보다 먼저 선언(예전엔 뒤에서 const → TDZ ReferenceError)
+  if(!bh) return;
   const eng = chosen('img','free');
   const paid = S.minutes===5?'5~9':S.minutes===15?'12~18':'20~30';
   const ai   = S.minutes===5?'25~35':S.minutes===15?'55~70':'110~130';
@@ -1573,8 +1608,6 @@ function updateTimeHint(){
   const fast = eng === 'hf' || stick || isSleep() || isChart() || isHealth() || isEssay();
   const photo = eng === 'photo';
   const photoMin = S.minutes===5?'10~18':(S.minutes===15?'22~32':'40~55');
-  const bh = document.getElementById('bigHint');
-  if(!bh) return;
   if(stick){
     bh.textContent = '자료 수집 → 대본 → 스틱맨 직접 렌더링(0원·장당 1초 미만) → 성우·BGM → 영상 조립까지 한 번에. (5분 영상 약 8~12분)';
     return;
@@ -2374,8 +2407,14 @@ function onVoiceProfile(s){
 }
 
 /* ---------------- 설정 ---------------- */
-function openSettings(){ document.getElementById('mask').classList.add('on'); previewCost();
-  const yt = channelOf(currentMode()); renderYt(yt); }
+function openSettings(){
+  const mask = document.getElementById('mask');
+  if(!mask) return;
+  mask.classList.add('on');           // v2.3.40 — 먼저 열고, 아래 갱신은 하나씩 따로 시도해 하나가 실패해도 창은 확실히 열린다
+  try{ previewCost(); }catch(e){}
+  try{ renderKeyStatus(S.st||{}); }catch(e){}
+  try{ const yt = channelOf(currentMode()); renderYt(yt); }catch(e){}
+}
 function closeSettings(){ document.getElementById('mask').classList.remove('on'); }
 document.getElementById('mask').addEventListener('click', e=>{ if(e.target.id==='mask') closeSettings(); });
 document.querySelectorAll('input[name=voice]').forEach(r=>{
@@ -2522,16 +2561,37 @@ async function checkUpdateNow(){
 }
 
 async function saveKeys(){
+  const box = document.getElementById('keysBox');
   const st = document.getElementById('keyStatus');
+  const raw = box ? box.value : '';
+  const keys = raw.split(/[\n,;]+/).map(x=>x.trim()).filter(Boolean).filter(k=>k.indexOf('…')<0 && k.indexOf('...')<0);
+  if(!keys.length){
+    st.innerHTML = (S.st && S.st.hasKey)
+      ? '이미 저장된 키를 그대로 둡니다 — 바꿀 때만 새 키를 넣어 주세요.'
+      : '무료 Gemini 키를 넣어 주세요 (예: AIza...)';
+    return;
+  }
   st.textContent = '확인 중…';
   try{
-    const r = await api('/api/keys', {keys:document.getElementById('keysBox').value});
+    const r = await api('/api/keys', {keys:keys.join('\n')});
     const lines = (r.status||[]).map(s=> s.ok ? `✅ ${s.key} 정상 (모델 ${s.models}개)` : `❌ ${s.key} ${s.error}`);
-    st.innerHTML = lines.join('<br>') || '저장되었습니다.';
-    document.getElementById('keyDot').className='dot'+(r.count?' on':'');
-    document.getElementById('keyTxt').textContent = r.count? `키 ${r.count}개 연결됨` : 'API 키 등록 필요';
+    S.st = Object.assign(S.st||{}, {hasKey: !!r.count, keyCount: r.count||0, keys: r.keys||[], hasAnyKey: !!r.hasAnyKey, keySummary: r.keySummary || ''});
+    if(box) box.value = '';
+    renderKeyPill(S.st);
+    renderKeyStatus(S.st);
+    if(lines.length && st) st.innerHTML = lines.join('<br>');
     if(r.count) toast('무료 키를 저장했습니다.');
-  }catch(e){ st.textContent = e.message; }
+  }catch(e){ if(st) st.textContent = e.message; }
+}
+async function clearKeys(){
+  if(!confirm('저장된 무료 Gemini 키를 모두 지울까요?')) return;
+  const st = document.getElementById('keyStatus');
+  try{
+    const r = await api('/api/keys', {keys:''});
+    S.st = Object.assign(S.st||{}, {hasKey: false, keyCount: 0, keys: [], hasAnyKey: !!r.hasAnyKey, keySummary: r.keySummary || ''});
+    renderKeyPill(S.st); renderKeyStatus(S.st);
+    toast('무료 Gemini 키를 지웠습니다.');
+  }catch(e){ if(st) st.textContent = e.message; }
 }
 
 async function saveSettings(){

@@ -55,14 +55,19 @@ PROTECTED_FILES = {
     "설정.json",
     "client_secrets.json",
     "youtube_token.json",
+    "제작이력.json",
     ".update_state.json",
     ".update_pending",
     ".update_failed",
     ".remote_seen.json",
     ".remote_state.json",
     ".share_done.json",
+    ".history_topics",
+    ".auto_state.json",
     ".update_restarting",
 }
+# v2.3.40 — 모드별 토큰(youtube_token_history/story/health/essay….json) · client_secrets 변형도 ZIP으로 덮어쓰지 않는다
+PROTECTED_PREFIXES = ("youtube_token", "client_secrets")
 PROTECTED_DIRS = {
     "영상",        # 결과물 (OUTPUT_ROOT)
     "output",      # 예전 이름
@@ -74,6 +79,8 @@ PROTECTED_DIRS = {
     "__pycache__",
     ".venv",
     "venv",
+    "내목소리",     # v2.3.31 내 녹음 음성 (이 PC 전용)
+    ".yt_story",   # 유튜브 스토리 자료 캐시 (이 PC 전용)
 }
 
 
@@ -313,11 +320,14 @@ def _is_protected(rel):
     for p in parts:
         if p in PROTECTED_DIRS:
             return True
-    if "/".join(parts) in PROTECTED_FILES or parts[-1] in PROTECTED_FILES:
+    name = parts[-1]
+    if "/".join(parts) in PROTECTED_FILES or name in PROTECTED_FILES:
         return True
-    if parts[-1].endswith((".pyc", ".pyo")):
+    if name.startswith(PROTECTED_PREFIXES):
         return True
-    if parts[-1].startswith(".tmp_"):
+    if name.endswith((".pyc", ".pyo")):
+        return True
+    if name.startswith(".tmp_"):
         return True
     return False
 
