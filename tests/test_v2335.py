@@ -158,9 +158,18 @@ class SubtitleQueryTest(unittest.TestCase):
             "누워서 발목을 까딱까딱 움직입니다.": "senior ankle foot exercise",
             "침대 끝에 걸터앉아 30초 기다립니다.": "senior sitting on bed edge",
             "서서 30초 버팁니다.": "senior standing balance",
+            "국민연금 연금저축을 확인합니다.": "senior pension retirement planning",
+            "전기요금 절약 방법입니다.": "utility bill savings home",
+            "정부 지원금 신청 서류입니다.": "government subsidy paperwork",
+            "건강보험 병원비 실비를 챙깁니다.": "health insurance documents",
         }
         for text, want in cases.items():
             self.assertIn(want, health_mod.action_queries(text, limit=3), text)
+        # 침대에서 상체를 일으키는 자막은 기상/침대 + 침대방 보조 검색어를 함께 받는다
+        self.assertIn("morning wake up bed senior",
+                      health_mod.action_queries("침대에서 상체를 일으켜 앉습니다.", limit=3))
+        self.assertIn("bedroom morning wake up",
+                      health_mod.action_queries("침대에서 상체를 일으켜 앉습니다.", limit=3))
 
     def test_relevance_overlap_and_offtopic_filter(self):
         good = {"tags": "blood pressure monitor doctor senior"}

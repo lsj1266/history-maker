@@ -259,6 +259,14 @@ ACTION_QUERIES = (
     (("거북목", "라운드숄더", "바른 자세"), "posture correction stretching"),
     (("심장", "맥박"), "heart health pulse senior"),
     (("구독", "좋아요"), "senior couple smiling"),
+    # 기상·침대 문장은 '침대방/아침 기상' 보조 검색어도 함께 (스티어링 예: 침대에서 상체를 일으키기)
+    (("침대에서", "상체를 일으", "일어나 앉", "기상 직후"), "bedroom morning wake up"),
+    # 황금 3축(연금·절약·생활비·지원금·생활 반전) 공통 개념
+    (("연금", "국민연금", "연금저축", "노후 자금", "퇴직금", "퇴직"),
+     "senior pension retirement planning"),
+    (("지원금", "보조금", "수당", "환급", "지원 제도"), "government subsidy paperwork"),
+    (("전기요금", "가스요금", "공과금", "통신비", "절약", "절전"), "utility bill savings home"),
+    (("건강보험", "병원비", "실비", "의료비"), "health insurance documents"),
 )
 # 운동·동작 설명 구간에 들어오면 안 되는 무관한 음식 사진 (빵·버터·아침상 등)
 FOOD_OFFTOPIC_WORDS = ("bread", "butter", "toast", "bakery", "pastry", "croissant", "bagel",
