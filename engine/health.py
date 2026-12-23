@@ -48,6 +48,16 @@ HEALTH_BRIGHT_MIN = 58.0       # 이보다 어둡면 저조도 사진 — 쓰지
 HEALTH_BRIGHT_GOOD = 105.0     # 이 이상이면 밝은 자연광 사진 — 바로 고른다 (70 → 105)
 HEALTH_BRIGHT_WORDS = ("bright natural light", "sunny white", "warm daylight")
 HEALTH_BRIGHT_WARM_WORDS = ("bright", "natural light", "sunny", "daylight", "white", "warm")
+# v2.3.35 — 장편 화면 반복 제거 · 자막↔화면 1:1 매칭
+LONGFORM_MIN_CUTS = 30          # 이 컷 수 이상이면 장편 — 전체 영상 자산 중복 금지 + 동적 검색 풀
+SEARCH_PER_PAGE_MIN = 20        # 장편 동적 per_page 하한
+SEARCH_PER_PAGE_MAX = 50        # 장편 동적 per_page 상한
+MAX_SEARCH_PAGES_SHORT = 2      # 짧은 영상: 검색어당 페이지 상한
+MAX_SEARCH_PAGES_LONG = 4       # 장편: 검색어당 페이지 상한 (후보 고갈 시 더 깊게)
+SUBTITLE_MATCH_MIN = 0.34       # 자막 검색어 핵심 낱말 ∩ Pixabay 태그 최소 겹침 비율
+SUBTITLE_MATCH_WARN = 0.80      # 자막-화면 일치율이 이 아래면 경고 로그
+ASSET_REUSE_MAX_RATIO = 0.05    # 진짜 고갈 시 허용하는 자산 재사용 상한(전체 컷 대비)
+VIDEO_EVERY = 4                 # 장편 실사 컷 중 몇 번째마다 Pixabay 영상 클립을 섞을지(기본 ON·실패 시 사진)
 # v2.3.33 — 첫 화면(0.0초·썸네일 프레임) 밝기 보장 · 성재님 "첫화면이 어두워"
 FIRST_FRAME_MIN = 120.0       # 첫 장면 사진 최소 평균 휘도 (저조도·역광·실내 어두운 사진 제외)
 FIRST_FRAME_GOOD = 150.0      # 이 이상이면 화사한 자연광 — 더 찾지 않는다
@@ -166,7 +176,10 @@ _LAST_NET = {"t": 0.0}
 _NET_MIN_GAP = 0.7          #Wikimedia/Openverse 예의 — 요청 사이 최소 간격(초)
 _STOP_TOKENS = ("exercise", "exercises", "fitness", "workout", "workouts", "gym", "home",
                 "woman", "women", "man", "men", "person", "people", "the", "and", "for",
-                "with", "outdoor", "outdoors", "park", "mat", "training", "healthy", "health")
+                "with", "outdoor", "outdoors", "park", "mat", "training", "healthy", "health",
+                # v2.3.35 — 밝은 톤 수식어는 자막-화면 관련도 계산에서 빼고 실제 주제 낱말만 본다
+                "bright", "natural", "light", "sunny", "white", "warm", "daylight")
+_TONE_TOKENS = ("bright", "natural", "light", "sunny", "white", "warm", "daylight")
 PRESET_PHOTO_QUERIES = {
     "squat": ["squat exercise gym", "barbell squat fitness", "bodyweight squat home workout",
               "leg workout gym", "glute bridge exercise", "kettlebell squat training",
@@ -207,7 +220,8 @@ ACTION_QUERIES = (
       "의자에 앉아", "의자 운동", "의자에서 앉"), "senior chair squat exercise"),
     (("허벅지", "다리 근육", "다리 운동", "하체 운동", "하체 근육", "다리 힘"),
      "senior leg exercise"),
-    (("벌떡", "기상", "침대에서", "아침에 일어", "잠에서 깨", "아침에 눈을"),
+    (("벌떡", "기상", "침대에서", "아침에 일어", "잠에서 깨", "아침에 눈을",
+      "일으켜 앉", "상체를 일으", "침대에서 일어"),
      "morning wake up bed senior"),
     (("물 마시", "물을 마시", "물 한 잔", "물을 한 잔", "물 한잔", "물을 한잔", "물마시",
       "수분 보충"), "drinking water glass morning"),
@@ -222,6 +236,29 @@ ACTION_QUERIES = (
     (("단백질", "달걀", "계란", "두부"), "protein food healthy"),
     (("숙면", "수면", "잠들"), "senior sleeping bed night"),
     (("아침 식사", "아침밥", "아침 식탁"), "healthy breakfast senior"),
+    # v2.3.35 — 자막 문장의 실제 동작·사물·상황 개념을 넓게 매칭 (자막↔화면 1:1)
+    (("발목", "발끝", "까딱", "종아리 근육", "종아리 펌프"), "senior ankle foot exercise"),
+    (("누워", "누운", "침대에", "침대 위"), "senior lying in bed morning"),
+    (("걸터앉", "침대 끝", "침대 가장자리", "앉아서 30초", "앉은 자리"),
+     "senior sitting on bed edge"),
+    (("일어서", "서서", "서 있", "제자리 걷", "바닥에 두 발"), "senior standing balance"),
+    (("어지럽", "어지럼", "캄캄", "까매", "기립성"), "senior dizzy vertigo"),
+    (("넘어지", "넘어질", "골절", "낙상"), "senior balance walking cane"),
+    (("혈관", "혈액", "피가", "피를", "순환"), "blood circulation heart"),
+    (("혈압",), "doctor blood pressure monitor"),
+    (("약을", "약효", "혈압약", "이뇨제", "복용", "약은"), "senior medicine pills water"),
+    (("병원", "진료", "의사", "상담", "진단"), "doctor consultation senior"),
+    (("수분", "탈수", "갈증", "물을 아끼", "물을 끊"), "drinking water glass morning"),
+    (("물병", "침대 옆", "물 한 병"), "water bottle bedside"),
+    (("화장실",), "senior bathroom morning"),
+    (("세수",), "washing face bathroom sink"),
+    (("겨울", "찬 공기", "추운", "기온", "추위"), "winter morning sunlight"),
+    (("해 뜨", "해가 뜨", "햇살", "창문", "아침 햇"), "morning sunlight window"),
+    (("숨을", "호흡", "숨이", "깊게 숨"), "senior deep breathing"),
+    (("루틴", "습관", "매일"), "healthy morning routine senior"),
+    (("거북목", "라운드숄더", "바른 자세"), "posture correction stretching"),
+    (("심장", "맥박"), "heart health pulse senior"),
+    (("구독", "좋아요"), "senior couple smiling"),
 )
 # 운동·동작 설명 구간에 들어오면 안 되는 무관한 음식 사진 (빵·버터·아침상 등)
 FOOD_OFFTOPIC_WORDS = ("bread", "butter", "toast", "bakery", "pastry", "croissant", "bagel",
@@ -263,6 +300,67 @@ def _is_food_offtopic(rec):
 def _is_dark_first_frame(rec):
     hay = " ".join(str((rec or {}).get(k) or "") for k in ("title", "tags", "description")).lower()
     return any(w in hay for w in FIRST_FRAME_EXCLUDE_WORDS)
+
+
+# v2.3.35 — 자막과 무관한 음식·사물이 화면에 끼어들지 않게 하는 부정 태그 필터
+_EXTRA_FOOD_WORDS = ("fast food", "fried chicken", "hamburger", "hot dog", "sushi", "ramen",
+                     "cookie", "chocolate", "candy", "ice cream", "popcorn", "snack",
+                     "alcohol", "beer glass", "wine glass", "cocktail", "whiskey",
+                     "cigarette", "smoking", "cigar", "soda can", "soft drink")
+JUNK_FOOD_WORDS = ("burger", "pizza", "cake", "donut", "doughnut", "candy", "chocolate",
+                   "cookie", "ice cream", "alcohol", "beer", "wine", "cocktail",
+                   "whiskey", "cigarette", "smoking", "soda", "fried chicken")
+OBJECT_OFFTOPIC_WORDS = ("automobile", "motorcycle", "airplane", "aircraft", "locomotive",
+                         "cargo ship", "cruise ship", "firearm", "handgun", "rifle",
+                         "pistol", "weapon", "casino", "slot machine", "dinosaur")
+FOOD_QUERY_WORDS = ("protein", "breakfast", "food", "meal", "egg", "tofu", "eat", "dish")
+
+
+def _query_allows_food(query):
+    """단백질·아침식사처럼 음식 자체가 주제인 검색어에서만 음식 사진을 허용한다."""
+    q = str(query or "").lower()
+    return any(w in q for w in FOOD_QUERY_WORDS)
+
+
+def _is_offtopic(rec, query=""):
+    """v2.3.35 — 자막 주제와 무관한 음식·사물 태그 차단.
+
+    운동·동작·의료·수분 같은 구간에서는 빵·버터·피자·술·담배·자동차 같은 태그를 버린다.
+    음식 검색어(단백질·아침식사)에서는 음식은 허용하되 정크푸드·술·담배는 계속 막는다.
+    """
+    hay = " ".join(str((rec or {}).get(k) or "") for k in ("title", "tags", "description")).lower()
+    if not hay.strip():
+        return False
+    if any(w in hay for w in OBJECT_OFFTOPIC_WORDS):
+        return True
+    if _query_allows_food(query):
+        return any(w in hay for w in JUNK_FOOD_WORDS)
+    return any(w in hay for w in FOOD_OFFTOPIC_WORDS) or any(w in hay for w in _EXTRA_FOOD_WORDS)
+
+
+def _query_keywords(query):
+    """검색어에서 밝은 톤 수식어·불용어를 뺀 주제 핵심 낱말 목록."""
+    q = str(query or "").lower()
+    toks = [w for w in re.split(r"[^a-z0-9가-힣]+", q) if len(w) >= 3]
+    core = [w for w in toks if w not in _STOP_TOKENS and w not in _TONE_TOKENS]
+    return core or toks
+
+
+def _subtitle_relevance(query, rec):
+    """v2.3.35 — 자막 검색어 핵심 낱말 ∩ Pixabay 태그 겹침 비율(0~1).
+
+    태그가 없으면 제목·설명으로 대신하고, 메타데이터가 아예 없으면 None(판단 불가).
+    """
+    core = _query_keywords(query)
+    if not core:
+        return None
+    tags = str((rec or {}).get("tags") or "").strip().lower()
+    if not tags:
+        tags = " ".join(str((rec or {}).get(k) or "") for k in ("title", "description")).lower()
+    if not tags.strip():
+        return None
+    hits = sum(1 for t in core if t in tags)
+    return round(hits / float(len(core)), 3)
 _SEARCH_MEMO = {}
 _PROVIDER_COOL = {}          # v2.3.30 — 429(한도) 제공자는 잠시 건너뛰고 다음 무료 소스로
 _BAD_PHOTO_WORDS = ("logo", "icon", "map", "diagram", "chart", "graph", "poster", "banner",
@@ -325,14 +423,14 @@ def _rank_photos(recs, query):
     v2.3.30 — 검색어가 2개 이상 낱말이면 가능한 한 2개 이상 맞는 사진을 우선한다
     ('ice crystals window' 검색에 'Crystals 1.jpg' 같은 엉뚱한 사진이 오지 않게).
     v2.3.33 — 운동·동작 검색어면 빵·버터 같은 무관한 음식 사진은 버린다.
+    v2.3.35 — 모든 검색어에서 자막 주제와 무관한 음식·사물 태그를 차단한다.
     """
     q = str(query or "").lower()
     toks = [w for w in re.split(r"[^a-z0-9가-힣]+", q) if len(w) >= 3]
     core = [w for w in toks if w not in _STOP_TOKENS] or toks
     want = min(2, len(core))
     recs = list(recs or [])
-    if _is_exercise_query(q):
-        recs = [r for r in recs if not _is_food_offtopic(r)]
+    recs = [r for r in recs if not _is_offtopic(r, q)]
     scored = [(_relevance(r, query), i, r) for i, r in enumerate(recs)]
     ranked = [r for sc, _i, r in sorted(scored, key=lambda x: (-x[0], x[1])) if sc > 0]
     if want >= 2:
@@ -346,7 +444,7 @@ def _rank_photos(recs, query):
 
 def _photo_ok(rec, query=""):
     """실사 배경으로 쓸 수 있는 사진인가 — 가로형·큰 해상도·사진 확장자·금지어 없음."""
-    if query and _is_exercise_query(query) and _is_food_offtopic(rec):
+    if query and _is_offtopic(rec, query):
         return False
     url = str(rec.get("url") or "").split("?")[0].lower()
     if not url.startswith("http"):
@@ -658,7 +756,7 @@ def resolve_photos(board, folder, settings=None, log=print, progress=None, searc
                 u = str(cand.get("url") or "")
                 if not u or u in used:
                     continue
-                if _is_exercise_query(q) and _is_food_offtopic(cand):
+                if _is_offtopic(cand, q):
                     continue
                 if first and _is_dark_first_frame(cand):
                     continue
@@ -678,7 +776,8 @@ def resolve_photos(board, folder, settings=None, log=print, progress=None, searc
                     except Exception:
                         pass
                     continue
-                cand_rec = dict(cand, path=dest, brightness=lv, tone=_photo_tone_score(dest))
+                cand_rec = dict(cand, path=dest, brightness=lv, tone=_photo_tone_score(dest),
+                                query=q, tags=_s(cand.get("tags") or "", 300))
                 used.add(u)
                 if first and lv is not None and lv < bmin:
                     # 첫 장면은 더 밝은 사진이 있는지 끝까지 찾아본다
@@ -723,13 +822,14 @@ def resolve_photos(board, folder, settings=None, log=print, progress=None, searc
         if rec is None and fallback_dark is not None:
             rec = fallback_dark
         if rec:
-            sl["photo"] = rec["path"]
-            sl["photo_url"] = str(rec.get("url") or "")
-            sl["photo_title"] = _s(rec.get("title") or "", 80)
-            sl["photo_creator"] = _s(rec.get("creator") or "", 40)
-            sl["photo_license"] = _s(rec.get("license") or "", 30)
-            sl["photo_source"] = _s(rec.get("source") or "", 20)
-            sl["photo_page"] = str(rec.get("page") or "")
+            q_used = str(rec.get("query") or "")
+            _attach_photo(sl, rec, query=q_used, segment_idx=i)
+            sl["asset_id"] = str(rec.get("id") or rec.get("url") or "")
+            sl["asset_query"] = q_used
+            sl["asset_tags"] = _s(rec.get("tags") or "", 300)
+            rel = _subtitle_relevance(q_used, rec)
+            sl["asset_relevance"] = rel
+            sl["match_ok"] = (rel is None or rel >= SUBTITLE_MATCH_MIN)
             resolved += 1
             credits.append(photo_credit_line(sl))
         else:
@@ -2375,6 +2475,7 @@ def queries_for_cut(text, base=None, preset="", strict_action=False):
 
     v2.3.33 — '의자 스쿼트'·'허벅지'·'물 마시기'·'산책' 같은 핵심 동작·소재가 있으면
     일반 건강·아침식사 사진보다 그 동작 전용 검색어를 가장 먼저 쓴다.
+    v2.3.35 — 자막 문장의 실제 동작·사물을 ACTION_QUERIES 전체에서 최대 3개까지 찾아 앞에 둔다.
     strict_action=True 면 동작 전용 검색어만 돌려준다(항목별 다른 사진 강제).
     """
     out = []
@@ -2384,7 +2485,7 @@ def queries_for_cut(text, base=None, preset="", strict_action=False):
         if q and q not in out:
             out.append(q)
 
-    acts = action_queries(text)
+    acts = action_queries(text, limit=3)
     if acts:
         for bw in HEALTH_BRIGHT_WORDS:
             add(acts[0] + " " + bw)
@@ -2393,6 +2494,7 @@ def queries_for_cut(text, base=None, preset="", strict_action=False):
             add(acts[0] + " exercise")
         for a in acts[1:]:
             add(a)
+            add(a + " " + HEALTH_BRIGHT_WORDS[0])
     if strict_action and acts:
         return out
     terms = sentence_terms(text)
@@ -2408,6 +2510,41 @@ def queries_for_cut(text, base=None, preset="", strict_action=False):
             add(terms[0] + " exercise")
             add(terms[0] + " workout")
         add(terms[0] + " fitness")
+    for q in (base or []):
+        add(q)
+    for q in (PRESET_PHOTO_QUERIES.get(normalize_preset(preset)) or []):
+        add(q)
+    for q in GENERIC_PHOTO_QUERIES:
+        add(q)
+    return out
+
+
+def video_queries_for_cut(text, base=None, preset=""):
+    """v2.3.35 — 자막 구간과 같은 주제의 Pixabay 영상 클립 검색어(밝은 톤 수식어 제외).
+
+    자막의 핵심 동작·사물(예: 의자 스쿼트·물 마시기·혈압·산책)을 그대로 쿼리로 쓴다.
+    'senior'가 붙은 쿼리는 뺀 형태도 함께 넣어 짧은 클립 풀을 넓힌다.
+    """
+    out = []
+
+    def add(q):
+        q = re.sub(r"\s+", " ", str(q or "")).strip()
+        if not q or q in out:
+            return
+        low = q.lower()
+        if "bright natural light" in low or "sunny white" in low or "warm daylight" in low:
+            return
+        out.append(q)
+
+    for a in action_queries(text, limit=3):
+        add(a)
+        if "senior" in a.lower():
+            add(re.sub(r"\bsenior\b", " ", a, flags=re.I))
+    terms = sentence_terms(text)
+    if terms:
+        add(" ".join(terms[:2]) if len(terms) >= 2 else terms[0])
+    if out:
+        return out          # 자막 주제 전용 검색어가 있으면 일반 풀은 쓰지 않는다(엉뚱한 클립 방지)
     for q in (base or []):
         add(q)
     for q in (PRESET_PHOTO_QUERIES.get(normalize_preset(preset)) or []):
@@ -2498,29 +2635,55 @@ def _search_page(searcher, q, s, limit=12, page=1):
 
 
 def _find_cut_photo(queries, cache, used_urls, pdir, tag, s, searcher, downloader=None,
-                    best_bright=False):
-    """검색어 후보를 돌며 아직 안 쓴 사진을 하나 내려받는다.
+                    best_bright=False, used_ids=None, match_query=None, per_page=12,
+                    max_pages=2, used_records=None, allow_reuse=False, strict=True):
+    """검색어 후보를 돌며 아직 안 쓴 자막-맞춤 사진을 하나 내려받는다.
 
     v2.3.31 — 밝은 톤 우선: 너무 어두운 사진(BRIGHT_MIN 미만)은 버리고, 밝은 사진(BRIGHT_GOOD 이상)을
     먼저 쓴다. 후보를 몇 장 시도했는데도 그 사이 밝기뿐이면 가장 밝은 것을 되살려 쓴다.
     v2.3.33 — best_bright=True(첫 장면·첫 컷): 후보 중 가장 밝은 자연광 사진을 고른다
     (저조도·역광·실내 어두운 사진 제외 · FIRST_FRAME_MIN/GOOD).
+    v2.3.35 — 장편 화면 반복 제거 · 자막↔화면 1:1:
+      · used_urls 와 used_ids 를 영상 전체에서 공유해 같은 Pixabay 자산을 금지한다.
+      · match_query(자막 핵심 검색어)와 Pixabay 태그의 겹침(SUBTITLE_MATCH_MIN)을 먼저 보고,
+        안 맞으면 오프토픽을 거른 두 번째 완화 패스에서만 받는다.
+      · 후보가 진짜 바닥나 allow_reuse=True 일 때만 used_records 의 기존 자산을 재사용한다.
     """
     from . import pixabay as _pb
     dl = downloader or download_photo
+    used_ids = used_ids if used_ids is not None else set()
+    used_records = used_records if used_records is not None else {}
+    per_page = max(3, int(per_page or 12))
+    pages = max(1, int(max_pages or 2))
+    match_q = str(match_query or (queries[0] if queries else ""))
+
+    def _used_flag(cand):
+        u = str(cand.get("url") or "")
+        cid = str(cand.get("id") or "")
+        if not u:
+            return True, u, cid
+        return bool(u in used_urls or (cid and cid in used_ids)), u, cid
+
+    def _mark_used(rec):
+        used_urls.add(str(rec.get("url") or ""))
+        if rec.get("id") is not None and str(rec.get("id")) != "":
+            used_ids.add(str(rec.get("id")))
+
     if best_bright:
         bright_best = None
         trial = 0
         for q in queries:
-            for page in (1, 2):
-                key = (str(q), page)
+            for page in range(1, pages + 1):
+                key = (str(q), page, per_page)
                 if key not in cache:
-                    cache[key] = _search_page(searcher, q, s, 12, page)
+                    cache[key] = _search_page(searcher, q, s, per_page, page)
                 for cand in cache[key]:
-                    u = str(cand.get("url") or "")
-                    if not u or u in used_urls:
+                    if not isinstance(cand, dict):
                         continue
-                    if _is_exercise_query(q) and _is_food_offtopic(cand):
+                    is_used, u, cid = _used_flag(cand)
+                    if is_used:
+                        continue
+                    if _is_offtopic(cand, q):
                         continue
                     if _is_dark_first_frame(cand):
                         continue
@@ -2539,7 +2702,11 @@ def _find_cut_photo(queries, cache, used_urls, pdir, tag, s, searcher, downloade
                         if trial >= 4:
                             break
                         continue
-                    rec = dict(cand, path=dest, brightness=lv, tone=_photo_tone_score(dest))
+                    rel = _subtitle_relevance(match_q, cand)
+                    rec = dict(cand, path=dest, brightness=lv, tone=_photo_tone_score(dest),
+                               query=q, tags=_s(cand.get("tags") or "", 300),
+                               relevance=rel, match_ok=(rel is None or rel >= SUBTITLE_MATCH_MIN),
+                               reused=False)
                     if bright_best is None or (lv or 0) > (bright_best.get("brightness") or 0):
                         if bright_best is not None:
                             try:
@@ -2562,60 +2729,85 @@ def _find_cut_photo(queries, cache, used_urls, pdir, tag, s, searcher, downloade
                               and (bright_best.get("brightness") or 0) >= 200.0):
                 break
         if bright_best is not None:
-            used_urls.add(str(bright_best.get("url") or ""))
+            _mark_used(bright_best)
         return bright_best
-    fallback = None
-    tries = 0
-    for q in queries:
-        for page in (1, 2):
-            key = (str(q), page)
-            if key not in cache:
-                cache[key] = _search_page(searcher, q, s, 12, page)
-            for cand in cache[key]:
-                u = str(cand.get("url") or "")
-                if not u or u in used_urls:
-                    continue
-                if _is_exercise_query(q) and _is_food_offtopic(cand):
-                    continue
-                if tries >= 8 and fallback is not None:
-                    used_urls.add(str(fallback.get("url") or ""))
-                    return fallback
-                dest = os.path.join(pdir, "cut_%s.jpg" % tag)
-                try:
-                    dl(u, dest)
-                except Exception:
-                    continue
-                tries += 1
-                lv = _pb.image_luma(dest)
-                # v2.3.32 — 건강영상은 밝게: 저조도 사진은 바로 버린다(기준 58)
-                if lv is not None and lv < HEALTH_BRIGHT_MIN:
+
+    passes = (True, False) if strict else (False,)
+    best_used = None
+    for strict_pass in passes:
+        fallback = None
+        tries = 0
+        for q in queries:
+            for page in range(1, pages + 1):
+                key = (str(q), page, per_page)
+                if key not in cache:
+                    cache[key] = _search_page(searcher, q, s, per_page, page)
+                for cand in cache[key]:
+                    if not isinstance(cand, dict):
+                        continue
+                    is_used, u, cid = _used_flag(cand)
+                    if not u:
+                        continue
+                    if _is_offtopic(cand, q):
+                        continue
+                    rel = _subtitle_relevance(match_q, cand)
+                    matched = (rel is None) or (rel >= SUBTITLE_MATCH_MIN)
+                    if strict_pass and not matched:
+                        continue
+                    if is_used:
+                        if allow_reuse and (not strict_pass or matched):
+                            rec0 = used_records.get(u)
+                            if rec0 and str(rec0.get("path") or "") and os.path.isfile(str(rec0.get("path"))):
+                                score = float(rel if rel is not None else 0.5)
+                                if best_used is None or score > best_used[0]:
+                                    best_used = (score, rec0, rel, q)
+                        continue
+                    if tries >= 8 and fallback is not None:
+                        _mark_used(fallback)
+                        return fallback
+                    dest = os.path.join(pdir, "cut_%s.jpg" % tag)
                     try:
-                        os.remove(dest)
+                        dl(u, dest)
                     except Exception:
-                        pass
-                    continue
-                rec = dict(cand, path=dest, brightness=lv,
-                           tone=_photo_tone_score(dest))
-                if lv is None or lv >= HEALTH_BRIGHT_GOOD:
-                    used_urls.add(u)
-                    return rec
-                if fallback is None or (rec.get("tone") or lv or 0) > (fallback.get("tone") or fallback.get("brightness") or 0):
-                    if fallback is not None and \
-                            os.path.abspath(fallback.get("path")) != os.path.abspath(dest):
-                        try:
-                            os.remove(fallback.get("path"))
-                        except Exception:
-                            pass
-                    fallback = rec
-                else:
-                    if fallback is None or os.path.abspath(fallback.get("path")) != os.path.abspath(dest):
+                        continue
+                    tries += 1
+                    lv = _pb.image_luma(dest)
+                    # v2.3.32 — 건강영상은 밝게: 저조도 사진은 바로 버린다(기준 58)
+                    if lv is not None and lv < HEALTH_BRIGHT_MIN:
                         try:
                             os.remove(dest)
                         except Exception:
                             pass
-    if fallback is not None:
-        used_urls.add(str(fallback.get("url") or ""))
-    return fallback
+                        continue
+                    rec = dict(cand, path=dest, brightness=lv,
+                               tone=_photo_tone_score(dest), query=q,
+                               tags=_s(cand.get("tags") or "", 300),
+                               relevance=rel, match_ok=matched, reused=False)
+                    if lv is None or lv >= HEALTH_BRIGHT_GOOD:
+                        _mark_used(rec)
+                        return rec
+                    if fallback is None or (rec.get("tone") or lv or 0) > (fallback.get("tone") or fallback.get("brightness") or 0):
+                        if fallback is not None and \
+                                os.path.abspath(fallback.get("path")) != os.path.abspath(dest):
+                            try:
+                                os.remove(fallback.get("path"))
+                            except Exception:
+                                pass
+                        fallback = rec
+                    else:
+                        if fallback is None or os.path.abspath(fallback.get("path")) != os.path.abspath(dest):
+                            try:
+                                os.remove(dest)
+                            except Exception:
+                                pass
+        if fallback is not None:
+            _mark_used(fallback)
+            return fallback
+    if allow_reuse and best_used is not None:
+        rec0, rel, q = best_used[1], best_used[2], best_used[3]
+        return dict(rec0, query=q, relevance=rel,
+                    match_ok=(rel is None or rel >= SUBTITLE_MATCH_MIN), reused=True)
+    return None
 
 
 def _photo_tone_score(path):
@@ -2632,7 +2824,7 @@ def _photo_tone_score(path):
         return 0.0
 
 
-def _attach_photo(sl, rec):
+def _attach_photo(sl, rec, query="", segment_idx=None):
     sl["photo"] = rec["path"]
     sl["photo_url"] = str(rec.get("url") or "")
     sl["photo_title"] = _s(rec.get("title") or "", 80)
@@ -2640,6 +2832,15 @@ def _attach_photo(sl, rec):
     sl["photo_license"] = _s(rec.get("license") or "", 30)
     sl["photo_source"] = _s(rec.get("source") or "", 20)
     sl["photo_page"] = str(rec.get("page") or "")
+    # v2.3.35 — 자막 구간 ↔ 자산 1:1 바인딩 정보
+    sl["photo_id"] = str(rec.get("id") or "")
+    sl["photo_tags"] = _s(rec.get("tags") or "", 300)
+    sl["photo_query"] = str(query or rec.get("query") or "")
+    sl["asset_id"] = str(rec.get("id") or rec.get("url") or "")
+    sl["asset_query"] = str(query or rec.get("query") or "")
+    sl["asset_tags"] = _s(rec.get("tags") or "", 300)
+    if segment_idx is not None:
+        sl["segment_idx"] = int(segment_idx)
 
 
 def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folder, gap=0.8,
@@ -2671,6 +2872,7 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
     stock_video_on = bool(videos and isinstance(settings, dict) and _pb.key_from(settings))
     vid_dir = ensure_dir(os.path.join(folder, "videos")) if stock_video_on else ""
     used_videos = set()
+    used_video_ids = set()
     n_video = 0
     if searcher is None:
         searcher = lambda q, st, limit=12, page=1: search_photos(q, st, limit=limit, log=log, page=page)
@@ -2723,9 +2925,37 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
                 specs.append({"slide": variant_slide(sl, j, k, text, preset),
                               "kind": "diagram", "seg": seg, "text": text})
         plan_specs.append(specs)
-    # 2) 사진 없는 실사 컷에 합법 무료 실사 사진 배정 (중복 금지)
-    total_cuts = sum(len(x) for x in plan_specs)
+    # v2.3.35 — 전역 자막 구간 번호 + 장편 동적 검색 풀 크기
+    seg_counter = 0
+    for specs in plan_specs:
+        for spec in specs:
+            spec["_seg_idx"] = seg_counter
+            seg_counter += 1
+    total_cuts = seg_counter
+    long_form = total_cuts >= LONGFORM_MIN_CUTS
+    if long_form:
+        per_page = max(SEARCH_PER_PAGE_MIN, min(SEARCH_PER_PAGE_MAX,
+                                              int(math.ceil(total_cuts * 0.45))))
+        max_pages = MAX_SEARCH_PAGES_LONG
+    else:
+        per_page = max(12, min(SEARCH_PER_PAGE_MIN, total_cuts + 4))
+        max_pages = MAX_SEARCH_PAGES_SHORT
+    # 2) 사진 없는 실사 컷에 합법 무료 실사 사진 배정 (중복 금지 · 자막 1:1 바인딩)
     first_cut_done = False
+    used_ids = set(str(sl.get("photo_id") or "") for sl in slides
+                   if isinstance(sl, dict) and sl.get("photo_id"))
+    used_records = {}
+    for sl in slides:
+        if isinstance(sl, dict) and sl.get("photo_url") and sl.get("photo"):
+            used_records[str(sl.get("photo_url"))] = {
+                "path": sl.get("photo"), "url": sl.get("photo_url"),
+                "id": sl.get("photo_id"), "tags": sl.get("photo_tags"),
+                "title": sl.get("photo_title"), "creator": sl.get("photo_creator"),
+                "license": sl.get("photo_license"), "source": sl.get("photo_source"),
+                "page": sl.get("photo_page"), "query": sl.get("photo_query")}
+    reuse_max = max(0, int(total_cuts * ASSET_REUSE_MAX_RATIO))
+    reuse_used = 0
+    log_lines = []
     for i, specs in enumerate(plan_specs):
         for j, spec in enumerate(specs):
             if spec["kind"] != "photo":
@@ -2733,6 +2963,19 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
                 continue
             slv = spec["slide"]
             if slv.get("photo") and os.path.isfile(str(slv.get("photo"))):
+                q0 = str(slv.get("asset_query") or slv.get("photo_query") or slv.get("query") or "")
+                rel0 = slv.get("asset_relevance")
+                if rel0 is None:
+                    rel0 = _subtitle_relevance(q0, {"tags": slv.get("photo_tags") or "",
+                                                    "title": slv.get("photo_title") or ""})
+                slv["segment_idx"] = spec["_seg_idx"]
+                slv["asset_id"] = str(slv.get("asset_id") or slv.get("photo_id")
+                                       or slv.get("photo_url") or "")
+                slv["asset_query"] = q0
+                slv["asset_tags"] = str(slv.get("photo_tags") or slv.get("asset_tags") or "")
+                slv["asset_relevance"] = rel0
+                slv["match_ok"] = (rel0 is None or rel0 >= SUBTITLE_MATCH_MIN)
+                slv["_match_query"] = q0
                 if i == 0 and j == 0:
                     slv["_first"] = True
                 first_cut_done = first_cut_done or (i == 0 and j == 0)
@@ -2742,15 +2985,34 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
             else:
                 qs = queries_for_cut(spec["text"],
                                      list(slv.get("_queries") or []) + [slv.get("query") or ""], preset)
+            match_q = qs[0] if qs else ""
             is_first = (not first_cut_done) and i == 0 and j == 0
             rec = _find_cut_photo(qs, cache, used_urls, pdir, "%03d_%02d" % (i + 1, j + 1), s, searcher,
-                                  best_bright=is_first)
+                                  best_bright=is_first, used_ids=used_ids, match_query=match_q,
+                                  per_page=per_page, max_pages=max_pages,
+                                  used_records=used_records,
+                                  allow_reuse=(reuse_used < reuse_max))
             if rec:
-                _attach_photo(slv, rec)
+                _attach_photo(slv, rec, query=str(rec.get("query") or match_q),
+                              segment_idx=spec["_seg_idx"])
+                slv["asset_id"] = str(rec.get("id") or rec.get("url") or "")
+                slv["asset_query"] = str(rec.get("query") or match_q)
+                slv["asset_tags"] = _s(rec.get("tags") or "", 300)
+                slv["asset_relevance"] = rec.get("relevance")
+                slv["match_ok"] = bool(rec.get("match_ok"))
+                slv["_match_query"] = match_q
+                slv["_reused"] = bool(rec.get("reused"))
+                if rec.get("reused"):
+                    reuse_used += 1
+                if rec.get("id") is not None and str(rec.get("id")) != "":
+                    used_ids.add(str(rec.get("id")))
+                used_urls.add(str(rec.get("url") or ""))
+                used_records[str(rec.get("url") or "")] = dict(rec)
                 if is_first:
                     slv["_first"] = True
                 if j == 0 and i < len(slides) and isinstance(slides[i], dict):
-                    _attach_photo(slides[i], rec)
+                    _attach_photo(slides[i], rec, query=str(rec.get("query") or match_q),
+                                  segment_idx=spec["_seg_idx"])
             else:
                 # 사진을 못 구하면 도표 변형으로 (제작은 절대 멈추지 않는다)
                 base = slides[i] if i < len(slides) and isinstance(slides[i], dict) else {}
@@ -2764,17 +3026,15 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
     cut_images, cut_plan, credits = [], [], []
     n_photo = n_diagram = 0
     cut_no = 0
+    photo_seq = -1
     for i, specs in enumerate(plan_specs):
         segs = [sp["seg"] for sp in specs]
         items = multicut.items_for_scene(scene_plan[i], segs)
         base_img = scene_images[i].get("path") if i < len(scene_images) and isinstance(scene_images[i], dict) else ""
-        photo_js = [jj for jj, sp in enumerate(specs)
-                    if sp["kind"] == "photo" and sp["slide"].get("photo")
-                    and os.path.isfile(str(sp["slide"].get("photo")))]
-        vid_j = photo_js[1] if len(photo_js) >= 2 else None      # 장면당 두 번째 실사 컷 하나만 동영상
         for j, spec in enumerate(specs):
             cut_no += 1
             slv = spec["slide"]
+            seg_idx = int(spec.get("_seg_idx", cut_no - 1))
             reuse = (j == 0 and base_img and os.path.isfile(base_img)
                      and slv.get("photo") == orig_photos.get(i))
             if i == 0 and j == 0 and not reuse:
@@ -2793,22 +3053,51 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
                     except Exception:
                         continue
             is_photo = bool(spec["kind"] == "photo" and slv.get("photo") and os.path.isfile(str(slv.get("photo"))))
+            if is_photo:
+                photo_seq += 1
             credit = photo_credit_line(slv) if is_photo else ""
-            # v2.3.31 — 실사 동영상 클립 한 컷(투명 오버레이로 글자·워터마크를 위에 얹는다)
+            # v2.3.35 — 장편 실사 컷에 자막-맞춤 Pixabay 영상 클립을 섞는다(실패하면 그대로 고유 사진)
             video_rec = None
             ov_path = ""
-            if stock_video_on and is_photo and vid_j is not None and j == vid_j:
+            video_query = video_tags = video_asset_id = ""
+            video_rel = None
+            video_match_ok = False
+            video_slot = bool(stock_video_on and is_photo and not reuse and photo_seq > 0
+                              and (photo_seq % VIDEO_EVERY == 1))
+            vq = []
+            if video_slot:
                 try:
-                    vq = queries_for_cut(spec["text"],
-                                         list(slv.get("_queries") or []) + [slv.get("query") or ""], preset)
-                    video_rec = _pb.pick_video(vq[:3], settings, vid_dir, "%03d_%02d" % (i + 1, j + 1),
-                                               log=log, used=used_videos, searcher=video_searcher,
-                                               downloader=video_downloader,
-                                               min_luma=HEALTH_BRIGHT_MIN,
-                                               good_luma=HEALTH_BRIGHT_GOOD)
+                    vq = video_queries_for_cut(spec["text"],
+                                               list(slv.get("_queries") or []) + [slv.get("query") or ""],
+                                               preset)
+                    before_urls = set(used_videos)
+                    before_ids = set(used_video_ids)
+                    cand_v = _pb.pick_video(vq[:4], settings, vid_dir, "%03d_%02d" % (i + 1, j + 1),
+                                            log=log, used=used_videos, used_ids=used_video_ids,
+                                            searcher=video_searcher, downloader=video_downloader,
+                                            min_luma=HEALTH_BRIGHT_MIN,
+                                            good_luma=HEALTH_BRIGHT_GOOD)
+                    if cand_v:
+                        v_url = str(cand_v.get("url") or "")
+                        v_id = str(cand_v.get("id") or cand_v.get("url") or "")
+                        # 시험용 video_searcher 가 used 를 무시하고 같은 클립을 돌려줘도 재사용 금지
+                        if (v_url and v_url in before_urls) or (v_id and v_id in before_ids):
+                            cand_v = None
+                    video_rec = cand_v
                 except Exception as ex:
                     video_rec = None
                     log("건강창고 실사 동영상 검색을 건너뜁니다: %s" % str(ex)[:100])
+                if video_rec:
+                    # v2.3.35 — 클립도 자막 주제와 맞아야 쓴다. 엉뚱한 클립이면 조용히 고유 사진으로 폴백
+                    video_asset_id = str(video_rec.get("id") or video_rec.get("url") or "")
+                    video_query = str(video_rec.get("query") or (vq[0] if vq else ""))
+                    video_tags = str(video_rec.get("tags") or "")
+                    mq = str(slv.get("_match_query") or "")
+                    video_rel = (_subtitle_relevance(mq, {"tags": video_tags})
+                                 if video_tags.strip() else None)
+                    video_match_ok = (video_rel is None or video_rel >= SUBTITLE_MATCH_MIN)
+                    if not video_match_ok:
+                        video_rec = None
                 if video_rec:
                     ov_path = os.path.join(img_dir, "ov_%03d_%02d.png" % (i + 1, j + 1))
                     try:
@@ -2818,17 +3107,47 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
                         log("실사 동영상 위 글자를 만들지 못해 사진 컷으로 남깁니다: %s" % str(ex)[:80])
                         video_rec = None
                         ov_path = ""
+                if video_rec:
+                    used_videos.add(str(video_rec.get("url") or ""))
+                    if video_rec.get("id") is not None and str(video_rec.get("id")) != "":
+                        used_video_ids.add(str(video_rec.get("id")))
+            photo_asset_id = str(slv.get("asset_id") or "") if is_photo else ""
             rec = {"path": out_path, "source": "health",
                    "credit": credit or "건강 도표 직접 렌더링 (Pillow · 0원)",
                    "license": str(slv.get("photo_license") or "자체 제작"),
                    "title": slide_heading(slv, i), "page": str(slv.get("photo_page") or ""),
                    "scene": i, "part": j, "seg": spec["seg"]["seg"], "kind": "photo" if is_photo else "diagram",
-                   "text": spec["text"], "photo": is_photo}
+                   "text": spec["text"], "photo": is_photo,
+                   "cut_no": cut_no, "segment_idx": seg_idx}
+            if is_photo:
+                rec.update({"asset_id": photo_asset_id, "asset_kind": "photo",
+                            "asset_url": str(slv.get("photo_url") or ""),
+                            "query": str(slv.get("asset_query") or ""),
+                            "tags": str(slv.get("asset_tags") or ""),
+                            "relevance": slv.get("asset_relevance"),
+                            "match_ok": bool(slv.get("match_ok")),
+                            "reused": bool(slv.get("_reused")),
+                            "photo_asset_id": photo_asset_id,
+                            "photo_query": str(slv.get("asset_query") or ""),
+                            "photo_tags": str(slv.get("asset_tags") or ""),
+                            "photo_relevance": slv.get("asset_relevance")})
+            else:
+                rec.update({"asset_id": "", "asset_kind": "", "asset_url": "",
+                            "query": "", "tags": "", "relevance": None,
+                            "match_ok": False, "reused": False})
             if video_rec:
                 n_video += 1
                 rec["video"] = video_rec["path"]
                 rec["video_url"] = str(video_rec.get("url") or "")
                 rec["video_credit"] = str(video_rec.get("credit") or "")
+                rec.update({"asset_id": video_asset_id, "asset_kind": "video",
+                            "asset_url": str(video_rec.get("url") or ""),
+                            "query": video_query, "tags": video_tags,
+                            "relevance": video_rel, "match_ok": video_match_ok, "reused": False,
+                            "video_asset_id": video_asset_id,
+                            "video_query": video_query,
+                            "video_tags": video_tags,
+                            "video_relevance": video_rel})
                 vcredit = "동영상: " + str(video_rec.get("credit") or "")
                 if vcredit.strip() != "동영상:" and vcredit not in credits:
                     credits.append(vcredit)
@@ -2857,11 +3176,49 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
         if progress:
             progress((i + 1) * 100.0 / max(1, len(plan_specs)), "건강창고 다중 컷 %d/%d" % (i + 1, len(plan_specs)))
     rep = multicut.report(cut_plan)
+    # v2.3.35 — 화면 반복 제거 가드: 고유 자산 / 전체 컷 · 자막-화면 일치율 로그
+    asset_cuts = [c for c in cut_images if c.get("asset_id")]
+    asset_ids = [str(c.get("asset_id")) for c in asset_cuts]
+    unique_assets = len(set(asset_ids))
+    reused_assets = max(0, len(asset_ids) - unique_assets)
+    unique_ratio = round(unique_assets / float(max(1, len(cut_plan))), 3)
+    asset_reuse_rate = round(reused_assets / float(max(1, len(asset_ids))), 3)
+    matched_cuts = sum(1 for c in asset_cuts if c.get("match_ok"))
+    subtitle_match_rate = round(matched_cuts / float(max(1, len(asset_cuts))), 3)
+    asset_line = ("건강창고 자산 고유성: 고유 자산 %d / 전체 컷 %d (%.1f%%) · 재사용 %d컷 · "
+                  "자막-화면 일치 %.1f%% (%d/%d)"
+                  % (unique_assets, len(cut_plan), unique_ratio * 100.0, reused_assets,
+                     subtitle_match_rate * 100.0, matched_cuts, len(asset_cuts)))
+    try:
+        log(asset_line)
+    except Exception:
+        pass
+    if reused_assets > 0 and asset_reuse_rate > ASSET_REUSE_MAX_RATIO:
+        try:
+            log("⚠ [경고] 동일 자산 재사용이 허용치(%.0f%%)를 넘었습니다: %d컷 재사용 (고유 자산 %d/%d)"
+                % (ASSET_REUSE_MAX_RATIO * 100.0, reused_assets, unique_assets, len(cut_plan)))
+        except Exception:
+            pass
+    if asset_cuts and subtitle_match_rate < SUBTITLE_MATCH_WARN:
+        try:
+            log("⚠ [경고] 자막-화면 일치율이 %.0f%% 아래입니다: %.1f%% (%d/%d)"
+                % (SUBTITLE_MATCH_WARN * 100.0, subtitle_match_rate * 100.0,
+                   matched_cuts, len(asset_cuts)))
+        except Exception:
+            pass
     info = {"scenes": len(scene_plan), "cuts": rep["cuts"], "maxSeg": rep["maxSeg"],
             "avgSeg": rep["avgSeg"], "maxShot": rep["maxShot"], "dupes": rep["dupes"],
-            "photos": n_photo, "diagrams": n_diagram, "videos": n_video, "credits": credits}
+            "photos": n_photo, "diagrams": n_diagram, "videos": n_video, "credits": credits,
+            "totalCuts": len(cut_plan), "uniqueAssets": unique_assets,
+            "uniqueRatio": unique_ratio, "reusedAssets": reused_assets,
+            "assetReuseRate": asset_reuse_rate, "assetCuts": len(asset_cuts),
+            "matchedCuts": matched_cuts, "subtitleMatchRate": subtitle_match_rate,
+            "longForm": bool(long_form), "perPage": int(per_page), "maxPages": int(max_pages),
+            "assetLine": asset_line}
     board["cuts"] = {"count": len(cut_plan), "maxSeg": rep["maxSeg"], "avgSeg": rep["avgSeg"],
-                     "photos": n_photo, "diagrams": n_diagram, "videos": n_video}
+                     "photos": n_photo, "diagrams": n_diagram, "videos": n_video,
+                     "uniqueAssets": unique_assets, "totalCuts": len(cut_plan),
+                     "reusedAssets": reused_assets, "subtitleMatchRate": subtitle_match_rate}
     try:
         from .util import write_json
         write_json(os.path.join(folder, "도표.json"), board)
@@ -2879,6 +3236,10 @@ def cut_summary(info):
                int(info.get("dupes") or 0)))
     if int(info.get("videos") or 0) > 0:
         base += " · 실사 동영상 %d컷" % int(info.get("videos") or 0)
+    if info.get("totalCuts") is not None:
+        base += (" · 고유 자산 %d/%d · 자막 일치 %.0f%%"
+                 % (int(info.get("uniqueAssets") or 0), int(info.get("totalCuts") or 0),
+                    float(info.get("subtitleMatchRate") or 0.0) * 100.0))
     return base
 
 

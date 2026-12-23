@@ -267,7 +267,11 @@ def _video_variants(videos):
 
 
 def _video_ok(rec):
-    """실사 영상 배경으로 쓸 수 있는가 — mp4 · 1280×720 이상 · 가로형 · 금지어 없음."""
+    """실사 영상 배경으로 쓸 수 있는가 — mp4 · 960×540 이상(medium/small) · 가로형 · 금지어 없음.
+
+    v2.3.35 — Pixabay 영상 API 의 small(960×540)·medium(1280×720) 클립을 살린다.
+    tiny(640×360) 이하는 계속 거른다.
+    """
     url = str((rec or {}).get("url") or "").split("?")[0].lower()
     if not url.startswith("http"):
         return False
@@ -278,7 +282,7 @@ def _video_ok(rec):
         return False
     w, h = int(rec.get("width") or 0), int(rec.get("height") or 0)
     if w and h:
-        if w < 1280 or h < 720:
+        if w < 960 or h < 540:
             return False
         if (w / float(h)) < 1.3:
             return False
@@ -418,7 +422,7 @@ def video_luma(path, ffmpeg=None, timeout=20):
 
 def pick_video(queries, settings, dest_dir, tag, limit=4, log=None, used=None,
                searcher=None, downloader=None, min_luma=BRIGHT_MIN, good_luma=BRIGHT_GOOD,
-               luma_fn=None, max_tries=3):
+               luma_fn=None, max_tries=3, used_ids=None):
     """쿼리로 Pixabay 실사 영상 하나를 골라 내려받는다 — 밝은 톤 우선 · 없으면 None.
 
     · AI 생성물·세로 영상·해상도 미달은 search_videos 단계에서 이미 걸러진다.
@@ -430,6 +434,7 @@ def pick_video(queries, settings, dest_dir, tag, limit=4, log=None, used=None,
     if not key or not queries:
         return None
     used = used if used is not None else set()
+    used_ids = used_ids if used_ids is not None else set()
     qs = []
     for q in queries:
         q = str(q or "").strip()
@@ -455,7 +460,8 @@ def pick_video(queries, settings, dest_dir, tag, limit=4, log=None, used=None,
             if not isinstance(cand, dict) or tried >= int(max_tries):
                 continue
             url = str(cand.get("url") or "")
-            if not url or url in used:
+            cid = str(cand.get("id") or "")
+            if not url or url in used or (cid and cid in used_ids):
                 continue
             tried += 1
             dest = os.path.join(dest_dir, "vid_%s_%d.mp4" % (safe_tag, tried))
@@ -482,6 +488,8 @@ def pick_video(queries, settings, dest_dir, tag, limit=4, log=None, used=None,
                                                     str(cand.get("creator") or ""),
                                                     "Pixabay License", "Pixabay") if b])
             used.add(url)
+            if cid:
+                used_ids.add(cid)
             if lv is None or float(lv) >= float(good_luma):
                 if best is not None and best[1].get("path") != dest:
                     try:
