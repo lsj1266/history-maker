@@ -1,9 +1,9 @@
 {
-  "version": "2.3.37",
+  "version": "2.3.38",
   "released": "2026-12-23",
-  "notes": "v2.3.37 — 🛠 원리·공학(how_it_works) 독립 60~72초 세로 쇼츠 렌더 — engine/how_it_works.py render_how_it_works_shorts(): 5단계(후킹→1차 실패→2차 실패→돌파→완성) 풀프레임 전환·720×1280 9:16·4초 유입 카드 없음 · queries_for() 기반 밝은 Pixabay 실사 사진 5컷+영상 클립 2컷(used_urls/used_ids 공유 자산 중복 0) · 첫 프레임 최대 밝기 사진 선택+eq=brightness=0.08:saturation=1.10 보정·0초 검은 페이드인 없음 · shorts.make_health_frame 안전 구역(배지 y≥122·제목 179~298·자막 bottom≤864·right≤605, title_bottom_max=298) · 자막 26자 이하 조각을 성우 실측 문장 시각에 맞춤 · speech.build_narration 경유(Typecast 키 있으면 Typecast, 20만 자 상한 안전 가드 그대로, 미설정 시 기존 TTS 폴백) · 서버 run_pipeline 이 format='how_it_works' 또는 howItWorks 페이로드 에피소드를 _run_how_it_works_pipeline 으로 분기 · shorts.mp4·대본.md·메타.json·유튜브_제목설명.txt·작업상태.json 저장 · start_auto_batch 로그·howItWorks 페이로드 직접 지원 · run_batch upload:false 기본값 유지 · start_auto_batch 황금 3축 주제가 auto 추천으로 덮이던 배선 수정(not _axes_on) · 기존 건강 50%·연금 30%·생활상식(본편+쇼츠)·essay 경로 무변경 · tests/test_v2337.py 추가",
-  "zip": "https://raw.githubusercontent.com/lsj1266/history-maker/dist/history-maker-2.3.37.zip",
-  "zipFallback": "https://github.com/lsj1266/history-maker/raw/refs/heads/dist/history-maker-2.3.37.zip",
-  "sha256": "a9bc591c414d4c0a046d3b879eb12cfb1c5e4ba6a3c4f9a21ee4b49f1a7cc9b1",
-  "size": 1173224
+  "notes": "v2.3.38 — 🛠 회차별 원리·공학(how_it_works) 교대 — engine/golden_axes.py how_it_works_sequence(offset) 의 offset 을 '지금까지 배정된 생활상식(home) 축 슬롯 누적 수(전역 위치)'로 해석: 가중 라운드로빈 주기 100/gcd(share,100)(50%→2·25%→4·30%→10) 에서 offset 위치부터 n개를 잘라 n=1(5편 배치의 생활상식 슬롯 1편)에서도 회차마다 home→how_it_works→home→how_it_works 로 정확히 50:50 교대(offset=0 이면 기존 결과 동일·호환 유지) · pick_topics(..., how_offset=None) 선택 인자 추가(생략 시 기존처럼 offset 사용, v2.3.36 계약 유지) · 영속 카운터 .auto_state.json(util.BASE · {\"homeOffset\": 누적 슬롯 수, \"updatedAt\"}) — load_home_offset/save_home_offset/advance_home_offset · 서버 start_auto_batch: 황금 3축 배치에서 load_home_offset → pick_topics(how_offset=) → 이번에 배정한 home 슬롯 수만큼 advance_home_offset 저장 + '생활상식 축 회차 교대: 누적 offset N → M · 생활상식 K편 중 원리·공학 P편' 로그 · how_it_works 페이로드 직접 배치(format/howItWorks)는 카운터 미증가 · howItWorks.enabled=False 또는 share=0 이면 항상 home, share=100 이면 항상 how_it_works · 건강 50%·연금 30%·생활상식 20% 축 비율·essay 경로 무변경 · .gitignore·build_release 에 .auto_state.json 제외 · tests/test_v2338.py 추가",
+  "zip": "https://raw.githubusercontent.com/lsj1266/history-maker/dist/history-maker-2.3.38.zip",
+  "zipFallback": "https://github.com/lsj1266/history-maker/raw/refs/heads/dist/history-maker-2.3.38.zip",
+  "sha256": "e075ca5c9c1f96b97bb10547ffc2c7c51316d47c009f55cbb4db94c7da1ff142",
+  "size": 1183155
 }

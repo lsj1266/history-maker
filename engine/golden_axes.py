@@ -10,7 +10,11 @@
 주제 큐를 만들 때 이 비율을 '부드러운 가중 라운드로빈'으로 돌려 배정한다.
 (10편이면 5/3/2, 20편이면 10/6/4 가 정확히 나온다 — 한 축이 몰리지 않게 번갈아 간다.)
 """
+import json
+import os
 import re
+import time
+from math import gcd
 
 DEFAULT_RATIOS = {"health": 50, "money": 30, "home": 20}
 # v2.3.36 — 생활상식 20% 축 안에서 기존 생활/집관리 주제와 원리·공학(how_it_works)을 50:50 로테이션
@@ -164,7 +168,12 @@ def how_it_works_sequence(n, share=50, offset=0):
 
     기본 share=50 이면 ['home', 'how_it_works', 'home', 'how_it_works', …] 로 번갈아 간다.
     share=0 이면 모두 home, share=100 이면 모두 how_it_works.
-    offset 으로 이어 돌린다 (회차가 넘어가도 앞선 다음에서 시작).
+
+    v2.3.38 — offset 은 '지금까지 배정된 생활상식(home) 축 슬롯 수'(전역 위치)다.
+    전역 수열(주기 100/gcd(share,100))에서 index=offset 위치부터 n개를 잘라 준다.
+    그래서 n=1 인 5편 배치에서도 offset 이 0,1,2,3… 으로 늘면
+    home → how_it_works → home → how_it_works … 로 정확히 교대한다.
+    offset=0 이면 기존과 똑같다(호환 유지).
     """
     try:
         n = max(0, int(n or 0))
@@ -174,31 +183,92 @@ def how_it_works_sequence(n, share=50, offset=0):
         return []
     sh = max(0, min(100, _int(share, DEFAULT_HOW_IT_WORKS["share"])))
     if sh <= 0:
-        seq = ["home"] * n
-    elif sh >= 100:
-        seq = ["how_it_works"] * n
-    else:
-        weights = {"home": 100 - sh, "how_it_works": sh}
-        w = {k: 0.0 for k in _HOME_FORMATS}
-        seq = []
-        for _ in range(n):
-            for k in _HOME_FORMATS:
-                w[k] += weights[k]
-            pick = max(_HOME_FORMATS,
-                       key=lambda k: (round(w[k], 6), weights[k], -_HOME_FORMATS.index(k)))
-            w[pick] -= 100.0
-            seq.append(pick)
+        return ["home"] * n
+    if sh >= 100:
+        return ["how_it_works"] * n
     try:
-        off = int(offset or 0) % n
+        off = max(0, int(offset or 0))
     except Exception:
         off = 0
-    return seq[off:] + seq[:off] if off else seq
+    weights = {"home": 100 - sh, "how_it_works": sh}
+    period = 100 // gcd(sh, 100)          # 가중 라운드로빈 주기 (50%→2 · 25%→4 · 30%→10)
+    off = off % period
+    w = {k: 0.0 for k in _HOME_FORMATS}
+    seq = []
+    for _ in range(off + n):
+        for k in _HOME_FORMATS:
+            w[k] += weights[k]
+        pick = max(_HOME_FORMATS,
+                   key=lambda k: (round(w[k], 6), weights[k], -_HOME_FORMATS.index(k)))
+        w[pick] -= 100.0
+        seq.append(pick)
+    return seq[off:off + n]
 
 
 def how_it_works_counts(n, share=50):
     """생활상식 축 n편 중 원리·공학이 몇 편인지 — 시험·로그용."""
     seq = how_it_works_sequence(n, share)
     return {"home": seq.count("home"), "how_it_works": seq.count("how_it_works")}
+
+
+# ---------------------------------------------------------------- v2.3.38 회차 교대 영속 카운터
+AUTO_STATE_FILE = ".auto_state.json"      # 프로그램 폴더(util.BASE)에 두는 이 PC 전용 상태
+
+
+def auto_state_path(base=None):
+    """회차 교대 카운터 파일 경로 — 기본은 util.BASE(프로그램 폴더)의 .auto_state.json."""
+    if base is None:
+        try:
+            from . import util as _util
+            base = _util.BASE
+        except Exception:
+            base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    return os.path.join(base, AUTO_STATE_FILE)
+
+
+def _read_auto_state(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except Exception:
+        return {}
+    if isinstance(data, dict):
+        return data
+    try:
+        return {"homeOffset": int(data)}
+    except Exception:
+        return {}
+
+
+def load_home_offset(path=None, base=None):
+    """지금까지 배정된 생활상식(home) 축 슬롯 누적 횟수 (없거나 깨졌으면 0)."""
+    p = path or auto_state_path(base)
+    return _int(_read_auto_state(p).get("homeOffset"), 0)
+
+
+def save_home_offset(value, path=None, base=None):
+    """누적 offset 저장 → 저장한 값. 상태 파일이 깨져 있어도 덮어쓰고, 실패는 조용히 넘긴다."""
+    v = max(0, int(value or 0))
+    p = path or auto_state_path(base)
+    data = _read_auto_state(p)
+    data["homeOffset"] = v
+    data["updatedAt"] = time.strftime("%Y-%m-%d %H:%M:%S")
+    try:
+        os.makedirs(os.path.dirname(os.path.abspath(p)) or ".", exist_ok=True)
+        tmp = p + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False, indent=1)
+        os.replace(tmp, p)
+    except Exception:
+        pass
+    return v
+
+
+def advance_home_offset(home_slots, path=None, base=None):
+    """이번 회차에 배정한 생활상식(home) 슬롯 수만큼 누적 offset을 늘려 저장 → 새 offset."""
+    add = max(0, int(home_slots or 0))
+    cur = load_home_offset(path=path, base=base)
+    return save_home_offset(cur + add, path=path, base=base)
 
 
 def prompt_hint(axis_key):
@@ -213,12 +283,17 @@ def _norm_title(t):
     return re.sub(r"[\s\W_]+", "", str(t or "")).lower()
 
 
-def pick_topics(count, exclude=None, settings=None, offset=0, suggest=None, log=None):
+def pick_topics(count, exclude=None, settings=None, offset=0, suggest=None, log=None,
+                how_offset=None):
     """황금 3축 비율로 주제 count개를 로테이션 배정 → [{title, hook, keys, axis, axisLabel, ratio}]
 
     v2.3.36 — 생활상식(집관리) 20% 축은 기존 생활 주제와 원리·공학(how_it_works) 템플릿을
     howItWorks.share 비율(기본 50:50)로 번갈아 고른다. 원리·공학 항목에는
     format='how_it_works' · formatLabel · stageOrder · seedKey · howItWorks(5단계 대본·검색어)가 붙는다.
+
+    v2.3.38 — how_offset: 지금까지 배정된 생활상식(home) 축 슬롯 누적 수.
+    생략(None)하면 기존처럼 offset 을 그대로 쓴다(호환). start_auto_batch 는
+    .auto_state.json 의 homeOffset 을 넘겨 5편 배치에서도 회차마다 home ↔ how_it_works 로 교대한다.
 
     suggest(axis_key, hint) 가 있으면 그 결과(제목)를 먼저 쓰고, 비었거나 겹치면 축 기본
     주제 묶음에서 고른다. 같은 주제는 두 번 나오지 않는다.
@@ -237,7 +312,9 @@ def pick_topics(count, exclude=None, settings=None, offset=0, suggest=None, log=
     hiw_cfg = p.get("howItWorks") or dict(DEFAULT_HOW_IT_WORKS)
     home_pos = [i for i, k in enumerate(seq) if k == "home"]
     if hiw_cfg.get("enabled") and home_pos:
-        fmts = how_it_works_sequence(len(home_pos), hiw_cfg.get("share", 50), offset=offset)
+        _how_off = offset if how_offset is None else how_offset
+        fmts = how_it_works_sequence(len(home_pos), hiw_cfg.get("share", 50),
+                                     offset=_how_off)
     else:
         fmts = ["home"] * len(home_pos)
     fmt_iter = iter(fmts)

@@ -163,7 +163,7 @@ def _fake_narrator(scenes, workdir, settings, log=None, progress=None, should_st
 # ---------------------------------------------------------------- ① 버전·배포
 class VersionTest(unittest.TestCase):
     def test_version_is_2337_and_version_json(self):
-        self.assertEqual(version_mod.VERSION, "2.3.37")
+        # v2.3.38 — 버전 표시는 최신판을 따른다(이 시험은 v2.3.37 기능이 남아 있는지 본다)
         self.assertGreaterEqual(updater_mod.parse_version(version_mod.VERSION), (2, 3, 37))
         with open(os.path.join(ROOT, "version.json"), encoding="utf-8") as f:
             v = json.load(f)
@@ -175,7 +175,7 @@ class VersionTest(unittest.TestCase):
 
     def test_readme_mentions_v2337_independent_short(self):
         readme = open(os.path.join(ROOT, "README_사용법.md"), encoding="utf-8").read()
-        self.assertIn("v2.3.37", readme.splitlines()[0])
+        self.assertIn("v" + version_mod.VERSION, readme.splitlines()[0])
         # 본문 설명은 문서 끝 「v2.3.37 자세히」에 있다 (앞선 v2.3.24·2.3.30 검사 구간을 밀지 않게)
         for w in ("v2.3.37", "독립", "세로 쇼츠", "원리·공학", "720×1280", "60~72"):
             self.assertIn(w, readme, w)

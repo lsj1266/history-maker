@@ -1979,13 +1979,28 @@ def start_auto_batch(b):
     _ax = axes_mod.normalize(s)
     _axes_on = (need > 0 and story_mod.is_health(mode) and not category
                 and bool(_ax.get("enabled", True)))
+    # v2.3.38 — 회차별 생활상식 축 교대: 지금까지 배정된 home 슬롯 누적 수를 offset 으로 넘긴다
+    _hiw_direct = (str(b.get("format") or "").strip() == how_mod.FORMAT
+                   or isinstance(b.get("howItWorks"), dict))
+    _how_off, _how_next, _home_slots, _how_picked = 0, 0, 0, 0
     if _axes_on:
+        _how_off = axes_mod.load_home_offset()
         picked = axes_mod.pick_topics(need, exclude=exclude, settings=s,
                                       offset=len(auto_mod.history_titles()),
+                                      how_offset=_how_off,
                                       log=lambda m: print("[황금3축] " + str(m), flush=True))
         for _t in picked:
             if not _t.get("keys"):
                 _t["keys"] = src_mod.split_keywords(_t["title"], 4)
+        _home_slots = sum(1 for _t in picked if _t.get("axis") == "home")
+        _how_picked = sum(1 for _t in picked if _t.get("format") == how_mod.FORMAT)
+        _how_next = _how_off
+        if _home_slots and not _hiw_direct:
+            # 다음 회차는 이번에 배정한 생활상식 슬롯 수만큼 이어서 돌린다 (.auto_state.json)
+            try:
+                _how_next = axes_mod.advance_home_offset(_home_slots)
+            except Exception:
+                _how_next = _how_off + _home_slots
     if need > 0 and story_mod.has_presets(mode) and not _axes_on:
         # 스토리·스틱맨 모드는 역사 주제 목록이 아니라 프리셋 예시에서 고른다
         hints = story_mod.topic_hints(mode, preset) or ["요즘 사람들이 겪는 비교"]
@@ -2053,6 +2068,9 @@ def start_auto_batch(b):
                   % (format(pace_mod.MAIN_CHARS_MIN, ","), format(pace_mod.MAIN_CHARS_MAX, ",")))
         batch.log("황금 3축 주제 로테이션: " + axes_mod.ratio_line(s))
         batch.log(axes_mod.how_line(s))
+        if _axes_on:
+            batch.log("생활상식 축 회차 교대: 누적 offset %d → %d · 생활상식 %d편 중 원리·공학 %d편"
+                      % (_how_off, _how_next, _home_slots, _how_picked))
     batch.log("제작 모드: %s%s" % (story_mod.MODE_LABEL[mode],
                                   (" · " + story_mod.preset_label(preset, mode)) if story_mod.has_presets(mode) else ""))
     if b.get("veoOpening") is not None or b.get("openingClips") is not None:
