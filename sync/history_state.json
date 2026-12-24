@@ -2,25 +2,21 @@
   "schema": 1,
   "what": "히스토리메이커 실시간 상태 — 프로그램이 자동으로 씁니다 (로이가 바로 읽는 파일)",
   "version": "2.3.41",
-  "updatedAt": "2026-12-24 20:08:26",
-  "updatedAtIso": "2026-12-24T20:08:26+09:00",
+  "updatedAt": "2026-12-24 20:08:28",
+  "updatedAtIso": "2026-12-24T20:08:28+09:00",
   "device": "DESKTOP-JKR3KH6",
-  "status": "running",
-  "statusNote": "제작 중 — 50~60대가 몰라서 매달 손해 보는 연금·생활비 실수 5가지 — 2026년 기준 (국민연금 조기·연기, 임의계속가입, 건강보험 피부양자, 기초연금) · 완료 · 100.0%",
-  "currentTask": {
+  "status": "idle",
+  "statusNote": "쉬는 중 — v2.3.41 로 업데이트됨 (2026-12-24 18:41:49)",
+  "currentTask": null,
+  "lastTask": {
     "id": "auto261224-184208-965",
     "kind": "batch",
     "title": "50~60대가 몰라서 매달 손해 보는 연금·생활비 실수 5가지 — 2026년 기준 (국민연금 조기·연기, 임의계속가입, 건강보험 피부양자, 기초연금)",
-    "step": 6,
     "stepName": "완료",
-    "message": "완성!",
     "overall": 100.0,
-    "percent": 100.0,
-    "stepPct": 100.0,
-    "elapsed": 5177,
-    "count": 1
+    "count": 1,
+    "endedAt": "2026-12-24 20:08:26"
   },
-  "lastTask": null,
   "updater": {
     "enabled": true,
     "version": "2.3.41",
