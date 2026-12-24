@@ -2,21 +2,24 @@
   "approved": true,
   "commands": [
     {
-      "id": "2026-12-20-hm-17-senior-health-walking",
-      "action": "make_video",
+      "id": "2026-12-24-algobomyeon-ep3-pension-life-5",
+      "kind": "auto_batch",
       "approved": true,
+      "channel_id": "algobomyeon",
       "mode": "health",
-      "infoPhotoFirst": true,
-      "topic": "매일 1만 보 걸어도 허벅지 근육이 계속 빠지는 이유 — 40~70대가 모르고 놓치는 3가지",
-      "minutes": 5,
-      "lowCost": true,
-      "freeOnly": true,
+      "topic": "50~60대가 몰라서 매달 손해 보는 연금·생활비 실수 5가지 — 2026년 기준 (국민연금 조기·연기, 임의계속가입, 건강보험 피부양자, 기초연금)",
+      "minutes": 9,
+      "count": 1,
+      "voiceEngine": "typecast",
       "imageEngine": "local_graphic",
-      "voiceEngine": "gemini",
-      "geminiVoice": "Charon",
+      "freeOnly": true,
+      "publishMode": "local",
+      "shorts": true,
       "upload": false,
-      "privacy": "unlisted",
-      "note": "중장년·노년 건강 첫 편(모르고 놓치는 포인트) · 밝은 실사 사진 우선 + 4~6초 다중 컷 · 자동 업로드 금지(검수 후 게시)"
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "minVersion": "2.3.41",
+      "note": "알고보면 TV 3편(겸 머니체크 TV 1편) · 8~9분 중간광고 본편(4,400~5,000자)+쇼츠 · 헬마드 공식 · Typecast 용식 · 밝은 실사+클립 · 유튜브 업로드 안 함(검수 후 진행)"
     }
   ]
 }
