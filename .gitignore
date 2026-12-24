@@ -36,6 +36,8 @@ Thumbs.db
 
 # v2.3.38 회차 교대 카운터 (이 PC 전용)
 .auto_state.json
+.auto_state_*.json
+제작이력_*.json
 
 # v2.2.3 주제 기억 (이 PC 전용 — 같은 주제 반복 금지)
 .history_topics

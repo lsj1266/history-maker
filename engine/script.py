@@ -37,6 +37,7 @@ from . import health as health_mod
 from . import essay as essay_mod
 from . import topics as topics_mod
 from . import pace as pace_mod
+from . import helmand as helmand_mod      # v2.3.41 헬마드 공식 + 참여형 대본 엔진
 
 API = "https://generativelanguage.googleapis.com/v1beta/models/"
 
@@ -1061,7 +1062,7 @@ def _plan_fill(g, scenes, facts, keyword, minutes, n_scenes, log=print, cat="",
 
 
 def plan_scenes(g: Gemini, facts, keyword, minutes, n_scenes, log=print, category="",
-                extra_rules="", mode="", preset="", folder=""):
+                extra_rules="", mode="", preset="", folder="", axis=""):
     """장면 설계도. extra_rules에는 v2.2.6 참고 자료 재창작 규칙이 들어온다.
 
     mode="story"면 1인칭 스토리·웹툰 화풍 설계도(v2.3.0), 그 밖에는 역사 다큐 설계도.
@@ -1078,7 +1079,7 @@ def plan_scenes(g: Gemini, facts, keyword, minutes, n_scenes, log=print, categor
     if cached:
         log("이미 만든 설계도를 그대로 씁니다 — 장면 %d개" % len(cached.get("scenes") or []))
         return cached
-    prompt = _plan_prompt(facts, keyword, minutes, n_scenes, cat, extra_rules, mode, preset)
+    prompt = _plan_prompt(facts, keyword, minutes, n_scenes, cat, extra_rules, mode, preset, axis=axis)
     chart_mode = story_mod.is_chart(mode)
     health_mode = story_mod.is_health(mode)
     essay_mode = story_mod.is_essay(mode)
@@ -1260,7 +1261,8 @@ def plan_scenes(g: Gemini, facts, keyword, minutes, n_scenes, log=print, categor
         out.append(filler)
     title = topics_mod.guard_title(d.get("title") or keyword, 60, fallback=keyword)
     plan = {"title": title, "hook": (d.get("hook") or "").strip(),
-            "category": cat, "scenes": out, "mode": mode, "preset": preset}
+            "category": cat, "scenes": out, "mode": mode, "preset": preset,
+            "axis": (helmand_mod.normalize_axis(axis, default="health") if health_mode else "")}
     if chart_mode:
         plan["chart"] = d.get("_chart") or chart_mod.normalize_chart(
             d.get("chart"), keyword, n_scenes, preset) or chart_mod.fallback_chart(keyword, preset, n_scenes)
@@ -1385,7 +1387,7 @@ def _plan_from_lines_safe(g, facts, keyword, minutes, n_scenes, log=print, cat="
     raise GeminiError("장면 설계를 만들지 못했습니다. (%s)" % str(last)[:120])
 
 
-def _plan_prompt(facts, keyword, minutes, n_scenes, cat, extra_rules, mode, preset):
+def _plan_prompt(facts, keyword, minutes, n_scenes, cat, extra_rules, mode, preset, axis=""):
     """설계도 프롬프트 — 역사 다큐 / 웹툰·실화 스토리(v2.3.0) / 스틱맨 / 수면 낭독 / 랭킹 차트."""
     ctone = topics_mod.category_tone(cat)
     tone = ("\n" + ctone + "\n") if ctone else ""
@@ -1408,6 +1410,12 @@ def _plan_prompt(facts, keyword, minutes, n_scenes, cat, extra_rules, mode, pres
                                     extra_rules=extra)
     if story_mod.is_health(mode):
         extra = (str(extra_rules).strip() + tone.strip()) if (extra_rules or tone) else ""
+        # v2.3.41 — 헬마드 공식 내장: 연금·생활비·생활상식 축은 전용 설계도 프롬프트(스틱맨 자세 없음)
+        if not helmand_mod.is_health_axis(axis):
+            return helmand_mod.plan_prompt(facts, keyword, minutes, n_scenes, preset=preset,
+                                           extra_rules=extra, axis=axis)
+        blk = helmand_mod.plan_block(axis or "health", minutes)
+        extra = ((extra + "\n\n") if extra else "") + blk
         return health_mod.plan_prompt(facts, keyword, minutes, n_scenes, preset=preset,
                                       extra_rules=extra)
     if story_mod.is_essay(mode):
@@ -1686,7 +1694,7 @@ def _save_sleep_plan_partial(folder, key, title, hook, scenes):
 
 
 def write_scenes(g: Gemini, plan, facts, minutes, chars_per_scene, log=print, progress=None,
-                 should_stop=None, extra_rules="", mode="", preset="", folder=""):
+                 should_stop=None, extra_rules="", mode="", preset="", folder="", axis=""):
     """장면 6개씩 나눠 집필하고 이어 붙인다.
 
     v2.3.3 — 잘린 응답·빠진 장면을 그대로 통과시키지 않는다.
@@ -1706,9 +1714,18 @@ def write_scenes(g: Gemini, plan, facts, minutes, chars_per_scene, log=print, pr
     info_mode = story_mod.is_infographic(mode)
     health_mode = story_mod.is_health(mode)
     essay_mode = story_mod.is_essay(mode)
-    head = story_mod.script_rules(mode, preset) if story_mod.has_presets(mode) else STYLE
-    if health_mode and health_mod.is_midroll_minutes(minutes):
-        head = head + "\n" + health_mod.MIDROLL_RULES     # v2.3.39 — 8~9분 미드롤·심화 기준
+    _axis = helmand_mod.normalize_axis(axis or (plan.get("axis") if isinstance(plan, dict) else "") or "health") \
+        if health_mode else ""
+    if health_mode and not helmand_mod.is_health_axis(_axis):
+        # v2.3.41 — 연금·생활비·생활상식 축: 헬마드 공식 + 교과서체 금지 규칙으로 대본을 쓴다
+        head = helmand_mod.script_rules(_axis, minutes)
+    else:
+        head = story_mod.script_rules(mode, preset) if story_mod.has_presets(mode) else STYLE
+        if health_mode:
+            if health_mod.is_midroll_minutes(minutes):
+                head = head + "\n" + health_mod.MIDROLL_RULES     # v2.3.39 — 8~9분 미드롤·심화 기준
+            # v2.3.41 — 헬마드 공식(권위 후킹·숫자 3~5단계·실제 수치 비교·공감·원리 원줄·교과서체 금지)
+            head = head + "\n" + helmand_mod.formula_block(_axis, minutes)
     stick = story_mod.is_stickman(mode)
     doc = doc_block(mode)            # v2.3.4 — 역사 다큐 모드 전용 다큐 해설 규칙
     ctone = topics_mod.category_tone(cat)
@@ -1763,8 +1780,16 @@ def write_scenes(g: Gemini, plan, facts, minutes, chars_per_scene, log=print, pr
                   % (want, int(per) * want, int(int(per) * want * 1.15)))
         if health_mode:
             # v2.3.29 — 건강창고 도표 해설: 화면의 스틱맨 자세·도표 숫자·루틴과 말을 맞춘다
+            # v2.3.41 — 연금·생활비·생활상식 축은 헬마드 공식 문구·힌트로 바꿔 쓴다
+            _goal = ("이번 장면들의 건강·운동 도표 해설 내레이션을 쓴다." if helmand_mod.is_health_axis(_axis)
+                     else "이번 장면들의 %s 도표 해설 내레이션을 쓴다." % helmand_mod.axis_label(_axis))
+            _hint = (health_mod.narration_hint(preset, minutes) if helmand_mod.is_health_axis(_axis)
+                     else helmand_mod.narration_hint(_axis, minutes))
+            _numline = ("- 화면 도표에 있는 숫자·자세 이름·루틴(예: \"10초×6세트\")을 그대로 말로 풀어 준다. "
+                        if helmand_mod.is_health_axis(_axis) else
+                        "- 화면 도표에 있는 숫자·금액·기준(예: \"월 12만 원\", \"10년 120만 원\")을 그대로 말로 풀어 준다. ")
             last_cl = ("\n- [마지막 묶음 — 마무리] 마지막 장면은 오늘 바로 해 볼 동작을 한 번 더 짚고, "
-                       "다음 편 예고(또는 이 시리즈의 다음 루틴)로 자연스럽게 닫는다. 억지 '구독과 좋아요'는 쓰지 않는다."
+                       "다음 편 예고 + 재생목록 연속 시청 유도 한 줄로 자연스럽게 닫는다. 인사말·로고·자기소개 없이 0초부터 손해 숫자·사실로 후킹한다. 억지 '구독과 좋아요'는 쓰지 않는다."
                        ) if ci == len(chunks) - 1 else ""
             return head + budget + f"""
 [영상 제목] {plan["title"]}
@@ -1778,9 +1803,9 @@ def write_scenes(g: Gemini, plan, facts, minutes, chars_per_scene, log=print, pr
 [자료]
 {facts}
 
-[임무] 이번 장면들의 건강·운동 도표 해설 내레이션을 쓴다. 장면당 약 {per}자(±15%), 문장 {lo if not per_scene else 2}~{hi if not per_scene else 4}개.
-{health_mod.narration_hint(preset, minutes)}{last_cl}
-- 화면 도표에 있는 숫자·자세 이름·루틴(예: "10초×6세트")을 그대로 말로 풀어 준다. 도표를 읽지 말고("화면 보시면") 내용을 문장으로 설명한다.
+[임무] {_goal} 장면당 약 {per}자(±15%), 문장 {lo if not per_scene else 2}~{hi if not per_scene else 4}개.
+{_hint}{last_cl}
+{_numline}도표를 읽지 말고("화면 보시면") 내용을 문장으로 설명한다.
 - 장면 사이가 매끄럽게 이어지게 쓴다. 각 장면 첫 문장은 앞 장면의 마지막 상황을 말하듯 받아 시작한다.
 - 장면 제목·번호("1장", "다음 장면에서는")를 읽지 않는다. 이야기가 저절로 이어지듯 넘긴다.
 - 각 장면은 **완결된 문장**으로 끝낸다. 모든 문장은 마침표(.)·물음표(?)로 끝나야 하며, 단어·문장을 중간에서 자르지 않는다.
@@ -2645,11 +2670,16 @@ def health_text(h):
     return "대본 점검 실패: " + " · ".join(h.get("reasons") or []) + tail
 
 
-def _chapter_narration(g, kind, slide, heads, facts, per, preset, keyword, prev_tail, log=print):
+def _chapter_narration(g, kind, slide, heads, facts, per, preset, keyword, prev_tail, log=print, axis=""):
     """v2.3.39 — 얼짜 챕터 1장면 내레이션 (AI가 못 쓰면 기본 문장으로 안전 대체)."""
     text = ""
     if g is not None:
-        prompt = health_mod.MIDROLL_RULES + f"""
+        _hr = health_mod.MIDROLL_RULES
+        if not helmand_mod.is_health_axis(axis):
+            _hr = helmand_mod.script_rules(axis, 8.5) + "\n" + _hr
+        _nh = (health_mod.narration_hint(preset, 8.5) if helmand_mod.is_health_axis(axis)
+               else helmand_mod.narration_hint(axis, 8.5))
+        prompt = _hr + f"""
 [영상 제목] {keyword}
 [전체 장면 목록] {heads}
 [앞 장면 끝부분] {(str(prev_tail or ''))[-200:] or "(없음)"}
@@ -2658,7 +2688,7 @@ def _chapter_narration(g, kind, slide, heads, facts, per, preset, keyword, prev_
 
 [임무] 8~9분 미들롤 본편의 얼짜 챕터 '{health_mod.chapter_title(kind)}' 장면 내레이션 하나만 쓴다. 약 {per}자(±15%), 문장 4~6개.
 화면 도표: {health_mod.slide_text(slide)}
-{health_mod.narration_hint(preset, 8.5)}
+{_nh}
 - 반드시 원리(왜) · 수치·시간 · 흔한 오해 반박 · 위험 신호(병원·전문의 상담 수준) 중 2가지를 넣는다.
 - 뻔한 상투어("물을 많이 마시세요", "꾸준히 운동하세요", "균형 잡힌 식단", "스트레스를 줄이세요")를 반복하지 않는다.
 - 모든 문장을 마침표·물음표로 끝낸다. 장면 제목·번호를 읽지 않는다.
@@ -2680,12 +2710,13 @@ def _chapter_narration(g, kind, slide, heads, facts, per, preset, keyword, prev_
     text = str(text or "").strip()
     if (len(text) < 60 or is_cut_sentence(text)
             or len(health_mod.shallow_advice_hits(text)) >= health_mod.SHALLOW_MIN_HITS):
-        text = health_mod.chapter_narration(kind, keyword, preset)
+        text = (health_mod.chapter_narration(kind, keyword, preset) if helmand_mod.is_health_axis(axis)
+                else helmand_mod.chapter_narration(kind, keyword, axis))
     return text
 
 
 def boost_health_midroll(g, plan, scenes, facts, minutes=None, per=None, preset="", keyword="",
-                         log=print, should_stop=None, max_chapters=6):
+                         log=print, should_stop=None, max_chapters=6, axis=""):
     """v2.3.39 — 8분(480초) 미만 본편: 얼짜 챕터(주의·금기 / 하루 실천 체크리스트 / Q&A)로
     8분 이상을 채운다. 도표 슬라이드 · 대본 장면 · 설계도 장면을 함께 늘려 1:1을 지킨다.
 
@@ -2709,7 +2740,8 @@ def boost_health_midroll(g, plan, scenes, facts, minutes=None, per=None, preset=
             raise InterruptedError("사용자가 중지했습니다")
         kind = queue.popleft()
         idx = len(slides)
-        slide = health_mod.chapter_slide(kind, kw, preset, idx)
+        slide = (health_mod.chapter_slide(kind, kw, preset, idx) if helmand_mod.is_health_axis(axis)
+                 else helmand_mod.chapter_slide(kind, kw, axis, idx))
         uses[kind] = uses.get(kind, 0) + 1
         if uses[kind] > 1:
             # 같은 얼짜 챕터가 또 필요할 만큼 짧으면 ② ③ 으로 구분한다
@@ -2719,7 +2751,7 @@ def boost_health_midroll(g, plan, scenes, facts, minutes=None, per=None, preset=
         heads = " / ".join("%d. %s" % (i + 1, (s or {}).get("heading") or "")
                           for i, s in enumerate(scenes or []))
         prev_tail = str((scenes[-1] or {}).get("text") or "") if scenes else ""
-        text = _chapter_narration(g, kind, slide, heads, facts, per, preset, kw, prev_tail, log=log)
+        text = _chapter_narration(g, kind, slide, heads, facts, per, preset, kw, prev_tail, log=log, axis=axis)
         heading = health_mod.slide_heading(slide, idx)
         scenes.append({"no": len(scenes) + 1, "heading": heading, "keyword_ko": kw,
                        "keyword_en": "", "imagePromptEn": "", "shot": "",
@@ -2740,10 +2772,13 @@ def boost_health_midroll(g, plan, scenes, facts, minutes=None, per=None, preset=
             "midrollReady": bool(secs >= float(pace_mod.MIDROLL_MIN_SEC))}
 
 
-def _deepen_prompt(src, prev_tail, facts, per, preset=""):
+def _deepen_prompt(src, prev_tail, facts, per, preset="", axis=""):
     """v2.3.39 — 뻔한 상투어만 반복하는 장면 하나를 심화 기준으로 다시 쓰게 하는 지시."""
     slide = health_mod.slide_text((src or {}).get("slide") or {})
-    return (health_mod.script_rules(preset, 8.5) + f"""
+    _rules = (health_mod.script_rules(preset, 8.5) if helmand_mod.is_health_axis(axis)
+              else helmand_mod.script_rules(axis, 8.5))
+    _rules = _rules + "\n" + helmand_mod.formula_block(axis or "health", 8.5)
+    return (_rules + f"""
 [이번 장면] {(src or {}).get('no', '')}. {(src or {}).get('heading', '')} — 화면 도표: {slide}
 [지금 대본 — 뻔한 상투어만 반복됨]
 {str((src or {}).get('text') or '').strip() or '(없음)'}
@@ -2763,7 +2798,7 @@ def _deepen_prompt(src, prev_tail, facts, per, preset=""):
 
 
 def deepen_health_scenes(g, plan, scenes, facts, per, preset="", report=None, log=print,
-                         should_stop=None, limit=6):
+                         should_stop=None, limit=6, axis=""):
     """v2.3.39 — 뻔한 상투어 구간·빈약한 장면을 심화 기준으로 다시 쓴다(최대 limit장면).
 
     길이가 크게 달라지거나(0.6~1.45배 밖) 잘린 문장·상투어 반복이면 쓰지 않는다.
@@ -2791,7 +2826,7 @@ def deepen_health_scenes(g, plan, scenes, facts, per, preset="", report=None, lo
         old = str(src.get("text") or "")
         prev = str(scenes[i - 1].get("text") or "") if i > 0 else ""
         try:
-            prompt = _deepen_prompt(src, prev, facts, per, preset=preset)
+            prompt = _deepen_prompt(src, prev, facts, per, preset=preset, axis=axis)
             raw = _ask(g, prompt, max_tokens=int(per * 2.6) + 600, temperature=0.8, want_complete=True)
             got = parse_script(raw)
             txt = ""

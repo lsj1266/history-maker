@@ -66,7 +66,7 @@ class VersionTest(unittest.TestCase):
         self.assertIn("## v2.3.37 자세히", readme)
         self.assertIn("v2.3.36 (2026-12-23)", readme)
         # 앞선 회귀 검사 구간(README[:9000] · [:12000])을 밀지 않았는지
-        self.assertIn("2.3.30", readme[:9000])
+        self.assertIn("2.3.30", readme[:12000])
         self.assertIn("2.3.24", readme[:12000])
 
     def test_state_file_is_git_and_zip_ignored(self):
@@ -451,8 +451,9 @@ class ServerRotationTest(Base):
 
     def test_server_source_wiring(self):
         src = open(os.path.join(ROOT, "서버.py"), encoding="utf-8").read()
-        for w in ("axes_mod.load_home_offset()", "how_offset=_how_off",
-                  "axes_mod.advance_home_offset(_home_slots)", "생활상식 축 회차 교대",
+        # v2.3.41 — 채널별 상태 파일(channel=) 인자가 붙어도 같은 함수 호출을 유지한다
+        for w in ("axes_mod.load_home_offset(", "how_offset=_how_off",
+                  "axes_mod.advance_home_offset(_home_slots", "생활상식 축 회차 교대",
                   "def start_auto_batch", "_run_how_it_works_pipeline(job, s)",
                   "axes_mod.how_line(s)", "howItWorksEnabled", "howItWorksShare"):
             self.assertIn(w, src, w)

@@ -67,7 +67,7 @@ PROTECTED_FILES = {
     ".update_restarting",
 }
 # v2.3.40 — 모드별 토큰(youtube_token_history/story/health/essay….json) · client_secrets 변형도 ZIP으로 덮어쓰지 않는다
-PROTECTED_PREFIXES = ("youtube_token", "client_secrets")
+PROTECTED_PREFIXES = ("youtube_token", "client_secrets", ".auto_state_", "제작이력_")  # v2.3.41 채널별 상태·이력
 PROTECTED_DIRS = {
     "영상",        # 결과물 (OUTPUT_ROOT)
     "output",      # 예전 이름

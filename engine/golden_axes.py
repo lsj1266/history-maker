@@ -28,21 +28,46 @@ AXES = (
                "손발이 저릴 때 놓치기 쉬운 몸 신호",
                "아침에 어깨가 굳는 이유와 3분 풀기",
                "물만 마셔도 붓는 사람이 놓치는 것",
-               "걸을 때 무릎이 뻐근한 진짜 원인")},
+               "걸을 때 무릎이 뻐근한 진짜 원인",
+               # v2.3.41 — 헬마드 공식 확장 주제 풀 (중복 없이 오래 순환)
+               "아침에 벌떡 일어나면 어지러운 이유",
+               "하루 10분 걷기의 4주·3개월 변화",
+               "종아리 근육이 제2의 심장이라 불리는 원리",
+               "식후 10분 걷기가 혈당에 하는 일",
+               "밀크·단백질, 60대 근육에 필요한 양",
+               "잘 때 다리가 저려 깨는 사람이 확인할 것",
+               "의자에 앉아 하는 하체 운동 3단계")},
     {"key": "money", "label": "연금·절약·생활비·지원금 팁", "ratio": 30, "emoji": "💰",
      "desc": "기초연금·국민연금·건강보험료·통신비·전기요금·연말정산 — 매달 새는 돈을 막는 실전 팁",
      "hints": ("기초연금 받는 조건, 놓치면 손해 보는 것",
                "전기요금 누진제에서 숨은 절약법",
                "통신비 매달 2만 원 줄이는 방법",
                "건강보험료 피부양자 등록 조건",
-               "국민연금 수령 시기, 언제 받는 게 유리한가")},
+               "국민연금 수령 시기, 언제 받는 게 유리한가",
+               # v2.3.41 — 헬마드 공식 확장 주제 풀 (수치 출처·연도 기준 안내 필수)
+               "50~60대가 몰라서 매달 손해 보는 연금·생활비 실수 5가지",
+               "국민연금 조기수령·연기수령, 한 달에 얼마가 달라지나",
+               "건강보험료 피부양자에서 빠지는 기준 3가지",
+               "기초연금 소득인정액, 부부 감액 계산해 보기",
+               "전기요금 절약, 대기전력부터 끊는 법",
+               "연말정산 놓치기 쉬운 공제항목 5가지",
+               "통신비·구독료 매달 새는 돈 점검 체크표",
+               "상속·증여 공제 한도, 숫자로 먼저 보기")},
     {"key": "home", "label": "집 관리·가전·생활 반전 상식", "ratio": 20, "emoji": "🏠",
      "desc": "보일러·에어컨·세탁기·냉장고·곰팡이·누수 — 살면서 다 아는 줄 알았는데 반대인 집 관리 상식",
      "hints": ("제습기를 이렇게 틀면 곰팡이가 그대로 남는다",
                "보일러 외출 모드, 실제로 절약이 될까",
                "세탁기 고무패킹을 안 닦으면 생기는 일",
                "에어컨 걷어내기 전에 꼭 해야 하는 것",
-               "겨울 창문 결로, 닦지 말고 막아야 하는 이유")},
+               "겨울 창문 결로, 닦지 말고 막아야 하는 이유",
+               # v2.3.41 — 헬마드 공식 확장 주제 풀
+               "냉장고 문을 자주 여는 것보다 한 번에 꺼내는 게 나은 이유",
+               "전기장판과 온수매트, 전기요금 차이",
+               "환풍기 필터 청소 주기와 습기 원리",
+               "분리수거 안 하면 생기는 생활비 차이",
+               "정수기·가습기 곰팡이를 막는 건조 원리",
+               "현관 결로·곰팡이, 한 번에 막는 법",
+               "에어컨 필터 한 달 방치의 숫자")},
 )
 AXIS_KEYS = tuple(a["key"] for a in AXES)
 AXIS_BY_KEY = {a["key"]: a for a in AXES}
@@ -113,13 +138,31 @@ def how_line(settings=None):
 def summary(settings=None):
     p = normalize(settings)
     total = float(sum(p["ratios"].values())) or 100.0
-    return {"enabled": p["enabled"], "ratios": dict(p["ratios"]),
-            "howItWorks": dict(p["howItWorks"]), "howLine": how_line(settings),
-            "axes": [{"key": a["key"], "label": a["label"], "emoji": a["emoji"],
-                      "ratio": p["ratios"][a["key"]],
-                      "percent": int(round(p["ratios"][a["key"]] * 100.0 / total)),
-                      "desc": a["desc"]} for a in AXES],
-            "line": ratio_line(settings), "defaults": dict(DEFAULT_RATIOS)}
+    out = {"enabled": p["enabled"], "ratios": dict(p["ratios"]),
+           "howItWorks": dict(p["howItWorks"]), "howLine": how_line(settings),
+           "axes": [{"key": a["key"], "label": a["label"], "emoji": a["emoji"],
+                     "ratio": p["ratios"][a["key"]],
+                     "percent": int(round(p["ratios"][a["key"]] * 100.0 / total)),
+                     "desc": a["desc"]} for a in AXES],
+           "line": ratio_line(settings), "defaults": dict(DEFAULT_RATIOS)}
+    # v2.3.41 — 로테이션 큐 강화: 다음 편 추천 + 사이클 + 헬마드 공식 한 줄
+    try:
+        nxt = next_recommendation(settings)
+        out["next"] = {"axis": nxt.get("axis"), "axisLabel": nxt.get("axisLabel"),
+                       "emoji": nxt.get("axisEmoji"), "title": nxt.get("title"),
+                       "position": nxt.get("position"), "cycle": nxt.get("cycle"),
+                       "reason": nxt.get("reason"), "factCheck": nxt.get("factCheck") or {}}
+        out["cycle"] = rotation_cycle(settings)
+    except Exception:
+        out["next"] = {}
+    try:
+        from . import helmand as _hm
+        out["formulaLine"] = _hm.FORMULA_LINE
+        out["formula"] = {"enabled": True, "line": _hm.FORMULA_LINE,
+                          "pinnedHeader": _hm.PINNED_HEADER}
+    except Exception:
+        pass
+    return out
 
 
 def weighted_sequence(count, ratios=None, offset=0):
@@ -215,15 +258,28 @@ def how_it_works_counts(n, share=50):
 AUTO_STATE_FILE = ".auto_state.json"      # 프로그램 폴더(util.BASE)에 두는 이 PC 전용 상태
 
 
-def auto_state_path(base=None):
-    """회차 교대 카운터 파일 경로 — 기본은 util.BASE(프로그램 폴더)의 .auto_state.json."""
+def auto_state_path(base=None, channel=None):
+    """로테이션 카운터 파일 경로 — 기본은 util.BASE(프로그램 폴더)의 .auto_state.json.
+
+    v2.3.41 — channel 을 주면 채널 프로필의 state_file (예: .auto_state_moneycheck.json)로 분리한다.
+    1호 알고보면 TV 는 기존 .auto_state.json 그대로다.
+    """
     if base is None:
         try:
             from . import util as _util
             base = _util.BASE
         except Exception:
             base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    return os.path.join(base, AUTO_STATE_FILE)
+    fn = AUTO_STATE_FILE
+    if channel:
+        try:
+            from . import channels as _ch
+            from . import util as _util
+            prof = _ch.resolve(_util.load_settings(), channel)
+            fn = _ch.state_file_name(prof, AUTO_STATE_FILE) or AUTO_STATE_FILE
+        except Exception:
+            fn = AUTO_STATE_FILE
+    return os.path.join(base, fn)
 
 
 def _read_auto_state(path):
@@ -240,18 +296,15 @@ def _read_auto_state(path):
         return {}
 
 
-def load_home_offset(path=None, base=None):
+def load_home_offset(path=None, base=None, channel=None):
     """지금까지 배정된 생활상식(home) 축 슬롯 누적 횟수 (없거나 깨졌으면 0)."""
-    p = path or auto_state_path(base)
+    p = path or auto_state_path(base, channel=channel)
     return _int(_read_auto_state(p).get("homeOffset"), 0)
 
 
-def save_home_offset(value, path=None, base=None):
-    """누적 offset 저장 → 저장한 값. 상태 파일이 깨져 있어도 덮어쓰고, 실패는 조용히 넘긴다."""
-    v = max(0, int(value or 0))
-    p = path or auto_state_path(base)
-    data = _read_auto_state(p)
-    data["homeOffset"] = v
+def _save_auto_state(data, path=None, base=None, channel=None):
+    p = path or auto_state_path(base, channel=channel)
+    data = dict(data or {})
     data["updatedAt"] = time.strftime("%Y-%m-%d %H:%M:%S")
     try:
         os.makedirs(os.path.dirname(os.path.abspath(p)) or ".", exist_ok=True)
@@ -261,14 +314,218 @@ def save_home_offset(value, path=None, base=None):
         os.replace(tmp, p)
     except Exception:
         pass
+    return p
+
+
+def save_home_offset(value, path=None, base=None, channel=None):
+    """누적 offset 저장 → 저장한 값. 상태 파일이 깨져 있어도 덮어쓰고, 실패는 조용히 넘긴다."""
+    v = max(0, int(value or 0))
+    p = path or auto_state_path(base, channel=channel)
+    data = _read_auto_state(p)
+    data["homeOffset"] = v
+    _save_auto_state(data, path=p)
     return v
 
 
-def advance_home_offset(home_slots, path=None, base=None):
+def advance_home_offset(home_slots, path=None, base=None, channel=None):
     """이번 회차에 배정한 생활상식(home) 슬롯 수만큼 누적 offset을 늘려 저장 → 새 offset."""
     add = max(0, int(home_slots or 0))
-    cur = load_home_offset(path=path, base=base)
-    return save_home_offset(cur + add, path=path, base=base)
+    cur = load_home_offset(path=path, base=base, channel=channel)
+    return save_home_offset(cur + add, path=path, base=base, channel=channel)
+
+
+# ---------------------------------------------------------------- v2.3.41 로테이션 큐 강화
+def load_state(path=None, base=None, channel=None):
+    """로테이션 상태 전체 ({homeOffset, axisCursor, usedTopics[]}) — 없으면 빈 dict."""
+    p = path or auto_state_path(base, channel=channel)
+    return _read_auto_state(p)
+
+
+def load_axis_cursor(path=None, base=None, channel=None):
+    """자동 로테이션 커서(지금까지 배정한 총 편수) — 없으면 0."""
+    st = load_state(path=path, base=base, channel=channel)
+    return _int(st.get("axisCursor"), 0)
+
+
+def save_axis_cursor(value, path=None, base=None, channel=None):
+    v = max(0, int(value or 0))
+    p = path or auto_state_path(base, channel=channel)
+    st = _read_auto_state(p)
+    st["axisCursor"] = v
+    _save_auto_state(st, path=p)
+    return v
+
+
+def advance_axis_cursor(count, path=None, base=None, channel=None):
+    """이번 회차에 배정한 편수만큼 로테이션 커서를 늘려 저장 → 새 커서."""
+    add = max(0, int(count or 0))
+    cur = load_axis_cursor(path=path, base=base, channel=channel)
+    return save_axis_cursor(cur + add, path=path, base=base, channel=channel)
+
+
+def used_titles(path=None, base=None, channel=None, limit=400):
+    """이 PC에서 이미 배정한 주제 제목 (중복 방지용 · .auto_state.json)."""
+    st = load_state(path=path, base=base, channel=channel)
+    rows = st.get("usedTopics")
+    out = []
+    for r in (rows or []):
+        t = str((r or {}).get("title") if isinstance(r, dict) else r or "").strip()
+        if t:
+            out.append(t)
+    return out[-int(limit or 400):]
+
+
+def remember_used(items, path=None, base=None, channel=None, keep=300):
+    """배정한 주제를 usedTopics 로 기록 (축·시각 포함 · 중복 없이 꼬리 유지)."""
+    p = path or auto_state_path(base, channel=channel)
+    st = _read_auto_state(p)
+    rows = list(st.get("usedTopics") or [])
+    have = {_norm_title((r or {}).get("title") if isinstance(r, dict) else r) for r in rows}
+    now = time.strftime("%Y-%m-%d %H:%M:%S")
+    added = 0
+    for it in (items or []):
+        if isinstance(it, dict):
+            title = str(it.get("title") or "").strip()
+            axis = str(it.get("axis") or "")
+            fmt = str(it.get("format") or "")
+        else:
+            title, axis, fmt = str(it or "").strip(), "", ""
+        k = _norm_title(title)
+        if not k or k in have:
+            continue
+        have.add(k)
+        rows.append({"title": title, "axis": axis, "format": fmt, "at": now})
+        added += 1
+    st["usedTopics"] = rows[-int(keep or 300):]
+    if added or "usedTopics" not in st:
+        _save_auto_state(st, path=p)
+    return st["usedTopics"]
+
+
+def rotation_period(ratios=None):
+    """황금 3축 가중 라운드로빈의 주기 (기본 50/30/20 → 10)."""
+    r = dict(DEFAULT_RATIOS)
+    if isinstance(ratios, dict):
+        r = {k: _int(ratios.get(k), DEFAULT_RATIOS[k]) for k in AXIS_KEYS}
+    vals = [v for v in r.values() if v > 0]
+    if not vals:
+        return 10
+    g = 0
+    for v in vals:
+        g = gcd(g, int(v))
+    return max(1, int(sum(vals) // max(1, g)))
+
+
+def rotation_cycle(settings=None):
+    """글로벌 축 순환 사이클 (기본 10칸: 5 health · 3 money · 2 home).
+
+    편수 1편 자동 명령에서도 축이 골고루 돌도록 커서 % 주기 로 고른다.
+    """
+    p = normalize(settings)
+    if not p["enabled"]:
+        return [AXIS_KEYS[0]]
+    period = rotation_period(p["ratios"])
+    return weighted_sequence(period, p["ratios"], offset=0)
+
+
+def next_axis_for_cursor(cursor=0, settings=None):
+    """커서 위치의 다음 축 — 1편 자동 명령(count=1)에서 축이 고정되는 문제 해결."""
+    cyc = rotation_cycle(settings)
+    if not cyc:
+        return AXIS_KEYS[0]
+    try:
+        c = max(0, int(cursor or 0))
+    except Exception:
+        c = 0
+    return cyc[c % len(cyc)]
+
+
+def _axis_item(axis_key, title, hook, p, fmt=""):
+    """축 항목 공통 모양 + 축별 사실 검증 주의 표시(연금·생활비 축)."""
+    a = AXIS_BY_KEY[axis_key]
+    item = {"title": title, "hook": hook, "keys": [],
+            "axis": axis_key, "axisLabel": a["label"], "axisEmoji": a["emoji"],
+            "ratio": p["ratios"][axis_key]}
+    if fmt:
+        item["format"] = fmt
+    if axis_key == "money":
+        try:
+            from . import helmand as _hm
+            item["factCheck"] = {
+                "required": True, "year": _hm.FACTCHECK_YEAR,
+                "sources": list(_hm.FACTCHECK_SOURCES),
+                "note": _hm.factcheck_note("money"), "short": _hm.factcheck_short("money")}
+            item["caution"] = _hm.MONEY_CAUTION
+        except Exception:
+            item["factCheck"] = {"required": True, "year": "2026"}
+    return item
+
+
+def _pick_one_for_axis(axis_key, p, used, suggest=None, log=None):
+    """축 하나에서 아직 안 쓴 주제 하나 (다음 편 추천·1편 명령 공용 로직)."""
+    key = axis_key if axis_key in AXIS_BY_KEY else AXIS_KEYS[0]
+    a = AXIS_BY_KEY[key]
+    hiw_cfg = p.get("howItWorks") or dict(DEFAULT_HOW_IT_WORKS)
+    if key == "home" and hiw_cfg.get("enabled") and int(hiw_cfg.get("share") or 0) >= 50:
+        try:
+            from . import how_it_works as how_mod
+            seed = how_mod.next_seed(used)
+            if seed is not None:
+                title = seed["title"]
+                item = _axis_item(key, title, seed["stages"]["hook"], p)
+                item.update(how_mod.topic_payload(seed))
+                return item
+        except Exception:
+            pass
+    title, hook = "", ""
+    if suggest is not None:
+        try:
+            got = suggest(key, prompt_hint(key))
+        except Exception as ex:
+            if log:
+                log("황금 3축 주제 추천 실패(%s): %s" % (key, str(ex)[:80]))
+            got = None
+        if isinstance(got, dict):
+            title = str(got.get("title") or "").strip()
+            hook = str(got.get("hook") or "").strip()
+        elif isinstance(got, str):
+            title = got.strip()
+    if not title or _norm_title(title) in used:
+        title, hook = "", ""
+        for cand in (a["hints"] or ()):
+            if _norm_title(cand) not in used:
+                title = cand
+                break
+        if not title:
+            base = a["hints"][0] if a["hints"] else a["label"]
+            title = "%s 다시 보기" % base
+    return _axis_item(key, title, hook, p)
+
+
+def next_recommendation(settings=None, exclude=None, base=None, channel=None, suggest=None):
+    """다음 편 추천 — 로테이션 커서의 다음 축 + 아직 안 쓴 주제 1개 (상태는 바꾸지 않음)."""
+    p = normalize(settings)
+    cur = load_axis_cursor(base=base, channel=channel)
+    axis_key = next_axis_for_cursor(cur, settings)
+    used = {_norm_title(x) for x in (exclude or []) if _norm_title(x)}
+    for t in used_titles(base=base, channel=channel):
+        used.add(_norm_title(t))
+    item = _pick_one_for_axis(axis_key, p, used, suggest=suggest)
+    cyc = rotation_cycle(settings)
+    item = dict(item)
+    item["position"] = (cur % len(cyc)) + 1 if cyc else 1
+    item["cursor"] = cur
+    item["cycle"] = len(cyc)
+    item["reason"] = "황금 3축 로테이션 %d/%d번째 — %s 축 차례" % (item["position"], item["cycle"],
+                                                          AXIS_BY_KEY.get(axis_key, {}).get("label", axis_key))
+    return item
+
+
+def rotation_line(settings=None, base=None, channel=None):
+    """로그용 다음 편 추천 한 줄."""
+    r = next_recommendation(settings, base=base, channel=channel)
+    return "다음 편 추천: %s %s — %s (%s)" % (r.get("axisEmoji") or "", r.get("axisLabel") or "",
+                                          str(r.get("title") or "")[:40], r.get("reason") or "")
 
 
 def prompt_hint(axis_key):
@@ -284,7 +541,7 @@ def _norm_title(t):
 
 
 def pick_topics(count, exclude=None, settings=None, offset=0, suggest=None, log=None,
-                how_offset=None):
+                how_offset=None, axis_override=None):
     """황금 3축 비율로 주제 count개를 로테이션 배정 → [{title, hook, keys, axis, axisLabel, ratio}]
 
     v2.3.36 — 생활상식(집관리) 20% 축은 기존 생활 주제와 원리·공학(how_it_works) 템플릿을
@@ -305,6 +562,9 @@ def pick_topics(count, exclude=None, settings=None, offset=0, suggest=None, log=
     p = normalize(settings)
     if not p["enabled"]:
         seq = [AXIS_KEYS[0]] * n
+    elif str(axis_override or "") in AXIS_BY_KEY:
+        # v2.3.41 — 1편 자동 명령: 로테이션 커서가 고른 축을 그대로 쓴다
+        seq = [str(axis_override)] * n
     else:
         seq = weighted_sequence(n, p["ratios"], offset=offset)
     used = {_norm_title(x) for x in (exclude or []) if _norm_title(x)}
@@ -364,7 +624,5 @@ def pick_topics(count, exclude=None, settings=None, offset=0, suggest=None, log=
                 base = (a["hints"][i % len(a["hints"])])
                 title = "%s %d" % (base, i + 1)
         used.add(_norm_title(title))
-        out.append({"title": title, "hook": hook, "keys": [],
-                    "axis": key, "axisLabel": a["label"], "axisEmoji": a["emoji"],
-                    "ratio": p["ratios"][key]})
+        out.append(_axis_item(key, title, hook, p))
     return out

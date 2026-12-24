@@ -125,6 +125,9 @@ from engine import pace as pace_mod            # noqa: E402  v2.3.32 건강창�
 from engine import typecast_tts as typecast_mod  # noqa: E402  v2.3.32 Typecast 공식 성우
 from engine import golden_axes as axes_mod     # noqa: E402  v2.3.32 황금 3축 주제 로테이션
 from engine import how_it_works as how_mod    # noqa: E402  v2.3.36 원리·공학 쇼츠 템플릿
+from engine import channels as channels_mod    # noqa: E402  v2.3.41 다채널 프로필(알고보면 TV·머니체크 TV·추가)
+from engine import helmand as helmand_mod      # noqa: E402  v2.3.41 헬마드 공식 + 참여형 대본 엔진
+from engine import monetization as mon_mod     # noqa: E402  v2.3.41 수익화 6기능(CTR·중간광고·쇼츠·슬롯·안전·게이지)
 from engine import story as story_mod          # noqa: E402
 from engine import subtitle as sub_mod        # noqa: E402
 from engine import thumbnail as thumb_mod      # noqa: E402
@@ -242,6 +245,9 @@ class BatchJob:
                           "keys": t.get("keys") or [], "ytPart": int(t.get("ytPart") or 0),
                           "format": t.get("format") or "", "seedKey": t.get("seedKey") or "",
                           "howItWorks": t.get("howItWorks") or {},
+                          # v2.3.41 — 축·사실검증 표시·채널을 회차에 그대로 실어 보낸다
+                          "axis": t.get("axis") or "",
+                          "factCheck": t.get("factCheck") or {},
                           "status": "pending", "title": "", "folder": "", "error": "",
                           "jobId": "", "upload": {}, "duration": 0}
                          for i, t in enumerate(topics)]
@@ -301,17 +307,24 @@ def job_cost(job):
     return {"parts": parts, "total": sum(p["won"] for p in parts)}
 
 
-def _yt_connected(mode):
-    """모드 전용 채널 연결 여부 (시험용 대역이 인자 없는 함수여도 동작)."""
+def _yt_connected(mode, channel=None):
+    """모드·채널 전용 연결 여부 (시험용 대역이 인자 없는 함수여도 동작). v2.3.41 channel"""
     try:
+        if channel:
+            return yt_mod.is_connected(mode, channel=channel)
         return yt_mod.is_connected(mode)
     except TypeError:
-        return yt_mod.is_connected()
+        try:
+            return yt_mod.is_connected(mode)
+        except TypeError:
+            return yt_mod.is_connected()
 
 
-def _yt_token(mode):
-    """모드 전용 채널의 액세스 토큰 — 없거나 만료되면 None(업로드 쪽에서 다시 판단)."""
+def _yt_token(mode, channel=None):
+    """모드·채널 전용 액세스 토큰 — 없거나 만료되면 None(업로드 쪽에서 다시 판단). v2.3.41 channel"""
     try:
+        if channel:
+            return yt_mod._bearer(mode, channel=channel)
         return yt_mod._bearer(mode)
     except Exception:
         return None
@@ -664,10 +677,24 @@ def run_pipeline(job, plan_override=None, script_override=None):
         # v2.3.0 — 제작 모드 · 프리셋 · 자막 (모드별 화풍·대본·채널 분리)
         mode = story_mod.normalize_mode((job.base or {}).get("mode") or s.get("mode"))
         preset = story_mod.normalize_preset((job.base or {}).get("storyPreset") or s.get("storyPreset"), mode)
+        # v2.3.41 — 다채널 프로필(알고보면 TV · 머니체크 TV · 추가 채널) + 헬마드 공식 축
+        _ch_ref = str((job.base or {}).get("channelId") or "").strip()
+        _ch = channels_mod.resolve(s, _ch_ref) if _ch_ref else None
+        _ch_id = str(_ch.get("id") or "") if _ch else ""
+        _ch_arg = "" if _ch_id in ("", channels_mod.ALGOBOMYEON["id"]) else _ch_id
+        if _ch:
+            job.log("채널: " + channels_mod.channel_line(_ch))
+        _axis = ""
+        if story_mod.is_health(mode):
+            _axis = helmand_mod.normalize_axis((job.base or {}).get("axis") or "", default="")
+            if not _axis:
+                _axis = helmand_mod.axis_of(job.input, default="health")
         subs_on = story_mod.is_text_mode(mode) and bool((job.base or {}).get(
             "subs", s.get("storySubs", True)))
         job.log("제작 모드: %s%s" % (story_mod.MODE_LABEL[mode],
                                   (" · " + story_mod.preset_label(preset, mode)) if story_mod.has_presets(mode) else ""))
+        if story_mod.is_health(mode):
+            job.log("헬마드 공식: " + helmand_mod.formula_line(_axis))
         # v2.3.15 — 0원 로컬 AI 도구(Whisper·Real-ESRGAN)가 없으면 백그라운드 자동 설치를 걸어 둔다
         #   (설치가 끝날 때까지 이번 편은 기존 방식으로 안전하게 진행 — 제작을 막지 않는다)
         try:
@@ -768,8 +795,11 @@ def run_pipeline(job, plan_override=None, script_override=None):
                                              if p.get("url") != yt_pages[0].get("url")]
             if data.get("ko") or data.get("en"):
                 job.log("자료 출처: " + ", ".join("%s(%s)" % (p["title"], p["site"]) for p in data["pages"][:3]))
+            _sub_dir = story_mod.MODE_DIR[mode]
+            if _ch:
+                _sub_dir = channels_mod.output_dir_name(_ch, _sub_dir) or _sub_dir
             job.folder = job.folder or os.path.join(
-                util.OUTPUT_ROOT, story_mod.MODE_DIR[mode],
+                util.OUTPUT_ROOT, _sub_dir,
                 time.strftime("%Y-%m-%d_%H%M") + "_" + util.safe_name(data["title"]))
             util.ensure_dir(job.folder)
 
@@ -824,7 +854,7 @@ def run_pipeline(job, plan_override=None, script_override=None):
             topic_text = str(job.input or data.get("title") or "").strip()
             plan = script_mod.plan_scenes(g, facts, topic_text, job.minutes, n_scenes,
                                           log=job.log, category=cat, extra_rules=extra_rules,
-                                          mode=mode, preset=preset, folder=job.folder)
+                                          mode=mode, preset=preset, folder=job.folder, axis=_axis)
             plan["_data"] = data
             plan["_folder"] = job.folder
             job.log("제목: %s · 장면 %d개" % (plan["title"], len(plan["scenes"])))
@@ -868,7 +898,7 @@ def run_pipeline(job, plan_override=None, script_override=None):
                 g, plan, facts, job.minutes, per, log=job.log,
                 progress=_progress(job, 2, 10, 90),
                 should_stop=job.stop.is_set, extra_rules=extra_rules,
-                mode=mode, preset=preset, folder=job.folder)
+                mode=mode, preset=preset, folder=job.folder, axis=_axis)
             _check_stop(job)
             chars = sum(len(x["text"]) for x in scenes)
             job.log("대본 완성: %d장면 · %d자" % (len(scenes), chars))
@@ -900,7 +930,7 @@ def run_pipeline(job, plan_override=None, script_override=None):
                         _bst = script_mod.boost_health_midroll(
                             g, plan, scenes, facts, minutes=job.minutes, per=per,
                             preset=preset, keyword=topic_text, log=job.log,
-                            should_stop=job.stop.is_set)
+                            should_stop=job.stop.is_set, axis=_axis)
                         if _bst.get("added"):
                             job.log("얼짜 챕터 보강 완료: %d장면 추가 (%s) → %d자 · 예상 %.0f초 · %s"
                                     % (_bst["added"], ", ".join(health_mod.chapter_title(k) for k in _bst["kinds"]),
@@ -926,7 +956,7 @@ def run_pipeline(job, plan_override=None, script_override=None):
                     if _drep.get("shallow") or _drep.get("missing"):
                         _fixed = script_mod.deepen_health_scenes(
                             g, plan, scenes, facts, per, preset=preset, report=_drep,
-                            log=job.log, should_stop=job.stop.is_set)
+                            log=job.log, should_stop=job.stop.is_set, axis=_axis)
                         if _fixed:
                             _drep = health_mod.depth_report(scenes)
                             job.log("심화 재작성 %d장면 후: %s" % (_fixed, health_mod.depth_text(_drep)))
@@ -934,6 +964,21 @@ def run_pipeline(job, plan_override=None, script_override=None):
                     job.result["depthText"] = health_mod.depth_text(_drep)
                 except Exception as ex:
                     job.log("심화 품질 점검을 건너뜁니다: %s" % str(ex)[:120])
+            # v2.3.41 — 헬마드 공식(권위후킹·숫자단계·금액비교·공감·원리·구어체) 점검 + 8분 30초 중간광고 길이 가드
+            if story_mod.is_health(mode):
+                try:
+                    _hrep = helmand_mod.validate(scenes, axis=_axis, hook=plan.get("hook") or "")
+                    job.log("헬마드 공식 점검: " + helmand_mod.report_text(_hrep))
+                    job.result["helmandReport"] = _hrep
+                    job.result["helmandText"] = helmand_mod.report_text(_hrep)
+                except Exception as ex:
+                    job.log("헬마드 공식 점검을 건너뜁니다: %s" % str(ex)[:120])
+                try:
+                    _mg = mon_mod.midroll_guard(seconds=health.get("seconds"))
+                    job.log(mon_mod.midroll_line(seconds=health.get("seconds")))
+                    job.result["midrollGuard"] = _mg
+                except Exception as ex:
+                    job.log("중간광고 길이 가드를 건너뜁니다: %s" % str(ex)[:100])
             # v2.3.8 — 장면 ↔ 그림 프롬프트·검색어·카메라 매핑 점검 (대사가 바뀌었으니 그림도 맞춘다)
             # v2.3.23 — 스틱맨·수면 낭독·랭킹 차트는 AI 그림 장면 매핑을 쓰지 않는다
             if not story_mod.is_zero_cost(mode) and not story_mod.is_story(mode) \
@@ -951,8 +996,12 @@ def run_pipeline(job, plan_override=None, script_override=None):
                 f.write(script_text)
             job.result = {"script": script_text, "title": plan["title"],
                           "folder": job.folder, "mode": mode, "preset": preset,
+                          "channelId": _ch_id, "axis": _axis,
                           "depthReport": job.result.get("depthReport") or {},
                           "depthText": job.result.get("depthText") or "",
+                          "helmandReport": job.result.get("helmandReport") or {},
+                          "helmandText": job.result.get("helmandText") or "",
+                          "midrollGuard": job.result.get("midrollGuard") or {},
                           "plan": {"title": plan["title"], "hook": plan.get("hook", ""),
                                                          "scenes": plan_slim(plan, scenes)}}
 
@@ -1384,7 +1433,17 @@ def run_pipeline(job, plan_override=None, script_override=None):
         # 6) 유튜브 메타 (제목 3안·썸네일·설명·재생목록·고정댓글) + 유입용 세로 쇼츠
         job.set_step(5, 97, "유튜브 제목·썸네일 만드는 중…")
         dur = util.probe_duration(video_path, narration["ffprobe"])
-        meta = _make_meta(s, plan, scenes, data, job.minutes, mode=mode, preset=preset)
+        meta = _make_meta(s, plan, scenes, data, job.minutes, mode=mode, preset=preset, axis=_axis)
+        if _ch and _ch.get("disclaimer"):
+            meta["channelDisclaimer"] = str(_ch.get("disclaimer"))
+        if story_mod.is_health(mode):
+            meta["shortsFunnel"] = mon_mod.shorts_funnel("", plan.get("title") or "")
+            job.log("고정댓글: 저장용 5줄 체크표 + 질문 1줄"
+                    + (" + 제휴 안내 슬롯" if "📎 안내" in str(meta.get("pinned_comment") or "") else ""))
+            if meta.get("safetyReport"):
+                job.log(str(meta["safetyReport"].get("line") or "수익화 안전 가드"))
+            for _c in (meta.get("ctrTitles") or []):
+                job.log("  CTR 제목[%s]: %s" % (_c.get("type") or "", _c.get("title") or ""))
         if essay_on:
             meta["photoCredits"] = list(job.result.get("essayPhotoCredits") or [])
         elif health_on:
@@ -1500,6 +1559,15 @@ def run_pipeline(job, plan_override=None, script_override=None):
             "adBreaks": ad_breaks,
             "credits": credits,
             "pinned_comment": meta.get("pinned_comment", ""),
+            "pinnedComment": meta.get("pinned_comment", ""),
+            "channelId": _ch_id, "channelName": str((_ch or {}).get("name") or ""),
+            "axis": _axis,
+            "ctrTitles": meta.get("ctrTitles") or [],
+            "ctrThumbnailLines": meta.get("ctrThumbnailLines") or [],
+            "shortsFunnel": meta.get("shortsFunnel") or {},
+            "factCheckNote": meta.get("factCheckNote") or "",
+            "safetyReport": meta.get("safetyReport") or {},
+            "midrollGuard": meta.get("midrollGuard") or job.result.get("midrollGuard") or {},
             "playlist": meta.get("playlist", ""),
             "thumbnail": os.path.basename(thumb_path) if thumb_path else "",
             "thumbnailB": os.path.basename(thumb_b) if thumb_b else "",
@@ -1627,10 +1695,12 @@ def run_batch(batch):
     action = (batch.plan or {}).get("action") or "local"
     slots = (batch.plan or {}).get("slots") or []
     mode = story_mod.normalize_mode((batch.base or {}).get("mode"))
+    _ch_id = str((batch.base or {}).get("channelId") or "")
+    _ch_arg = "" if _ch_id in ("", channels_mod.ALGOBOMYEON["id"]) else _ch_id
     yt_ready = False
     try:
         if action != "local":
-            yt_ready = _yt_connected(mode)
+            yt_ready = _yt_connected(mode, _ch_id or None)
             if yt_ready:
                 batch.log("유튜브 연결 확인 ✓ (%s 전용 채널) — 편마다 자동 업로드합니다"
                           % story_mod.MODE_SHORT[mode])
@@ -1662,6 +1732,8 @@ def run_batch(batch):
                 job.base["keywords"] = ep.get("keys") or []
                 if (batch.base or {}).get("yt"):
                     job.base["ytPart"] = int(ep.get("ytPart") or 0)
+                job.base["axis"] = ep.get("axis") or ""
+                job.base["channelId"] = _ch_id
                 if ep.get("format"):
                     job.base["format"] = ep.get("format")
                     job.base["seedKey"] = ep.get("seedKey") or ""
@@ -1713,10 +1785,17 @@ def run_batch(batch):
             elif not yt_ready:
                 up = {"status": "skipped", "reason": "유튜브 미연결"}
             else:
-                ep["status"] = "uploading"
-                batch.message = "%d/%d편 유튜브 업로드 중…" % (i + 1, n)
-                batch.log("유튜브 업로드 중: %s" % ep["title"])
-                try:
+                _s_now = util.load_settings()
+                _dg = channels_mod.daily_guard(channels_mod.resolve(_s_now, _ch_id))
+                if not _dg.get("allowed"):
+                    up = {"status": "skipped",
+                          "reason": "하루 업로드 한도 가드 (%d/%d) — 내 PC에만 저장" % (_dg.get("count"), _dg.get("max"))}
+                    batch.log("채널 하루 한도 가드에 걸려 업로드를 건너뜁니다 (%d/%d)" % (_dg.get("count"), _dg.get("max")))
+                else:
+                  ep["status"] = "uploading"
+                  batch.message = "%d/%d편 유튜브 업로드 중…" % (i + 1, n)
+                  batch.log("유튜브 업로드 중: %s" % ep["title"])
+                  try:
                     _ss = batch.plan.get("shortsSlots") or []
                     _up_kw = {}
                     if _ss and i < len(_ss):
@@ -1724,9 +1803,17 @@ def run_batch(batch):
                     up = auto_mod.upload_episode(
                         job.result, action, slots[i] if i < len(slots) else None,
                         log=batch.log, mode=mode,
-                        token=_yt_token(mode) if yt_ready else None,
+                        token=_yt_token(mode, _ch_arg or None) if yt_ready else None,
                         comment=bool((batch.base or {}).get("autoComment", True)), **_up_kw)
-                except Exception as ex:
+                    if up.get("status") == "done":
+                        try:
+                            channels_mod.add_upload_history(_s_now, _ch_id, {
+                                "title": ep.get("title") or "", "videoId": up.get("videoId") or "",
+                                "shortsId": (up.get("shorts") or {}).get("videoId") or "",
+                                "action": action, "publishAt": up.get("publishAt") or ""})
+                        except Exception:
+                            pass
+                  except Exception as ex:
                     up = {"status": "error", "error": str(ex)[:300]}
                     batch.log("업로드 실패: %s" % str(ex)[:200])
             ep["upload"] = up
@@ -1737,13 +1824,17 @@ def run_batch(batch):
                 _share_later(job, upload=up, log=batch.log)
             except Exception:
                 pass
-            auto_mod.add_history({
+            _hist_entry = {
                 "title": ep["title"], "input": ep["topic"], "folder": ep["folder"],
                 "videoId": up.get("videoId", ""),
                 "shortsId": (up.get("shorts") or {}).get("videoId", ""),
                 "action": action, "privacy": up.get("privacy", ""),
                 "publishAt": up.get("publishAt", ""), "duration": ep["duration"],
-                "batch": batch.id})
+                "batch": batch.id, "channelId": _ch_id, "axis": ep.get("axis") or ""}
+            try:
+                auto_mod.add_history(_hist_entry, channel=(_ch_arg or None))
+            except Exception:
+                auto_mod.add_history(_hist_entry)
             batch.log("%d편 완료: %s" % (i + 1, ep["title"]))
         if batch.status == "running":
             ok = sum(1 for e in batch.episodes if e["status"] == "done" and not e.get("error"))
@@ -1927,6 +2018,13 @@ def start_auto_batch(b):
     # v2.3.0 — 모드별 전용 채널·화풍: 모드를 따라 전부 분기한다
     mode = story_mod.normalize_mode(b.get("mode") or b.get("style") or s.get("mode"))
     preset = story_mod.normalize_preset(b.get("preset") or b.get("storyPreset") or s.get("storyPreset"), mode)
+    # v2.3.41 — 다채널: channel_id(또는 channelId)로 프로필 선택 · 미지정이면 활성 채널
+    _ch_ref = str(b.get("channelId") or b.get("channel_id") or b.get("channel") or "").strip()
+    _ch = channels_mod.resolve(s, _ch_ref)
+    if not _ch:
+        _ch = channels_mod.resolve(s, "")
+    _ch_id = str(_ch.get("id") or "") if _ch else channels_mod.active_id(s)
+    _ch_arg = "" if _ch_id in ("", channels_mod.ALGOBOMYEON["id"]) else _ch_id
     # v2.3.23 — 분량: 수면 낭독은 기본 30분(60분까지), 나머지는 5·15·30분
     minutes = _norm_minutes(b.get("minutes"), mode)
     # v2.3.12 — 원격 명령·화면에서 오프닝 움직이는 영상·컷 수를 바로 제어 (생략 시 저장된 설정)
@@ -1982,7 +2080,7 @@ def start_auto_batch(b):
     # 2026-12-13 — 유튜브 미연결이면 예약·일부공개를 받아 주지 않고 실제 '내 PC 저장'으로 내린다.
     # 화면 안내문("지금 누르면 업로드만 건너뛰고 내 PC에 저장합니다")과 실제 동작을 맞춘다.
     yt_warn = ""
-    if action != "local" and not _yt_connected(mode):
+    if action != "local" and not _yt_connected(mode, _ch_id or None):
         yt_st = yt_mod.status(mode)
         if yt_st.get("needsReconnect"):
             yt_warn = ("%s 유튜브 연결이 만료되어(또는 댓글 권한이 없어) 재연결이 필요합니다 — "
@@ -2009,7 +2107,8 @@ def start_auto_batch(b):
     given = str(b.get("input") or "").strip()[:200]
     # v2.3.20 — '세계사'·'한국사' 같은 한글 이름도 분야 키로 받아 준다 (전에는 버려졌다)
     category = topics_mod.normalize_category(b.get("category") or "")
-    exclude = auto_mod.history_titles() + [str(x) for x in (b.get("exclude") or [])]
+    _hist = auto_mod.history_titles() if not _ch_arg else auto_mod.history_titles(channel=_ch_id)
+    exclude = _hist + [str(x) for x in (b.get("exclude") or [])]
     if given:
         exclude.append(given)
     # v2.3.8 — 🎙️ 잘듣세 채널 요청("잘듣세" · source="jaldeutse")이면 아직 안 만든 영상을 골라 쓴다
@@ -2059,24 +2158,54 @@ def start_auto_batch(b):
     _hiw_direct = (str(b.get("format") or "").strip() == how_mod.FORMAT
                    or isinstance(b.get("howItWorks"), dict))
     _how_off, _how_next, _home_slots, _how_picked = 0, 0, 0, 0
+    _cursor0 = 0
     if _axes_on:
-        _how_off = axes_mod.load_home_offset()
-        picked = axes_mod.pick_topics(need, exclude=exclude, settings=s,
-                                      offset=len(auto_mod.history_titles()),
-                                      how_offset=_how_off,
-                                      log=lambda m: print("[황금3축] " + str(m), flush=True))
+        _how_off = axes_mod.load_home_offset(channel=_ch_arg)
+        # v2.3.41 — 로테이션 큐 강화: 영속 커서(편수) + usedTopics(채널별) + 채널 허용 축 + 1편이면 글로벌 사이클
+        _cursor0 = axes_mod.load_axis_cursor(channel=_ch_arg)
+        for _ut in axes_mod.used_titles(channel=_ch_arg):
+            if _ut not in exclude:
+                exclude.append(_ut)
+        _allow = [a for a in (((_ch or {}).get("goldenAxes")) or []) if a in axes_mod.AXIS_BY_KEY]
+        _ax_override = ""
+        if len(_allow) == 1:
+            _ax_override = _allow[0]
+        elif need == 1:
+            _ax_override = axes_mod.next_axis_for_cursor(_cursor0, s)
+            if _allow and _ax_override not in _allow:
+                _ax_override = _allow[_cursor0 % len(_allow)]
+        elif _allow and len(_allow) < len(axes_mod.AXIS_KEYS):
+            picked = []
+            for _i in range(need):
+                _dd = exclude + [p["title"] for p in picked]
+                picked.extend(axes_mod.pick_topics(1, exclude=_dd, settings=s,
+                                                   offset=_cursor0 + _i,
+                                                   axis_override=_allow[_i % len(_allow)],
+                                                   how_offset=_how_off, log=None))
+        if not picked:
+            picked = axes_mod.pick_topics(need, exclude=exclude, settings=s,
+                                          offset=_cursor0,
+                                          axis_override=_ax_override or None,
+                                          how_offset=_how_off,
+                                          log=lambda m: print("[황금3축] " + str(m), flush=True))
         for _t in picked:
             if not _t.get("keys"):
                 _t["keys"] = src_mod.split_keywords(_t["title"], 4)
         _home_slots = sum(1 for _t in picked if _t.get("axis") == "home")
         _how_picked = sum(1 for _t in picked if _t.get("format") == how_mod.FORMAT)
         _how_next = _how_off
-        if _home_slots and not _hiw_direct:
-            # 다음 회차는 이번에 배정한 생활상식 슬롯 수만큼 이어서 돌린다 (.auto_state.json)
+        if not _hiw_direct:
+            if _home_slots:
+                # 다음 회차는 이번에 배정한 생활상식 슬롯 수만큼 이어서 돌린다 (.auto_state.json)
+                try:
+                    _how_next = axes_mod.advance_home_offset(_home_slots, channel=_ch_arg)
+                except Exception:
+                    _how_next = _how_off + _home_slots
             try:
-                _how_next = axes_mod.advance_home_offset(_home_slots)
+                axes_mod.advance_axis_cursor(len(picked), channel=_ch_arg)
+                axes_mod.remember_used(picked, channel=_ch_arg)
             except Exception:
-                _how_next = _how_off + _home_slots
+                pass
     if need > 0 and story_mod.has_presets(mode) and not _axes_on:
         # 스토리·스틱맨 모드는 역사 주제 목록이 아니라 프리셋 예시에서 고른다
         hints = story_mod.topic_hints(mode, preset) or ["요즘 사람들이 겪는 비교"]
@@ -2088,7 +2217,21 @@ def start_auto_batch(b):
         picked = auto_mod.pick_topics(
             need, exclude=exclude, keys=s.get("geminiKeys"),
             log=lambda m: print("[자동] " + str(m), flush=True), category=category)
-    topics = yt_topics or (([{"title": given, "hook": ""}] if given else []) + picked)
+    _given_item = {"title": given, "hook": ""} if given else None
+    if _given_item is not None and story_mod.is_health(mode):
+        # v2.3.41 — 직접 준 주제도 축 자동 판별 + 헬마드 사실검증 표시(연금·생활비 축)
+        try:
+            _ga = helmand_mod.axis_of(given, default="health")
+            _given_item = axes_mod._axis_item(_ga, given, "", axes_mod.normalize(s))
+        except Exception:
+            _given_item = {"title": given, "hook": "", "axis": helmand_mod.axis_of(given)}
+    topics = yt_topics or (([_given_item] if _given_item else []) + picked)
+    if _given_item is not None and story_mod.is_health(mode) and not _hiw_direct:
+        try:
+            axes_mod.remember_used([_given_item], channel=_ch_arg)
+            channels_mod.add_used_topics(util.load_settings(), _ch_id, [given])
+        except Exception:
+            pass
     _hiw_req = b.get("howItWorks") if isinstance(b.get("howItWorks"), dict) else None
     if str(b.get("format") or "").strip() == how_mod.FORMAT or _hiw_req:
         # v2.3.37 — how_it_works 페이로드를 직접 넘기면 그 주제 하나만 독립 세로 쇼츠로 만든다
@@ -2122,6 +2265,7 @@ def start_auto_batch(b):
     batch = BatchJob(topics, minutes,
                      {"shorts": bool(b.get("shorts", True)), "sceneSec": sc,
                       "category": category, "mode": mode, "preset": preset, "yt": yt_info,
+                      "channelId": _ch_id,
                       "subs": bool(b.get("subs", s.get("storySubs", True))),
                       "autoComment": bool(b.get("autoComment", s.get("autoComment", True))),
                       "veoOpening": veo_on, "openingClips": veo_clips}, plan)
@@ -2150,8 +2294,14 @@ def start_auto_batch(b):
         else:
             batch.log("알고보면 TV 대본 페이스: 본편 5~6분 풀 대본 %s~%s자"
                       % (format(pace_mod.MAIN_CHARS_MIN, ","), format(pace_mod.MAIN_CHARS_MAX, ",")))
+        batch.log("채널: " + channels_mod.channel_line(_ch) + (" · " + str(_ch.get("axesNote") or "")
+                                                          if (_ch and _ch.get("axesNote")) else ""))
         batch.log("황금 3축 주제 로테이션: " + axes_mod.ratio_line(s))
         batch.log(axes_mod.how_line(s))
+        try:
+            batch.log("황금 3축 " + axes_mod.rotation_line(s, channel=_ch_arg))
+        except Exception:
+            pass
         if _axes_on:
             batch.log("생활상식 축 회차 교대: 누적 offset %d → %d · 생활상식 %d편 중 원리·공학 %d편"
                       % (_how_off, _how_next, _home_slots, _how_picked))
@@ -2198,6 +2348,9 @@ def start_auto_batch(b):
                 if t.get("format") == how_mod.FORMAT else "")
         batch.log("  %d편 주제: %s%s%s%s" % (i, t["title"], _axl, _fml,
                                             (" — " + t["hook"]) if t.get("hook") else ""))
+        if (t.get("factCheck") or {}).get("required"):
+            batch.log("    ⚠ 사실 검증 주의: 수치 출처·연도 기준 확인 · "
+                      + str((t.get("factCheck") or {}).get("short") or "2026년 공개 기준 예시"))
     BATCHES[batch.id] = batch
     with LOCK:
         RUNNING["id"] = batch.id
@@ -2269,7 +2422,8 @@ def _remote_execute(cmd):
     req = remote_mod.build_request(cmd)
     # v2.3.25 — 연결 확인을 명령의 mode 로 한다 (전판: 현재 설정 mode 로 봐서 수면 낭독 명령이 거부됨)
     cmd_mode = story_mod.normalize_mode(req.get("mode") or (util.load_settings() or {}).get("mode"))
-    if req.get("action") != "local" and not _yt_connected(cmd_mode):
+    _ch_cmd = str(req.get("channelId") or "").strip()
+    if req.get("action") != "local" and not _yt_connected(cmd_mode, _ch_cmd or None):
         try:
             st = yt_mod.status(cmd_mode)
         except TypeError:
@@ -2292,9 +2446,19 @@ def _manual_upload(job, action, publish_at, mode=None):
     """완성된 편 하나를 화면의 업로드 버튼으로 올릴 때."""
     try:
         mode = story_mod.normalize_mode(mode or job.result.get("mode"))
+        _chj = str((job.base or {}).get("channelId") or job.result.get("channelId") or "")
+        _chj_arg = "" if _chj in ("", channels_mod.ALGOBOMYEON["id"]) else _chj
         up = auto_mod.upload_episode(job.result, action, publish_at, log=job.log, mode=mode,
-                                     token=_yt_token(mode),
+                                     token=_yt_token(mode, _chj_arg or None),
                                      comment=bool(util.load_settings().get("autoComment", True)))
+        if up.get("status") == "done" and _chj:
+            try:
+                channels_mod.add_upload_history(util.load_settings(), _chj, {
+                    "title": job.result.get("title") or job.input, "videoId": up.get("videoId") or "",
+                    "shortsId": (up.get("shorts") or {}).get("videoId") or "",
+                    "action": action, "publishAt": up.get("publishAt") or ""})
+            except Exception:
+                pass
         job.result["upload"] = up
         if up.get("status") == "done":
             try:
@@ -2463,8 +2627,24 @@ def _default_hashtags(mode, preset=""):
     return story_mod.hashtags(mode, preset)
 
 
-def _make_meta(s, plan, scenes, data, minutes, mode="", preset=""):
+def _make_meta(s, plan, scenes, data, minutes, mode="", preset="", axis=""):
     mode = story_mod.normalize_mode(mode or plan.get("mode"))
+
+    def _finish(out):
+        """v2.3.41 — 알고보면 TV(health) 메타 마무리: 헬마드 고정댓글 체크표 + CTR 3안 + 안전 가드 + 제휴 슬롯."""
+        if not story_mod.is_health(mode):
+            return out
+        try:
+            out = helmand_mod.finalize_meta(out, plan, scenes, axis=axis or "health")
+            out = mon_mod.apply_ctr(out, plan, scenes, axis=axis or "health")
+            g = mon_mod.guard_meta(out, extra_texts=[plan.get("hook") or "", plan.get("title") or ""])
+            out = g["meta"]
+            out["safetyReport"] = g["report"]
+            out["pinned_comment"] = mon_mod.pinned_with_slot(out.get("pinned_comment") or "", s)
+        except Exception:
+            pass
+        return out
+
     preset = story_mod.normalize_preset(preset or plan.get("preset"), mode)
     try:
         g = _script_gemini(s, log=lambda *_: None)
@@ -2556,7 +2736,7 @@ def _make_meta(s, plan, scenes, data, minutes, mode="", preset=""):
                 if kw and kw not in seen_kw:
                     seen_kw.add(kw)
                     kws.append(kw)
-        return {
+        return _finish({
             "titles": titles or [plan["title"]],
             "thumbnail_lines": lines,
             "thumbnail_alt_lines": alt,
@@ -2569,23 +2749,23 @@ def _make_meta(s, plan, scenes, data, minutes, mode="", preset=""):
             "keywords": kws[:14],
             "playlist": str(d.get("playlist") or "").strip(),
             "pinned_comment": str(d.get("pinned_comment") or "").strip(),
-        }
+        })
     except Exception:
         first = scenes[0]["text"][:150] if scenes else ""
         tone = topics_mod.category_tone(plan.get("category") or "")
         tag, lines, subject = thumb_mod.doc_copy(
             [], title=plan.get("title") or "", hook=plan.get("hook") or "", minutes=minutes)
-        return {"titles": [plan["title"]],
-                "thumbnail_lines": lines,
-                "thumbnail_alt_lines": [],
-                "thumbnail_tag": tag,
-                "thumbnail_subject": subject,
-                "description": first,
-                "hashtags": _default_hashtags(mode, preset),
-                "tags": [", ".join(plan["title"].split())],
-                "references": [], "keywords": [],
-                "playlist": story_mod.playlist(mode, preset),
-                "pinned_comment": "여러분의 생각은 어떠신가요?"}
+        return _finish({"titles": [plan["title"]],
+                        "thumbnail_lines": lines,
+                        "thumbnail_alt_lines": [],
+                        "thumbnail_tag": tag,
+                        "thumbnail_subject": subject,
+                        "description": first,
+                        "hashtags": _default_hashtags(mode, preset),
+                        "tags": [", ".join(plan["title"].split())],
+                        "references": [], "keywords": [],
+                        "playlist": story_mod.playlist(mode, preset),
+                        "pinned_comment": "여러분의 생각은 어떠신가요?"})
 
 
 def _pick_thumb_source(scene_images, scenes, settings=None, log=None):
@@ -2763,6 +2943,11 @@ def _description_text(meta, chapters, data, credits=None, mode=""):
     desc = [meta.get("description", "").strip(), ""]
     for notice in story_mod.notices(mode):
         desc += [notice, ""]
+    # v2.3.41 — 채널별 면책 안내 + 헬마드 사실 검증 기준 안내(수치 출처·연도 기준)
+    if meta.get("channelDisclaimer"):
+        desc += [str(meta.get("channelDisclaimer")).strip(), ""]
+    if meta.get("factCheckNote"):
+        desc += ["■ 기준 안내", str(meta.get("factCheckNote")).strip(), ""]
     desc += [(story_mod.ai_notice(mode) or AI_NOTICE), ""]
     if meta.get("chartNote"):
         desc += ["■ 차트 기준", str(meta.get("chartNote")), ""]
@@ -2870,6 +3055,17 @@ def _write_meta_files(folder, meta, chapters, plan, data, dur, scenes, credits=N
                                        or ("8분 이상 영상에서만 해당됩니다" if dur < 480 else "자동 배치 권장")), "",
              "■ 영상 정보", "길이: %d분 %02d초 · 장면 %d개 · 대본 %d자"
              % (int(dur // 60), int(dur % 60), len(scenes), sum(len(s["text"]) for s in scenes))]
+    # v2.3.41 — 수익화: CTR 제목 3안 + 쇼츠→본편 유입 체크 항목
+    if meta.get("ctrTitles"):
+        text += ["", "■ 수익화 CTR 제목 3안"]
+        for i, c in enumerate(meta.get("ctrTitles") or [], 1):
+            text.append("%d. [%s] %s" % (i, (c or {}).get("type") or "", (c or {}).get("title") or ""))
+    sf = meta.get("shortsFunnel") or {}
+    if sf:
+        text += ["", "■ 쇼츠 → 본편 유입 체크", "· 설명란 자리: " + str(sf.get("placeholder") or "{MAIN_VIDEO_URL}")]
+        for x in (sf.get("checklist") or []):
+            text.append("☑ " + str(x))
+        text += ["", "· 쇼츠 설명란: " + str(sf.get("description") or "").replace("\n", " / "), ""]
     with open(os.path.join(folder, "유튜브_제목설명.txt"), "w", encoding="utf-8") as f:
         f.write("\n".join(text) + "\n")
     util.write_json(os.path.join(folder, "메타.json"), {
@@ -3191,6 +3387,10 @@ def state_payload():
         "typecast": typecast_mod.status(s, _TC_CREDIT.get("last")),
         "pace": pace_mod.summary(s),
         "topicAxes": axes_mod.summary(s),
+        "channels": channels_mod.summary(s),
+        "activeChannelId": channels_mod.active_id(s),
+        "monetization": {"line": " · ".join((c.get("monetization") or {}).get("line") or ""
+                                              for c in channels_mod.summary(s).get("channels") or [])},
         "healthChannelHandle": health_mod.CHANNEL_HANDLE,
         "autoComment": bool(s.get("autoComment", True)),
         "modes": [{"key": k, "label": story_mod.MODE_LABEL[k], "short": story_mod.MODE_SHORT[k],
@@ -3391,7 +3591,9 @@ class Handler(BaseHTTPRequestHandler):
             mode = story_mod.normalize_mode((q.get("mode") or [s.get("mode")])[0])
             # v2.3.8 — 화면이 물을 때는 실제 토큰 갱신·채널 조회까지 해 본다(5분 캐시)
             check = str((q.get("verify") or ["1"])[0]).lower() not in ("0", "", "false")
-            first = yt_mod.status(mode, verify_net=check)
+            _yc = str((q.get("channelId") or [""])[0] or "").strip()
+            _yc_arg = None if _yc in ("", channels_mod.ALGOBOMYEON["id"]) else _yc
+            first = yt_mod.status(mode, verify_net=check, channel=_yc_arg)
             return self._json({"ok": True, "youtube": first,
                                "youtubeByMode": {m: (first if m == mode
                                                       else yt_mod.status(m, verify_net=check))
@@ -3839,28 +4041,31 @@ class Handler(BaseHTTPRequestHandler):
                 out["update"] = updater_mod.status(enabled=bool(util.load_settings().get("autoUpdate", True)))
                 return self._json(out)
             if p == "/api/youtube/client":
+                _yc = str(b.get("channelId") or b.get("channel_id") or "").strip() or None
                 if b.get("clear"):
-                    yt_mod.clear_client()
-                    return self._json({"ok": True, "youtube": yt_mod.status(b.get("mode"))})
+                    yt_mod.clear_client(channel=_yc)
+                    return self._json({"ok": True, "youtube": yt_mod.status(b.get("mode"), channel=_yc)})
                 try:
-                    c = yt_mod.save_client(b.get("json") or b.get("text") or "")
+                    c = yt_mod.save_client(b.get("json") or b.get("text") or "", channel=_yc)
                 except yt_mod.YouTubeError as ex:
                     return self._json({"error": str(ex)}, 400)
-                return self._json({"ok": True, "youtube": yt_mod.status(b.get("mode")),
+                return self._json({"ok": True, "youtube": yt_mod.status(b.get("mode"), channel=_yc),
                                    "projectId": c.get("project_id", ""),
                                    "clientType": c.get("type")})
             if p == "/api/youtube/connect":
                 mode = story_mod.normalize_mode(b.get("mode") or util.load_settings().get("mode"))
+                _yc = str(b.get("channelId") or b.get("channel_id") or "").strip()
+                _yc_arg = None if _yc in ("", channels_mod.ALGOBOMYEON["id"]) else _yc
                 try:
                     flow = yt_mod.connect(
                         log=lambda m: print("[유튜브] " + str(m), flush=True),
-                        open_browser=bool(b.get("open", True)), mode=mode)
+                        open_browser=bool(b.get("open", True)), mode=mode, channel=_yc_arg)
                 except yt_mod.YouTubeError as ex:
                     return self._json({"error": str(ex)}, 400)
                 threading.Thread(target=_yt_wait, args=(flow["state"],), daemon=True).start()
                 return self._json({"ok": True, "authUrl": flow["authUrl"],
                                    "redirectUri": flow["redirectUri"], "state": flow["state"],
-                                   "youtube": yt_mod.status(mode)})
+                                   "youtube": yt_mod.status(mode, channel=_yc_arg)})
             if p == "/api/youtube/code":
                 try:
                     yt_mod.complete_manual(
@@ -3873,9 +4078,63 @@ class Handler(BaseHTTPRequestHandler):
                                    "youtube": yt_mod.status(b.get("mode"), verify_net=True)})
             if p == "/api/youtube/disconnect":
                 mode = story_mod.normalize_mode(b.get("mode") or util.load_settings().get("mode"))
-                yt_mod.disconnect(log=lambda m: print("[유튜브] " + str(m), flush=True), mode=mode)
+                _yc = str(b.get("channelId") or b.get("channel_id") or "").strip()
+                _yc_arg = None if _yc in ("", channels_mod.ALGOBOMYEON["id"]) else _yc
+                yt_mod.disconnect(log=lambda m: print("[유튜브] " + str(m), flush=True), mode=mode,
+                                  channel=_yc_arg)
                 yt_mod._reset_status_for_tests()
-                return self._json({"ok": True, "youtube": yt_mod.status(mode)})
+                return self._json({"ok": True, "youtube": yt_mod.status(mode, channel=_yc_arg)})
+            # ---------------------------------------------- v2.3.41 다채널 프로필
+            if p == "/api/channels":
+                s = util.load_settings()
+                act = str(b.get("action") or "summary")
+                if act == "add":
+                    prof = channels_mod.add_channel(s, b.get("channel") if isinstance(b.get("channel"), dict) else b)
+                    return self._json({"ok": True, "channel": prof, "channels": channels_mod.summary(s),
+                                       "state": state_payload()})
+                if act == "select":
+                    prof = channels_mod.set_active(s, b.get("id") or b.get("channelId") or "")
+                    if not prof:
+                        return self._json({"error": "없는 채널입니다."}, 404)
+                    return self._json({"ok": True, "channel": prof, "channels": channels_mod.summary(s),
+                                       "state": state_payload()})
+                if act == "monetization":
+                    prof = channels_mod.set_monetization(
+                        s, b.get("id") or b.get("channelId"),
+                        subscribers=b.get("subscribers"), watch_hours=b.get("watchHours"),
+                        source=str(b.get("source") or "manual"),
+                        extra=({"youtube": bool(b.get("youtube"))} if b.get("youtube") is not None else None))
+                    if not prof:
+                        return self._json({"error": "없는 채널입니다."}, 404)
+                    return self._json({"ok": True, "channel": prof, "channels": channels_mod.summary(s)})
+                if act == "affiliate":
+                    mon = s.get("monetization") if isinstance(s.get("monetization"), dict) else {}
+                    aff = mon.get("affiliate") if isinstance(mon.get("affiliate"), dict) else {}
+                    if "enabled" in b:
+                        aff["enabled"] = bool(b.get("enabled"))
+                    if "url" in b:
+                        aff["url"] = str(b.get("url") or "").strip()[:300]
+                    if "label" in b:
+                        aff["label"] = str(b.get("label") or "").strip()[:60]
+                    if "disclosure" in b and str(b.get("disclosure") or "").strip():
+                        aff["disclosure"] = str(b.get("disclosure")).strip()[:300]
+                    mon["affiliate"] = aff
+                    s["monetization"] = mon
+                    util.save_settings(s)
+                    return self._json({"ok": True, "affiliate": mon_mod.affiliate_settings(s),
+                                       "slot": mon_mod.affiliate_slot(s)})
+                if act == "update":
+                    patch = b.get("patch") if isinstance(b.get("patch"), dict) else {
+                        k: b.get(k) for k in ("name", "handle", "youtube_channel_id", "client_secrets_path",
+                                              "token_path", "axes", "axesNote", "theme", "disclaimer",
+                                              "output_dir", "enabled", "daily_limit_guard", "upload_pace")
+                        if k in b}
+                    prof = channels_mod.update_channel(s, b.get("id") or b.get("channelId"), patch)
+                    if not prof:
+                        return self._json({"error": "없는 채널입니다."}, 404)
+                    return self._json({"ok": True, "channel": prof, "channels": channels_mod.summary(s)})
+                return self._json({"ok": True, "channels": channels_mod.summary(s),
+                                   "state": state_payload()})
             # ---------------------------------------------- v2.1 완전 자동 모드
             if p == "/api/auto/start":
                 code, out = start_auto_batch(b)
@@ -3891,7 +4150,9 @@ class Handler(BaseHTTPRequestHandler):
                 if not job or job.status != "done" or not job.result.get("video"):
                     return self._json({"error": "먼저 영상을 완성해 주세요."}, 400)
                 mode = story_mod.normalize_mode(job.result.get("mode") or b.get("mode"))
-                if not _yt_connected(mode):
+                _chu = str(b.get("channelId") or job.result.get("channelId") or "").strip()
+                _chu_arg = "" if _chu in ("", channels_mod.ALGOBOMYEON["id"]) else _chu
+                if not _yt_connected(mode, _chu or None):
                     return self._json({"error": "%s 전용 유튜브 채널을 먼저 연결해 주세요. (⚙ 설정 → ④)"
                                                 % story_mod.MODE_SHORT[mode]}, 400)
                 action = auto_mod.clamp_action(b.get("action") or "unlisted")
@@ -3906,6 +4167,8 @@ class Handler(BaseHTTPRequestHandler):
                 if cur.get("status") in ("running", "done"):
                     return self._json({"error": "이미 업로드했거나 업로드 중입니다."}, 409)
                 job.result["upload"] = {"status": "running"}
+                if _chu:
+                    job.base["channelId"] = _chu
                 threading.Thread(target=_manual_upload, args=(job, action, publish_at, mode),
                                  daemon=True).start()
                 return self._json({"ok": True, "started": True})
@@ -4310,7 +4573,7 @@ def main():
     UPDATE_REQ["httpd"] = httpd
     url = "http://127.0.0.1:%d" % port
     print("=" * 58)
-    print("  알고보면 스튜디오 v%s — 완전 자동 · 유튜브 업로드" % version_mod.VERSION)
+    print("  영상공장 v%s — 완전 자동 · 유튜브 업로드" % version_mod.VERSION)
     print("  화면: " + url)
     print("  (이 창을 닫으면 프로그램이 종료됩니다)")
     print("=" * 58)

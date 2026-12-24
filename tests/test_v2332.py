@@ -662,8 +662,9 @@ class RenameTest(unittest.TestCase):
 
     def test_program_display_name_is_algobomyeon_and_compat_kept(self):
         html = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
-        self.assertIn("<title>알고보면 스튜디오", html)
-        self.assertIn("알고<span>보면</span> 스튜디오", html)
+        # v2.3.41 — 집 PC 프로그램 표시 이름을 '영상공장'으로 변경 (저장소·경로·포트는 그대로)
+        self.assertIn("<title>영상공장", html)
+        self.assertIn("영상<span>공장</span>", html)
         # 화면 문구에 예전 이름(히스토리메이커)·예전 채널명(건강창고)이 남지 않는다
         # (실행 파일 이름 히스토리메이커_실행.bat 은 기존 경로 호환이라 그대로 둔다)
         visible = html.replace("히스토리메이커_실행.bat", "")
@@ -678,9 +679,9 @@ class RenameTest(unittest.TestCase):
         self.assertIn('BAT_NAME = "히스토리메이커_실행.bat"', br)
         self.assertIn('TOP = "히스토리메이커"', br)
         yt = open(os.path.join(ROOT, "engine", "youtube_upload.py"), encoding="utf-8").read()
-        self.assertIn("알고보면 스튜디오", yt)
+        self.assertIn("영상공장", yt)
         srv = open(os.path.join(ROOT, "서버.py"), encoding="utf-8").read()
-        self.assertIn("알고보면 스튜디오 v%s", srv)
+        self.assertIn("영상공장 v%s", srv)
 
 
 # ------------------------------------------------------------------ 5c. 🏆 황금 3축 주제 로테이션

@@ -13,6 +13,7 @@ import re
 import time
 from datetime import date, datetime, timedelta, timezone
 
+from . import channels as channels_mod
 from . import script as script_mod
 from . import sources as sources_mod
 from . import story as story_mod
@@ -182,26 +183,36 @@ def is_golden(dt):
 
 
 # ------------------------------------------------------------------ 제작 이력
-def history_path():
-    return os.path.join(util.BASE, HISTORY_FILE)
+def history_path(channel=None):
+    """v2.3.41 — 채널별 제작·업로드 이력 파일 (1호는 기존 제작이력.json 그대로)."""
+    fn = HISTORY_FILE
+    if channel:
+        try:
+            prof = channels_mod.resolve(util.load_settings(), channel)
+            fn = channels_mod.history_file_name(prof, HISTORY_FILE) or HISTORY_FILE
+        except Exception:
+            fn = HISTORY_FILE
+    return os.path.join(util.BASE, fn)
 
 
-def load_history():
-    d = util.read_json(history_path(), [])
+def load_history(channel=None):
+    d = util.read_json(history_path(channel), [])
     return d if isinstance(d, list) else []
 
 
-def add_history(entry):
-    rows = load_history()
+def add_history(entry, channel=None):
+    rows = load_history(channel)
     entry = dict(entry or {})
     entry.setdefault("created", time.strftime("%Y-%m-%d %H:%M:%S"))
+    if channel:
+        entry.setdefault("channelId", channel)
     rows.append(entry)
-    util.write_json(history_path(), rows[-500:])
+    util.write_json(history_path(channel), rows[-500:])
     return entry
 
 
-def history_titles():
-    return [str(r.get("title") or "") for r in load_history() if str(r.get("title") or "").strip()]
+def history_titles(channel=None):
+    return [str(r.get("title") or "") for r in load_history(channel) if str(r.get("title") or "").strip()]
 
 
 def normalize_title(t):
@@ -397,6 +408,11 @@ def upload_episode(result, action="unlisted", publish_at=None, log=print, upload
             commenter = youtube_upload.post_comment
         try:
             text = story_mod.first_comment(mode, out["title"], out["url"], p.get("preset"))
+            if story_mod.is_health(mode):
+                # v2.3.41 — 헬마드 고정댓글(저장용 5줄 체크표 + 질문 1줄)을 그대로 첫 댓글로 단다
+                _pc = str(result.get("pinnedComment") or result.get("pinned_comment") or "").strip()
+                if _pc:
+                    text = _pc
             got = commenter(out["videoId"], text, token=token, log=log)
             out["comment"] = dict(got or {}, text=text)
         except Exception as ex:

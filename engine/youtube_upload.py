@@ -24,6 +24,7 @@ import urllib.request
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+from . import channels as channels_mod
 from . import story as story_mod
 from . import util
 
@@ -126,16 +127,32 @@ class YouTubeError(RuntimeError):
 
 
 # ------------------------------------------------------------------ 경로/파일
-def client_path():
+def client_path(channel=None):
+    if channel:
+        try:
+            p = channels_mod.client_path(channel)
+            if p:
+                return p
+        except Exception:
+            pass
     return os.path.join(util.BASE, CLIENT_FILE)
 
 
-def token_path(mode=None):
+def token_path(mode=None, channel=None):
     """모드별 전용 토큰 파일 — 역사 다큐 / 웹툰·실화 스토리 채널을 섞지 않는다.
 
     v2.2까지 쓰던 youtube_token.json 이 있으면 역사 다큐 슬롯으로 옮긴다(한 번만).
+    v2.3.41 — channel(채널 프로필 id)을 주면 채널 전용 토큰 파일을 쓴다.
+    (1호 알고보면 TV는 inherit_mode_tokens=True 로 기존 youtube_token_health.json 승계 그대로)
     """
     mode = story_mod.normalize_mode(mode)
+    if channel:
+        try:
+            cp = channels_mod.token_path(channel, mode)
+            if cp:
+                return cp
+        except Exception:
+            pass
     p = os.path.join(util.BASE, story_mod.MODE_TOKEN[mode])
     legacy = os.path.join(util.BASE, story_mod.LEGACY_TOKEN)
     if mode == story_mod.MODE_HISTORY and not os.path.isfile(p) and os.path.isfile(legacy):
@@ -245,22 +262,23 @@ def normalize_client(raw):
             "project_id": str(node.get("project_id") or "")}
 
 
-def save_client(raw):
+def save_client(raw, channel=None):
     c = normalize_client(raw)
-    with open(client_path(), "w", encoding="utf-8") as f:
+    p = client_path(channel)
+    with open(p, "w", encoding="utf-8") as f:
         json.dump({"installed": {"client_id": c["client_id"], "client_secret": c["client_secret"],
                                  "project_id": c["project_id"],
                                  "auth_uri": AUTH_ENDPOINT, "token_uri": TOKEN_ENDPOINT}},
                   f, ensure_ascii=False, indent=2)
     try:
-        os.chmod(client_path(), 0o600)
+        os.chmod(p, 0o600)
     except Exception:
         pass
     return c
 
 
-def load_client():
-    p = client_path()
+def load_client(channel=None):
+    p = client_path(channel)
     if not os.path.isfile(p):
         return None
     try:
@@ -272,24 +290,27 @@ def load_client():
         return None
 
 
-def clear_client():
-    for p in (client_path(),):
+def clear_client(channel=None):
+    for p in (client_path(channel),):
         if os.path.isfile(p):
             try:
                 os.remove(p)
             except Exception:
                 pass
-    clear_token()
+    clear_token(channel=channel)
 
 
-def _token_read_path(mode=None):
+def _token_read_path(mode=None, channel=None):
     """읽을 토큰 파일 — 수면 낭독은 전용 토큰이 없으면 역사 다큐(역사창고) 토큰을 쓴다 (v2.3.25).
 
     성재님 2026-12-18 — "역사창고 채널에는 역사 이야기(0원 수면용 역사 낭독이나 역사 다큐)만 쭉 올리도록"
     → 수면 낭독(youtube_token_sleep.json)이 아직 연결돼 있지 않으면 역사 다큐 슬롯의
     역사창고 채널 토큰을 그대로 쓴다. 나중에 수면 전용 채널을 따로 연결하면 그 파일을 우선한다.
+    v2.3.41 — channel 을 주면 채널 전용 토큰만 본다(잘못된 채널로 업로드 금지 · 폴백 없음).
     """
     mode = story_mod.normalize_mode(mode)
+    if channel:
+        return token_path(mode, channel=channel)
     p = token_path(mode)
     if os.path.isfile(p):
         return p
@@ -301,16 +322,16 @@ def _token_read_path(mode=None):
     return p
 
 
-def load_token(mode=None):
-    p = _token_read_path(mode)
+def load_token(mode=None, channel=None):
+    p = _token_read_path(mode, channel=channel)
     if not os.path.isfile(p):
         return {}
     return util.read_json(p, {}) or {}
 
 
-def save_token(tok, mode=None, keep_path=False):
+def save_token(tok, mode=None, keep_path=False, channel=None):
     """토큰 저장. keep_path=True 면 지금 읽고 있는 파일(폴백 포함)에 그대로 쓴다 — 갱신용 (v2.3.25)."""
-    p = _token_read_path(mode) if keep_path else token_path(mode)
+    p = _token_read_path(mode, channel=channel) if keep_path else token_path(mode, channel=channel)
     util.write_json(p, tok)
     try:
         os.chmod(p, 0o600)
@@ -318,22 +339,27 @@ def save_token(tok, mode=None, keep_path=False):
         pass
     # v2.3.8 — 새 토큰을 저장했으면 지난번 판정(만료/정상)은 버린다. 다음 화면 확인 때 다시 본다.
     try:
-        _VERIFY.pop(story_mod.normalize_mode(mode or active_mode()), None)
+        _VERIFY.pop(_vkey(story_mod.normalize_mode(mode or active_mode()), channel), None)
     except Exception:
         pass
 
 
-def clear_token(mode=None):
-    p = token_path(mode)
+def clear_token(mode=None, channel=None):
+    p = token_path(mode, channel=channel)
     if os.path.isfile(p):
         try:
             os.remove(p)
         except Exception:
             pass
     try:
-        _VERIFY.pop(story_mod.normalize_mode(mode or active_mode()), None)
+        _VERIFY.pop(_vkey(story_mod.normalize_mode(mode or active_mode()), channel), None)
     except Exception:
         pass
+
+
+def _vkey(mode, channel=None):
+    m = story_mod.normalize_mode(mode)
+    return ("%s@%s" % (str(channel), m)) if channel else m
 
 
 # ------------------------------------------------------------------ OAuth
@@ -391,12 +417,12 @@ def active_mode():
         return story_mod.MODE_HISTORY
 
 
-def access_token(force=False, mode=None, timeout=120):
+def access_token(force=False, mode=None, timeout=120, channel=None):
     mode = story_mod.normalize_mode(mode or active_mode())
-    client = load_client()
+    client = load_client(channel)
     if not client:
         raise YouTubeError("유튜브 클라이언트 키(client_secrets.json)가 없습니다. 설정에서 먼저 등록해 주세요.")
-    tok = load_token(mode)
+    tok = load_token(mode, channel=channel)
     if not tok.get("refresh_token") and not tok.get("access_token"):
         raise YouTubeError("%s 채널이 연결되어 있지 않습니다. 설정 ④에서 '유튜브 계정 연결'을 눌러 주세요."
                            % story_mod.MODE_SHORT[mode])
@@ -411,12 +437,12 @@ def access_token(force=False, mode=None, timeout=120):
     except YouTubeError as ex:
         # v2.3.8 — 갱신이 거부되면(만료·취소) 그 사실을 상태에 남긴다 → 배지가 빨간색 '재연결 필요'로 바뀐다
         if looks_expired(str(ex)):
-            note_status(mode, False, str(ex))
+            note_status(mode, False, str(ex), ch=channel)
         raise
     tok.update({"access_token": fresh["access_token"], "expires_at": fresh["expires_at"],
                 "scope": fresh.get("scope") or tok.get("scope", "")})
-    save_token(tok, mode, keep_path=True)
-    note_status(mode, True, "")
+    save_token(tok, mode, keep_path=True, channel=channel)
+    note_status(mode, True, "", ch=channel)
     return tok["access_token"]
 
 
@@ -447,7 +473,7 @@ def channel_info(token=None, timeout=120):
 
 # ------------------------------------------------------------------ 로컬 콜백
 _HELLO = """<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8">
-<title>알고보면 스튜디오 · 유튜브 연결</title>
+<title>영상공장 · 유튜브 연결</title>
 <style>body{background:#0a0c11;color:#e9edf6;font-family:"Malgun Gothic",sans-serif;
 display:flex;align-items:center;justify-content:center;height:100vh;margin:0}
 .box{text-align:center;border:1px solid #242b3a;background:#141822;border-radius:18px;padding:36px 44px}
@@ -459,10 +485,11 @@ b{color:#ffd24a}</style></head><body><div class="box">
 class LoopbackFlow:
     """127.0.0.1 임의 포트로 구글 리다이렉트를 받는 1회용 OAuth 흐름."""
 
-    def __init__(self, client, log=print, mode=None):
+    def __init__(self, client, log=print, mode=None, channel=None):
         self.client = client
         self.log = log
         self.mode = story_mod.normalize_mode(mode or active_mode())
+        self.channel = channel or ""
         self.verifier, self.challenge = _pkce_pair()
         self.state = secrets.token_urlsafe(18)
         self.code = None
@@ -503,7 +530,7 @@ class LoopbackFlow:
                     return
                 outer.code = code
                 self._page(200, "✅ 유튜브 연결 준비 완료",
-                           "이 창을 닫고 <b>알고보면 스튜디오</b> 화면으로 돌아가세요. "
+                           "이 창을 닫고 <b>영상공장</b> 화면으로 돌아가세요. "
                            "잠시 뒤 채널 이름이 표시됩니다.")
                 outer.done.set()
 
@@ -557,13 +584,13 @@ class LoopbackFlow:
         tok = exchange_code(self.client, code, self.redirect_uri, self.verifier)
         self.tokens = tok
         self.close()
-        return finish_tokens(tok, mode=self.mode)
+        return finish_tokens(tok, mode=self.mode, channel=self.channel)
 
 
-def finish_tokens(tok, log=None, mode=None):
-    """토큰을 저장하고 채널 정보를 붙여 돌려준다(모드 슬롯별로 저장)."""
+def finish_tokens(tok, log=None, mode=None, channel=None):
+    """토큰을 저장하고 채널 정보를 붙여 돌려준다(모드·채널 슬롯별로 저장)."""
     mode = story_mod.normalize_mode(mode or active_mode())
-    cur = load_token(mode)
+    cur = load_token(mode, channel=channel)
     if not tok.get("refresh_token") and cur.get("refresh_token"):
         tok["refresh_token"] = cur["refresh_token"]
     data = {"access_token": tok.get("access_token", ""),
@@ -579,13 +606,13 @@ def finish_tokens(tok, log=None, mode=None):
         data["channel"] = {}
         if log:
             log("채널 정보를 읽지 못했습니다: %s" % str(ex)[:120])
-    save_token(data, mode)
+    save_token(data, mode, channel=channel)
     return data
 
 
-def connect(log=print, open_browser=True, login_hint="", mode=None):
+def connect(log=print, open_browser=True, login_hint="", mode=None, channel=None):
     """연결 시작 — {authUrl, redirectUri, state}. 실제 완료는 watcher 스레드가 처리."""
-    client = load_client()
+    client = load_client(channel)
     if not client:
         raise YouTubeError("먼저 구글 클라우드 콘솔에서 받은 client_secrets.json을 등록해 주세요.")
     if client.get("type") == "web":
@@ -597,7 +624,7 @@ def connect(log=print, open_browser=True, login_hint="", mode=None):
         except Exception:
             pass
     _FLOWS.clear()
-    flow = LoopbackFlow(client, log=log, mode=mode)
+    flow = LoopbackFlow(client, log=log, mode=mode, channel=channel)
     flow.serve()
     _FLOWS[flow.state] = flow
     url = flow.url(login_hint=login_hint)
@@ -645,9 +672,9 @@ def complete_manual(code_or_url, log=print, state=None):
         _FLOWS.pop(flow.state, None)
 
 
-def disconnect(log=print, mode=None):
+def disconnect(log=print, mode=None, channel=None):
     mode = story_mod.normalize_mode(mode or active_mode())
-    tok = load_token(mode)
+    tok = load_token(mode, channel=channel)
     if tok.get("refresh_token"):
         try:
             _http("POST", REVOKE_ENDPOINT,
@@ -655,7 +682,7 @@ def disconnect(log=print, mode=None):
                   headers={"Content-Type": "application/x-www-form-urlencoded"})
         except Exception:
             pass
-    clear_token()
+    clear_token(mode, channel=channel)
     log("유튜브 연결을 해제했습니다.")
 
 
@@ -679,28 +706,31 @@ def looks_expired(message):
                                   "expired or revoked", "token has been expired"))
 
 
-def note_status(mode=None, ok=None, error="", channel=None):
-    """토큰이 살아 있는지 확인한 결과를 기억한다(ok=None 이면 읽기만)."""
+def note_status(mode=None, ok=None, error="", channel=None, ch=None):
+    """토큰이 살아 있는지 확인한 결과를 기억한다(ok=None 이면 읽기만).
+
+    v2.3.41 — ch: 채널 프로필 id (채널별 확인 결과 분리 · channel 인자는 표시용 정보 dict 그대로)
+    """
     m = story_mod.normalize_mode(mode or active_mode())
-    cur = dict(_VALID_OR_EMPTY(m))
+    cur = dict(_VALID_OR_EMPTY(m, ch=ch))
     if ok is None:
         return cur
     cur.update({"at": time.time(), "ok": bool(ok), "error": str(error or "")[:240]})
     if channel:
         cur["channel"] = channel
-    _VERIFY[m] = cur
+    _VERIFY[_vkey(m, ch)] = cur
     return cur
 
 
-def _VALID_OR_EMPTY(mode):
-    v = _VERIFY.get(mode)
+def _VALID_OR_EMPTY(mode, ch=None):
+    v = _VERIFY.get(_vkey(mode, ch))
     return v if isinstance(v, dict) else {}
 
 
-def verified(mode=None, ttl=VERIFY_TTL):
+def verified(mode=None, ttl=VERIFY_TTL, channel=None):
     """최근에 확인한 결과(ttl 안) — 없으면 None."""
     m = story_mod.normalize_mode(mode or active_mode())
-    v = _VALID_OR_EMPTY(m)
+    v = _VALID_OR_EMPTY(m, ch=channel)
     if not v:
         return None
     try:
@@ -711,7 +741,7 @@ def verified(mode=None, ttl=VERIFY_TTL):
     return v
 
 
-def verify(mode=None, ttl=VERIFY_TTL, timeout=VERIFY_TIMEOUT, log=None):
+def verify(mode=None, ttl=VERIFY_TTL, timeout=VERIFY_TIMEOUT, log=None, channel=None):
     """저장된 토큰으로 구글에 한 번 물어 실제 유효성·채널을 확인한다.
 
     · 성공하면 채널 이름까지 새로 받아 토큰 파일에 남긴다.
@@ -719,43 +749,44 @@ def verify(mode=None, ttl=VERIFY_TTL, timeout=VERIFY_TIMEOUT, log=None):
     · 인터넷·서버 오류는 만료로 단정하지 않는다(마지막 확인 결과를 그대로 둔다).
     """
     m = story_mod.normalize_mode(mode or active_mode())
-    tok = load_token(m)
+    tok = load_token(m, channel=channel)
     if not (tok.get("refresh_token") or tok.get("access_token")):
         return None                      # 토큰이 없는 것은 '만료'가 아니다 — 판정하지 않는다
-    cached = verified(m, ttl=ttl)
+    cached = verified(m, ttl=ttl, channel=channel)
     if cached:
         return cached
     try:
-        token = access_token(force=bool(tok.get("refresh_token")), mode=m, timeout=timeout)
+        token = access_token(force=bool(tok.get("refresh_token")), mode=m, timeout=timeout,
+                             channel=channel)
         info = channel_info(token, timeout=timeout)
     except YouTubeError as ex:
         msg = str(ex)
         if looks_expired(msg):
-            note_status(m, False, msg)
-            return verified(m, ttl=ttl)
+            note_status(m, False, msg, ch=channel)
+            return verified(m, ttl=ttl, channel=channel)
         if log:
             log("유튜브 상태 확인을 보류합니다(인터넷·서버 문제): %s" % msg[:120])
-        return verified(m, ttl=ttl)
+        return verified(m, ttl=ttl, channel=channel)
     except Exception as ex:
         if log:
             log("유튜브 상태 확인을 보류합니다: %s" % str(ex)[:120])
-        return verified(m, ttl=ttl)
+        return verified(m, ttl=ttl, channel=channel)
     ch = (info or {}).get("channel") or {}
     if ch:
-        cur = load_token(m)
+        cur = load_token(m, channel=channel)
         cur["channel"] = ch
         try:
-            save_token(cur, m)
+            save_token(cur, m, channel=channel)
         except Exception:
             pass
-    return note_status(m, True, "", channel=ch)
+    return note_status(m, True, "", channel=ch, ch=channel)
 
 
 def _reset_status_for_tests():
     _VERIFY.clear()
 
 
-def status(mode=None, verify_net=False):
+def status(mode=None, verify_net=False, channel=None):
     """화면·서버가 함께 쓰는 유튜브 상태 — 한 곳에서만 판정한다.
 
     state: none(연결 없음) · expired(토큰 만료) · comment(댓글 권한 없음) · ok(정상)
@@ -765,18 +796,18 @@ def status(mode=None, verify_net=False):
     client = None
     client_err = ""
     try:
-        client = load_client()
+        client = load_client(channel)
     except YouTubeError as ex:
         client_err = str(ex)
-    tok = load_token(mode)
+    tok = load_token(mode, channel=channel)
     ch = tok.get("channel") or {}
     token_present = bool(tok.get("refresh_token") or tok.get("access_token"))
     v = None
     if token_present:
-        v = verify(mode, log=None) if verify_net else verified(mode)
+        v = verify(mode, log=None, channel=channel) if verify_net else verified(mode, channel=channel)
     token_valid = None if v is None else bool(v.get("ok"))
     expired = bool(token_present and token_valid is False)
-    can_cmt = can_comment(mode)
+    can_cmt = can_comment(mode, channel=channel)
     connected = bool(token_present and not expired)
     if not token_present:
         state = "none"
@@ -797,7 +828,9 @@ def status(mode=None, verify_net=False):
             "clientIdMasked": util.mask_key((client or {}).get("client_id", "")) if client else "",
             "clientError": client_err,
             "mode": mode,
-            "tokenFile": story_mod.MODE_TOKEN[mode],
+            "channelId": str(channel or ""),
+            "tokenFile": (_token_read_path(mode, channel=channel).split(os.sep)[-1] if channel
+                          else story_mod.MODE_TOKEN[mode]),
             "connected": connected,
             "tokenPresent": token_present,
             "tokenValid": token_valid,
@@ -812,31 +845,31 @@ def status(mode=None, verify_net=False):
             "checkedAt": (v or {}).get("at", 0)}
 
 
-def is_connected(mode=None):
+def is_connected(mode=None, channel=None):
     """업로드해도 되는 상태인가 — 토큰이 있고, 만료로 확인되지 않았을 때."""
-    return bool(status(mode).get("connected"))
+    return bool(status(mode, channel=channel).get("connected"))
 
 
-def scopes_of(tok=None, mode=None):
-    t = tok if isinstance(tok, dict) else load_token(mode)
+def scopes_of(tok=None, mode=None, channel=None):
+    t = tok if isinstance(tok, dict) else load_token(mode, channel=channel)
     return [s for s in str(t.get("scope") or "").split() if s]
 
 
-def can_comment(mode=None):
+def can_comment(mode=None, channel=None):
     """댓글 자동 작성 권한(youtube.force-ssl)이 있는지 — 기존 연결은 다시 연결해야 한다."""
-    return COMMENT_SCOPE in scopes_of(mode=mode)
+    return COMMENT_SCOPE in scopes_of(mode=mode, channel=channel)
 
 
-def _bearer(mode=None):
+def _bearer(mode=None, channel=None):
     """저장된 액세스 토큰이 아직 살아 있으면 그대로, 아니면 새로 받는다."""
-    tok = load_token(mode)
+    tok = load_token(mode, channel=channel)
     at = str(tok.get("access_token") or "")
     if at and float(tok.get("expires_at") or 0) > time.time() + 30:
         return at
-    return access_token(mode=mode)
+    return access_token(mode=mode, channel=channel)
 
 
-def post_comment(video_id, text, token=None, log=print, mode=None):
+def post_comment(video_id, text, token=None, log=print, mode=None, channel=None):
     """채널 본인 계정으로 영상에 첫 댓글을 단다(commentThreads.insert).
 
     · 상단 '고정'은 유튜브 API에 없어 스튜디오에서 한 번 눌러야 한다(engine/story.PIN_HINT).
@@ -849,7 +882,7 @@ def post_comment(video_id, text, token=None, log=print, mode=None):
         raise YouTubeError("댓글을 달 영상 ID가 없습니다.")
     if not body_text:
         raise YouTubeError("댓글 내용이 비어 있습니다.")
-    if token is None and not can_comment(mode):
+    if token is None and not can_comment(mode, channel=channel):
         raise YouTubeError("댓글 자동 작성 권한(youtube.force-ssl)이 없습니다. "
                            "설정 ④에서 유튜브를 다시 연결하면 켜집니다.")
     payload = {"snippet": {"videoId": vid,
@@ -857,7 +890,7 @@ def post_comment(video_id, text, token=None, log=print, mode=None):
     status, _h, body = _http(
         "POST", API + "/commentThreads?part=snippet",
         data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
-        headers={"Authorization": "Bearer " + (token or _bearer(mode)),
+        headers={"Authorization": "Bearer " + (token or _bearer(mode, channel=channel)),
                  "Content-Type": "application/json; charset=UTF-8",
                  "User-Agent": UA}, timeout=120)
     if status not in (200, 201):

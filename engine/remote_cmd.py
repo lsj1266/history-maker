@@ -39,6 +39,19 @@ MAX_BYTES = 256 * 1024        # 256KB 넘는 파일은 읽지 않는다
 SEEN_MAX = 200                # 기억할 명령 id 수
 MAX_BUSY_POLLS = 1440         # 작업 중이라 기다리는 최대 횟수 (15초 × 1440 = 6시간)
 KINDS = ("auto_batch", "clean_previews", "stop", "cancel")
+# v2.3.41 — 원격 1줄 지시 완주 경로: approved:true + 주제(또는 "auto") 한 줄만 보내면
+#   대분(8분 30초 4,400~5,000자 + 쇼츠) → TTS → 실사/클립 → 본편·쇼츠 MP4 → 제목·설명·고정댓글 체크표까지 자동 제작
+KIND_ALIASES = {"one": "auto_batch", "one_shot": "auto_batch", "oneshot": "auto_batch",
+                "helmand": "auto_batch", "make": "auto_batch", "video": "auto_batch",
+                "1line": "auto_batch", "one_line": "auto_batch"}
+AUTO_TOPICS = ("auto", "자동", "자동선택", "자동 선택", "알아서", "random", "*", "any", "아무거나", "랜덤")
+# 이 필드들이 하나도 없으면 '한 줄 지시'로 보고 알고보면 TV 8~9분 미드롤 기본값을 채운다
+_ONELINE_FIELDS = ("mode", "style", "modeKey", "minutes", "count", "publishMode", "action",
+                   "upload", "paceSchedule", "sceneSec", "shorts", "startDate", "intervalDays",
+                   "hour", "imageEngine", "voiceEngine", "freeOnly", "paidImage", "lowCost",
+                   "rate", "pitch", "preset", "category", "source", "format", "seedKey")
+ONELINE_MINUTES = 9          # 8~9분(중간광고 · 8분 30초 목표 · 4,400~5,000자)
+ONELINE_MODE = "health"      # 알고보면 TV
 # v2.3.20 — 원격 명령에서 그림 엔진 고르기 (유료 nano3/flash · 무료 free/hf/photo)
 IMAGE_ENGINES = ("free", "photo", "hf", "nano3", "flash", "local_graphic")
 UA = "HistoryMaker-Remote/2.3.12 (python-urllib)"
@@ -51,6 +64,7 @@ PUBLISH_ACTIONS = {
 }
 COUNTS = (1, 3, 5)
 MINUTES = (5, 15, 30, 60)
+MIDROLL_MINUTES = 9          # v2.3.41 — 8~9분(중간광고·미드롤) 프로필 (health 모드)
 PACES = (18, 12, 8)
 # v2.3.23 — 원격 명령에서 고르는 제작 스타일/모드 (mode 또는 style 키로 받는다)
 SELECT_MODES = ("history", "story", "stickman", "sleep", "chart", "infographic", "health")
@@ -120,6 +134,18 @@ def clamp_count(v):
 
 
 def clamp_minutes(v):
+    """v2.3.41 — 8~9분(미드롤) 값은 9로 그대로 둔다.
+
+    v2.3.39 에서 health 본편 기본이 8~9분(중간광고)으로 바뀌었지만 원격 명령 쪽
+    클램프가 5·15·30·60만 알아서 minutes: 9 가 5(5~6분 판)로 잘렸다.
+    8 이상 10 미만은 미드롤(9)로 통과시키고, 나머지는 기존대로 가까운 값으로.
+    """
+    try:
+        n = float(v)
+    except Exception:
+        n = None
+    if n is not None and 8.0 <= n < 10.0:
+        return MIDROLL_MINUTES
     return _nearest(v, MINUTES, 5)
 
 
@@ -207,6 +233,12 @@ def normalize(raw):
     if any(ch in cid for ch in "\r\n\t"):
         return None
     kind = str(raw.get("kind") or raw.get("type") or "auto_batch").strip().lower()
+    kind = KIND_ALIASES.get(kind, kind)
+    topic_raw = str(raw.get("topic") or raw.get("input") or "").strip()[:200]
+    auto_topic = topic_raw.strip().lower() in AUTO_TOPICS
+    if auto_topic:
+        topic_raw = ""
+    one_shot = not any(k in raw for k in _ONELINE_FIELDS)
     return {
         "id": cid,
         "kind": kind,
@@ -218,7 +250,12 @@ def normalize(raw):
         "confirm": bool(raw.get("confirm", False)),
         "names": [str(x).strip()[:80] for x in (raw.get("names") or []) if str(x or "").strip()][:20]
                  if isinstance(raw.get("names") or [], list) else [],
-        "topic": str(raw.get("topic") or raw.get("input") or "").strip()[:200],
+        "topic": topic_raw,
+        # v2.3.41 — "auto" 는 자동 선택(축 로테이션) · 한 줄 지시면 모드·분량 기본값을 채운다
+        "autoTopic": bool(auto_topic),
+        "oneShot": bool(one_shot),
+        # v2.3.41 — 다채널: channel_id 로 채널 프로필을 고른다 (없으면 활성 채널)
+        "channelId": str(raw.get("channel_id") or raw.get("channelId") or raw.get("channel") or "").strip()[:60],
         "category": str(raw.get("category") or raw.get("field") or "").strip()[:40],
         # v2.3.8 — source: "jaldeutse" 면 잘듣세 채널에서 아직 안 만든 영상을 골라 제작
         "source": str(raw.get("source") or raw.get("channel") or "").strip()[:60],
@@ -322,6 +359,13 @@ def build_request(cmd):
         "intervalDays": clamp_interval(cmd.get("intervalDays")),
         "hour": clamp_hour(cmd.get("hour")),
     }
+    # v2.3.41 — 한 줄 지시 완주 기본값: 알고보면 TV · 8~9분(8분 30초) · 1편 · 내 PC 저장(안전)
+    if cmd.get("oneShot"):
+        req.update({"mode": ONELINE_MODE, "minutes": ONELINE_MINUTES, "count": 1,
+                    "action": "local", "shorts": True, "oneShot": True})
+    # v2.3.41 — 채널 프로필 (channel_id 지정 · 미지정이면 서버가 활성 채널로 채운다)
+    if str(cmd.get("channelId") or "").strip():
+        req["channelId"] = str(cmd.get("channelId")).strip()[:60]
     # v2.3.23 — 제작 스타일/프리셋 (sleep · chart · stickman …) — 있을 때만 싣는다
     if cmd.get("mode"):
         req["mode"] = clamp_mode(cmd.get("mode"))
@@ -369,6 +413,10 @@ def command_label(cmd):
         return "미리보기·불량 영상 정리" + (" (실행)" if cmd.get("confirm") else " (미리보기)")
     topic = str(cmd.get("topic") or "").strip()
     n = clamp_count(cmd.get("count"))
+    if cmd.get("oneShot"):
+        if topic:
+            return "🔥 1줄 제작 · %s" % topic[:30]
+        return "🔥 1줄 제작 · 주제 자동(3축 로테이션)"
     if not topic and str(cmd.get("source") or "").strip():
         topic = "%s 채널" % str(cmd.get("source")).strip()[:20]
     if str(cmd.get("mode") or "") in SELECT_MODES:

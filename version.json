@@ -1,9 +1,9 @@
 {
-  "version": "2.3.40",
-  "released": "2026-12-23",
-  "notes": "v2.3.40 — 🛠 설정창·키 저장 버그 수리 — 🐞 v2.3.34 교양(essay) 분기에서 renderModeUI() go.textContent 삼항식 끝 괄호 과다(1개) → 인라인 <script> 전체 SyntaxError 로 앱이 아예 실행되지 않음 → openSettings() 미정의로 상단 알약 클릭 무반응 · 알약 HTML 기본값(유튜브 미연결·API 키 빨간불) 고정 = '이미 넣었는데 자꾸 다시 넣으라' 원인. 괄호 수정 · 🐞 updateTimeHint() 의 isEssay() 분기가 const bh 선언보다 위에서 bh 사용(TDZ ReferenceError, 수면·차트·인포그래픽·알고보면 TV·교양) → const bh 를 맨 위로 · 🔑 openSettings(): 먼저 mask.on 으로 창을 연 뒤 previewCost·키 상태·유튜브 상태 갱신을 각각 try/catch 로 분리(하나 실패해도 모달 항상 열림) · 열 때 저장된 키 가림 표시·유튜브 연결 상태 갱신 · 🛡 설정창 keysBox 에 저장된 키의 가린 값(AIzaSy…cdef)을 채워 두던 것을 비우고 placeholder·상태줄로만 표시 → '무료 키 저장' 시 가린 문자열이 실제 키를 덮어쓸 수 있던 문제 제거 · /api/keys 도 …·... 포함 가림 문자열 필터 · 키 지우기 버튼 추가 · 🟢 상단 API 키 알약: 무료 Gemini 키가 없어도 Typecast·Pixabay·유료 키 등 저장돼 있으면 회색 'API 키 연결됨 · Gemini 키 필요'(말풍선에 저장 키 종류), 없을 때만 빨강 · state_payload hasAnyKey/keySummary(값 없이 이름·개수만) 추가 · 🔐 updater·build_release·.gitignore: 모드별 youtube_token_*.json · client_secrets*.json · 내목소리/ · .yt_story/ · .auto_state.json · .history_topics 보호(설정.json 경로·저장 방식은 v2.3.31~39 동안 무변경 확인) · 🧪 tests/test_v2340.py 추가(JS 문법 quickjs·괄호·bh 순서·openSettings·가린 키 재저장 차단·hasAnyKey·/api/keys HTTP·업데이트 보호·버전/README) · Chromium E2E 8개 모드 오류 0 · v2.3.35~39 가드 유지",
-  "zip": "https://raw.githubusercontent.com/lsj1266/history-maker/dist/history-maker-2.3.40.zip",
-  "zipFallback": "https://github.com/lsj1266/history-maker/raw/refs/heads/dist/history-maker-2.3.40.zip",
-  "sha256": "9a12ea3a663a0873b6dff7b2fdac8970904b91106d67db8f270bf327f651bd4c",
-  "size": 1222381
+  "version": "2.3.41",
+  "released": "2026-12-24",
+  "notes": "v2.3.41 — 🔥 헬마드 공식·참여형 대본 엔진 내장(권위 후킹 → 숫자 3~5단계 → 실제 금액·수치 체감 비교 → 시청자 공감 한 마디 → 원리 한 줄 → 고정댓글 5줄 체크표+질문 · 교과서·뉴스 낭독체 금지 · 첫 15초 이탈 방지(인사말·로고 금지) · 엔딩 다음 편 예고+재생목록 연속 시청 유도) · 🏆 황금 3축(연금·생활비·지원금 / 건강 / 생활상식) 로테이션 큐 강화(axisCursor·usedTopics·다음 편 추천·주제 풀 확장·연금축 사실검증 주의 표시) · 📺 다채널 프로필(1호 알고보면 TV 기존 토큰 승계 · 2호 머니체크 TV @moneycheck_tv · 토큰·폴더·주제·업로드이력 완전 분리 · ＋채널 추가) · 💰 수익화 6기능(CTR 제목 3안+썸네일 문구 · 8분 30초 중간광고 길이 가드 · 쇼츠→본편 {MAIN_VIDEO_URL} 유입 체크 · 고정댓글 제휴 슬롯+대가성 표기 · 수익화 안전 가드(의료·금융 단정·자극어) · 채널별 수익화 게이지 1,000명/4,000시간) · 📡 원격 1줄 제작(approved+topic/auto → 8~9분 1편 완주, minutes:9 미드롤 클램프) · 🏷 표시 이름 '영상공장'(저장소·경로·포트·키 파일명 불변) · 🧪 tests/test_v2341.py",
+  "zip": "https://raw.githubusercontent.com/lsj1266/history-maker/dist/history-maker-2.3.41.zip",
+  "zipFallback": "https://github.com/lsj1266/history-maker/raw/refs/heads/dist/history-maker-2.3.41.zip",
+  "sha256": "5482885acc5a7554eb856c0ac3c863fe5c8810930de38ac01e622173dc9da641",
+  "size": 1276613
 }
