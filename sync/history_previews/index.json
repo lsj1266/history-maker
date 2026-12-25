@@ -1,9 +1,29 @@
 {
-  "updated": "2026-12-25 11:49:41",
-  "version": "2.3.41",
+  "updated": "2026-12-25 19:00:38",
+  "version": "2.3.45",
   "count": 20,
   "note": "히스토리메이커가 만든 영상의 검수 패키지 목록 (최신이 앞)",
   "videos": [
+    {
+      "id": "2026-12-25_1719_오메가-3 지방산",
+      "title": "오메가3 vs 크릴오일 50대 혈관 흡수율과 가격 비밀",
+      "at": "2026-12-25 19:00:09",
+      "duration": 770,
+      "mode": "health",
+      "youtubeUrl": "https://youtu.be/n103J4ZkuWA",
+      "shortsUrl": "https://youtu.be/cN-WIPjjyMY",
+      "folder": "C:\\히스토리메이커_설치\\히스토리메이커\\영상\\건강창고\\2026-12-25_1719_오메가-3 지방산"
+    },
+    {
+      "id": "2026-12-25_1407_오메가-3 지방산",
+      "title": "오메가3 vs 크릴오일, 50대 혈관·간엔 뭐가 나을까",
+      "at": "2026-12-25 15:57:39",
+      "duration": 741,
+      "mode": "health",
+      "youtubeUrl": "https://youtu.be/B07r58PtOAM",
+      "shortsUrl": "https://youtu.be/jQyRptDe6t4",
+      "folder": "C:\\히스토리메이커_설치\\히스토리메이커\\영상\\건강창고\\2026-12-25_1407_오메가-3 지방산"
+    },
     {
       "id": "2026-12-25_1000_대한민국 제21대 대통령 선거",
       "title": "5060 신장 혈관 망치는 식습관 5가지",
@@ -183,26 +203,6 @@
       "youtubeUrl": "",
       "shortsUrl": "",
       "folder": "C:\\히스토리메이커_설치\\히스토리메이커\\영상\\2026-12-17_0908_쌍성총관부의 설치와 수복"
-    },
-    {
-      "id": "2026-12-16_1134_평양 천도와 남진",
-      "title": "바둑 한 판에 국경이 뒤흔들린 날",
-      "at": "2026-12-16 12:14:20",
-      "duration": 320,
-      "mode": "history",
-      "youtubeUrl": "https://youtu.be/AzO4jPaMTvI",
-      "shortsUrl": "https://youtu.be/3Lrh9sZ8HEQ",
-      "folder": "C:\\히스토리메이커_설치\\히스토리메이커\\영상\\2026-12-16_1134_평양 천도와 남진"
-    },
-    {
-      "id": "2026-12-15_1846_평양 천도와 남진",
-      "title": "침을 뱉고 왕을 처형한 날, 83년 만의 뒤집힌 복수극",
-      "at": "2026-12-15 19:14:08",
-      "duration": 545,
-      "mode": "history",
-      "youtubeUrl": "https://youtu.be/HCRxxohyj-I",
-      "shortsUrl": "https://youtu.be/KnuFjWGQsjM",
-      "folder": "C:\\히스토리메이커_설치\\히스토리메이커\\영상\\2026-12-15_1846_평양 천도와 남진"
     }
   ]
 }
