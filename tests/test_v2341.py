@@ -609,10 +609,11 @@ class ServerWiringTest(unittest.TestCase):
         self.assertIn(tk[0], gx.used_titles(channel="moneycheck"))
 
     def test_version_readme(self):
-        self.assertEqual(version_mod.VERSION, "2.3.41")
+        from engine import updater as _upd
+        self.assertGreaterEqual(_upd.parse_version(version_mod.VERSION), (2, 3, 41))
         with open(os.path.join(ROOT, "README_사용법.md"), encoding="utf-8") as f:
             readme = f.read()
-        self.assertIn("v2.3.41", readme.splitlines()[0])
+        self.assertIn("v" + version_mod.VERSION, readme.splitlines()[0])
         self.assertIn("## v2.3.41 자세히", readme)
         self.assertIn("헬마드", readme)
         self.assertIn("영상공장", readme)

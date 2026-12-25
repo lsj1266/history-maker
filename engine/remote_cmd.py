@@ -38,12 +38,17 @@ TIMEOUT = 12                  # 요청 제한 시간
 MAX_BYTES = 256 * 1024        # 256KB 넘는 파일은 읽지 않는다
 SEEN_MAX = 200                # 기억할 명령 id 수
 MAX_BUSY_POLLS = 1440         # 작업 중이라 기다리는 최대 횟수 (15초 × 1440 = 6시간)
-KINDS = ("auto_batch", "clean_previews", "stop", "cancel")
+# v2.3.42 — upload_task: 완성된 로컬 작업(taskId)을 지정 채널 YouTube 로 올리는 원격 업로드 명령
+KINDS = ("auto_batch", "clean_previews", "stop", "cancel", "upload_task")
 # v2.3.41 — 원격 1줄 지시 완주 경로: approved:true + 주제(또는 "auto") 한 줄만 보내면
 #   대분(8분 30초 4,400~5,000자 + 쇼츠) → TTS → 실사/클립 → 본편·쇼츠 MP4 → 제목·설명·고정댓글 체크표까지 자동 제작
 KIND_ALIASES = {"one": "auto_batch", "one_shot": "auto_batch", "oneshot": "auto_batch",
                 "helmand": "auto_batch", "make": "auto_batch", "video": "auto_batch",
-                "1line": "auto_batch", "one_line": "auto_batch"}
+                "1line": "auto_batch", "one_line": "auto_batch",
+                # v2.3.42 — 원격 업로드 명령 별칭
+                "upload_task": "upload_task", "uploadtask": "upload_task", "upload-task": "upload_task",
+                "upload": "upload_task", "upload_video": "upload_task",
+                "youtube_upload": "upload_task", "task_upload": "upload_task"}
 AUTO_TOPICS = ("auto", "자동", "자동선택", "자동 선택", "알아서", "random", "*", "any", "아무거나", "랜덤")
 # 이 필드들이 하나도 없으면 '한 줄 지시'로 보고 알고보면 TV 8~9분 미드롤 기본값을 채운다
 _ONELINE_FIELDS = ("mode", "style", "modeKey", "minutes", "count", "publishMode", "action",
@@ -60,6 +65,8 @@ UA = "HistoryMaker-Remote/2.3.12 (python-urllib)"
 PUBLISH_ACTIONS = {
     "youtube_schedule": "scheduled", "scheduled": "scheduled",
     "youtube_unlisted": "unlisted", "unlisted": "unlisted",
+    # v2.3.42 — 즉시 공개 업로드 (upload_task · auto_batch 공용)
+    "public": "public", "youtube_public": "public",
     "local": "local", "none": "local", "": "local",
 }
 COUNTS = (1, 3, 5)
@@ -295,6 +302,13 @@ def normalize(raw):
         "paceSchedule": (bool(raw.get("paceSchedule")) if raw.get("paceSchedule") is not None else None),
         # v2.3.32 — 자동 업로드 스위치. 기본은 False(안전) — true 를 명시해야만 업로드한다.
         "upload": (raw.get("upload") is True),
+        # v2.3.42 — 원격 업로드(upload_task): 완성된 로컬 작업(taskId = 제작이력 batch id)을 올린다
+        "taskId": str(raw.get("taskId") or raw.get("task_id") or raw.get("batchId") or "").strip()[:80],
+        "publishMode": str(raw.get("publishMode") or raw.get("publish_mode") or "").strip().lower()[:30],
+        "publishAt": str(raw.get("publishAt") or raw.get("publish_at") or "").strip()[:40],
+        "force": (raw.get("force") is True),
+        "comment": bool(raw.get("comment", True)),
+        "episode": (int(raw.get("episode")) if str(raw.get("episode") or "").strip().isdigit() else None),
     }
 
 
@@ -401,6 +415,18 @@ def build_request(cmd):
         req["paceSchedule"] = bool(cmd.get("paceSchedule"))
     if cmd.get("upload") is True:                # v2.3.32 — 명시적으로 true 일 때만
         req["upload"] = True
+    # v2.3.42 — upload_task 매개변수 되돌려 싣기 (서버 _remote_execute 가 사용)
+    if str(cmd.get("taskId") or "").strip():
+        req["taskId"] = str(cmd.get("taskId")).strip()[:80]
+        req["publishMode"] = str(cmd.get("publishMode") or "").strip().lower()[:30]
+        if str(cmd.get("publishAt") or "").strip():
+            req["publishAt"] = str(cmd.get("publishAt")).strip()[:40]
+        if cmd.get("force") is True:
+            req["force"] = True
+        if cmd.get("comment") is False:
+            req["comment"] = False
+        if cmd.get("episode"):
+            req["episode"] = cmd.get("episode")
     return req
 
 
@@ -411,6 +437,10 @@ def command_label(cmd):
         return "제작 중지"
     if str(cmd.get("kind") or "") == "clean_previews":
         return "미리보기·불량 영상 정리" + (" (실행)" if cmd.get("confirm") else " (미리보기)")
+    if str(cmd.get("kind") or "") == "upload_task":
+        tid = str(cmd.get("taskId") or "").strip() or "taskId 없음"
+        pm = str(cmd.get("publishMode") or "").strip() or "?"
+        return "📤 원격 업로드 · %s (%s)" % (tid[:36], pm)
     topic = str(cmd.get("topic") or "").strip()
     n = clamp_count(cmd.get("count"))
     if cmd.get("oneShot"):
@@ -506,6 +536,13 @@ def status(enabled=True, path=None):
 def _set(**kw):
     with _LOCK:
         _STATE.update(kw)
+
+
+def set_progress(message=""):
+    """실행 중인 원격 명령의 진행 메시지(업로드 %)를 바꿔 둔다 — history_state.json 의 remote.lastMessage 로 나간다."""
+    with _LOCK:
+        _STATE["lastMessage"] = str(message or "")[:200]
+        return dict(_STATE)
 
 
 # ------------------------------------------------------------------ 원격 읽기
@@ -628,10 +665,22 @@ def poll_once(url=None, seen_path_=None, execute=None, log=None, timeout=TIMEOUT
 
     if res.get("ok"):
         detail = {"batchId": res.get("batchId", ""), "topics": res.get("topics") or []}
-        mark_seen(cmd, "done", detail, seen_path_)
+        for _k in ("videoId", "shortsId", "url", "code"):
+            if res.get(_k):
+                detail[_k] = res.get(_k)
         _POLLS.pop(cmd["id"], None)
-        _set(lastResult="ran", current="", lastMessage="실행 완료")
-        log("원격 명령 접수 완료: %s → %s" % (cmd["id"], ", ".join(detail["topics"]) or detail["batchId"]))
+        if res.get("skipped"):
+            detail["skipped"] = True
+            done_msg = str(res.get("message") or "건너뜀")[:200]
+            mark_seen(cmd, "skipped", detail, seen_path_)
+            _set(lastResult="skipped", current="", lastMessage=done_msg)
+            log("원격 명령 건너뜀: %s → %s" % (cmd["id"], done_msg))
+            return {"ok": True, "status": "skipped", "id": cmd["id"], "detail": detail}
+        mark_seen(cmd, "done", detail, seen_path_)
+        done_msg = str(res.get("message") or "실행 완료")[:200]
+        _set(lastResult="ran", current="", lastMessage=done_msg)
+        log("원격 명령 접수 완료: %s → %s"
+            % (cmd["id"], ", ".join(str(x) for x in detail["topics"]) or detail["batchId"]))
         return {"ok": True, "status": "ran", "id": cmd["id"], "detail": detail}
 
     msg = str(res.get("error") or "실행하지 못했습니다")[:200]

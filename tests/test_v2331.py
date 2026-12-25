@@ -131,7 +131,8 @@ class VersionTest(unittest.TestCase):
         with open(os.path.join(ROOT, "README_사용법.md"), encoding="utf-8") as f:
             readme = f.read()
         self.assertIn("v" + version_mod.VERSION, readme.splitlines()[0])
-        head = readme[:9000]
+        # v2.3.42 — 새 버전 요약이 앞에 붙어도 최근 버전 설명이 창 안에 들어오게 넓힘 (9000 → 12000)
+        head = readme[:12000]
         for w in ("Pixabay", "실사", "2.3.31", "pixabayKey", "내 녹음", "Ken Burns", "동영상"):
             self.assertIn(w, head, w)
 

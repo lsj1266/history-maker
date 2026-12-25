@@ -1,9 +1,11 @@
-# 영상공장 v2.3.41 (히스토리메이커) — 역사 다큐 + 웹툰·실화 + 스틱맨 + 🌙 수면 낭독 + 📊 랭킹 차트 + 📋 인포그래픽 다큐 + 💪 알고보면 TV 스튜디오 + 📚 교양·철학 만화 정리 + 🛠 원리·공학 교대 쇼츠 + 🔥 헬마드 공식·다채널·수익화
+# 영상공장 v2.3.42 (히스토리메이커) — 역사 다큐 + 웹툰·실화 + 스틱맨 + 🌙 수면 낭독 + 📊 랭킹 차트 + 📋 인포그래픽 다큐 + 💪 알고보면 TV 스튜디오 + 📚 교양·철학 만화 정리 + 🛠 원리·공학 교대 쇼츠 + 🔥 헬마드 공식·다채널·수익화 + 📤 원격 업로드(upload_task)
 
 클릭 몇 번으로 **자료 수집 → 대본 → 시네마틱 그림 → 성우·BGM → 영상 조립 → 유튜브 제목·썸네일**까지
 만들어 주는 프로그램입니다. (로이창고와 별개로 도는 독립 프로그램 · 로이창고는 건드리지 않습니다)
 
 지원 모드: 역사 다큐 · 웹툰·실화 스토리 · 스틱맨(경제·심리·생활) · 🌙 수면 낭독 · 📊 랭킹 차트 · 🔭 우주·심해 미스터리 · 💼 기업·재벌·경제사 · 📋 인포그래픽 다큐 · 💪 건강창고 도표 · 📚 교양·철학 만화 정리
+
+v2.3.42 (2026-12-25) — 📤 **원격 업로드 명령(`upload_task`)** — 완성된 로컬 작업(`taskId` = 제작이력 batch id)을 지정 채널 YouTube 로 올리는 원격 명령 · `publishMode`(youtube_unlisted · youtube_schedule · public) · `upload:true` 안전 가드 · 채널별 OAuth 누락/만료/불일치 차단 · 중복 업로드 차단(`force:true` 예외) · 산출물(본편 MP4·메타.json·썸네일) 검증 · 업로드 원장 `.remote_uploads.json` ／ 「v2.3.42 자세히」
 
 v2.3.41 (2026-12-24) — 🔥 헬마드 공식·참여형 대본 엔진·교과서체 금지 · 🏆 황금 3축 로테이션 큐 강화 · 📺 다채널 프로필(알고보면 TV · 머니체크 TV · ＋채널 추가) · 💰 수익화 6기능(CTR 3안·8분 30초 중간광고 가드·쇼츠→본편 유입·고정댓글 제휴 슬롯·안전 가드·채널별 수익화 게이지) · 원격 1줄 제작 ／ 「v2.3.41 자세히」
 
@@ -1126,3 +1128,22 @@ v2.3.27 (2026-12-18) — **🎙️ Gemini 성우(유료) 정상 동작 · 🖼�
 · 🏷 **표시 이름** — 집 PC 프로그램 표시 이름을 **영상공장**(`<title>` · 상단 헤더 · 표시 문구)으로 변경. 저장소 `history-maker` · 설치 폴더 · 포트 `4320` · `client_secrets.json` · 기존 OAuth·키·설정 파일명은 그대로입니다.
 · 🧪 `tests/test_v2341.py`(+`test_v2341_remote_minutes.py`) — 헬마드 검증기·고정댓글·교과서체 가드, 3축 커서·usedTopics·다음 편 추천, 채널 프로필·토큰 분리·채널 추가·게이지, 수익화 6기능, 원격 1줄 명령, JS `node --check`·Python 컴파일·기존 회귀.
 
+## v2.3.42 자세히 — 📤 원격 업로드 명령 (`upload_task`)
+
+성재님 2026-12-25 — `"자동화로 올려"` · `"알아서"` → `"진행"`
+
+· 📤 **원격 업로드 명령(`kind: "upload_task"`, `engine/remote_upload.py` 신규)** — 이미 완성돼 내 PC에만 저장된 편을 다시 렌더하지 않고 그대로 YouTube 로 올립니다.
+```json
+{"approved": true, "commands": [{
+  "id": "2026-12-25-upload-ep4-unlisted", "kind": "upload_task", "approved": true,
+  "taskId": "auto261225-100034-289", "publishMode": "youtube_unlisted",
+  "upload": true, "channelId": "algobomyeon", "minVersion": "2.3.42"}]}
+```
+  - `taskId`(필수): 제작이력(`제작이력.json` · 채널별 `제작이력_<id>.json`)의 `batch` id. 모든 채널 이력에서 찾습니다.
+  - `publishMode`(필수): `youtube_unlisted`(일부공개) · `youtube_schedule`(예약 발행 — `publishAt` 필수) · `public`(즉시 공개).
+  - `upload`(필수): **`true` 를 명시해야만** 올립니다. 없거나 false 면 `upload_not_allowed` 로 멈춥니다(안전 가드).
+  - `channelId`(선택): `engine/channels.py` 프로필 id(`algobomyeon` = 알고보면 TV · `moneycheck` = 머니체크 TV). 비우면 제작 당시 채널 → 활성 채널.
+  - `force`(선택): 이미 올린 `taskId` 도 다시 올림(기본은 건너뜀). `shorts`(기본 true) · `comment`(기본 true) · `episode`(선택, 한 batch 에 여러 편일 때 1부터).
+· 🛡 **올리기 전 안전 검증 4단계** — ① 산출물: 작업 폴더의 본편 MP4 · `메타.json`(제목·설명) · 썸네일이 실제로 있는지 확인, 없으면 `artifacts_missing` ② 중복: 원장 `.remote_uploads.json` · 제작이력 `videoId` · 검수보고 `upload` 흔적이 있으면 `already_uploaded` 로 건너뜀 ③ 채널 OAuth: 지정 채널의 토큰이 없으면 `oauth_missing`, 만료면 `oauth_expired`, 다른 채널 토큰이면 `oauth_channel_mismatch` — **다른 채널로 대신 올리지 않음** ④ 토큰 갱신 실패 `oauth_token_failed`.
+· ✅ **성공 기록** — 본편(+쇼츠) 업로드와 첫 댓글(헬마드 고정댓글 체크표)은 기존 업로더(`auto.upload_episode` → `youtube_upload.upload_video`) 그대로 사용하고, `videoId`·`shortsId`·주소를 `.remote_uploads.json` 원장 · 제작이력 행 · 채널 `upload_history` 에 남깁니다. 결과는 `history_state.json` 의 `remote.lastMessage`(예: `업로드 완료 · https://youtu.be/… · unlisted`)로 보고됩니다.
+· 🧪 `tests/test_v2342.py` — 파싱·`upload:false` 차단·파일 누락 차단·중복 차단(`force`)·OAuth 누락/만료/불일치 차단·mock 업로더 성공·`public` 공개 모드·서버 배선.

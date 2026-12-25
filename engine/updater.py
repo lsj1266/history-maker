@@ -61,6 +61,7 @@ PROTECTED_FILES = {
     ".update_failed",
     ".remote_seen.json",
     ".remote_state.json",
+    ".remote_uploads.json",
     ".share_done.json",
     ".history_topics",
     ".auto_state.json",

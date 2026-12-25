@@ -1,9 +1,9 @@
 {
-  "version": "2.3.41",
-  "released": "2026-12-24",
-  "notes": "v2.3.41 — 🔥 헬마드 공식·참여형 대본 엔진 내장(권위 후킹 → 숫자 3~5단계 → 실제 금액·수치 체감 비교 → 시청자 공감 한 마디 → 원리 한 줄 → 고정댓글 5줄 체크표+질문 · 교과서·뉴스 낭독체 금지 · 첫 15초 이탈 방지(인사말·로고 금지) · 엔딩 다음 편 예고+재생목록 연속 시청 유도) · 🏆 황금 3축(연금·생활비·지원금 / 건강 / 생활상식) 로테이션 큐 강화(axisCursor·usedTopics·다음 편 추천·주제 풀 확장·연금축 사실검증 주의 표시) · 📺 다채널 프로필(1호 알고보면 TV 기존 토큰 승계 · 2호 머니체크 TV @moneycheck_tv · 토큰·폴더·주제·업로드이력 완전 분리 · ＋채널 추가) · 💰 수익화 6기능(CTR 제목 3안+썸네일 문구 · 8분 30초 중간광고 길이 가드 · 쇼츠→본편 {MAIN_VIDEO_URL} 유입 체크 · 고정댓글 제휴 슬롯+대가성 표기 · 수익화 안전 가드(의료·금융 단정·자극어) · 채널별 수익화 게이지 1,000명/4,000시간) · 📡 원격 1줄 제작(approved+topic/auto → 8~9분 1편 완주, minutes:9 미드롤 클램프) · 🏷 표시 이름 '영상공장'(저장소·경로·포트·키 파일명 불변) · 🧪 tests/test_v2341.py",
-  "zip": "https://raw.githubusercontent.com/lsj1266/history-maker/dist/history-maker-2.3.41.zip",
-  "zipFallback": "https://github.com/lsj1266/history-maker/raw/refs/heads/dist/history-maker-2.3.41.zip",
-  "sha256": "5482885acc5a7554eb856c0ac3c863fe5c8810930de38ac01e622173dc9da641",
-  "size": 1276613
+  "version": "2.3.42",
+  "released": "2026-12-25",
+  "notes": "v2.3.42 — 📤 원격 업로드 명령(upload_task) 추가 — 완성된 로컬 작업(taskId=제작이력 batch id)을 다시 렌더하지 않고 지정 채널 YouTube 로 올림 · 파라미터 taskId · publishMode(youtube_unlisted | youtube_schedule[publishAt 필수] | public) · upload:true 필수 안전 가드 · channelId(engine/channels.py 프로필 id algobomyeon·moneycheck, 미지정 시 제작 당시 채널→활성 채널) · force · shorts · comment · episode · 올리기 전 검증: 산출물(본편 MP4·메타.json 제목/설명·썸네일) 누락 시 artifacts_missing 중단 · 중복 업로드 차단(원장 .remote_uploads.json·제작이력 videoId·검수보고 upload → already_uploaded 건너뜀, force:true 예외) · 채널 OAuth 누락 oauth_missing / 만료 oauth_expired / 다른 채널 토큰 oauth_channel_mismatch / 토큰 갱신 실패 oauth_token_failed — 다른 채널로 대신 올리지 않음 · 성공 시 기존 업로더(auto.upload_episode→youtube_upload.upload_video)로 본편(+쇼츠·헬마드 고정댓글) 업로드 후 원장·제작이력 videoId·채널 upload_history 기록, history_state.json remote.lastMessage 로 결과 보고(업로드 진행률 set_progress) · poll_once skipped 상태 · publishMode public 공개 업로드(auto.ACTIONS public) · .remote_uploads.json 업데이트·배포 ZIP 보호 · 🧪 tests/test_v2342.py(47개) · v2.3.41 기능 유지",
+  "zip": "https://raw.githubusercontent.com/lsj1266/history-maker/dist/history-maker-2.3.42.zip",
+  "zipFallback": "https://github.com/lsj1266/history-maker/raw/refs/heads/dist/history-maker-2.3.42.zip",
+  "sha256": "5f8e9190ade79afbfc1cb36f8d6f20d17ad417a5c8d403c2cdcc21d3e29eddb3",
+  "size": 1295321
 }

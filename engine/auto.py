@@ -20,7 +20,7 @@ from . import story as story_mod
 from . import topics as topics_mod
 from . import util
 
-ACTIONS = ("local", "unlisted", "scheduled", "golden")
+ACTIONS = ("local", "unlisted", "scheduled", "golden", "public")
 INTERVALS = (1, 2, 3)
 COUNTS = (1, 3, 5)
 HISTORY_FILE = "제작이력.json"
@@ -28,7 +28,8 @@ KST = timezone(timedelta(hours=9))
 
 ACTION_LABEL = {"local": "내 PC에만 저장", "unlisted": "유튜브 일부공개 업로드",
                 "scheduled": "유튜브 예약 발행",
-                "golden": "황금 시간대 자동 예약 (평일 7:30·18:30 / 주말 9:30)"}
+                "golden": "황금 시간대 자동 예약 (평일 7:30·18:30 / 주말 9:30)",
+                "public": "유튜브 즉시 공개 업로드"}
 INTERVAL_LABEL = {1: "매일", 2: "2일마다", 3: "3일마다"}
 
 # 황금 시간대 (KST) — 시청자가 가장 많이 보는 시간
@@ -364,7 +365,8 @@ def upload_episode(result, action="unlisted", publish_at=None, log=print, upload
     p = upload_payload(result, mode=mode)
     if not p["video_path"] or not os.path.isfile(p["video_path"]):
         raise RuntimeError("업로드할 본편 파일을 찾지 못했습니다: %s" % p["video_path"])
-    privacy = "private" if action in ("scheduled", "golden") else "unlisted"
+    privacy = "private" if action in ("scheduled", "golden") else (
+        "public" if action == "public" else "unlisted")
     at = publish_at if action in ("scheduled", "golden") else None
     if action == "golden" and not at:
         at = golden_slots(1)[0]

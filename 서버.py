@@ -2395,9 +2395,77 @@ def _stop_running_all():
     return stopped
 
 
+def _remote_upload_task(cmd):
+    """v2.3.42 — upload_task: 완성된 로컬 작업(taskId)을 지정 채널 YouTube 로 올린다.
+
+    안전 판단(파일 검증 · 중복 차단 · 채널 OAuth)은 engine/remote_upload.run 이 한다.
+    여기서는 실제 유튜브 연결(yt_mod)과 업로더(auto_mod.upload_episode)를 주입한다.
+    """
+    if RUNNING.get("id"):
+        return {"ok": False, "retry": True,
+                "error": "지금 작업이 진행 중입니다 — 끝난 뒤 업로드합니다"}
+    try:
+        from engine import remote_upload as ru_mod
+    except Exception as ex:
+        return {"ok": False, "code": "no_module", "message": "upload_error — %s" % str(ex)[:120],
+                "error": "upload_error — 원격 업로드 모듈을 불러오지 못했습니다: %s" % str(ex)[:120]}
+
+    def _progress(msg):
+        try:
+            remote_mod.set_progress(msg)
+        except Exception:
+            pass
+        try:
+            _hb_event("업로드 중")
+        except Exception:
+            pass
+        print("[원격 업로드] " + str(msg)[:200], flush=True)
+
+    def _status_fn(mode, ch_arg):
+        try:
+            return yt_mod.status(mode, channel=ch_arg or None)
+        except TypeError:
+            return yt_mod.status(mode)
+
+    def _token_reader(mode, ch_arg):
+        try:
+            return yt_mod.load_token(mode, channel=ch_arg or None)
+        except Exception:
+            return {}
+
+    def _token_fn(mode, ch_arg):
+        return yt_mod._bearer(mode, channel=ch_arg or None)
+
+    def _upload_fn(result, action, publish_at, log, token, mode, comment):
+        return auto_mod.upload_episode(result, action, publish_at, log=log, token=token,
+                                       comment=comment, mode=mode)
+
+    _hb_event("원격 업로드 시작")
+    try:
+        res = ru_mod.run(cmd, settings=util.load_settings(), status_fn=_status_fn,
+                         token_fn=_token_fn, token_reader=_token_reader,
+                         upload_fn=_upload_fn, on_progress=_progress)
+    except Exception as ex:
+        msg = "upload_error — %s" % str(ex)[:160]
+        res = {"ok": False, "code": "upload_error", "error": msg, "message": msg}
+    _hb_event("원격 업로드 끝")
+    try:
+        # poll_once 가 lastResult("ran"/"failed"/"skipped") 를 정리한 뒤에 한 번 더 상태 보고
+        _t = threading.Timer(3.0, lambda: _hb_event("원격 업로드 결과"))
+        _t.daemon = True
+        _t.start()
+    except Exception:
+        pass
+    print("[원격] 업로드 명령: %s" % str(res.get("message") or res.get("error") or "")[:200], flush=True)
+    return res
+
+
 def _remote_execute(cmd):
     """원격 명령 1건 → 자동 제작 큐 또는 불량 영상 정리. 실패 이유를 상태에 그대로 남긴다."""
     kind = str((cmd or {}).get("kind") or "auto_batch")
+    if kind == "upload_task":
+        # v2.3.42 — 완성된 로컬 작업을 원격으로 YouTube 업로드 (upload:true 가드 포함)
+        return _remote_upload_task(cmd)
     if kind in ("stop", "cancel"):
         # v2.3.20 — 지금 도는 제작을 원격으로 즉시 멈춘다
         try:
