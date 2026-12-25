@@ -2,19 +2,23 @@
   "approved": true,
   "commands": [
     {
-      "id": "2026-12-25-upload-moneycheck-ep3-unlisted",
-      "kind": "upload_task",
+      "id": "2026-12-25-remake-algobomyeon-ep5-v2345",
+      "kind": "auto_batch",
       "approved": true,
-      "taskId": "auto261224-184208-965",
+      "channel_id": "algobomyeon",
+      "channelId": "algobomyeon",
+      "mode": "health",
+      "topic": "오메가3 vs 크릴오일, 50대 혈관·간엔 뭐가 진짜 나을까? — A vs B 흡수율·가격·부작용 비교 (0초 손해 숫자 후킹 · 구어체 · 월 가격/함량 비교 · 공감 멘트 · 고정댓글 5줄 체크표 + 질문 1줄)",
+      "title": "오메가3 vs 크릴오일, 50대 혈관·간엔 뭐가 진짜 나을까? — 흡수율·가격·부작용 비교",
+      "minutes": 9,
+      "count": 1,
+      "voiceEngine": "typecast",
       "publishMode": "youtube_unlisted",
-      "upload": true,
-      "channelId": "moneycheck",
       "shorts": true,
-      "comment": true,
-      "force": false,
-      "minVersion": "2.3.43",
+      "upload": true,
       "oneShot": true,
-      "note": "머니체크 TV 3편(연금·생활비 실수 5가지) 원격 일부공개 업로드"
+      "minVersion": "2.3.45",
+      "note": "v2.3.45 재제작 · 알고보면 TV 5편 · 오메가3 vs 크릴오일 · 밝은 전체 실사 + 배지 + 1~2줄 자막 · 비운동 주제(자세/6세트 제거) · 일부공개 업로드"
     }
   ]
 }
