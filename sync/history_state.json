@@ -2,8 +2,8 @@
   "schema": 1,
   "what": "히스토리메이커 실시간 상태 — 프로그램이 자동으로 씁니다 (로이가 바로 읽는 파일)",
   "version": "2.3.43",
-  "updatedAt": "2026-12-25 14:00:30",
-  "updatedAtIso": "2026-12-25T14:00:30+09:00",
+  "updatedAt": "2026-12-25 14:00:34",
+  "updatedAtIso": "2026-12-25T14:00:34+09:00",
   "device": "DESKTOP-JKR3KH6",
   "status": "running",
   "statusNote": "제작 중 — 📤 원격 업로드 · auto261225-100034-289 (youtube_unlisted) · 원격 명령",
@@ -13,7 +13,7 @@
     "title": "📤 원격 업로드 · auto261225-100034-289 (youtube_unlisted)",
     "step": 0,
     "stepName": "원격 명령",
-    "message": "업로드 49% (128/258MB)",
+    "message": "업로드 61% (160/258MB)",
     "overall": 0.0,
     "percent": 0.0,
     "stepPct": 0.0,
@@ -41,7 +41,7 @@
     "lastId": "2026-12-25-upload-algobomyeon-ep4-unlisted",
     "lastTitle": "📤 원격 업로드 · auto261225-100034-289 (youtube_unlisted)",
     "current": "📤 원격 업로드 · auto261225-100034-289 (youtube_unlisted)",
-    "lastMessage": "업로드 49% (128/258MB)"
+    "lastMessage": "업로드 61% (160/258MB)"
   },
   "stateUrl": "https://raw.githubusercontent.com/lsj1266/history-maker/cmd/sync/history_state.json"
 }
