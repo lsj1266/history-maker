@@ -1,9 +1,9 @@
 {
-  "version": "2.3.42",
+  "version": "2.3.43",
   "released": "2026-12-25",
-  "notes": "v2.3.42 — 📤 원격 업로드 명령(upload_task) 추가 — 완성된 로컬 작업(taskId=제작이력 batch id)을 다시 렌더하지 않고 지정 채널 YouTube 로 올림 · 파라미터 taskId · publishMode(youtube_unlisted | youtube_schedule[publishAt 필수] | public) · upload:true 필수 안전 가드 · channelId(engine/channels.py 프로필 id algobomyeon·moneycheck, 미지정 시 제작 당시 채널→활성 채널) · force · shorts · comment · episode · 올리기 전 검증: 산출물(본편 MP4·메타.json 제목/설명·썸네일) 누락 시 artifacts_missing 중단 · 중복 업로드 차단(원장 .remote_uploads.json·제작이력 videoId·검수보고 upload → already_uploaded 건너뜀, force:true 예외) · 채널 OAuth 누락 oauth_missing / 만료 oauth_expired / 다른 채널 토큰 oauth_channel_mismatch / 토큰 갱신 실패 oauth_token_failed — 다른 채널로 대신 올리지 않음 · 성공 시 기존 업로더(auto.upload_episode→youtube_upload.upload_video)로 본편(+쇼츠·헬마드 고정댓글) 업로드 후 원장·제작이력 videoId·채널 upload_history 기록, history_state.json remote.lastMessage 로 결과 보고(업로드 진행률 set_progress) · poll_once skipped 상태 · publishMode public 공개 업로드(auto.ACTIONS public) · .remote_uploads.json 업데이트·배포 ZIP 보호 · 🧪 tests/test_v2342.py(47개) · v2.3.41 기능 유지",
-  "zip": "https://raw.githubusercontent.com/lsj1266/history-maker/dist/history-maker-2.3.42.zip",
-  "zipFallback": "https://github.com/lsj1266/history-maker/raw/refs/heads/dist/history-maker-2.3.42.zip",
-  "sha256": "5f8e9190ade79afbfc1cb36f8d6f20d17ad417a5c8d403c2cdcc21d3e29eddb3",
-  "size": 1295321
+  "notes": "v2.3.43 — 📺 설정 ④ 유튜브 자동 업로드에 channelId 기반 채널 프로필 버튼 추가 — 📺 알고보면 TV(youtube_token_health.json · client_secrets.json) · 📺 머니체크 TV(youtube_token_moneycheck.json · client_secrets_moneycheck.json)를 골라 🔗 유튜브 계정 연결(기존 history·story·stickman 버튼 유지 · pickYtChannel 이 채널·모드(health)를 맞추고 연결될 토큰/클라이언트 파일을 안내 · 선택 버튼 강조) · pollYt·completeYoutubeManual(/api/youtube/code)까지 channelId·mode 전달 · 배지·완료 문구는 고른 채널 이름 · engine/channels.py resolve 가 프로필 id·이름·핸들·YouTube 채널 ID 외에 토큰/클라이언트 파일명(youtube_token_moneycheck.json · client_secrets_moneycheck.json)으로도 채널을 찾음 · channels.summary 에 mode 추가 · 서버 _yt_channel_arg(): /api/youtube/connect·status·client·disconnect·code 의 channelId 를 프로필 id 로 해석(1호 알고보면 TV 는 기존 승계 토큰 슬롯) · v2.3.42 포함: 📤 원격 업로드 명령(upload_task · taskId·publishMode[youtube_unlisted·youtube_schedule·public]·upload:true 가드·channelId·중복 차단·OAuth 누락/만료/불일치 차단·업로드 원장 .remote_uploads.json) · 🧪 tests/test_v2343.py",
+  "zip": "https://raw.githubusercontent.com/lsj1266/history-maker/dist/history-maker-2.3.43.zip",
+  "zipFallback": "https://github.com/lsj1266/history-maker/raw/refs/heads/dist/history-maker-2.3.43.zip",
+  "sha256": "993e39b648707da7e2238a2d5e2479c3bcfda05fa08830c1c799c4cba9b62769",
+  "size": 1302640
 }

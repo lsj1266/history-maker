@@ -95,6 +95,7 @@ textarea:focus,input[type=text]:focus,input[type=password]:focus,input[type=date
 .btn:hover{background:#2b3549;border-color:#5b7099}
 .btn.ghost{background:transparent}
 .btn.small{padding:9px 14px;font-size:14.5px;border-radius:10px}
+.btn.ytChPick.on{border-color:var(--gold);background:linear-gradient(180deg,rgba(255,210,74,.16),rgba(255,210,74,.04));color:#fff}
 .btn:disabled{opacity:.5;cursor:not-allowed}
 .seg{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;max-width:560px}
 .seg button{background:#151b27;border:1.5px solid #414d66;border-radius:13px;padding:16px 8px;color:var(--dim);
@@ -759,6 +760,13 @@ code{background:#10151f;border:1px solid #414d66;border-radius:5px;padding:2px 6
         <button class="btn small" onclick="setMode('story')">🏢 웹툰·실화 스토리 채널</button>
         <button class="btn small" onclick="setMode('stickman')">🏃 스틱맨 비교 채널</button>
       </div>
+      <!-- v2.3.43 — channelId 기반 채널 프로필로 바로 연결 (알고보면 TV · 머니체크 TV · 토큰 파일 분리) -->
+      <div class="row" id="ytChannelPickRow" style="margin-bottom:8px;gap:6px;flex-wrap:wrap;align-items:center">
+        <span class="small" style="font-weight:800;color:#e6ecf7">📺 채널 프로필로 연결 (channelId):</span>
+        <button class="btn small ytChPick" id="ytPick-algobomyeon" data-ch="algobomyeon" onclick="pickYtChannel('algobomyeon')">📺 알고보면 TV <span class="small">youtube_token_health.json</span></button>
+        <button class="btn small ytChPick" id="ytPick-moneycheck" data-ch="moneycheck" onclick="pickYtChannel('moneycheck')">📺 머니체크 TV <span class="small">youtube_token_moneycheck.json</span></button>
+      </div>
+      <div class="small" id="ytChannelPickNote" style="line-height:1.7;margin-bottom:10px"></div>
       <div class="small" id="ytCommentStatus" style="line-height:1.8;margin-bottom:8px"></div>
       <label style="display:flex;gap:8px;align-items:center;font-size:15px;font-weight:700;color:#e2e8f0;margin-bottom:10px;cursor:pointer">
         <input type="checkbox" id="autoCommentOpt" checked style="width:18px;height:18px" onchange="saveAutoComment()">
@@ -794,8 +802,9 @@ code{background:#10151f;border:1px solid #414d66;border-radius:5px;padding:2px 6
         </details>
       </div>
       <div class="hint">영상은 <b>지금 고른 모드의 전용 채널</b>에만 올라갑니다. 역사 다큐와 웹툰·실화 스토리는 토큰 파일이 따로 저장됩니다
-        (<code>youtube_token_history.json</code> · <code>youtube_token_story.json</code> · <code>youtube_token_stickman.json</code> · <code>youtube_token_sleep.json</code> · <code>youtube_token_chart.json</code> · <code>youtube_token_health.json</code>). 폴더를 남에게 줄 때는 이 파일과
-        <code>client_secrets.json</code>을 꼭 지우세요. 댓글 자동 작성에는 <code>youtube.force-ssl</code> 권한이 필요해, 예전에 연결한 채널은
+        (<code>youtube_token_history.json</code> · <code>youtube_token_story.json</code> · <code>youtube_token_stickman.json</code> · <code>youtube_token_sleep.json</code> · <code>youtube_token_chart.json</code> · <code>youtube_token_health.json</code>).
+        📺 채널 프로필로 연결하면 <b>알고보면 TV</b> → <code>youtube_token_health.json</code> · <b>머니체크 TV</b> → <code>youtube_token_moneycheck.json</code> (<code>client_secrets_moneycheck.json</code>) 로 저장됩니다. 폴더를 남에게 줄 때는 이 파일과
+        <code>client_secrets*.json</code>을 꼭 지우세요. 댓글 자동 작성에는 <code>youtube.force-ssl</code> 권한이 필요해, 예전에 연결한 채널은
         한 번 <b>다시 연결</b>하면 켜집니다. (댓글 상단 고정은 유튜브 API에 없어 스튜디오에서 1클릭)</div>
     </section>
 
@@ -2190,9 +2199,13 @@ function renderYt(yt){
   const badge = document.getElementById('ytBadge');
   if(badge){
     badge.style.display = (yt.connected && !yt.needsReconnect) ? 'inline-block' : 'none';
-    badge.textContent = ((yt.mode||currentMode())==='stickman' ? '스틱맨 채널 · '
+    // v2.3.43 — 채널 프로필(channelId)을 고른 경우 그 이름을 그대로 보여 준다 (머니체크 TV 채널 · 연결됨)
+    const _actP = channelProfileList().find(c => c.id === activeChannelId()) || {};
+    const _ct = (yt.channel && yt.channel.title) || '';
+    if(_actP.name) badge.textContent = `${_actP.name} 채널 · ${_ct || '연결됨'}`;
+    else badge.textContent = ((yt.mode||currentMode())==='stickman' ? '스틱맨 채널 · '
       : ((yt.mode||currentMode())==='story' ? '웹툰 채널 · ' : ((yt.mode||currentMode())==='health' ? '알고보면 TV 채널 · ' : ((yt.mode||currentMode())==='essay' ? '교양 만화 채널 · ' : '역사 채널 · '))))
-      + ((yt.channel && yt.channel.title) || '연결됨');
+      + (_ct || '연결됨');
   }
   const cs = document.getElementById('ytClientStatus');
   if(cs){
@@ -2220,6 +2233,7 @@ function renderYt(yt){
     else cm.innerHTML = '✅ 유튜브 연결 정상 · 첫 댓글 자동 작성 권한 있음 — 업로드 뒤 따뜻한 첫 댓글이 자동으로 올라갑니다. (상단 고정은 유튜브 API에 없어 스튜디오에서 1클릭)';
   }
   renderChannel();
+  renderYtChannelPick();
   refreshAutoCost();
 }
 async function saveYtClient(){
@@ -2249,7 +2263,8 @@ async function clearYtClient(){
 }
 async function connectYoutube(){
   const st = document.getElementById('ytConnectStatus');
-  st.textContent = `${modeLabel()} 전용 채널을 연결합니다… 구글 로그인 → 허용`;
+  const prof = channelProfileList().find(c => c.id === activeChannelId()) || {};
+  st.textContent = `${prof.name || modeLabel()} 전용 채널을 연결합니다… 구글 로그인 → 허용`;
   try{
     const r = await api('/api/youtube/connect', {open:true, mode:currentMode(), channelId:activeChannelId()});
     st.innerHTML = `브라우저가 열리지 않으면 <a href="${r.authUrl}" target="_blank">여기를 눌러 로그인</a>하세요. 로그인 후 이 화면이 자동으로 바뀝니다.`;
@@ -2271,11 +2286,12 @@ function pollYt(n){
   if(n > 150) return;
   setTimeout(async ()=>{
     try{
-      const r = await api('/api/youtube/status?mode=' + encodeURIComponent(currentMode()));
+      const r = await api('/api/youtube/status?mode=' + encodeURIComponent(currentMode()) + '&channelId=' + encodeURIComponent(activeChannelId()));
       renderYt(r.youtube);
       if(r.youtube.connected){
+        const prof = channelProfileList().find(c => c.id === activeChannelId()) || {};
         document.getElementById('ytConnectStatus').textContent =
-          `✅ ${modeLabel()} 전용 채널 연결 완료` + (r.youtube.canComment ? ' · 첫 댓글 자동 작성 켜짐' : '');
+          `✅ ${prof.name || modeLabel()} 전용 채널 연결 완료` + (r.youtube.canComment ? ' · 첫 댓글 자동 작성 켜짐' : '');
         toast('유튜브 연결 완료: ' + (((r.youtube.channel||{}).title)||''), 5000);
         return;
       }
@@ -2286,7 +2302,7 @@ function pollYt(n){
 async function completeYoutubeManual(){
   const v = document.getElementById('ytCodeInput').value.trim();
   if(!v){ toast('주소를 붙여넣어 주세요'); return; }
-  try{ const r = await api('/api/youtube/code', {code:v}); renderYt(r.youtube);
+  try{ const r = await api('/api/youtube/code', {code:v, mode:currentMode(), channelId:activeChannelId()}); renderYt(r.youtube);
     document.getElementById('ytConnectStatus').textContent = '✅ 유튜브 연결 완료'; toast('유튜브 연결 완료'); }
   catch(e){ toast(e.message, 7000); }
 }
@@ -2294,6 +2310,55 @@ async function disconnectYoutube(){
   if(!confirm(`${modeLabel()} 전용 채널 연결을 해제할까요? (이 모드의 자동 업로드가 중지됩니다)`)) return;
   try{ const r = await api('/api/youtube/disconnect', {mode:currentMode(), channelId:activeChannelId()}); renderYt(r.youtube); toast(`${modeLabel()} 채널 연결을 해제했습니다.`); }
   catch(e){ toast(e.message); }
+}
+
+/* v2.3.43 — 📺 channelId 기반 채널 프로필(알고보면 TV · 머니체크 TV)로 유튜브 계정 연결 */
+function channelProfileList(){ return (((S.st || {}).channels || {}).channels || []); }
+function ytPickChannelId(){ return S.ytPick || activeChannelId() || ((S.st || {}).activeChannelId) || ''; }
+function ytPickTokenFile(id, prof){
+  prof = prof || {};
+  if(prof.inheritModeTokens) return 'youtube_token_health.json';
+  if(prof.tokenPath) return prof.tokenPath;
+  return id === 'moneycheck' ? 'youtube_token_moneycheck.json' : 'youtube_token_health.json';
+}
+function ytPickClientFile(id, prof){
+  prof = prof || {};
+  if(prof.inheritModeTokens) return 'client_secrets.json';
+  if(prof.clientSecrets) return prof.clientSecrets;
+  return id === 'moneycheck' ? 'client_secrets_moneycheck.json' : 'client_secrets.json';
+}
+function renderYtChannelPick(){
+  const list = channelProfileList();
+  const cur = ytPickChannelId();
+  document.querySelectorAll('#ytSection .ytChPick').forEach(b => {
+    const id = b.dataset.ch || '';
+    b.classList.toggle('on', id === cur);
+  });
+  const note = document.getElementById('ytChannelPickNote');
+  if(!note) return;
+  const prof = list.find(c => c.id === cur) || {};
+  const nm = prof.name || (cur === 'moneycheck' ? '머니체크 TV' : (cur === 'algobomyeon' ? '알고보면 TV' : (cur || '—')));
+  const tok = ytPickTokenFile(cur, prof);
+  const cli = ytPickClientFile(cur, prof);
+  note.innerHTML = `연결할 채널: <b>${escapeHtml(nm)}</b> <code>${escapeHtml(cur || 'channelId 없음')}</code> · 토큰 <code>${escapeHtml(tok)}</code> · 클라이언트 <code>${escapeHtml(cli)}</code>`
+    + ` — 아래 <b>🔗 유튜브 계정 연결</b>을 누르면 이 채널의 토큰 파일에 저장됩니다.`;
+}
+async function pickYtChannel(chId){
+  const list = channelProfileList();
+  const prof = list.find(c => c.id === chId) || {};
+  S.ytPick = chId;
+  const sel = document.getElementById('channelSel');
+  if(sel && sel.value !== chId){
+    sel.value = chId;
+    try{ await switchChannel(chId); }catch(e){ toast(e.message); }
+  }
+  if(prof.mode && currentMode() !== prof.mode){
+    try{ await setMode(prof.mode); }catch(e){ /* 모드 전환은 연결에 치명적이지 않다 */ }
+  }
+  renderYtChannelPick();
+  try{ await refreshYtStatus(); }catch(e){}
+  const nm = prof.name || (chId === 'moneycheck' ? '머니체크 TV' : (chId === 'algobomyeon' ? '알고보면 TV' : chId));
+  toast(`연결할 채널: ${nm} (${ytPickTokenFile(chId, prof)}) — 아래 “🔗 유튜브 계정 연결”을 누르세요`, 5000);
 }
 
 async function stopJob(){ if(!S.jobId) return; await api('/api/stop', {id:S.jobId}); toast('중지 요청을 보냈습니다.'); }
@@ -2773,6 +2838,7 @@ function renderChannels(s){
     const m = c.monetization || {};
     return `${c.no}호 ${escapeHtml(c.name)} — ${escapeHtml(m.line || '게이지 없음')}`;
   }).join('<br>');
+  renderYtChannelPick();
 }
 async function switchChannel(id){
   try{

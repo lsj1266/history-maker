@@ -330,6 +330,27 @@ def _yt_token(mode, channel=None):
         return None
 
 
+def _yt_channel_arg(ref):
+    """v2.3.43 — channelId(프로필 id·이름·토큰/클라이언트 파일명) → yt_mod 에 넘길 channel 인자.
+
+    · 1호 알고보면 TV(토큰 승계) → None (기존 모드 토큰 슬롯 · 보통 mode=health)
+    · 2호 머니체크 TV 등 → 확인된 프로필 id (youtube_token_moneycheck.json 전용)
+    · 비면 None, 모르는 값이면 그대로 돌려준다 (기존 동작 유지)
+    """
+    ref = str(ref or "").strip()
+    if not ref:
+        return None
+    try:
+        prof = channels_mod.resolve(util.load_settings(), ref)
+    except Exception:
+        prof = None
+    if not prof:
+        return ref
+    if prof.get("id") == channels_mod.ALGOBOMYEON["id"] or prof.get("inherit_mode_tokens"):
+        return None
+    return str(prof.get("id") or ref)
+
+
 def _check_stop(job):
     if job.stop.is_set():
         raise Interrupted("중지되었습니다")
@@ -3660,7 +3681,7 @@ class Handler(BaseHTTPRequestHandler):
             # v2.3.8 — 화면이 물을 때는 실제 토큰 갱신·채널 조회까지 해 본다(5분 캐시)
             check = str((q.get("verify") or ["1"])[0]).lower() not in ("0", "", "false")
             _yc = str((q.get("channelId") or [""])[0] or "").strip()
-            _yc_arg = None if _yc in ("", channels_mod.ALGOBOMYEON["id"]) else _yc
+            _yc_arg = _yt_channel_arg(_yc)     # v2.3.43 — 프로필 id·토큰 파일명 모두 해석
             first = yt_mod.status(mode, verify_net=check, channel=_yc_arg)
             return self._json({"ok": True, "youtube": first,
                                "youtubeByMode": {m: (first if m == mode
@@ -4109,7 +4130,7 @@ class Handler(BaseHTTPRequestHandler):
                 out["update"] = updater_mod.status(enabled=bool(util.load_settings().get("autoUpdate", True)))
                 return self._json(out)
             if p == "/api/youtube/client":
-                _yc = str(b.get("channelId") or b.get("channel_id") or "").strip() or None
+                _yc = _yt_channel_arg(str(b.get("channelId") or b.get("channel_id") or "").strip())
                 if b.get("clear"):
                     yt_mod.clear_client(channel=_yc)
                     return self._json({"ok": True, "youtube": yt_mod.status(b.get("mode"), channel=_yc)})
@@ -4123,7 +4144,7 @@ class Handler(BaseHTTPRequestHandler):
             if p == "/api/youtube/connect":
                 mode = story_mod.normalize_mode(b.get("mode") or util.load_settings().get("mode"))
                 _yc = str(b.get("channelId") or b.get("channel_id") or "").strip()
-                _yc_arg = None if _yc in ("", channels_mod.ALGOBOMYEON["id"]) else _yc
+                _yc_arg = _yt_channel_arg(_yc)     # v2.3.43 — channelId·토큰 파일명 → 채널 프로필
                 try:
                     flow = yt_mod.connect(
                         log=lambda m: print("[유튜브] " + str(m), flush=True),
@@ -4142,12 +4163,16 @@ class Handler(BaseHTTPRequestHandler):
                         state=b.get("state") or "")
                 except yt_mod.YouTubeError as ex:
                     return self._json({"error": str(ex)}, 400)
+                # v2.3.43 — 직접 붙여넣기 완료 뒤에도 지정 채널(channelId)의 상태를 돌려준다
+                _yc = str(b.get("channelId") or b.get("channel_id") or "").strip()
+                _yc_arg = _yt_channel_arg(_yc)
                 return self._json({"ok": True,
-                                   "youtube": yt_mod.status(b.get("mode"), verify_net=True)})
+                                   "youtube": yt_mod.status(b.get("mode"), verify_net=True,
+                                                            channel=_yc_arg)})
             if p == "/api/youtube/disconnect":
                 mode = story_mod.normalize_mode(b.get("mode") or util.load_settings().get("mode"))
                 _yc = str(b.get("channelId") or b.get("channel_id") or "").strip()
-                _yc_arg = None if _yc in ("", channels_mod.ALGOBOMYEON["id"]) else _yc
+                _yc_arg = _yt_channel_arg(_yc)
                 yt_mod.disconnect(log=lambda m: print("[유튜브] " + str(m), flush=True), mode=mode,
                                   channel=_yc_arg)
                 yt_mod._reset_status_for_tests()

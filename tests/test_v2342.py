@@ -761,20 +761,21 @@ class ServerWiringTest(unittest.TestCase):
 # ---------------------------------------------------------------- ⑥ 버전 · README
 class VersionReadmeTest(unittest.TestCase):
     def test_version_and_readme(self):
-        self.assertEqual(version_mod.VERSION, "2.3.42")
+        from engine import updater as _upd
+        self.assertGreaterEqual(_upd.parse_version(version_mod.VERSION), (2, 3, 42))
         with open(os.path.join(ROOT, "README_사용법.md"), encoding="utf-8") as f:
             readme = f.read()
-        self.assertIn("v2.3.42", readme.splitlines()[0])
+        self.assertIn("v" + version_mod.VERSION, readme.splitlines()[0])
         self.assertIn("## v2.3.42 자세히", readme)
         self.assertIn("upload_task", readme)
         self.assertIn("## v2.3.41 자세히", readme)
         with open(os.path.join(ROOT, "version.json"), encoding="utf-8") as f:
             v = json.load(f)
-        self.assertEqual(v["version"], "2.3.42")
-        self.assertIn("history-maker-2.3.42.zip", v["zip"])
-        self.assertIn("history-maker-2.3.42.zip", v["zipFallback"])
+        self.assertEqual(v["version"], version_mod.VERSION)
+        self.assertIn("history-maker-%s.zip" % version_mod.VERSION, v["zip"])
+        self.assertIn("history-maker-%s.zip" % version_mod.VERSION, v["zipFallback"])
         self.assertEqual(len(v["sha256"]), 64)
-        self.assertIn("v2.3.42", v["notes"])
+        self.assertIn("v" + version_mod.VERSION, v["notes"])
 
 
 if __name__ == "__main__":

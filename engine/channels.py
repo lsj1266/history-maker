@@ -192,6 +192,12 @@ def resolve(settings=None, ref=None, profiles=None):
         if low in (str(p.get("name") or "").lower(), str(p.get("handle") or "").lower(),
                    str(p.get("youtube_channel_id") or "").lower()):
             return p
+    # v2.3.43 — 토큰/클라이언트 파일명으로도 채널을 찾는다 (예: youtube_token_moneycheck.json · client_secrets_moneycheck.json)
+    for p in ps:
+        tp = str(p.get("token_path") or "").strip().lower()
+        cp = str(p.get("client_secrets_path") or "").strip().lower()
+        if (tp and low in (tp, os.path.splitext(tp)[0])) or (cp and low in (cp, os.path.splitext(cp)[0])):
+            return p
     if low in ("1", "ch1", "1호", "1번"):
         return ps[0] if ps else None
     if low in ("2", "ch2", "2호", "2번") and len(ps) > 1:
@@ -505,6 +511,7 @@ def summary(settings=None):
         out.append({
             "id": p["id"], "no": int(p.get("no") or 0), "name": p.get("name") or "",
             "handle": p.get("handle") or "", "youtubeChannelId": p.get("youtube_channel_id") or "",
+            "mode": p.get("mode") or "",   # v2.3.43 — 이 채널이 쓰는 제작 모드(토큰 슬롯)
             "axes": list(p.get("axes") or []), "goldenAxes": list(p.get("goldenAxes") or []),
             "axesNote": p.get("axesNote") or "",
             "theme": p.get("theme") or "", "disclaimer": p.get("disclaimer") or "",

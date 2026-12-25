@@ -1,9 +1,11 @@
-# 영상공장 v2.3.42 (히스토리메이커) — 역사 다큐 + 웹툰·실화 + 스틱맨 + 🌙 수면 낭독 + 📊 랭킹 차트 + 📋 인포그래픽 다큐 + 💪 알고보면 TV 스튜디오 + 📚 교양·철학 만화 정리 + 🛠 원리·공학 교대 쇼츠 + 🔥 헬마드 공식·다채널·수익화 + 📤 원격 업로드(upload_task)
+# 영상공장 v2.3.43 (히스토리메이커) — 역사 다큐 + 웹툰·실화 + 스틱맨 + 🌙 수면 낭독 + 📊 랭킹 차트 + 📋 인포그래픽 다큐 + 💪 알고보면 TV 스튜디오 + 📚 교양·철학 만화 정리 + 🛠 원리·공학 교대 쇼츠 + 🔥 헬마드 공식·다채널·수익화 + 📤 원격 업로드(upload_task) + 📺 채널 프로필 유튜브 연결
 
 클릭 몇 번으로 **자료 수집 → 대본 → 시네마틱 그림 → 성우·BGM → 영상 조립 → 유튜브 제목·썸네일**까지
 만들어 주는 프로그램입니다. (로이창고와 별개로 도는 독립 프로그램 · 로이창고는 건드리지 않습니다)
 
 지원 모드: 역사 다큐 · 웹툰·실화 스토리 · 스틱맨(경제·심리·생활) · 🌙 수면 낭독 · 📊 랭킹 차트 · 🔭 우주·심해 미스터리 · 💼 기업·재벌·경제사 · 📋 인포그래픽 다큐 · 💪 건강창고 도표 · 📚 교양·철학 만화 정리
+
+v2.3.43 (2026-12-25) — 📺 **설정 ④ 유튜브 연결에 채널 프로필 버튼** — `📺 알고보면 TV`(`youtube_token_health.json`) · `📺 머니체크 TV`(`youtube_token_moneycheck.json` · `client_secrets_moneycheck.json`)를 골라 `🔗 유튜브 계정 연결` · `channelId` 를 status·poll·수동 코드 완료까지 전달 · 토큰/클라이언트 파일명으로도 채널 해석 (`engine/channels.py resolve`) ／ 「v2.3.43 자세히」
 
 v2.3.42 (2026-12-25) — 📤 **원격 업로드 명령(`upload_task`)** — 완성된 로컬 작업(`taskId` = 제작이력 batch id)을 지정 채널 YouTube 로 올리는 원격 명령 · `publishMode`(youtube_unlisted · youtube_schedule · public) · `upload:true` 안전 가드 · 채널별 OAuth 누락/만료/불일치 차단 · 중복 업로드 차단(`force:true` 예외) · 산출물(본편 MP4·메타.json·썸네일) 검증 · 업로드 원장 `.remote_uploads.json` ／ 「v2.3.42 자세히」
 
@@ -1147,3 +1149,13 @@ v2.3.27 (2026-12-18) — **🎙️ Gemini 성우(유료) 정상 동작 · 🖼�
 · 🛡 **올리기 전 안전 검증 4단계** — ① 산출물: 작업 폴더의 본편 MP4 · `메타.json`(제목·설명) · 썸네일이 실제로 있는지 확인, 없으면 `artifacts_missing` ② 중복: 원장 `.remote_uploads.json` · 제작이력 `videoId` · 검수보고 `upload` 흔적이 있으면 `already_uploaded` 로 건너뜀 ③ 채널 OAuth: 지정 채널의 토큰이 없으면 `oauth_missing`, 만료면 `oauth_expired`, 다른 채널 토큰이면 `oauth_channel_mismatch` — **다른 채널로 대신 올리지 않음** ④ 토큰 갱신 실패 `oauth_token_failed`.
 · ✅ **성공 기록** — 본편(+쇼츠) 업로드와 첫 댓글(헬마드 고정댓글 체크표)은 기존 업로더(`auto.upload_episode` → `youtube_upload.upload_video`) 그대로 사용하고, `videoId`·`shortsId`·주소를 `.remote_uploads.json` 원장 · 제작이력 행 · 채널 `upload_history` 에 남깁니다. 결과는 `history_state.json` 의 `remote.lastMessage`(예: `업로드 완료 · https://youtu.be/… · unlisted`)로 보고됩니다.
 · 🧪 `tests/test_v2342.py` — 파싱·`upload:false` 차단·파일 누락 차단·중복 차단(`force`)·OAuth 누락/만료/불일치 차단·mock 업로더 성공·`public` 공개 모드·서버 배선.
+
+## v2.3.43 자세히 — 📺 설정 ④ 유튜브 자동 업로드: 채널 프로필(channelId)로 연결
+
+성재님 2026-12-25 — `④ 유튜브 자동 업로드` 에서 **`channelId` 기반 채널(`머니체크 TV` → `youtube_token_moneycheck.json`, `알고보면 TV` → `youtube_token_health.json`)**을 골라 `🔗 유튜브 계정 연결`을 누를 수 있게.
+
+· 📺 **채널 프로필 버튼 추가(`index.html` 설정 ④)** — 기존 `🏛️ 역사 다큐 · 🏢 웹툰·실화 · 🏃 스틱맨` 버튼은 그대로 두고, 그 아래에 `📺 알고보면 TV (youtube_token_health.json)` · `📺 머니체크 TV (youtube_token_moneycheck.json)` 버튼을 추가했습니다. 버튼을 누르면 `pickYtChannel(channelId)` 가 그 채널 프로필을 활성 채널로 고르고(프로필의 `mode` 로 모드도 맞춤) 채널별 연결 상태를 다시 불러오며, 아래 안내줄(`#ytChannelPickNote`)에 **연결될 토큰 파일·클라이언트 파일**을 그대로 보여 줍니다. 이어서 `🔗 유튜브 계정 연결`을 누르면 그 채널의 토큰 파일에 저장됩니다.
+· 🔗 **channelId 전달 경로 정리** — `connectYoutube()` 뿐 아니라 연결 완료 확인 폴링(`pollYt`)과 주소 직접 붙여넣기 완료(`completeYoutubeManual` → `/api/youtube/code`)도 `channelId`·`mode` 를 함께 보냅니다. 배지·연결 완료 문구는 고른 채널 이름(알고보면 TV / 머니체크 TV)으로 표시됩니다.
+· 🛠 **백엔드 확인·보강** — `/api/youtube/connect` · `/api/youtube/client` · `/api/youtube/status` · `/api/youtube/disconnect` · `/api/youtube/code` 가 `channelId` 를 채널 인자로 그대로 넘깁니다. `engine/channels.py` `resolve()` 가 프로필 id·이름·핸들·YouTube 채널 ID 외에 **토큰/클라이언트 파일명**(`youtube_token_moneycheck.json` · `client_secrets_moneycheck.json`)으로도 채널을 찾도록 했고, `channels.summary` 에 `mode` 를 더해 UI 가 토큰 슬롯을 고를 수 있게 했습니다.
+  - `algobomyeon`(1호 알고보면 TV)은 기존 승계 그대로 `client_secrets.json` · `youtube_token_health.json` (mode `health`), `moneycheck`(2호 머니체크 TV)는 `client_secrets_moneycheck.json` · `youtube_token_moneycheck.json` 으로 완전히 분리됩니다.
+· 🧪 `tests/test_v2343.py` — HTML 버튼·함수·channelId 전달, JS `node --check`, 파일명 채널 해석, 채널별 토큰/클라이언트 경로·저장, 서버 connect/status/client/code 배선(HTTP).
