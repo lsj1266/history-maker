@@ -2,8 +2,8 @@
   "schema": 1,
   "what": "히스토리메이커 실시간 상태 — 프로그램이 자동으로 씁니다 (로이가 바로 읽는 파일)",
   "version": "2.3.44",
-  "updatedAt": "2026-12-25 16:02:49",
-  "updatedAtIso": "2026-12-25T16:02:49+09:00",
+  "updatedAt": "2026-12-25 16:02:53",
+  "updatedAtIso": "2026-12-25T16:02:53+09:00",
   "device": "DESKTOP-JKR3KH6",
   "status": "running",
   "statusNote": "제작 중 — 📤 원격 업로드 · auto261224-184208-965 (youtube_unlisted) · 원격 명령",
@@ -13,7 +13,7 @@
     "title": "📤 원격 업로드 · auto261224-184208-965 (youtube_unlisted)",
     "step": 0,
     "stepName": "원격 명령",
-    "message": "업로드 6% (16/233MB)",
+    "message": "업로드 20% (48/233MB)",
     "overall": 0.0,
     "percent": 0.0,
     "stepPct": 0.0,
@@ -41,7 +41,7 @@
     "lastId": "2026-12-25-upload-moneycheck-ep3-unlisted",
     "lastTitle": "📤 원격 업로드 · auto261224-184208-965 (youtube_unlisted)",
     "current": "📤 원격 업로드 · auto261224-184208-965 (youtube_unlisted)",
-    "lastMessage": "업로드 6% (16/233MB)"
+    "lastMessage": "업로드 20% (48/233MB)"
   },
   "stateUrl": "https://raw.githubusercontent.com/lsj1266/history-maker/cmd/sync/history_state.json"
 }
