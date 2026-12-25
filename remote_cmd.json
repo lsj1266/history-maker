@@ -2,14 +2,14 @@
   "approved": true,
   "commands": [
     {
-      "id": "2026-12-25-remake-algobomyeon-ep5-v2345",
+      "id": "2026-12-25-remake-algobomyeon-ep4-v2345",
       "kind": "auto_batch",
       "approved": true,
       "channel_id": "algobomyeon",
       "channelId": "algobomyeon",
       "mode": "health",
-      "topic": "오메가3 vs 크릴오일, 50대 혈관·간엔 뭐가 진짜 나을까? — A vs B 흡수율·가격·부작용 비교 (0초 손해 숫자 후킹 · 구어체 · 월 가격/함량 비교 · 공감 멘트 · 고정댓글 5줄 체크표 + 질문 1줄)",
-      "title": "오메가3 vs 크릴오일, 50대 혈관·간엔 뭐가 진짜 나을까? — 흡수율·가격·부작용 비교",
+      "topic": "50~60대가 매일 먹다가 신장·혈관 망치는 식습관 실수 5가지 — 2026년 기준 (0초 손해 숫자 후킹 · 구어체 · 일상 대체안 비교 · 공감 멘트 · 고정댓글 5줄 체크표 + 질문 1줄)",
+      "title": "5060 신장·혈관 망치는 식습관 5가지 — 매일 먹는 것부터 바꾸세요",
       "minutes": 9,
       "count": 1,
       "voiceEngine": "typecast",
@@ -18,7 +18,7 @@
       "upload": true,
       "oneShot": true,
       "minVersion": "2.3.45",
-      "note": "v2.3.45 재제작 · 알고보면 TV 5편 · 오메가3 vs 크릴오일 · 밝은 전체 실사 + 배지 + 1~2줄 자막 · 비운동 주제(자세/6세트 제거) · 일부공개 업로드"
+      "note": "v2.3.45 재제작 · 알고보면 TV 4편 · 신장·혈관 식습관 5가지 · 밝은 전체 실사 + 배지 + 1~2줄 자막 · 비운동 주제(자세/6세트 제거) · 일부공개 업로드"
     }
   ]
 }
