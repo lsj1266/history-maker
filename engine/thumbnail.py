@@ -376,6 +376,115 @@ def make_documentary_split(image_path, out_path, tag="", lines=None, subject="",
     return out_path
 
 
+# ------------------------------------------------------------------ v2.3.45 건강창고 기본 썸네일
+# 성재님 1·2편 실물 기준(이전올린것처럼): 어두운 반쪽 분할 박스·반쪽 스틱맨 도표·
+# 경계에서 잘리는 거대한 노란 글자 없이, 선명한 전체 실사 사진 + 안전 여백 안의 짧은 1~2줄 제목만.
+SAFE_X = 0.055              # 좌우 안전 여백 비율
+SAFE_Y = 0.055              # 상하 안전 여백 비율
+PHOTO_TITLE_MAX_LINES = 2   # 제목은 최대 2줄
+
+
+def _photo_title_fit(draw, fp, lines, max_w, avail_h, h):
+    """전체 실사 썸네일 제목 배치 — 최대 2줄·안전 폭 안에 들어가는 가장 큰 글씨."""
+    size = int(h * 0.165)
+    min_size = 30
+    while size >= min_size:
+        f = ImageFont.truetype(fp, size)
+        stroke = max(4, int(size * 0.085))
+        fit = []
+        for ln in lines:
+            fit.extend(_wrap_title_line(draw, ln, f, max_w, stroke))
+        if len(fit) <= PHOTO_TITLE_MAX_LINES and all(
+                draw.textlength(t, font=f) + stroke * 2 <= max_w for t in fit):
+            hs = [draw.textbbox((0, 0), t, font=f, stroke_width=stroke) for t in fit]
+            hts = [bb[3] - bb[1] for bb in hs]
+            gap = int(size * 0.14)
+            if sum(hts) + gap * max(0, len(fit) - 1) <= avail_h:
+                return (f, stroke, fit, hs, hts, gap)
+        size -= 3
+    f = ImageFont.truetype(fp, min_size)
+    stroke = max(4, int(min_size * 0.085))
+    fit = []
+    for ln in lines:
+        fit.extend(_wrap_title_line(draw, ln, f, max_w, stroke))
+    fit = fit[:PHOTO_TITLE_MAX_LINES]
+    fit = [_ellipsis_text(draw, t, f, max_w - stroke * 2) for t in fit]
+    hs = [draw.textbbox((0, 0), t, font=f, stroke_width=stroke) for t in fit]
+    hts = [bb[3] - bb[1] for bb in hs]
+    gap = int(min_size * 0.14)
+    return (f, stroke, fit, hs, hts, gap)
+
+
+def make_photo_thumbnail(image_path, out_path, lines=None, badge="", w=1280, h=720,
+                         accent=TITLE_YELLOW, variant="a"):
+    """v2.3.45 — 건강·생활 정보 기본 썸네일: 밝은 전체 실사 사진 + 안전 여백 안 1~2줄 제목.
+
+    · 왼쪽 검은 분할 반쪽·스틱맨 도표·경계에서 잘리는 거대한 글자를 쓰지 않는다.
+    · 제목은 사진 아래쪽, 좌우·상하 5.5% 안전 여백 안에만 놓는다(최대 2줄, 넘치면 …).
+    · 좌상단에는 작은 채널명 배지(알고보면 TV / 머니체크 TV).
+    """
+    lines = [re.sub(r"\s+", " ", str(x)).strip() for x in (lines or []) if str(x).strip()]
+    lines = lines[:PHOTO_TITLE_MAX_LINES]
+    if not lines:
+        lines = fallback_lines("", "", limit=2, width=14)
+    img = _cover(Image.open(image_path), w, h)
+    # 아래쪽 옅은 그라데이션 — 글자 읽힘용 (사진 밝기는 그대로)
+    ov = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    od = ImageDraw.Draw(ov)
+    top = int(h * 0.50)
+    for yy in range(top, h):
+        t = (yy - top) / float(max(1, h - top - 1))
+        od.line([(0, yy), (w, yy)], fill=(8, 12, 20, int(136 * t ** 1.6)))
+    img = Image.alpha_composite(img.convert("RGBA"), ov).convert("RGB")
+    draw = ImageDraw.Draw(img)
+    fp = find_font(bold=True) or find_font()
+    if not fp:
+        img.save(out_path)
+        return out_path
+    pad_x = int(round(w * SAFE_X))
+    pad_y = int(round(h * SAFE_Y))
+    max_w = w - pad_x * 2
+    b = str(variant).lower() == "b"
+    # ① 좌상단 채널명 배지 (안전 여백 안)
+    badge = re.sub(r"\s+", " ", str(badge or "")).strip()
+    badge_bottom = 0
+    if badge:
+        bf = ImageFont.truetype(fp, max(16, int(h * 0.038)))
+        btxt = badge
+        while draw.textlength(btxt, font=bf) + int(h * 0.05) > max_w * 0.55 and len(btxt) > 2:
+            btxt = btxt[:-1]
+        bw_ = int(draw.textlength(btxt, font=bf) + int(h * 0.05))
+        bh_ = int(bf.size * 1.55)
+        draw.rounded_rectangle([pad_x, pad_y, pad_x + bw_, pad_y + bh_],
+                               radius=bh_ // 2, fill=(38, 132, 74))
+        draw.text((pad_x + int(h * 0.025), pad_y + int(bh_ * 0.16)), btxt, font=bf,
+                  fill=(255, 255, 255))
+        badge_bottom = pad_y + bh_
+    # ② 제목 1~2줄 — 아래쪽 정렬, 안전 여백 안
+    block_bottom = h - pad_y
+    avail_h = block_bottom - (badge_bottom + int(h * 0.07))
+    f, stroke, fit, hs, hts, gap = _photo_title_fit(draw, fp, lines, max_w, avail_h, h)
+    total = sum(hts) + gap * max(0, len(fit) - 1)
+    y = max(pad_y, block_bottom - total)
+    colors = [(255, 255, 255), accent] if b else [accent, (255, 255, 255)]
+    if accent and tuple(accent) != TITLE_YELLOW:
+        colors = [tuple(accent) if c == TITLE_YELLOW else c for c in colors]
+    off = max(3, int(f.size * 0.05))
+    for i, ln in enumerate(fit):
+        bb = hs[i]
+        tw = bb[2] - bb[0]
+        x = pad_x - bb[0]
+        if x + tw > w - pad_x:                 # 안전 여백 침범 금지
+            x = max(pad_x - bb[0], (w - pad_x) - tw - bb[0])
+        draw.text((x + off, y + off), ln, font=f, fill=(0, 0, 0), stroke_width=stroke,
+                  stroke_fill=(0, 0, 0))
+        draw.text((x, y), ln, font=f, fill=colors[i % len(colors)], stroke_width=stroke,
+                  stroke_fill=(10, 10, 12))
+        y += hts[i] + gap
+    img.save(out_path, "PNG")
+    return out_path
+
+
 def _legacy_thumbnail(image_path, out_path, lines, w=1280, h=720,
                       accent=(255, 214, 0), default_text="", variant="a"):
     """세로·정사각용 예전 구도 — 가운데 큰 글씨. (가로 16:9 는 분할 구도를 쓴다)"""
@@ -440,19 +549,26 @@ def _legacy_thumbnail(image_path, out_path, lines, w=1280, h=720,
 
 def make_thumbnail(image_path, out_path, lines, w=1280, h=720,
                    accent=TITLE_YELLOW, default_text="", variant="a",
-                   tag="", subject="", minutes=0, safe=False):
+                   tag="", subject="", minutes=0, safe=False, full=False, badge=""):
     """썸네일 1장 — 가로 16:9 는 「만물상」 좌/우 분할 다큐 구도(v2.3.17 기본).
 
     variant="b" 는 노란색/흰색을 뒤집은 A/B 테스트용 두 번째 시안이다.
     문구가 비면 default_text(그 편 제목)에서 카피를 뽑는다(고정 문구 금지 · v2.3.3).
     세로(9:16)·정사각은 글자가 잘리지 않도록 예전 가운데 구도를 그대로 쓴다.
     v2.3.44 — safe=True(건강창고): 분할 썸네일 좌우 글자 잘림 방지(안전 여백·텍스트 박스·줄바꿈).
+    v2.3.45 — full=True(건강창고 기본): 밝은 전체 실사 사진 + 안전 여백 안 1~2줄 제목.
     """
     try:
         ratio = float(w) / max(1.0, float(h))
     except Exception:
         ratio = 16 / 9.0
     if ratio >= 1.5:
+        if full:
+            ls = [re.sub(r"\s+", " ", str(x)).strip() for x in (lines or []) if str(x).strip()][:2]
+            if not ls:
+                ls = fallback_lines(default_text, "", limit=2, width=14)
+            return make_photo_thumbnail(image_path, out_path, lines=ls, badge=badge, w=w, h=h,
+                                        accent=accent, variant=variant)
         t, ls, subj = doc_copy(lines, title=default_text, tag=tag, subject=subject,
                                minutes=minutes)
         return make_documentary_split(image_path, out_path, tag=t, lines=ls, subject=subj,
@@ -549,25 +665,27 @@ def pick_background(scene_images, scenes=None, settings=None, reviewer=None, log
 
 def make_variants(image_path, folder, lines, alt_lines=None, name_a="썸네일",
                   name_b="썸네일_B", fallback_text="", tag="", subject="", minutes=0,
-                  safe=False):
+                  safe=False, full=False, badge=""):
     """썸네일 A/B 두 장 — {"a": 경로, "b": 경로}. 실패한 쪽은 빈 문자열.
 
     v2.3.17 — 두 장 모두 「만물상」 좌/우 분할 구도다. 서브 태그·하단 박스는 A/B 가 같은 글자를
     쓰고, 제목만 각 시안의 카피(노란색/흰색 배치도 뒤집힌다)를 쓴다.
     v2.3.44 — safe=True(건강창고): 분할 썸네일 글자 잘림 방지 안전 여백.
+    v2.3.45 — full=True(건강창고 기본): 밝은 전체 실사 사진 + 안전 여백 안 1~2줄 제목 + 채널 배지.
     """
     out = {"a": "", "b": ""}
     pa = os.path.join(folder, name_a + ".png")
     try:
         out["a"] = make_thumbnail(image_path, pa, lines, default_text=fallback_text,
-                                  tag=tag, subject=subject, minutes=minutes, safe=safe)
+                                  tag=tag, subject=subject, minutes=minutes, safe=safe,
+                                  full=full, badge=badge)
     except Exception:
         out["a"] = ""
     pb = os.path.join(folder, name_b + ".png")
     try:
         out["b"] = make_thumbnail(image_path, pb, alt_lines or lines, variant="b",
                                   default_text=fallback_text, tag=tag, subject=subject,
-                                  minutes=minutes, safe=safe)
+                                  minutes=minutes, safe=safe, full=full, badge=badge)
     except Exception:
         out["b"] = ""
     return out

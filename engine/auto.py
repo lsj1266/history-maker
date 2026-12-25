@@ -308,7 +308,8 @@ def upload_payload(result, mode=None):
     title = topics_mod.guard_title(title, 100, fallback="역사 다큐")
     hashtags = [str(h).strip() for h in (result.get("hashtags") or []) if str(h or "").strip()][:5]
     desc = str(result.get("description") or "").strip()
-    for notice in story_mod.notices(mode):
+    _chn = str(result.get("channelName") or "").strip() or None
+    for notice in story_mod.notices(mode, channel=_chn, topic=str(result.get("title") or "")):
         if notice not in desc:
             desc = (desc + "\n\n" + notice).strip()
     if AI_NOTICE not in desc:

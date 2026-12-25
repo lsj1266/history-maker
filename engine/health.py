@@ -44,6 +44,92 @@ DEFAULT_PRESET = "squat"
 DEFAULT_CHANNEL_NAME = "알고보면 TV"
 CHANNEL_HANDLE = "@algobomyeon_tv"
 LEGACY_CHANNEL_NAMES = ("건강창고", "알고보면")
+
+# ------------------------------------------------------------------ v2.3.45 운동 주제 vs 비운동 주제
+# 성재님 5편(「오메가3 vs 크릴오일」) 검수: 영양제·식습관 같은 비운동 주제에도
+# 스틱맨 '바른 자세' 도표와 '10초 6세트' 루틴이 무조건 박혔다.
+# → 운동·스트레칭·자세 주제일 때만 스틱맨 자세 도해·세트 루틴을 허용한다.
+NON_EXERCISE_TOPIC_WORDS = (
+    "식습관", "식단", "영양제", "영양", "오메가3", "오메가 3", "크릴오일", "크릴", "비타민",
+    "칼슘", "마그네슘", "철분", "아연", "유산균", "프로바이오틱스", "콜라겐", "글루코사민",
+    "신장", "혈관", "혈압", "혈당", "콜레스테롤", "중성지방", "고지혈", "당뇨", "간수치",
+    "저혈압", "고혈압", "빈혈", "어지럼", "기립성", "디스크", "관절염", "협착증", "오십견",
+    "통풍", "전립선", "탈모", "치매", "뇌졸중", "심근경색", "부정맥", "갑상선", "수족냉증",
+    "음식", "나트륨", "소금", "국물", "찌개", "가공육", "햄", "소시지", "탄산", "커피",
+    "단백질", "수면", "숙면", "불면", "불면증", "호르몬", "갱년기", "장", "변비",
+    "연금", "세금", "절세", "연말정산", "건보료", "건강보험료", "보험료", "지원금", "생활비",
+    "통장", "퇴직금", "국민연금", "기초연금", "수당", "환급", "공과금", "전기요금", "가스요금",
+    "통신비", "수도요금", "복지", "장기요양", "피부양자", "건강보험", "의료비", "실비",
+)
+EXERCISE_TOPIC_WORDS = (
+    "운동", "스트레칭", "스트레치", "자세", "거북목", "라운드숄더", "걷기", "걷", "산책", "걸음",
+    "만보", "스쿼트", "플랭크", "런지", "근력", "유산소", "홈트", "요가", "필라테스",
+    "팔굽혀펴기", "윗몸", "턱걸이", "하체", "복부", "코어", "무릎", "어깨", "허리", "근육",
+    "허벅지", "종아리", "체조", "달리기", "조깅", "줄넘기", "데드리프트", "벤치프레스",
+    "보행", "뒤꿈치", "뒷꿈치", "까치발", "발목", "체력", "다이어트", "몸짱",
+)
+# 운동/자세 상투어 — 비운동 주제 문구·프롬프트에 절대 남기지 않는다.
+EXERCISE_JARGON = ("10초 6세트", "10초×6세트", "10초 × 6세트", "10초 x 6세트", "10초씩 6세트",
+                   "10초×6세트", "6세트", "건강 루틴", "바른 자세 비교", "가슴 편 바른 자세",
+                   "바른 자세", "가슴 편", "거북목", "라운드숄더", "자세 비교", "자세교정")
+AB_THUMB_KEYWORDS = "흡수율·가격·부작용 비교"
+
+
+def _ab_pair(text):
+    """'오메가3 vs 크릴오일' 같은 A vs B 주제 → (A, B). 아니면 ('', '')."""
+    t = re.sub(r"\s+", " ", str(text or "")).strip()
+    m = re.search(r"(.{1,24}?)\s*(?:vs\.?|versus)\s*(.{1,32})", t, re.I)
+    if not m:
+        return ("", "")
+    a = re.split(r"[,·?—\-\[\]()]", m.group(1))[-1].strip()
+    b = re.split(r"[,·?—\-\[\]()]", m.group(2))[0].strip()
+    return (a[:20], b[:20])
+
+
+def is_exercise_topic(topic="", title="", preset="", text=""):
+    """v2.3.45 — 운동·스트레칭·자세 주제인가? 비운동(식습관·영양제·혈관·신장·질환·연금·절세)이면 False.
+
+    · 비운동 낱말(식습관·영양제·오메가3·신장·혈관·연금…)이 있으면 False (최우선).
+    · 운동 낱말(운동·스트레칭·자세·걷기·스쿼트·플랭크…)이 있으면 True.
+    · 주제가 완전히 비어 있으면(프리셋만 지정) 운동 프리셋(squat·core·walk·posture)일 때만 True.
+    · 그 밖의 모르는 주제는 안전하게 False (스틱맨 자세 도표를 넣지 않는다).
+    """
+    blob = " ".join(str(x or "").strip() for x in (topic, title, text) if str(x or "").strip())
+    if any(w in blob for w in NON_EXERCISE_TOPIC_WORDS):
+        return False
+    if any(w in blob for w in EXERCISE_TOPIC_WORDS):
+        return True
+    if not blob:
+        try:
+            p = normalize_preset(preset, default="")
+        except Exception:
+            p = ""
+        return p in PRESETS
+    return False
+
+
+def is_info_topic(topic="", title="", preset="", text=""):
+    """비운동 건강 정보 주제(식습관·영양제·혈관·신장·질환 등)."""
+    return not is_exercise_topic(topic, title, preset, text)
+
+
+def channel_badge(name="", default=DEFAULT_CHANNEL_NAME):
+    """채널 표시명 → 짧은 배지용 이름 ('알고보면 TV' → '알고보면', '머니체크 TV' → '머니체크')."""
+    n = _s(name or default, 20) or default
+    short = re.sub(r"\s*TV$", "", n, flags=re.I).strip()
+    return short or n
+
+
+def scrub_exercise_jargon(text):
+    """비운동 주제 문구에서 운동·자세 상투어를 지운다."""
+    t = str(text or "")
+    for w in EXERCISE_JARGON:
+        t = t.replace(w, "")
+    t = re.sub(r"\s+", " ", t)
+    t = re.sub(r"^[\s·,|/\-]+|[\s·,|/\-]+$", "", t)
+    return t.strip()
+
+
 W, H = 1920, 1080
 XFADE = 0.8
 # v2.3.44 — 성재님 4편 실물 검수: 크로스페이드 중 두 장면의 배지(05/224·06/224)·글자가
@@ -1651,23 +1737,71 @@ PRESET_RULES = {
     "posture": "[프리셋 — 자세 교정·스트레칭] 거북목·라운드숄더 자세 비교, 한 동작 30초×3회, 하루 15분 루틴 중심.\n",
 }
 
+# v2.3.45 — 비운동 건강 정보 주제(식습관·영양제·혈관·신장·질환·생활정보) 대본 규칙.
+#   운동 동작·자세 도해·세트 루틴을 한 글자도 넣지 않는다.
+HEALTH_INFO_RULES = """당신은 한국 유튜브 '건강 정보 도표' 채널의 작가입니다. 화면에는 코드로 그린 비교 막대/꺾은선 차트·체크리스트·단계 타임라인·큰 핵심 숫자·실사 사진이 나오고, 당신의 대본은 그 도표를 차분히 설명합니다. 시청자가 "나도 오늘 저 기준을 바로 확인해 봐야겠다" 하고 따라 하게 만드는 것이 목표입니다.
 
-def script_rules(preset="", minutes=None):
+[구조 — 건강 정보 공식]
+- 1) 후킹 질문: 첫 장면에서 누구나 궁금해할 질문 하나를 던진다. (예: "오메가3 vs 크릴오일, 50대 혈관엔 뭐가 더 좋을까요?")
+- 2) 통념 반전: 흔히 믿는 상식을 하나 세우고, 그것이 어긋나는 지점을 보여 준다. (예: "비싼 영양제가 더 좋다고 생각하기 쉽습니다. 그런데 중요한 건 흡수율과 하루 기준 가격입니다.")
+- 3) 핵심 항목: 음식·영양제·수치 기준을 항목별로 나눠 짚어 준다. 각 항목의 이유와 숫자를 말로 확인해 준다.
+- 4) 정확한 기준: 하루 권장량·함량·가격 같은 숫자를 분명히 말한다. (예: "하루 나트륨 2,000mg, 국물 한 그릇에 절반이 들어갑니다.")
+- 5) 비교 수치와 단계별 타임라인: 막대·꺾은선 도표의 숫자와 단계별 변화를 순서대로 설명한다.
+- 6) 정리: 오늘 바로 확인할 것 3가지를 짧게 정리하고, 다음 편 예고로 자연스럽게 닫는다.
+
+[안전 톤 — 의료 과장 금지]
+- 질병의 치료·완치·재발 방지·예방 효능을 단정하지 않는다. ("당뇨가 완치됩니다" 같은 표현 금지)
+- "도움이 될 수 있다", "연구에서 이런 차이를 봤다"처럼 영양·식습관·연구 수치 중심으로만 말한다.
+- 복용 중인 약이나 질환이 있으면 전문가와 상담하라고 한 번은 부드럽게 안내한다.
+- 수치는 [자료]에 있는 값만 인용한다. 자료에 없으면 "공개된 권장 기준으로는 대략"처럼 밝히고, 지어낸 정확한 숫자를 쓰지 않는다. 화면 도표가 예시 수치면 대본에서도 "예시로 보여 드리는 수치"라고 밝힌다.
+
+[1인 내레이터 설명체 — 필수]
+- 처음부터 끝까지 한 명의 내레이터가 차분하고 친근하게 쭉 설명한다. ("여러분", "한번 확인해 보세요" 구어체 가능)
+- 등장인물끼리 말을 주고받는 대사(큰따옴표 대화)를 넣지 않는다.
+- 한 문장은 25자 안팎, 길어도 45자. "~습니다/~해요"를 섞고, 세 문장에 한 번은 짧게 끊는다.
+- 보고서체·AI 상투어 금지: "~에 따르면", "~로 알려져 있다", "따라서", "즉", "또한", "흥미롭게도", "결론적으로", "지금부터 알아보겠습니다", "살펴보겠습니다".
+- 자극적 낚시("소름", "경악", "충격", "최악") 금지.
+- 모든 문장은 완결한다. 단어·문장 중간에서 자르지 않는다.
+- 내레이션만 쓴다. 지문·괄호·영어·이모지·마크다운(**, ##) 금지.
+
+[화면과 말 맞추기]
+- 장면마다 화면 도표(막대/꺾은선 숫자·체크리스트 항목·타임라인 단계·큰 숫자)가 함께 뜬다. 도표에 있는 숫자·항목 이름을 그대로 말로 풀어 준다.
+- 도표를 읽지 말고("화면을 보시면"), 도표의 내용을 문장으로 설명한다.
+"""
+
+
+def script_rules(preset="", minutes=None, topic="", title=""):
+    """대본 규칙 — 운동·자세 주제면 운동 도표 규칙, 비운동 주제면 건강 정보 규칙."""
     p = normalize_preset(preset)
-    out = (HEALTH_RULES + "\n" + (PRESET_RULES.get(p) or "") +
-           "\n[시리즈·습관형 마무리] 마지막 1문장은 오늘 바로 해 볼 동작을 한 번 더 짚고, "
+    exercise = is_exercise_topic(topic, title, preset=p)
+    if exercise:
+        head = HEALTH_RULES + "\n" + (PRESET_RULES.get(p) or "")
+        tail = ("마지막 1문장은 오늘 바로 해 볼 동작을 한 번 더 짚고, ")
+    else:
+        head = HEALTH_INFO_RULES
+        tail = ("마지막 1문장은 오늘 바로 확인해 볼 기준을 한 번 더 짚고, ")
+    out = (head +
+           "\n[시리즈·습관형 마무리] " + tail +
            "다음 편 예고 + 재생목록 연속 시청 유도 한 줄로 자연스럽게 닫는다. 인사말·로고·자기소개로 시작하지 않고 0초부터 손해 숫자·사실 후킹으로 시작한다. 교과서·뉴스 낭독체 대신 짧은 호흡의 구어체로 말하듯 쓴다. 억지 '구독과 좋아요'는 쓰지 않는다.")
     if is_midroll_minutes(minutes):
         out += "\n" + MIDROLL_RULES
     return out
 
 
-def narration_hint(preset="", minutes=None):
-    out = ("- 화면에는 스틱맨 자세 도해·비교 막대/꺾은선 차트·체크리스트·30일 타임라인·큰 숫자가 함께 뜬다. "
-           "그 숫자와 자세 이름을 그대로 말로 확인해 준다.\n"
-           "- 루틴은 정확히 말한다. (예: \"10초×6세트, 세트 사이 30초 휴식\")\n"
-           "- 질병 치료·완치 효능은 말하지 않는다. 몸의 감각·자세·습관·연구 수치 중심으로만 말한다.\n"
-           "- 통증이 있으면 전문가와 상담하라는 안내를 한 번은 넣는다.")
+def narration_hint(preset="", minutes=None, topic="", title=""):
+    p = normalize_preset(preset)
+    if is_exercise_topic(topic, title, preset=p):
+        out = ("- 화면에는 스틱맨 자세 도해·비교 막대/꺾은선 차트·체크리스트·30일 타임라인·큰 숫자가 함께 뜬다. "
+               "그 숫자와 자세 이름을 그대로 말로 확인해 준다.\n"
+               "- 루틴은 정확히 말한다. (예: \"10초×6세트, 세트 사이 30초 휴식\")\n"
+               "- 질병 치료·완치 효능은 말하지 않는다. 몸의 감각·자세·습관·연구 수치 중심으로만 말한다.\n"
+               "- 통증이 있으면 전문가와 상담하라는 안내를 한 번은 넣는다.")
+    else:
+        out = ("- 화면에는 비교 막대/꺾은선 차트·체크리스트·단계 타임라인·큰 핵심 숫자·실사 사진이 함께 뜬다. "
+               "그 숫자와 항목 이름을 그대로 말로 확인해 준다.\n"
+               "- 기준은 정확히 말한다. (예: \"하루 나트륨 2,000mg\", \"하루 1,000mg\")\n"
+               "- 질병 치료·완치 효능은 말하지 않는다. 영양·식습관·연구 수치 중심으로만 말한다.\n"
+               "- 복용 중인 약이나 질환이 있으면 전문가와 상담하라는 안내를 한 번은 넣는다.")
     if is_midroll_minutes(minutes):
         out += ("\n- [8~9분 얼짜 본편] 뻔한 상투어(\"물을 많이 마시세요\"·\"꾸준히 운동하세요\"·"
                 "\"균형 잡힌 식단\"·\"스트레스를 줄이세요\")를 반복하지 않는다.\n"
@@ -1834,15 +1968,32 @@ _CHAPTER_ITEMS = {
 }
 
 
+# v2.3.45 — 비운동 주제(식습관·영양제·혈관·신장) 얼짜 챕터 항목
+HEALTH_INFO_CHAPTER_ITEMS = {
+    "caution": ("복용 중인 약이 있으면 전문의 상담", "임신·수유 중이면 먼저 확인",
+                "증상이 2주 이상 이어지면 진료", "어지럽거나 두근거리면 중단"),
+    "daily_checklist": ("오늘 먹은 것 한 줄 적기", "국물·가공육 줄이기",
+                        "표시된 함량 확인하기", "하루 나트륨 2,000mg 기준 기억"),
+    "faq": ("매일 먹어도 되나요?", "약과 같이 먹어도 되죠?",
+            "공복에 먹어도 되나요?", "어느 정도 기간으로 보나요?"),
+}
+
+
 def chapter_title(kind):
     return CHAPTER_TITLES.get(str(kind), "")
 
 
 def chapter_slide(kind, keyword="", preset="", idx=0):
-    """v2.3.39 — 얼짜 챕터 1장면의 도표 슬라이드 (checklist 모양 · 화면에 그대로 그려진다)."""
+    """v2.3.39 — 얼짜 챕터 1장면의 도표 슬라이드 (checklist 모양 · 화면에 그대로 그려진다).
+
+    v2.3.45 — 비운동 주제면 운동 동작·세트가 들어간 프리셋 항목 대신 건강 정보 항목을 쓴다.
+    """
     k = str(kind or "")
     p = normalize_preset(preset)
-    items = list((_CHAPTER_ITEMS.get(k) or {}).get(p) or ())
+    if str(keyword or "").strip() and not is_exercise_topic(keyword):
+        items = list(HEALTH_INFO_CHAPTER_ITEMS.get(k) or ())
+    else:
+        items = list((_CHAPTER_ITEMS.get(k) or {}).get(p) or ())
     if not items:
         items = ("통증이 오면 즉시 멈추기", "전문의와 상담하기")
     raw = {"type": "checklist", "title": CHAPTER_TITLES.get(k, k), "items": items,
@@ -1856,9 +2007,34 @@ def chapter_slide(kind, keyword="", preset="", idx=0):
 
 
 def chapter_narration(kind, keyword="", preset=""):
-    """v2.3.39 — 얼짜 챕터 보강용 기본 내레이션 (AI가 못 쓸 때의 안전 대체 · 시범/시험용)."""
+    """v2.3.39 — 얼짜 챕터 보강용 기본 내레이션 (AI가 못 쓸 때의 안전 대체 · 시범/시험용).
+
+    v2.3.45 — 비운동 주제면 운동 동작을 안내하지 않고 식습관·영양제 점검으로 말한다.
+    """
     k = str(kind or "")
     p = normalize_preset(preset)
+    if str(keyword or "").strip() and not is_exercise_topic(keyword):
+        if k == "caution":
+            return ("주의할 점부터 짚어 드리겠습니다. 가장 흔한 오해가 '몸에 좋은 건 많이 먹을수록 좋다'는 생각입니다. "
+                    "그런데 같은 성분을 여러 제품으로 겹쳐 먹으면 하루 기준을 훌쩍 넘기기 쉽습니다. "
+                    "또 먹는 약이 있거나 임신·수유 중이라면 성분이 서로 부딪힐 수 있어서 먼저 전문의와 상담하셔야 합니다. "
+                    "같은 증상이 2주 이상 이어지거나 어지럼·두근거림이 생기면 먹던 것을 바로 멈추고 진료를 받아 보십시오. "
+                    "제품 표시에 적힌 하루 섭취량을 넘기지 않는 것도 꼭 기억하시기 바랍니다.")
+        if k == "daily_checklist":
+            return ("오늘부터 바로 해 볼 점검표입니다. 첫째, 오늘 먹은 것을 한 줄로 적어 봅니다. "
+                    "적어 보면 내가 몰랐던 가공식품과 간식이 얼마나 많은지 금방 보입니다. "
+                    "둘째, 국물과 찌개 국물, 가공육처럼 나트륨이 많은 음식은 덜어 내 봅니다. "
+                    "국물 한 그릇에 하루 기준 2,000mg의 절반이 들어 있기 때문입니다. "
+                    "셋째, 제품 표시에 적힌 함량과 하루 기준을 견줘 봅니다. "
+                    "넷째, 한 달 뒤 몸의 변화를 기록해 보시면 무엇을 바꿔야 하는지 분명해집니다.")
+        if k == "faq":
+            return ("마지막으로 자주 묻는 질문에 답해 드리겠습니다. 매일 먹어도 되느냐고 많이 물으시는데, "
+                    "표시된 용량을 지키면 대부분 괜찮습니다. 다만 같은 성분을 여러 제품으로 겹쳐 먹으면 기준을 넘기기 쉽습니다. "
+                    "약과 같이 먹어도 되냐는 질문에는, 복용 중인 약이 있으면 전문의나 약사에게 먼저 확인하시라고 권합니다. "
+                    "공복에 먹어도 되느냐는 제품 표시에 따라 다르니 포장을 꼭 확인해 보시기 바랍니다. "
+                    "어느 정도 기간으로 보느냐는 질문에는 2~3개월은 지켜보시고 증상이 이어지면 전문의 상담을 받으시라고 말씀드립니다.")
+        return ("%s에 대해 꼭 기억하실 점을 정리합니다. 사람마다 체질과 복용 약이 달라서, "
+                "2~3주는 지켜보시고 증상이 이어지면 전문의 상담을 받아 보시기를 권합니다." % _s(keyword or "이 주제", 30))
     lab = preset_label(p)
     topic = str(keyword or lab or "이 동작").strip()
     if k == "caution":
@@ -1899,13 +2075,19 @@ def missing_chapters(slides):
 
 # ------------------------------------------------------------------ 설계도 프롬프트
 def plan_prompt(facts, keyword, minutes, n_scenes, preset="", extra_rules=""):
-    """건강 도표 설계도 — slides 배열(장면 1:1)을 JSON 으로 받는다."""
+    """건강 도표 설계도 — slides 배열(장면 1:1)을 JSON 으로 받는다.
+
+    v2.3.45 — 운동·자세 주제일 때만 스틱맨 자세 도해(stick_compare)를 넣는다.
+    비운동 주제(식습관·영양제·오메가3·혈관·신장·질환)는 _plan_prompt_info 로 간다.
+    """
     p = normalize_preset(preset)
     n = max(4, int(n_scenes or 5))
     tail = ("\n\n" + str(extra_rules).strip()) if extra_rules else ""
+    if not is_exercise_topic(keyword, preset=p):
+        return _plan_prompt_info(facts, keyword, minutes, n, p, tail)
     poses = ", ".join(SUPPORTED_POSES)
     mid = midroll_plan_block(keyword) if is_midroll_minutes(minutes) else ""
-    return script_rules(p, minutes) + """
+    return script_rules(p, minutes, topic=keyword) + """
 [임무] 아래 자료로 유튜브 '건강·운동 도표'(건강시간 결) 영상의 설계도를 만든다. 주제는 **%s** 하나다.
 [영상 길이] 약 %d분 → slides 는 정확히 %d개, 각 slide 가 한 장면(약 18초 호흡)이다.
 [자료]
@@ -1944,22 +2126,82 @@ def plan_prompt(facts, keyword, minutes, n_scenes, preset="", extra_rules=""):
         keyword, minutes, n, facts, n, poses, mid + tail)
 
 
-def midroll_plan_block(keyword=""):
-    """v2.3.39 — 8~9분 미드롤 설계도에 반드시 넣을 얼짜 챕터·심화 요소 지시."""
+def _plan_prompt_info(facts, keyword, minutes, n, p, tail=""):
+    """v2.3.45 — 비운동 주제(식습관·영양제·혈관·신장·질환) 설계도 프롬프트.
+
+    스틱맨 자세 도해·세트 루틴·운동 상투어를 절대 넣지 않는다.
+    대신 비교 막대/꺾은선·체크리스트·큰 핵심 숫자·실사 사진으로 설계한다.
+    A vs B 주제는 실제 비교 항목(흡수율·가격·부작용 등)으로 비교한다.
+    """
+    mid = midroll_plan_block(keyword, exercise=False) if is_midroll_minutes(minutes) else ""
+    a, b = _ab_pair(keyword)
+    if a and b:
+        ab = ("- 이 영상은 '%s vs %s' 비교 주제다. bar 슬라이드 1~2개로 실제 비교 항목(흡수율·함량·가격·부작용·순도 등)을 "
+              "나란히 놓고, checklist 제목에 '흡수율·가격·부작용 비교' 같은 비교 키워드를 넣는다.\n"
+              "- thumbnail·제목·도표에 '%s'와 '%s' 이름을 분명히 보여 준다.\n" % (a, b, a, b))
+    else:
+        ab = ("- 이 영상은 식습관·영양제·혈관·신장·질환 같은 건강 정보 주제다. 핵심 항목을 bar·checklist·big_number로 "
+              "정리해 보여 준다.\n")
+    return script_rules(p, minutes, topic=keyword) + """
+[임무] 아래 자료로 유튜브 '건강 정보 도표' 영상의 설계도를 만든다. 주제는 **%s** 하나다.
+[영상 길이] 약 %d분 → slides 는 정확히 %d개, 각 slide 가 한 장면(약 18초 호흡)이다.
+[자료]
+%s
+
+[출력] JSON 하나만. 다른 말 금지.
+{
+ "title": "클릭하고 싶은 한국어 제목 (30자 이내, 질문·숫자·반전이 보이게. 낚시 금지)",
+ "hook": "질문으로 시작하는 첫 문장 (예: '오메가3 vs 크릴오일, 50대 혈관엔 뭐가 더 좋을까요?')",
+ "theme": "ivory (기본 — 밝고 화사한 화이트·아이보리. 어두운 테마는 꼭 필요할 때만 dark)",
+ "slides": [
+   {"type": "hook", "big": "큰 후킹 숫자·말 (10자 이내, 예: '5가지')", "title": "후킹 한 줄 (36자 이내)", "sub": "보조 한 줄 (40자 이내)", "query": "English stock-photo search terms (2~5 words)"},
+   {"type": "big_number", "number": "큰 핵심 숫자 (12자 이내, 예: '하루 2,000mg')", "label": "한 줄 설명 (24자 이내)", "sub": "보조 설명 (36자 이내)", "query": "English stock-photo search terms (2~5 words)"},
+   {"type": "photo", "big": "큰 숫자·말 (10자 이내, 예: '1위')", "title": "한 줄 (36자 이내)", "sub": "보조 한 줄 (40자 이내)", "query": "English stock-photo search terms (2~5 words)"},
+   {"type": "bar", "title": "막대그래프 제목 (26자 이내)", "unit": "단위 (8자 이내)", "items": [{"name": "항목 (12자 이내)", "value": 100}, {"name": "항목", "value": 52}, {"name": "항목", "value": 20}], "note": "출처·예시 한 줄 (36자 이내)"},
+   {"type": "checklist", "title": "체크리스트 제목 (24자 이내)", "items": ["체크 항목 1 (26자 이내)", "체크 항목 2", "체크 항목 3", "체크 항목 4"]},
+   {"type": "timeline", "title": "단계 타임라인 제목 (24자 이내)", "steps": [{"label": "1주", "text": "단계 설명 (14자 이내)"}, {"label": "2주", "text": "…"}, {"label": "3주", "text": "…"}, {"label": "4주", "text": "…"}]},
+   {"type": "line", "title": "꺾은선 그래프 제목 (26자 이내)", "unit": "단위 (8자 이내)", "labels": ["1주", "2주", "3주", "4주"], "values": [10, 16, 22, 30], "note": "출처·예시 한 줄 (36자 이내)"},
+   {"type": "summary", "title": "정리 제목 (20자 이내)", "items": ["오늘 기억할 것 1 (22자 이내)", "오늘 기억할 것 2", "오늘 기억할 것 3"]}
+ ]
+}
+- slides 는 정확히 %d개. 장면 순서는 후킹 질문(hook 또는 big_number) → 통념 반전 → 핵심 항목(checklist·bar) → 비교 수치(bar·line) → 정리(summary) 흐름으로 잇는다.
+- slide 종류를 골고루 섞는다(화면이 실사 사진 컷과 설명 도표 컷을 번갈아 오간다):
+  · 실사 사진 배경 컷 = hook(1개) · big_number(1~2개) · photo(1~2개) → 각각 query 에 실사 사진 검색어(영어 2~5단어, 예: "omega 3 fish oil capsule", "korean stew soup", "blood pressure monitor")를 반드시 넣는다.
+  · 설명 도표 컷 = bar 1~2개, line 1개, checklist 1~2개, timeline 1개, summary 1개.
+%s  · 스틱맨 그림 도표는 넣지 않는다. 운동 동작·휴식 시간 같은 운동 안내도 쓰지 않는다.
+  · 같은 종류가 3번 연속 나오지 않게 하고, 실사 컷과 도표 컷이 번갈아 나오게 배치한다.
+  · query 는 반드시 영어(사진 검색 API 용)이고 주제의 음식·영양제·약·계산서처럼 분명히 보이는 사진이 나오게 쓴다.
+- bar.items 는 2~5개, 값은 숫자만. line.labels 와 values 는 길이가 같게 3~6개. 0이나 음수는 쓰지 않는다.
+- 수치는 [자료]에 있는 값만 쓴다. 자료에 없으면 공개된 권장 기준(예: WHO 주 150분, 하루 나트륨 2,000mg)을 쓰고 note 에 "공개 기준"이라고 밝힌다. 지어낸 정확한 숫자는 쓰지 않는다.
+- 의료·질병 치료·완치·예방 효능 표현은 쓰지 않는다. 영양·식습관·연구 수치 중심의 안전한 톤.
+- 모든 글자는 위 글자 수 안의 한국어. 영어·이모지·마크다운 금지.%s""" % (
+        keyword, minutes, n, facts, n, ab, mid + tail)
+
+
+def midroll_plan_block(keyword="", exercise=True):
+    """v2.3.39 — 8~9분 미드롤 설계도에 반드시 넣을 얼짜 챕터·심화 요소 지시.
+
+    v2.3.45 — 비운동 주제(exercise=False)에는 운동 예시를 쓰지 않는다.
+    """
+    if exercise:
+        return ("\n- [8~9분 미드롤 본편 — 필수 얼짜 챕터 3장을 slides 안에 반드시 포함한다]\n"
+                "  · {\"type\": \"checklist\", \"title\": \"주의할 점 · 금기\", \"items\": [\"... <- 금기·즉시 중단 신호 4개 (26자 이내)\"]}\n"
+                "  · {\"type\": \"checklist\", \"title\": \"하루 실천 체크리스트\", \"items\": [\"... <- 오늘 할 일을 시간·횟수와 함께 4개\"]}\n"
+                "  · {\"type\": \"checklist\", \"title\": \"자주 묻는 질문 Q&A\", \"items\": [\"... <- 시청자가 많이 묻는 질문 4개\"]}\n"
+                "- 같은 말을 반복해 장면 수를 늘리지 않는다. 장면마다 새 정보(원리·수치·반전·예외)를 담는다.\n"
+                "- 슬라이드 제목·sub·note·items 에 구체 동작과 사물 이름을 넣는다 (예: '의자 직고 뒤꿈치 운동', '혈압', '발목', '화장실 난방'). "
+                "그래야 실사 사진·영상이 자막과 1:1로 맞춰진다.\n"
+                "- query 는 그 장면의 구체 사물·동작을 그대로 영어로 쓴다 (예: \"chair squat senior\", \"calf raise exercise\", \"bathroom sink morning\", \"blood pressure cuff\"). "
+                "'senior'·'person'·'home' 같은 범용 단어만 쓰지 않는다.\n")
     return ("\n- [8~9분 미드롤 본편 — 필수 얼짜 챕터 3장을 slides 안에 반드시 포함한다]\n"
-            "  · {\"type\": \"checklist\", \"title\": \"주의할 점 · 금기\", \"items\": [\"... <- 금기·즉시 중단 신호 4개 (26자 이내)\"]}\n"
-            "  · {\"type\": \"checklist\", \"title\": \"하루 실천 체크리스트\", \"items\": [\"... <- 오늘 할 일을 시간·횟수와 함께 4개\"]}\n"
+            "  · {\"type\": \"checklist\", \"title\": \"주의할 점 · 금기\", \"items\": [\"... <- 주의·즉시 중단 신호 4개 (26자 이내)\"]}\n"
+            "  · {\"type\": \"checklist\", \"title\": \"하루 실천 체크리스트\", \"items\": [\"... <- 오늘 바로 확인할 일 4개\"]}\n"
             "  · {\"type\": \"checklist\", \"title\": \"자주 묻는 질문 Q&A\", \"items\": [\"... <- 시청자가 많이 묻는 질문 4개\"]}\n"
             "- 같은 말을 반복해 장면 수를 늘리지 않는다. 장면마다 새 정보(원리·수치·반전·예외)를 담는다.\n"
-            "- 슬라이드 제목·sub·note·items 에 구체 동작과 사물 이름을 넣는다 (예: '의자 직고 뒤꿈치 운동', '혈압', '발목', '화장실 난방'). "
+            "- 슬라이드 제목·sub·note·items 에 구체 음식·영양제·수치 이름을 넣는다 (예: '국물·찌개 나트륨', '오메가3 함량', '가격 비교'). "
             "그래야 실사 사진·영상이 자막과 1:1로 맞춰진다.\n"
-            "- query 는 그 장면의 구체 사물·동작을 그대로 영어로 쓴다 (예: \"chair squat senior\", \"calf raise exercise\", \"bathroom sink morning\", \"blood pressure cuff\"). "
+            "- query 는 그 장면의 구체 사물·음식을 그대로 영어로 쓴다 (예: \"korean stew soup bowl\", \"fish oil softgel capsule\", \"nutrition label\"). "
             "'senior'·'person'·'home' 같은 범용 단어만 쓰지 않는다.\n")
-
-
-
-
-
 # ------------------------------------------------------------------ 정규화 도우미
 def _s(value, limit=60):
     t = re.sub(r"\s+", " ", str(value or "")).strip()
@@ -2056,6 +2298,9 @@ def normalize_slide(raw, i=0, keyword="", preset=""):
             t = "hook"
         else:
             return None
+    # v2.3.45 — 비운동 주제에는 스틱맨 자세 도해(stick_compare)를 만들지 않는다
+    if t == "stick_compare" and str(keyword or "").strip() and not is_exercise_topic(keyword):
+        return None
     out = {"type": t, "theme": theme_of(raw.get("theme"), "") or ""}
     if raw.get("photo") and os.path.isfile(str(raw.get("photo"))):
         out["photo"] = str(raw.get("photo"))          # 시험·미리보기용 로컬 실사 파일
@@ -2318,8 +2563,70 @@ def _templates(preset):
     ]
 
 
-def _fill_slides(preset, need, start=0):
-    tpl = _templates(normalize_preset(preset))
+def _nonexercise_templates(keyword=""):
+    """v2.3.45 — 비운동 주제(식습관·영양제·혈관·신장·질환) 기본 도표.
+
+    스틱맨 자세 도해(stick_compare)와 운동 세트·루틴 문구를 하나도 넣지 않는다.
+    A vs B 주제면 실제 비교 항목(흡수율·가격·부작용) 도표로 비교한다.
+    """
+    kw = _s(keyword or "건강 정보", 24)
+    a, b = _ab_pair(keyword)
+    if a and b:
+        return [
+            {"type": "hook", "big": "vs", "title": "%s vs %s — 뭐가 다를까?" % (a, b),
+             "sub": "흡수율·가격·부작용을 비교해 봅니다",
+             "query": "fish oil softgel capsules supplement"},
+            {"type": "big_number", "number": "흡수율", "label": "비교가 핵심입니다",
+             "sub": "제품마다 농도·순도가 다릅니다", "query": "fish oil capsule spoon close up"},
+            {"type": "bar", "title": "%s vs %s — 가격 비교 (예시)" % (a, b), "unit": "원",
+             "items": [{"name": a, "value": 100}, {"name": b, "value": 160}],
+             "note": "예시 수치 — 제품·용량에 따라 다릅니다"},
+            {"type": "checklist", "title": "흡수율·가격·부작용 비교",
+             "items": ["흡수율은 어떤지", "하루 기준 가격 차이", "부작용·소화 차이", "함량·순도 표시 확인"]},
+            {"type": "photo", "big": "가격", "title": "하루 섭취량 기준으로 가격 비교",
+             "sub": "용량이 아니라 하루 기준으로 따져야 합니다",
+             "query": "omega 3 capsules bottle kitchen"},
+            {"type": "bar", "title": "비교 항목 한눈에 (예시)", "unit": "점",
+             "items": [{"name": "흡수율", "value": 90}, {"name": "가격", "value": 70},
+                       {"name": "부작용", "value": 80}],
+             "note": "예시 수치"},
+            {"type": "line", "title": "하루 비용 누적 비교 (예시)", "unit": "원",
+             "labels": ["1개월", "3개월", "6개월", "12개월"], "values": [9000, 27000, 54000, 108000],
+             "note": "예시 수치 — 가정"},
+            {"type": "photo", "big": "비교", "title": "내 몸에 맞는 쪽을 고르는 기준",
+             "sub": "복용 중인 약·알레르기 확인", "query": "pills glass water kitchen table"},
+            {"type": "summary", "title": "오늘 기억할 3가지",
+             "items": ["흡수율·가격·부작용 비교", "하루 기준으로 가격 계산", "약 복용 중이면 상담"]},
+        ]
+    return [
+        {"type": "hook", "big": "5가지", "title": kw, "sub": "놓치기 쉬운 핵심 기준",
+         "query": "korean food table meal"},
+        {"type": "big_number", "number": "1위", "label": kw, "sub": "가장 먼저 바꿔야 할 습관",
+         "query": "korean side dishes table"},
+        {"type": "bar", "title": "%s — 항목별 비교 (예시)" % kw, "unit": "점",
+         "items": [{"name": "항목 1", "value": 90}, {"name": "항목 2", "value": 70},
+                   {"name": "항목 3", "value": 50}], "note": "예시 수치"},
+        {"type": "checklist", "title": kw,
+         "items": ["원인부터 확인하기", "매일 먹는 것 점검", "기준 수치 확인", "전문가 상담"]},
+        {"type": "photo", "big": "기준", "title": "하루 기준을 숫자로 확인", "sub": "표시된 양을 꼭 확인합니다",
+         "query": "nutrition label food package"},
+        {"type": "line", "title": "기준 변화 추이 (예시)", "unit": "",
+         "labels": ["1주", "2주", "3주", "4주"], "values": [10, 16, 22, 30], "note": "예시 수치"},
+        {"type": "timeline", "title": "4주 실천 순서",
+         "steps": [{"label": "1주", "text": "첫째 항목 줄이기"}, {"label": "2주", "text": "둘째 항목 점검"},
+                   {"label": "3주", "text": "셋째 항목 바꾸기"}, {"label": "4주", "text": "기준 확인"}]},
+        {"type": "photo", "big": "30일", "title": "한 달이면 달라지는 습관", "sub": "작은 것부터 바꿉니다",
+         "query": "fresh vegetables kitchen counter"},
+        {"type": "summary", "title": "오늘 기억할 3가지",
+         "items": ["원인 확인하기", "매일 먹는 것 점검", "기준 수치 기억"]},
+    ]
+
+
+def _fill_slides(preset, need, start=0, topic=""):
+    if str(topic or "").strip() and not is_exercise_topic(topic):
+        tpl = _nonexercise_templates(topic)
+    else:
+        tpl = _templates(normalize_preset(preset))
     out = []
     for k in range(max(0, int(need))):
         s = dict(tpl[(start + k) % len(tpl)])
@@ -2345,18 +2652,22 @@ def normalize_board(raw, keyword="", n_scenes=0, preset=""):
     if not slides_raw:
         return None
     n = max(1, int(n_scenes or len(slides_raw)))
+    title_txt = str(src.get("title") or raw.get("title") or "")
+    exercise = is_exercise_topic(keyword, title_txt)
     slides = []
     for i, r in enumerate(slides_raw[:n]):
         sl = normalize_slide(r, i, keyword, preset)
+        if sl is not None and not exercise and sl.get("type") == "stick_compare":
+            sl = None                  # v2.3.45 — 비운동 주제: 스틱맨 자세 도표 금지
         if sl is None:
-            sl = _fill_slides(preset, 1, i)[0]
+            sl = _fill_slides(preset, 1, i, topic=keyword or title_txt)[0]
         slides.append(sl)
     if not slides:
         return None
     # v2.3.32 — 건강창고 기본은 밝은 아이보리 (밝고 화사한 영상)
     base_theme = theme_of(src.get("theme") or raw.get("theme") or raw.get("palette"), "ivory")
     while len(slides) < n:
-        slides.extend(_fill_slides(preset, n - len(slides), len(slides)))
+        slides.extend(_fill_slides(preset, n - len(slides), len(slides), topic=keyword or title_txt))
     slides = slides[:n]
     for i, sl in enumerate(slides):
         sl["theme"] = theme_of(sl.get("theme"), "") or _theme_for(i, base_theme)
@@ -2366,9 +2677,12 @@ def normalize_board(raw, keyword="", n_scenes=0, preset=""):
 
 
 def fallback_board(keyword="", preset="", n_scenes=6):
-    """설계도를 끝내 못 받았을 때 — 프리셋 기본 '예시 수치' 도표. fallback=True 로 표시."""
+    """설계도를 끝내 못 받았을 때 — 프리셋 기본 '예시 수치' 도표. fallback=True 로 표시.
+
+    v2.3.45 — 비운동 주제면 스틱맨 자세 도표가 없는 건강 정보 기본 도표로 채운다.
+    """
     n = max(4, int(n_scenes or 6))
-    slides = _fill_slides(preset, n, 0)
+    slides = _fill_slides(preset, n, 0, topic=keyword)
     for i, sl in enumerate(slides):
         sl["theme"] = _theme_for(i, "ivory")
     return {"title": _s(keyword or preset_label(preset), 60), "theme": "ivory",
@@ -3036,8 +3350,10 @@ def draw_slide(slide, idx=0, total=1, w=W, h=H, board_note="", fallback=False,
                watermark=DEFAULT_CHANNEL_NAME, overlay_only=False, photo_text=None):
     """슬라이드 하나 = 1920×1080 컷(PIL Image) — 실사 배경 컷 또는 다크/아이보리 도표 컷.
 
-    우상단에 '알고보면 TV' 워터마크가 항상 찍힌다.
-    v2.3.31 — overlay_only=True: 배경 사진 없이 글자·뱃지·워터마크만 투명 PNG 로 그린다
+    v2.3.45 — 성재님 1·2편 실물 기준(이전올린것처럼): 실사 컷은 밝은 전체 실사 사진 +
+    작은 좌상단 채널명 배지 + (작은 우상단 번호 칩) + 하단 자막 박스만. 가운데 노란 글씨·
+    큰 워터마크 문구는 찍지 않는다. 도표 컷도 좌상단 배지에 채널 이름이 들어간다.
+    v2.3.31 — overlay_only=True: 배경 사진 없이 글자·배지·워터마크만 투명 PNG 로 그린다
     (실사 동영상 클립 위에 겹쳐 쓸 때 쓴다).
     v2.3.44 — photo_text: 실사 배경 위 가운데 큰 글씨(노란 키워드) 표시. 기본 OFF.
     """
@@ -3073,11 +3389,16 @@ def draw_slide(slide, idx=0, total=1, w=W, h=H, board_note="", fallback=False,
     sy = h / float(H)
     mx = int(110 * sx)
     sl_draw = dict(sl, _photo=photo_ok, _photo_text=show_pt) if photo_ok else sl
-    # 머리글 — 왼쪽 태그('건강·운동 도표') · 우상단 워터마크('알고보면 TV') · 배지 번호
+    # 머리글 — v2.3.45: 좌상단 채널명 배지(알고보면 TV / 머니체크 TV) + 작은 우상단 번호 칩
+    wm = _s(watermark or DEFAULT_CHANNEL_NAME, 12) or DEFAULT_CHANNEL_NAME
     if photo_ok:
-        # v2.3.44 — 배지 축소·정리: 좌상단 칩은 작게, 우상단 번호는 어두운 알약 배경(겹침 방지)
+        # 실사 컷: 작은 좌상단 채널명 배지(크림 칩) + 작은 우상단 번호 칩. 워터마크 문구·큰 숫자 없음
         f_tag = _font(int(22 * sy), True)
-        tw = _text_w(d, "건강·운동 도표", f_tag) if f_tag is not None else 0
+        tag_txt = wm
+        if f_tag is not None and _text_w(d, wm, f_tag) > int(420 * sx):
+            while len(tag_txt) > 2 and _text_w(d, tag_txt, f_tag) > int(420 * sx):
+                tag_txt = tag_txt[:-1]
+        tw = _text_w(d, tag_txt, f_tag) if f_tag is not None else 0
         bx0, by0 = mx, int(30 * sy)
         bh = int(42 * sy)
         d.rounded_rectangle([bx0, by0, bx0 + tw + int(30 * sx), by0 + bh],
@@ -3086,34 +3407,22 @@ def draw_slide(slide, idx=0, total=1, w=W, h=H, board_note="", fallback=False,
         d.rounded_rectangle([bx0 + int(9 * sx), by0 + int(11 * sy),
                              bx0 + int(15 * sx), by0 + bh - int(11 * sy)],
                             radius=int(3 * sy), fill=(255, 176, 32))
-        _draw(d, (bx0 + int(21 * sx), by0 + int(5 * sy)), "건강·운동 도표", f_tag, (24, 30, 40), bold=True)
-    else:
-        _chip(d, (mx, int(42 * sy)), "건강·운동 도표", th, size=int(24 * sy),
-              fg=th["bg_top"], bg=th["accent"], border=th["accent"], pad=(int(14 * sx), int(6 * sy)))
-    wm = _s(watermark or DEFAULT_CHANNEL_NAME, 12) or DEFAULT_CHANNEL_NAME
-    f_wm = _font(int((36 if photo_ok else 42) * sy), True)
-    wm_w = _text_w(d, wm, f_wm) if f_wm is not None else 0
-    if f_wm is not None:
-        if photo_ok:
-            # 사진 위 워터마크 — 부드러운 그림자 + 흰 글씨 (둘 다 오른쪽 정렬)
-            d.text((w - mx + 3, int(30 * sy) + 3), wm, font=f_wm, fill=(0, 0, 0), anchor="ra")
-            _draw_crisp(d, (w - mx, int(30 * sy)), wm, f_wm, (255, 255, 255),
-                        stroke=(0, 0, 0), sw=3, anchor="ra")
-        else:
-            _draw(d, (w - mx, int(36 * sy)), wm, f_wm, th["sub"], bold=True, anchor="ra")
-    if total:
-        ix = w - mx - wm_w - int(24 * sx)
-        if photo_ok:
+        _draw(d, (bx0 + int(21 * sx), by0 + int(5 * sy)), tag_txt, f_tag, (24, 30, 40), bold=True)
+        if total:
             f_ix = _font(int(21 * sy), True)
             txt_ix = "%02d / %02d" % (min(total, idx + 1), total)
             tw_ix = _text_w(d, txt_ix, f_ix) if f_ix is not None else 0
-            d.rounded_rectangle([ix - tw_ix - int(14 * sx), int(30 * sy),
-                                 ix + int(8 * sx), int(30 * sy) + int(36 * sy)],
+            p_right = w - mx
+            d.rounded_rectangle([p_right - tw_ix - int(24 * sx), int(30 * sy),
+                                 p_right, int(30 * sy) + int(36 * sy)],
                                 radius=int(10 * sy), fill=(10, 16, 26))
-            _draw_crisp(d, (ix, int(36 * sy)), txt_ix, f_ix, (255, 255, 255),
+            _draw_crisp(d, (p_right - int(10 * sx), int(36 * sy)), txt_ix, f_ix, (255, 255, 255),
                         stroke=(0, 0, 0), sw=2, anchor="ra")
-        else:
-            _chip(d, (ix, int(42 * sy)), "%02d / %02d" % (min(total, idx + 1), total), th,
+    else:
+        _chip(d, (mx, int(42 * sy)), wm, th, size=int(24 * sy),
+              fg=th["bg_top"], bg=th["accent"], border=th["accent"], pad=(int(14 * sx), int(6 * sy)))
+        if total:
+            _chip(d, (w - mx, int(42 * sy)), "%02d / %02d" % (min(total, idx + 1), total), th,
                   size=int(24 * sy), fg=th["sub"], bg=th["chip"], anchor_right=True,
                   pad=(int(14 * sx), int(6 * sy)))
     # 제목 — hook·big_number·photo 는 도표 안에 큰 글씨를 직접 그리므로 상단 제목을 비운다
@@ -3741,7 +4050,7 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
         if sl is None:
             raw = (scenes[i] if i < len(scenes) else {}).get("slide")
             sl = normalize_slide(raw, i, "", preset) if raw else None
-            sl = sl or dict(_fill_slides(preset, 1, i)[0])
+            sl = sl or dict(_fill_slides(preset, 1, i, topic=str(board.get("title") or ""))[0])
             sl["theme"] = _theme_for(i, "dark")
         k = len(segs)
         enum_items = multicut.split_enumeration(nar.get("text") or "")
@@ -4300,12 +4609,27 @@ HEALTH_AI_NOTICE = ("[안내] '알고보면 TV'의 도표·스틱맨 그림은 �
                     "화면의 수치는 공개 자료·권장 기준을 바탕으로 재구성했으며, 일부는 예시 수치로 표시했습니다.")
 
 
-def notices():
-    return [HEALTH_DISCLAIMER, HEALTH_AI_NOTICE]
+def health_disclaimer(channel=DEFAULT_CHANNEL_NAME, topic=""):
+    """v2.3.45 — 채널별 면책 문구 (회사 이름 하드코딩 제거)."""
+    ch = _s(channel or DEFAULT_CHANNEL_NAME, 20) or DEFAULT_CHANNEL_NAME
+    ex = is_exercise_topic(topic, "")
+    tail = ("통증이 있거나 질환이 있다면 운동 전에 의사·전문가와 상담하세요." if ex else
+            "증상이 있거나 복용 중인 약이 있다면 의사·전문가와 상담하세요.")
+    return ("※ '%s'의 영상은 건강·생활 정보를 소개하는 참고 자료이며, 의학적 진단이나 치료를 대신하지 않습니다. " % ch) + tail
 
 
-def ai_notice():
-    return HEALTH_AI_NOTICE
+def health_ai_notice(channel=DEFAULT_CHANNEL_NAME):
+    ch = _s(channel or DEFAULT_CHANNEL_NAME, 20) or DEFAULT_CHANNEL_NAME
+    return ("[안내] '%s'의 도표·그림은 프로그램이 코드로 직접 그렸고(0원), 목소리는 AI로 만들었습니다. " % ch +
+            "화면의 수치는 공개 자료·권장 기준을 바탕으로 재구성했으며, 일부는 예시 수치로 표시했습니다.")
+
+
+def notices(channel=DEFAULT_CHANNEL_NAME, topic=""):
+    return [health_disclaimer(channel, topic), health_ai_notice(channel)]
+
+
+def ai_notice(channel=DEFAULT_CHANNEL_NAME):
+    return health_ai_notice(channel)
 
 
 def alt_title_hint():
@@ -4314,16 +4638,45 @@ def alt_title_hint():
             "각 32자 이내, 낚시·자극 표현·질병 완치 표현 금지.")
 
 
-def thumbnail_hint():
-    return ("thumbnail_lines는 핵심 자세·숫자·루틴을 담은 굵은 카피 1~2줄(각 10자 이내). "
-            "예: '10초 × 6세트', '무릎? 엉덩이?'. thumbnail_alt_lines에는 결이 다른 대체 카피 1~2줄. "
-            "질병 치료·완치 표현은 쓰지 않는다. 썸네일 왼쪽 위 태그에는 채널 이름 '알고보면 TV'를 쓴다.")
+def thumbnail_hint(topic="", title="", channel=DEFAULT_CHANNEL_NAME, handle=CHANNEL_HANDLE):
+    """썸네일 문구 지시 — v2.3.45: 비운동 주제엔 운동 상투어·자세·세트 예시를 넣지 않는다."""
+    ch = _s(channel or DEFAULT_CHANNEL_NAME, 20) or DEFAULT_CHANNEL_NAME
+    ex = is_exercise_topic(topic, title)
+    base = ("thumbnail_alt_lines에는 결이 다른 대체 카피 1~2줄. "
+            "질병 치료·완치 표현은 쓰지 않는다. 썸네일 왼쪽 위 태그에는 채널 이름 '%s'를 쓴다." % ch)
+    if ex:
+        return ("thumbnail_lines는 핵심 자세·숫자·루틴을 담은 굵은 카피 1~2줄(각 10자 이내). "
+                "예: '10초 × 6세트', '무릎? 엉덩이?'. " + base)
+    a, b = _ab_pair(topic or title)
+    if a and b:
+        body = ("thumbnail_lines는 '%s vs %s'처럼 두 제품·방법의 이름과 실제 비교 키워드 1~2줄(각 10자 이내). "
+                "예: '%s vs %s', '%s'. 운동·자세·세트·루틴 같은 운동 상투어는 절대 쓰지 않는다. "
+                % (a, b, a, b, AB_THUMB_KEYWORDS))
+    else:
+        body = ("thumbnail_lines는 주제의 핵심 숫자·음식·영양제·기준을 담은 굵은 카피 1~2줄(각 10자 이내). "
+                "운동·자세·세트·루틴 같은 운동 상투어는 절대 쓰지 않는다. ")
+    return body + base
 
 
-def meta_prompt_extra():
-    return ("- 채널 이름은 '알고보면 TV'(@algobomyeon_tv)다. 설명란 첫 줄에 알고보면 TV 채널임이 드러나게 쓴다.\n"
-            "- 이 영상은 스틱맨 자세 도해와 비교 도표로 설명하는 건강·운동 영상이다. 제목·설명·태그에 "
-            "'스쿼트', '플랭크', '루틴', '자세', '홈트', '30일 루틴', '건강운동' 같은 검색어를 자연스럽게 넣는다.\n"
+def meta_prompt_extra(topic="", title="", channel=DEFAULT_CHANNEL_NAME, handle=CHANNEL_HANDLE):
+    """메타 프롬프트 보강 — v2.3.45: 채널 이름·주제 유형(운동/비운동)을 동적으로."""
+    ch = _s(channel or DEFAULT_CHANNEL_NAME, 20) or DEFAULT_CHANNEL_NAME
+    hd = str(handle or "").strip() or (CHANNEL_HANDLE if ch == DEFAULT_CHANNEL_NAME else "")
+    ex = is_exercise_topic(topic, title)
+    if ex:
+        kw = ("- 이 영상은 스틱맨 자세 도해와 비교 도표로 설명하는 건강·운동 영상이다. 제목·설명·태그에 "
+              "'스쿼트', '플랭크', '루틴', '자세', '홈트', '30일 루틴', '건강운동' 같은 검색어를 자연스럽게 넣는다.\n")
+    else:
+        a, b = _ab_pair(topic or title)
+        if a and b:
+            kw = ("- 이 영상은 '%s vs %s' 비교 영상이다. 제목·설명·태그에 '%s', '%s', '흡수율', '가격', '부작용', "
+                  "'비교' 같은 검색어를 자연스럽게 넣는다. 운동·자세·루틴·세트 같은 단어는 넣지 않는다.\n" % (a, b, a, b))
+        else:
+            kw = ("- 이 영상은 식습관·영양제·혈관·신장 같은 건강 정보 영상이다. 제목·설명·태그에 주제 핵심어를 "
+                  "자연스럽게 넣는다. 운동·자세·루틴·세트 같은 단어는 넣지 않는다.\n")
+    who = ("- 채널 이름은 '%s'(%s)다. 설명란 첫 줄에 %s 채널임이 드러나게 쓴다.\n" % (ch, hd, ch)) if hd else \
+        ("- 채널 이름은 '%s'다. 설명란 첫 줄에 %s 채널임이 드러나게 쓴다.\n" % (ch, ch))
+    return (who + kw +
             "- 설명란에 '이 영상은 참고용 건강 정보이며 의학적 진단·치료를 대신하지 않는다'는 안내를 한 줄 밝힌다.\n"
             "- 질병의 치료·완치·예방 효능을 단정하는 표현과 자극적 단어(충격·경악·소름)는 쓰지 않는다.\n"
             "- pinned_comment(고정댓글)는 저장용 5줄 체크표(1.~5. 각 34자 이내) + 줄바꿈 + "
@@ -4331,17 +4684,134 @@ def meta_prompt_extra():
 
 
 def first_comment(title="", url="", preset=""):
+    if str(title or "").strip() and not is_exercise_topic(title, ""):
+        return ("오늘 영상의 기준, 몇 번이 제일 헷갈리셨나요? "
+                "궁금한 점은 댓글로 남겨 주시면 다음 편에서 이어서 다뤄 보겠습니다. "
+                "끝까지 봐 주셔서 고맙습니다.")
     return ("오늘 영상의 루틴, 몇 세트까지 해 보셨나요? "
             "어려운 동작이나 궁금한 점은 댓글로 남겨 주시면 다음 편에서 이어서 다뤄 보겠습니다. "
             "끝까지 봐 주셔서 고맙습니다.")
 
 
-def hashtags(preset=""):
-    return ["#건강", "#운동", "#홈트", "#자세교정", "#루틴", "#알고보면TV"]
+def hashtags(preset="", topic="", title="", channel=DEFAULT_CHANNEL_NAME):
+    ch = channel or DEFAULT_CHANNEL_NAME
+    ex = is_exercise_topic(topic, title, preset=normalize_preset(preset))
+    if ex:
+        base = ["#건강", "#운동", "#홈트", "#자세교정", "#루틴"]
+    else:
+        a, b = _ab_pair(topic or title)
+        if a and b:
+            base = ["#건강정보", "#" + re.sub(r"\W+", "", a), "#" + re.sub(r"\W+", "", b),
+                    "#흡수율비교"]
+        else:
+            base = ["#건강정보", "#식습관", "#혈관건강", "#신장건강"]
+    tags = [t for t in base if t and t != "#"]
+    ch_tag = "#" + re.sub(r"\s+", "", ch)
+    if ch_tag not in tags:
+        tags = tags[:4] + [ch_tag] if ex else [ch_tag] + tags
+    return tags[:5] if not ex else tags
 
 
-def playlist(preset=""):
-    return "건강·운동 도표"
+def playlist(preset="", topic="", channel=""):
+    ch = str(channel or "").strip()
+    if ch and ch != DEFAULT_CHANNEL_NAME:
+        return ch
+    ex = is_exercise_topic(topic, "", preset=normalize_preset(preset))
+    return "건강·운동 도표" if ex else "건강 정보"
+
+
+def clean_thumbnail_copy(lines, alt, tag, subject, topic="", title="", channel_name=""):
+    """v2.3.45 — 비운동 주제 썸네일 문구 정화.
+
+    · 운동·자세 상투어('10초 6세트', '바른 자세', '건강 루틴') 제거
+    · 태그·주제 문구에 섞인 채널 이름(예: '알고보면 TV') 제거 — 채널 이름은 배지로 따로 찍힌다.
+    · A vs B 주제면 ['A vs B', '흡수율·가격·부작용 비교']로 정리
+    """
+    topic_txt = str(topic or title or "")
+    if is_exercise_topic(topic_txt):
+        return list(lines or []), list(alt or []), str(tag or ""), str(subject or "")
+    ch_full = str(channel_name or "").strip()
+    ch_short = channel_badge(ch_full) if ch_full else ""
+
+    def _strip_channel(s):
+        t = str(s or "")
+        for w in (ch_full, DEFAULT_CHANNEL_NAME, ch_short, "알고보면", "건강창고"):
+            if w:
+                t = t.replace(w, "")
+        return t
+
+    a, b = _ab_pair(topic_txt)
+
+    def _clean_lines(arr):
+        out = []
+        for x in (arr or []):
+            v = scrub_exercise_jargon(_strip_channel(x))
+            v = re.sub(r"\s+", " ", v).strip(" ·|,-—")
+            if v:
+                out.append(_s(v, 16))
+                if len(out) >= 2:
+                    break
+        if a and b:
+            joined = " ".join(out)
+            has_ab = (a in joined and b in joined)
+            has_cmp = any(k in joined for k in ("흡수", "가격", "부작용", "비교", "차이", "효과", "함량", "순도"))
+            if not (has_ab and has_cmp):
+                out = ["%s vs %s" % (a, b), AB_THUMB_KEYWORDS]
+        if not out:
+            out = _default_thumb_lines(topic_txt)
+        return out[:2]
+
+    lines2 = _clean_lines(lines)
+    alt2 = _clean_lines(alt)
+    if alt2 == lines2 and lines2:
+        alt2 = list(reversed(lines2))
+    tag2 = scrub_exercise_jargon(_strip_channel(tag))
+    if len(re.sub(r"[^가-힣A-Za-z]", "", tag2)) < 2:
+        tag2 = _topic_short(topic_txt, 26)
+    subject2 = scrub_exercise_jargon(_strip_channel(subject))
+    if len(re.sub(r"[^가-힣A-Za-z]", "", subject2)) < 2:
+        subject2 = _topic_short(topic_txt, 26)
+    return lines2, alt2, tag2, subject2
+
+
+def _topic_short(topic="", limit=26):
+    """주제 제목 → 태그·주제명용 짧은 말 (쉼표·물음표 앞까지 \"A vs B\" 유지)."""
+    t = re.sub(r"\s+", " ", str(topic or "")).strip()
+    low = t.lower()
+    if " vs " in low:
+        i = low.index(" vs ")
+        left = t[:i].strip()
+        right = re.split(r"[,?—\-]", t[i + 4:])[0].strip()
+        s = ("%s vs %s" % (left, right)).strip()
+    else:
+        s = re.split(r"[,?—\-\[\(]", t)[0].strip()
+    if len(s) > limit:
+        s = s[:limit].rstrip(" ,·-")
+    return s or _s(t, limit)
+
+
+def _default_thumb_lines(topic=""):
+    """비운동 주제 기본 썸네일 2줄 — 제목을 10자 안팎 두 줄로 깔끔하게 쪼갠다."""
+    t = _s(topic, 30).replace("?", "").replace("!", "").strip()
+    if not t:
+        return ["오늘의 건강 정보"]
+    a, b = _ab_pair(t)
+    if a and b:
+        return ["%s vs %s" % (a, b), AB_THUMB_KEYWORDS]
+    if len(t) <= 10:
+        return [t]
+    words = t.split(" ")
+    best = None
+    for k in range(1, len(words)):
+        left = " ".join(words[:k])
+        right = " ".join(words[k:])
+        score = max(len(left), len(right))
+        if best is None or score < best[0]:
+            best = (score, left, right)
+    if best and best[0] <= 14:
+        return [_s(best[1], 14), _s(best[2], 14)]
+    mid = (len(t) + 1) // 2
+    return [_s(t[:mid], 12), _s(t[mid:], 12)]
 
 
 def brand_palette():

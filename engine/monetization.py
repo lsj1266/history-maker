@@ -66,10 +66,11 @@ def _trim_to(text, limit):
     return cut.rstrip()
 
 
-def ctr_titles(title, axis="health", slides=None, text="", limit=3):
+def ctr_titles(title, axis="health", slides=None, text="", limit=3, channel=""):
     """CTR 제목 3안 — 숫자형 · 금액/손실 회피형 · 질문·반전형 (낚시 없이 사실 근거)."""
     ax = helmand_mod.normalize_axis(axis, default="health")
-    core = _clean(title, 46) or "알고보면 TV"
+    ch_name = str(channel or "").strip() or "알고보면 TV"
+    core = _clean(title, 46) or ch_name
     nums = _numbers_from(slides, text or core)
     out = []
     # ① 숫자형 — 제목에 숫자가 있으면 그대로, 없으면 숫자 비교 문구
@@ -104,10 +105,11 @@ def ctr_titles(title, axis="health", slides=None, text="", limit=3):
     return [{"type": TITLE_TYPES[i % len(TITLE_TYPES)], "title": t} for i, t in enumerate(out[:limit])]
 
 
-def ctr_thumbnail_lines(title, axis="health", slides=None, text=""):
+def ctr_thumbnail_lines(title, axis="health", slides=None, text="", channel=""):
     """밝은 고대비 썸네일 문구 2~3줄 — 4~6단어 이내로 짧게 끊는다."""
     ax = helmand_mod.normalize_axis(axis, default="health")
-    base = _clean(title, 40) or "알고보면"
+    ch_name = str(channel or "").strip() or "알고보면 TV"
+    base = _clean(title, 40) or ch_name.replace(" TV", "")
     nums = _numbers_from(slides, text or base)
     words = [w for w in re.split(r"[\s·,]+", base) if w]
     out = []
@@ -127,13 +129,13 @@ def ctr_thumbnail_lines(title, axis="health", slides=None, text=""):
     return [{"text": t, "words": len(t.split()), "tone": "bright_high_contrast"} for t in cleaned[:3]]
 
 
-def apply_ctr(meta, plan, scenes=None, axis="health", limit=3):
+def apply_ctr(meta, plan, scenes=None, axis="health", limit=3, channel=""):
     """메타의 titles 뒤에 CTR 3안을 붙이고, 썸네일 문구가 비면 4~6단어 문구로 채운다."""
     meta = dict(meta or {})
     slides = ((plan or {}).get("board") or {}).get("slides") if isinstance(plan, dict) else []
     text = " ".join(str(s.get("text") or "")[:400] for s in (scenes or [])[:8]) if scenes else ""
     title = (meta.get("titles") or [plan.get("title") if isinstance(plan, dict) else ""] or [""])[0] or ""
-    ctr = ctr_titles(title, axis=axis, slides=slides, text=text, limit=limit)
+    ctr = ctr_titles(title, axis=axis, slides=slides, text=text, limit=limit, channel=channel)
     titles = [str(t).strip() for t in (meta.get("titles") or []) if str(t or "").strip()]
     if title and title not in titles:
         titles.insert(0, title)
@@ -145,8 +147,9 @@ def apply_ctr(meta, plan, scenes=None, axis="health", limit=3):
     tl = [str(x).strip() for x in (meta.get("thumbnail_lines") or []) if str(x or "").strip()]
     if not tl:
         meta["thumbnail_lines"] = [x["text"] for x in ctr_thumbnail_lines(title, axis=axis,
-                                                                           slides=slides, text=text)][:2]
-    meta["ctrThumbnailLines"] = ctr_thumbnail_lines(title, axis=axis, slides=slides, text=text)
+                                                                           slides=slides, text=text,
+                                                                           channel=channel)][:2]
+    meta["ctrThumbnailLines"] = ctr_thumbnail_lines(title, axis=axis, slides=slides, text=text, channel=channel)
     return meta
 
 

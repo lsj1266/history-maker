@@ -282,19 +282,23 @@ def narration_hint(axis="health", minutes=None):
     return out
 
 
-def script_rules(axis="health", minutes=None):
-    """연금·생활비·생활상식 축 대본 규칙 (건강 축은 health.script_rules 를 그대로 쓴다)."""
+def script_rules(axis="health", minutes=None, channel=""):
+    """연금·생활비·생활상식 축 대본 규칙 (건강 축은 health.script_rules 를 그대로 쓴다).
+
+    v2.3.45 — channel: 채널 표시명(알고보면 TV · 머니체크 TV …). 비면 기본 '알고보면 TV'.
+    """
     ax = normalize_axis(axis, default="health")
+    ch = str(channel or "").strip() or "알고보면 TV"
     if ax == "money":
-        who = ("당신은 한국 유튜브 '알고보면 TV'의 **연금·생활비·지원금** 생활 정보 작가입니다. "
+        who = ("당신은 한국 유튜브 '%s'의 **연금·생활비·지원금** 생활 정보 작가입니다. " % ch +
                "40~70대가 매달 손해 보지 않게, 국민연금·건강보험·기초연금·공과금·지원금의 공개 기준을 "
                "숫자와 금액으로 차분히 풀어 줍니다.")
     elif ax == "home":
-        who = ("당신은 한국 유튜브 '알고보면 TV'의 **생활상식·원리** 작가입니다. "
+        who = ("당신은 한국 유튜브 '%s'의 **생활상식·원리** 작가입니다. " % ch +
                "40~70대가 살면서 \"다 아는 줄 알았는데 반대\"인 집 관리·가전·생활 원리를 "
                "숫자와 기준, 쉬운 비유로 차분히 풀어 줍니다.")
     else:
-        who = ("당신은 한국 유튜브 '알고보면 TV'의 **건강·운동** 도표 작가입니다. "
+        who = ("당신은 한국 유튜브 '%s'의 **건강·운동** 도표 작가입니다. " % ch +
                "화면에는 코드로 그린 스틱맨 자세 도해·비교 도표가 나오고, 대본은 그 도표를 차분히 설명합니다.")
     out = (who + "\n\n"
            "[구조 — 헬마드 공식 내장]\n"
@@ -368,9 +372,10 @@ def midroll_block(axis="health", keyword=""):
     )
 
 
-def plan_prompt(facts, keyword, minutes, n_scenes, preset="", extra_rules="", axis="money"):
+def plan_prompt(facts, keyword, minutes, n_scenes, preset="", extra_rules="", axis="money", channel=""):
     """연금·생활비·생활상식 축 설계도 프롬프트 — health.normalize_board 가 읽는 slides JSON 모양 그대로."""
     ax = normalize_axis(axis, default="money")
+    ch = str(channel or "").strip() or "알고보면 TV"
     n = max(4, int(n_scenes or 5))
     tail = ("\n\n" + str(extra_rules).strip()) if extra_rules else ""
     mid = midroll_block(ax, keyword) if _is_midroll(minutes) else ""
@@ -388,8 +393,8 @@ def plan_prompt(facts, keyword, minutes, n_scenes, preset="", extra_rules="", ax
         order = ("- slides 는 정확히 %d개. 장면 순서: 권위 후킹(hook) → 숫자 단계 3~5개 → 일/주/개월 변화 수치(line·timeline) "
                  "→ 원리 한 줄 → 정리(summary) 흐름.\n")
         ex_q = "chair exercise senior"
-    return script_rules(ax, minutes) + (
-        "\n[임무] 아래 자료로 유튜브 '알고보면 TV'(40~70대 생활 정보) 영상의 설계도를 만든다. 주제는 **%s** 하나다.\n"
+    return script_rules(ax, minutes, channel=ch) + (
+        "\n[임무] 아래 자료로 유튜브 '%s'(40~70대 생활 정보) 영상의 설계도를 만든다. 주제는 **%s** 하나다.\n"
         "[영상 길이] 약 %s분 → slides 는 정확히 %d개, 각 slide 가 한 장면(약 18초 호흡)이다.\n"
         "[자료]\n%s\n\n"
         "[출력] JSON 하나만. 다른 말 금지.\n"
@@ -417,7 +422,7 @@ def plan_prompt(facts, keyword, minutes, n_scenes, preset="", extra_rules="", ax
         "- 자료에 없는 사실·수치를 지어내지 않는다. 수치는 [자료]에 있거나 공개 기준으로 확인된 것만 쓰고, "
         "예시 계산은 note·sub 에 \"예시 가정\"을 밝힌다.\n"
         "%s%s"
-    ) % (keyword, minutes, n, facts, order % n, ex_q, mid, tail)
+    ) % (ch, keyword, minutes, n, facts, order % n, ex_q, mid, tail)
 
 
 # ---------------------------------------------------------------- 고정댓글 (저장용 5줄 체크표 + 질문)

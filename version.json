@@ -1,9 +1,9 @@
 {
-  "version": "2.3.44",
+  "version": "2.3.45",
   "released": "2026-12-25",
-  "notes": "v2.3.44 — 🛠 화질·자막겹침·사진매칭 근본 수리 + 편 간 실사 사진 중복 방지 — ① 실사 배경 가운데 노란 키워드 글자 기본 OFF(PHOTO_TEXT_DEFAULT=False · healthPhotoText) · 하단 자막 1개 레이어(1~2줄) · 자막과 겹치던 꼬리 안내문·사진 출처 줄 제거 · 좌상단 배지 축소·우상단 번호 알약 배경 ② 건강창고 장면·컷 전환 크로스페이드 제거(XFADE_CUT=0 · video.render(xfade=0) → ffmpeg concat 하드 컷 · 챕터·광고·쇼츠 시각 일치) ③ TOPIC_KO_EN 식습관·금융·생활 어휘 영문 매핑(찌개·국물·나트륨·소금·반찬·절임·가공육·햄·소시지·커피·탄산·물·신장·혈관·단백질·오메가3·크릴오일·연금·세금·건보료·통장·영수증…) · 운동 문장에만 exercise 접미 · 한글 1글자 키 복합어 차단 · _topic_penalty(스포츠·자전거·스킨케어·인물 클로즈업 감점/제외) · 첫 컷도 대사 일치 우선 · 기존 첫 컷 사진이 대사와 안 맞으면 재검색 · resolve_photos 관련도 검사 ④ Pixabay fullHDURL(1920)→largeImageURL(1280) 만 사용(webformat 640 거부) · _photo_ok 1280×720 미만·저해상도 URL 거부 · photo_canvas LANCZOS + 약한 UnsharpMask · 분할 썸네일 safe 모드(안전 여백·제목 텍스트 박스·줄바꿈·…) · 건강창고 썸네일은 글자 없는 원본 실사 사진 ⑤ engine/used_media.py 신규 — used_media.json 에 채널별 실사 id·url 기록 → 다음 편 skip_ids/skip_urls 자동 제외 · 편 내 중복 금지 · updater/build_release/.gitignore 보호 · 🧪 tests/test_v2344.py",
-  "zip": "https://raw.githubusercontent.com/lsj1266/history-maker/dist/history-maker-2.3.44.zip",
-  "zipFallback": "https://github.com/lsj1266/history-maker/raw/refs/heads/dist/history-maker-2.3.44.zip",
-  "sha256": "ac9dee938a2e031cb4ebe5ef57f6043dd9b35d93d15c9c21f18938d99a4ccc4e",
-  "size": 1324158
+  "notes": "v2.3.45 — 🛠 비운동 주제 자세·6세트 버그 수리 + 채널명 동적 표기(머니체크 TV) + 이전 스타일 복원 — ① health.is_exercise_topic: 식습관·영양제·오메가3·크릴오일·신장·혈관·질환·연금·절세 주제는 비운동 → 스틱맨 자세 도해(stick_compare)·10초×6세트 루틴 0개(프롬프트·대본 규칙·내레이션 힌트·기본 도표·얼짜 챕터·썸네일 문구), 운동·스트레칭·자세·걷기·스쿼트·플랭크 주제일 때만 허용 · normalize_board 가 비운동 주제의 stick_compare 를 버리고 비교 막대/체크리스트/핵심 숫자 카드로 채움 · clean_thumbnail_copy: 운동 상투어 제거, A vs B 주제는 '오메가3 vs 크릴오일' + '흡수율·가격·부작용 비교' ② 채널 표시명 동적(engine/channels.py 프로필 name): 알고보면 TV / 머니체크 TV — 좌상단 배지·썸네일 배지·도표 컷·설명란 면책·AI 안내·해시태그·대본/설계도 프롬프트·헬마드 규칙·CTR·쇼츠 배지, 머니체크 TV 결과물의 알고보면 TV·건강창고 문구 0건 정리 ③ 이전 스타일 기본값: 본편 실사 컷은 밝은 전체 실사 사진 + 작은 좌상단 채널명 배지 + 작은 우상단 번호 칩 + 하단 자막 박스(1~2줄)만(우상단 워터마크 문구·가운데 노란 키워드 없음) · 썸네일 make_photo_thumbnail(밝은 전체 실사 사진 + 안전 여백 5.5% 안 1~2줄 제목 + 채널 배지, 분할 검은 반쪽·스틱맨 없음) ④ v2.3.44 유지: 하드 컷(xfade=0)·TOPIC_KO_EN·fullHD·used_media.json ⑤ 🧪 tests/test_v2345.py",
+  "zip": "https://raw.githubusercontent.com/lsj1266/history-maker/dist/history-maker-2.3.45.zip",
+  "zipFallback": "https://github.com/lsj1266/history-maker/raw/refs/heads/dist/history-maker-2.3.45.zip",
+  "sha256": "a3612c7970d4778020154c2a072f3920ee1dc2efb3c4ded741774a21a3d48ebe",
+  "size": 1344239
 }

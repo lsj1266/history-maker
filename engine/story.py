@@ -399,7 +399,7 @@ BUSINESS_SCRIPT = """[사업·장부 팩트 분석 프리셋]
 """
 
 
-def script_rules(mode, preset=""):
+def script_rules(mode, preset="", topic="", title=""):
     """대본 프롬프트에 덧붙일 모드별 규칙."""
     m = normalize_mode(mode)
     if m == MODE_STICKMAN:
@@ -411,7 +411,7 @@ def script_rules(mode, preset=""):
     if m == MODE_INFOGRAPHIC:
         return info_mod.script_rules(preset)
     if m == MODE_HEALTH:
-        return health_mod.script_rules(preset)
+        return health_mod.script_rules(preset, topic=topic or title)
     if m == MODE_ESSAY:
         return essay_mod.script_rules(preset)
     if m != MODE_STORY:
@@ -466,8 +466,8 @@ STORY_AI_NOTICE = ("[안내] 본 영상의 그림과 목소리는 AI로 만들�
                    "공식 입장이 아니며, 확인된 보도·공식 자료를 바탕으로 재구성한 스토리입니다.")
 
 
-def notices(mode):
-    """설명란에 넣을 고지문 목록."""
+def notices(mode, channel=None, topic=""):
+    """설명란에 넣을 고지문 목록. v2.3.45 — health 는 채널 이름·주제별 문구."""
     m = normalize_mode(mode)
     if m == MODE_STICKMAN:
         return stick_mod.notices()
@@ -478,7 +478,7 @@ def notices(mode):
     if m == MODE_INFOGRAPHIC:
         return info_mod.notices()
     if m == MODE_HEALTH:
-        return health_mod.notices()
+        return health_mod.notices(channel or health_mod.DEFAULT_CHANNEL_NAME, topic)
     if m == MODE_ESSAY:
         return essay_mod.notices()
     if m != MODE_STORY:
@@ -486,7 +486,7 @@ def notices(mode):
     return [FICTION_NOTICE, STORY_AI_NOTICE]
 
 
-def ai_notice(mode):
+def ai_notice(mode, channel=None):
     """영상 속 그림·목소리 안내 — 스틱맨은 'AI 이미지'가 아니다."""
     m = normalize_mode(mode)
     if m == MODE_STICKMAN:
@@ -498,7 +498,7 @@ def ai_notice(mode):
     if m == MODE_INFOGRAPHIC:
         return info_mod.ai_notice()
     if m == MODE_HEALTH:
-        return health_mod.ai_notice()
+        return health_mod.ai_notice(channel or health_mod.DEFAULT_CHANNEL_NAME)
     if m == MODE_ESSAY:
         return essay_mod.ai_notice()
     return ""
@@ -528,7 +528,7 @@ def alt_title_hint(mode):
             "숫자형은 연도·수치를 제목 앞에, 반전형은 통념을 뒤집는 구조. 각 32자 이내, 낚시 금지.")
 
 
-def thumbnail_hint(mode):
+def thumbnail_hint(mode, topic="", channel="", handle=""):
     if is_stickman(mode):
         return stick_mod.thumbnail_hint()
     if is_sleep(mode):
@@ -538,7 +538,8 @@ def thumbnail_hint(mode):
     if is_infographic(mode):
         return info_mod.thumbnail_hint()
     if is_health(mode):
-        return health_mod.thumbnail_hint()
+        return health_mod.thumbnail_hint(topic=topic, channel=channel or health_mod.DEFAULT_CHANNEL_NAME,
+                                         handle=handle or health_mod.CHANNEL_HANDLE)
     if is_essay(mode):
         return essay_mod.thumbnail_hint()
     if is_story(mode):
@@ -578,7 +579,7 @@ def first_comment(mode, title="", url="", preset=""):
     return body.strip()
 
 
-def hashtags(mode, preset=""):
+def hashtags(mode, preset="", topic="", channel=""):
     """모드별 기본 해시태그."""
     m = normalize_mode(mode)
     if m == MODE_STICKMAN:
@@ -590,7 +591,7 @@ def hashtags(mode, preset=""):
     if m == MODE_INFOGRAPHIC:
         return info_mod.hashtags(preset)
     if m == MODE_HEALTH:
-        return health_mod.hashtags(preset)
+        return health_mod.hashtags(preset, topic=topic, channel=channel or health_mod.DEFAULT_CHANNEL_NAME)
     if m == MODE_ESSAY:
         return essay_mod.hashtags(preset)
     if m == MODE_STORY:
@@ -598,7 +599,7 @@ def hashtags(mode, preset=""):
     return ["#역사", "#다큐"]
 
 
-def playlist(mode, preset=""):
+def playlist(mode, preset="", topic="", channel=""):
     """모드별 기본 재생목록."""
     m = normalize_mode(mode)
     if m == MODE_STICKMAN:
@@ -610,7 +611,7 @@ def playlist(mode, preset=""):
     if m == MODE_INFOGRAPHIC:
         return info_mod.playlist(preset)
     if m == MODE_HEALTH:
-        return health_mod.playlist(preset)
+        return health_mod.playlist(preset, topic=topic, channel=channel)
     if m == MODE_ESSAY:
         return essay_mod.playlist(preset)
     if m == MODE_STORY:
@@ -618,7 +619,7 @@ def playlist(mode, preset=""):
     return "역사 미스터리"
 
 
-def meta_extra(mode, preset=""):
+def meta_extra(mode, preset="", topic="", channel="", handle=""):
     """메타 프롬프트에 덧붙일 모드별 키워드 지침."""
     m = normalize_mode(mode)
     if m == MODE_SLEEP:
@@ -628,7 +629,8 @@ def meta_extra(mode, preset=""):
     if m == MODE_INFOGRAPHIC:
         return info_mod.meta_prompt_extra()
     if m == MODE_HEALTH:
-        return health_mod.meta_prompt_extra()
+        return health_mod.meta_prompt_extra(topic=topic, channel=channel or health_mod.DEFAULT_CHANNEL_NAME,
+                                            handle=handle or health_mod.CHANNEL_HANDLE)
     if m == MODE_ESSAY:
         return essay_mod.meta_prompt_extra()
     return ""

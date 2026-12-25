@@ -704,6 +704,10 @@ def run_pipeline(job, plan_override=None, script_override=None):
         _ch = channels_mod.resolve(s, _ch_ref) if _ch_ref else None
         _ch_id = str(_ch.get("id") or "") if _ch else ""
         _ch_arg = "" if _ch_id in ("", channels_mod.ALGOBOMYEON["id"]) else _ch_id
+        # v2.3.45 — 이번 작업의 채널 표시명(머니체크 TV 등) — 배지·워터마크·설명란·문구에 동적으로
+        _ch_name = _channel_display_name(s, _ch)
+        _ch_handle = str((_ch or {}).get("handle") or "") or \
+            (health_mod.CHANNEL_HANDLE if _ch_name == health_mod.DEFAULT_CHANNEL_NAME else "")
         if _ch:
             job.log("채널: " + channels_mod.channel_line(_ch))
         _axis = ""
@@ -876,7 +880,8 @@ def run_pipeline(job, plan_override=None, script_override=None):
             topic_text = str(job.input or data.get("title") or "").strip()
             plan = script_mod.plan_scenes(g, facts, topic_text, job.minutes, n_scenes,
                                           log=job.log, category=cat, extra_rules=extra_rules,
-                                          mode=mode, preset=preset, folder=job.folder, axis=_axis)
+                                          mode=mode, preset=preset, folder=job.folder, axis=_axis,
+                                          channel=_ch_name)
             plan["_data"] = data
             plan["_folder"] = job.folder
             job.log("제목: %s · 장면 %d개" % (plan["title"], len(plan["scenes"])))
@@ -920,7 +925,7 @@ def run_pipeline(job, plan_override=None, script_override=None):
                 g, plan, facts, job.minutes, per, log=job.log,
                 progress=_progress(job, 2, 10, 90),
                 should_stop=job.stop.is_set, extra_rules=extra_rules,
-                mode=mode, preset=preset, folder=job.folder, axis=_axis)
+                mode=mode, preset=preset, folder=job.folder, axis=_axis, channel=_ch_name)
             _check_stop(job)
             chars = sum(len(x["text"]) for x in scenes)
             job.log("대본 완성: %d장면 · %d자" % (len(scenes), chars))
@@ -952,7 +957,7 @@ def run_pipeline(job, plan_override=None, script_override=None):
                         _bst = script_mod.boost_health_midroll(
                             g, plan, scenes, facts, minutes=job.minutes, per=per,
                             preset=preset, keyword=topic_text, log=job.log,
-                            should_stop=job.stop.is_set, axis=_axis)
+                            should_stop=job.stop.is_set, axis=_axis, channel=_ch_name)
                         if _bst.get("added"):
                             job.log("얼짜 챕터 보강 완료: %d장면 추가 (%s) → %d자 · 예상 %.0f초 · %s"
                                     % (_bst["added"], ", ".join(health_mod.chapter_title(k) for k in _bst["kinds"]),
@@ -978,7 +983,7 @@ def run_pipeline(job, plan_override=None, script_override=None):
                     if _drep.get("shallow") or _drep.get("missing"):
                         _fixed = script_mod.deepen_health_scenes(
                             g, plan, scenes, facts, per, preset=preset, report=_drep,
-                            log=job.log, should_stop=job.stop.is_set, axis=_axis)
+                            log=job.log, should_stop=job.stop.is_set, axis=_axis, channel=_ch_name)
                         if _fixed:
                             _drep = health_mod.depth_report(scenes)
                             job.log("심화 재작성 %d장면 후: %s" % (_fixed, health_mod.depth_text(_drep)))
@@ -1045,7 +1050,7 @@ def run_pipeline(job, plan_override=None, script_override=None):
         info_on = story_mod.is_infographic(mode)
         health_on = story_mod.is_health(mode)
         essay_on = story_mod.is_essay(mode)
-        health_wm = _health_channel_name(s)
+        health_wm = _channel_display_name(s, _ch)
         essay_wm = _essay_channel_name(s)
         info_reuse = False
         info_photo_first = bool(s.get("infoPhotoFirst", True))
@@ -1484,7 +1489,8 @@ def run_pipeline(job, plan_override=None, script_override=None):
         # 6) 유튜브 메타 (제목 3안·썸네일·설명·재생목록·고정댓글) + 유입용 세로 쇼츠
         job.set_step(5, 97, "유튜브 제목·썸네일 만드는 중…")
         dur = util.probe_duration(video_path, narration["ffprobe"])
-        meta = _make_meta(s, plan, scenes, data, job.minutes, mode=mode, preset=preset, axis=_axis)
+        meta = _make_meta(s, plan, scenes, data, job.minutes, mode=mode, preset=preset, axis=_axis,
+                          channel=_ch)
         if _ch and _ch.get("disclaimer"):
             meta["channelDisclaimer"] = str(_ch.get("disclaimer"))
         if story_mod.is_health(mode):
@@ -1533,7 +1539,8 @@ def run_pipeline(job, plan_override=None, script_override=None):
                                          fallback_text=plan.get("title") or "",
                                          tag=meta.get("thumbnail_tag") or "",
                                          subject=meta.get("thumbnail_subject") or "",
-                                         minutes=job.minutes, safe=bool(health_on))
+                                         minutes=job.minutes, safe=bool(health_on), full=bool(health_on),
+                                         badge=(health_wm if health_on else ""))
         thumb_path = thumbs.get("a") or ""
         thumb_b = thumbs.get("b") or ""
         if not thumb_path:
@@ -1582,7 +1589,7 @@ def run_pipeline(job, plan_override=None, script_override=None):
                             #   배지 y>=0.095H · 제목 0.14~0.24H · 자막 하단<=0.675H · 우측 여백 16%
                             frame = shorts_mod.make_health_frame(
                                 os.path.join(job.folder, "쇼츠_프레임.png"),
-                                title=hook, subtitle=caption, badge=("알고보면"))
+                                title=hook, subtitle=caption, badge=health_mod.channel_badge(health_wm))
                         elif essay_on:
                             # v2.3.34 — 교양 만화 쇼츠: 크림화이트 칩 + 네이비 테두리·글씨 · v2.3.33 안전 구역 그대로
                             frame = essay_mod.make_essay_frame(
@@ -2761,27 +2768,63 @@ def _reuse_images(folder, n):
     return out
 
 
-def _default_hashtags(mode, preset=""):
+def _default_hashtags(mode, preset="", topic="", channel=""):
     """설명란 해시태그 기본값 — 모드에 맞게."""
-    return story_mod.hashtags(mode, preset)
+    return story_mod.hashtags(mode, preset, topic=topic, channel=channel)
 
 
-def _make_meta(s, plan, scenes, data, minutes, mode="", preset="", axis=""):
+def _make_meta(s, plan, scenes, data, minutes, mode="", preset="", axis="", channel=None):
     mode = story_mod.normalize_mode(mode or plan.get("mode"))
+    # v2.3.45 — 채널 표시명·핸들·주제를 문구·설명란에 동적으로
+    _topic_txt = str(plan.get("title") or "").strip()
+    _ch_name = _channel_display_name(s, channel) if story_mod.is_health(mode) else ""
+    _ch_handle = str((channel or {}).get("handle") or "").strip() if isinstance(channel, dict) else ""
+    if not _ch_handle and _ch_name == health_mod.DEFAULT_CHANNEL_NAME:
+        _ch_handle = health_mod.CHANNEL_HANDLE
 
     def _finish(out):
         """v2.3.41 — 알고보면 TV(health) 메타 마무리: 헬마드 고정댓글 체크표 + CTR 3안 + 안전 가드 + 제휴 슬롯."""
         if not story_mod.is_health(mode):
             return out
+        out["channelName"] = _ch_name
+        out["channelId"] = str((channel or {}).get("id") or "") if isinstance(channel, dict) else ""
+        out["topic"] = _topic_txt
         try:
             out = helmand_mod.finalize_meta(out, plan, scenes, axis=axis or "health")
-            out = mon_mod.apply_ctr(out, plan, scenes, axis=axis or "health")
+            out = mon_mod.apply_ctr(out, plan, scenes, axis=axis or "health", channel=_ch_name)
             g = mon_mod.guard_meta(out, extra_texts=[plan.get("hook") or "", plan.get("title") or ""])
             out = g["meta"]
             out["safetyReport"] = g["report"]
             out["pinned_comment"] = mon_mod.pinned_with_slot(out.get("pinned_comment") or "", s)
         except Exception:
             pass
+        # v2.3.45 — 다른 채널 이름(알고보면 TV·건강창고)이 머니체크 TV 문구·설명란·태그에 섞이지 않게 정리
+        if _ch_name and _ch_name != health_mod.DEFAULT_CHANNEL_NAME:
+            bad = (health_mod.DEFAULT_CHANNEL_NAME, "@algobomyeon_tv", "알고보면", "건강창고")
+
+            def _sw(v):
+                t = str(v or "")
+                for w in bad:
+                    t = t.replace(w, _ch_name)
+                return t
+
+            for k in ("description", "pinned_comment", "factCheckNote"):
+                if out.get(k):
+                    out[k] = _sw(out[k])
+            for k in ("titles", "thumbnail_lines", "thumbnail_alt_lines", "references", "keywords"):
+                if isinstance(out.get(k), list):
+                    out[k] = [_sw(x) for x in out[k]]
+            for k in ("thumbnail_tag", "thumbnail_subject", "playlist"):
+                if out.get(k):
+                    out[k] = _sw(out[k])
+            if isinstance(out.get("hashtags"), list):
+                hs = [h for h in out["hashtags"] if not any(b in str(h) for b in bad)]
+                ch_tag = "#" + _ch_name.replace(" ", "")
+                if ch_tag not in hs:
+                    hs = [ch_tag] + hs
+                out["hashtags"] = hs[:5]
+            if isinstance(out.get("tags"), list):
+                out["tags"] = [t for t in out["tags"] if not any(b in str(t) for b in bad)]
         return out
 
     preset = story_mod.normalize_preset(preset or plan.get("preset"), mode)
@@ -2795,7 +2838,7 @@ def _make_meta(s, plan, scenes, data, minutes, mode="", preset="", axis=""):
                       else ("수면 낭독" if story_mod.is_sleep(mode)
                             else ("랭킹·비교 차트" if story_mod.is_chart(mode)
                                   else ("인포그래픽 다큐" if story_mod.is_infographic(mode)
-                                        else ("건강창고 건강·운동 도표" if story_mod.is_health(mode)
+                                        else ("건강 정보 도표" if story_mod.is_health(mode)
                                               else ("교양·철학 만화 정리" if story_mod.is_essay(mode)
                                                     else "역사 다큐")))))))
         ref_schema = ""
@@ -2822,8 +2865,8 @@ def _make_meta(s, plan, scenes, data, minutes, mode="", preset="", axis=""):
  "playlist": "이 영상을 넣으면 좋은 재생목록 이름 (12자 이내)",
  "pinned_comment": "고정 댓글 초안 2~3문장. 시청자에게 질문을 던져 댓글을 유도"{ref_schema}}}
 {story_mod.alt_title_hint(mode)}
-{story_mod.thumbnail_hint(mode)}
-{story_mod.meta_extra(mode, preset)}
+{story_mod.thumbnail_hint(mode, topic=_topic_txt, channel=_ch_name, handle=_ch_handle)}
+{story_mod.meta_extra(mode, preset, topic=_topic_txt, channel=_ch_name, handle=_ch_handle)}
 - hashtags는 3~5개. 이 영상에서 실제로 검색될 핵심어로.
 """
         d = script_mod._extract_json(g.generate(prompt, max_tokens=4096, temperature=0.9, json_mode=True))
@@ -2833,7 +2876,7 @@ def _make_meta(s, plan, scenes, data, minutes, mode="", preset="", axis=""):
             titles = [plan["title"]] + titles[:3]
         hashtags = [h.strip() for h in d.get("hashtags", []) if str(h).strip()]
         if not hashtags:
-            hashtags = _default_hashtags(mode, preset)
+            hashtags = _default_hashtags(mode, preset, topic=_topic_txt, channel=_ch_name)
         lines = topics_mod.guard_lines(d.get("thumbnail_lines", []),
                                        count=2 if (story_mod.is_story(mode) or story_mod.is_stickman(mode)
                                                    or story_mod.is_sleep(mode) or story_mod.is_chart(mode)
@@ -2858,6 +2901,11 @@ def _make_meta(s, plan, scenes, data, minutes, mode="", preset="", axis=""):
         tag, lines, subject = thumb_mod.doc_copy(lines, title=plan.get("title") or "",
                                                  hook=plan.get("hook") or "", tag=tag,
                                                  subject=subject, minutes=minutes)
+        if story_mod.is_health(mode):
+            # v2.3.45 — 비운동 주제: 운동 상투어·채널명 오염 제거 · A vs B 비교 키워드 보장
+            lines, alt, tag, subject = health_mod.clean_thumbnail_copy(
+                lines, alt, tag, subject, topic=_topic_txt, title=plan.get("title") or "",
+                channel_name=_ch_name)
         tags = [t.strip().lstrip("#") for t in d.get("tags", []) if str(t).strip()][:10]
         refs = []
         kws = []
@@ -2894,16 +2942,21 @@ def _make_meta(s, plan, scenes, data, minutes, mode="", preset="", axis=""):
         tone = topics_mod.category_tone(plan.get("category") or "")
         tag, lines, subject = thumb_mod.doc_copy(
             [], title=plan.get("title") or "", hook=plan.get("hook") or "", minutes=minutes)
+        _alt_fb = []
+        if story_mod.is_health(mode):
+            lines, _alt_fb, tag, subject = health_mod.clean_thumbnail_copy(
+                lines, [], tag, subject, topic=_topic_txt, title=plan.get("title") or "",
+                channel_name=_ch_name)
         return _finish({"titles": [plan["title"]],
                         "thumbnail_lines": lines,
-                        "thumbnail_alt_lines": [],
+                        "thumbnail_alt_lines": _alt_fb if story_mod.is_health(mode) else [],
                         "thumbnail_tag": tag,
                         "thumbnail_subject": subject,
                         "description": first,
-                        "hashtags": _default_hashtags(mode, preset),
+                        "hashtags": _default_hashtags(mode, preset, topic=_topic_txt, channel=_ch_name),
                         "tags": [", ".join(plan["title"].split())],
                         "references": [], "keywords": [],
-                        "playlist": story_mod.playlist(mode, preset),
+                        "playlist": story_mod.playlist(mode, preset, topic=_topic_txt, channel=_ch_name),
                         "pinned_comment": "여러분의 생각은 어떠신가요?"})
 
 
@@ -3079,15 +3132,17 @@ AI_NOTICE = ("[안내] 본 영상 속 장면은 AI로 재현한 이미지·영�
 
 def _description_text(meta, chapters, data, credits=None, mode=""):
     """유튜브 설명란(후킹 + AI 안내 + 챕터 타임스탬프 + 자료 + 해시태그 + 이미지 출처)."""
+    _chn = str((meta or {}).get("channelName") or "").strip() or None
+    _tp = str((meta or {}).get("topic") or "").strip()
     desc = [meta.get("description", "").strip(), ""]
-    for notice in story_mod.notices(mode):
+    for notice in story_mod.notices(mode, channel=_chn, topic=_tp):
         desc += [notice, ""]
     # v2.3.41 — 채널별 면책 안내 + 헬마드 사실 검증 기준 안내(수치 출처·연도 기준)
     if meta.get("channelDisclaimer"):
         desc += [str(meta.get("channelDisclaimer")).strip(), ""]
     if meta.get("factCheckNote"):
         desc += ["■ 기준 안내", str(meta.get("factCheckNote")).strip(), ""]
-    desc += [(story_mod.ai_notice(mode) or AI_NOTICE), ""]
+    desc += [(story_mod.ai_notice(mode, channel=_chn) or AI_NOTICE), ""]
     if meta.get("chartNote"):
         desc += ["■ 차트 기준", str(meta.get("chartNote")), ""]
     is_info = story_mod.is_infographic(mode) or story_mod.is_health(mode) or story_mod.is_essay(mode)
@@ -3222,7 +3277,7 @@ def _write_meta_files(folder, meta, chapters, plan, data, dur, scenes, credits=N
         "chapters": [{"time": _ts(c["t"]), "label": c["label"]} for c in chapters],
         "adBreaks": [_ts(x) for x in (ad_breaks or [])],
         "credits": credits or [],
-        "aiNotice": story_mod.ai_notice(mode) or AI_NOTICE,
+        "aiNotice": story_mod.ai_notice(mode, channel=(str(meta.get("channelName") or "").strip() or None)) or AI_NOTICE,
         "duration": int(dur), "sources": [p.get("url") for p in (data.get("pages") or [])],
         "created": time.strftime("%Y-%m-%d %H:%M"),
     })
@@ -3488,6 +3543,17 @@ def _health_channel_name(settings=None):
     if not v or v in health_mod.LEGACY_CHANNEL_NAMES:
         return health_mod.DEFAULT_CHANNEL_NAME
     return v
+
+
+def _channel_display_name(settings=None, channel=None):
+    """v2.3.45 — 이번 작업 채널의 표시명(배지·워터마크·설명란).
+
+    채널 프로필(channels.resolve 결과)이 있으면 그 name (예: 머니체크 TV · 알고보면 TV),
+    없으면 기존 health 채널 이름 설정/기본값을 쓴다.
+    """
+    if isinstance(channel, dict) and str(channel.get("name") or "").strip():
+        return str(channel.get("name")).strip()
+    return _health_channel_name(settings)
 
 
 def _essay_channel_name(settings=None):

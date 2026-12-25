@@ -557,10 +557,11 @@ class UsedMediaTest(unittest.TestCase):
 
 
 class VersionTest(unittest.TestCase):
-    def test_version_is_2344(self):
-        self.assertEqual(version_mod.VERSION, "2.3.44")
+    def test_version_is_at_least_2344(self):
+        from engine import updater as _upd
+        self.assertGreaterEqual(_upd.parse_version(version_mod.VERSION), (2, 3, 44))
         vj = json.loads(_read("version.json"))
-        self.assertEqual(vj.get("version"), "2.3.44")
+        self.assertEqual(vj.get("version"), version_mod.VERSION)
 
 
 if __name__ == "__main__":
