@@ -2,11 +2,11 @@
   "schema": 1,
   "what": "히스토리메이커 실시간 상태 — 프로그램이 자동으로 씁니다 (로이가 바로 읽는 파일)",
   "version": "2.3.44",
-  "updatedAt": "2026-12-25 17:13:58",
-  "updatedAtIso": "2026-12-25T17:13:58+09:00",
+  "updatedAt": "2026-12-25 17:18:45",
+  "updatedAtIso": "2026-12-25T17:18:45+09:00",
   "device": "DESKTOP-JKR3KH6",
-  "status": "idle",
-  "statusNote": "쉬는 중 — 최신 버전 확인됨 (2026-12-25 17:09:42)",
+  "status": "updating",
+  "statusNote": "업데이트 적용 중 — 곧 새 버전으로 다시 켜집니다",
   "currentTask": null,
   "lastTask": {
     "id": "2026-12-25-upload-moneycheck-ep3-unlisted",
@@ -32,12 +32,12 @@
   "veoOpening": false,
   "openingClips": 1,
   "remote": {
-    "lastCheck": "2026-12-25 17:13:54",
-    "lastResult": "ran",
-    "lastId": "2026-12-25-upload-moneycheck-ep3-unlisted",
-    "lastTitle": "📤 원격 업로드 · auto261224-184208-965 (youtube_unlisted)",
+    "lastCheck": "2026-12-25 17:18:41",
+    "lastResult": "ignored",
+    "lastId": "2026-12-25-remake-algobomyeon-ep5-v2345",
+    "lastTitle": "[건강 도표] 오메가3 vs 크릴오일, 50대 혈관·간엔 ",
     "current": "",
-    "lastMessage": "업로드 완료 · https://youtu.be/c9nTL4-UdkI · 쇼츠 https://youtu.be/cJHnnrZb8tk · unlisted"
+    "lastMessage": "이 명령은 v2.3.45 이상에서 실행합니다 (지금 v2.3.44) — 자동 업데이트가 끝나면 이어서 실행합니다"
   },
   "stateUrl": "https://raw.githubusercontent.com/lsj1266/history-maker/cmd/sync/history_state.json"
 }
