@@ -49,12 +49,16 @@ HOOK_WORDS = ("그런데", "그 순간", "그때", "결국", "아무도", "몰�
               "왜", "비밀", "마지막", "그날", "그 밤", "그러나", "하지만", "문제는")
 
 
-def scene_offsets(scene_plan):
-    """장면별 본편 시작 시각 — video.render 의 디졸브 겹침(0.8초)을 반영한다."""
+def scene_offsets(scene_plan, xfade=None):
+    """장면별 본편 시작 시각 — video.render 의 디졸브 겹침을 반영한다.
+
+    v2.3.44 — xfade 를 주면 그 값(건강창고 하드 컷 0초)으로 계산한다.
+    """
+    xf = float(XFADE if xfade is None else xfade)
     out, acc = [], 0.0
     for sc in scene_plan or []:
         out.append(round(acc, 3))
-        acc += max(0.0, float(sc.get("duration") or 0) - XFADE)
+        acc += max(0.0, float(sc.get("duration") or 0) - xf)
     return out
 
 
@@ -72,22 +76,24 @@ def hook_score(text):
     return round(s, 3)
 
 
-def pick_window(scene_plan, scenes=None, total=None, target=TARGET, card_sec=CARD_SEC):
+def pick_window(scene_plan, scenes=None, total=None, target=TARGET, card_sec=CARD_SEC, xfade=None):
     """가장 긴장감 있는 구간을 고른다 → (start, dur).
 
     · 도입부(첫 장면)에 가산점 — 훅이 이미 앞에 심겨 있다.
     · 마지막 장면은 여운/마무리라 감점 — 중간에서 끊겨야 '본편에서 이어집니다'가 산다.
     · 본편이 목표보다 짧으면 처음부터 끝까지 쓴다.
+    v2.3.44 — xfade(장면 전환 겹침) 인자. 건강창고는 0(하드 컷).
     """
+    xf = float(XFADE if xfade is None else xfade)
     durs = [max(0.0, float(s.get("duration") or 0)) for s in (scene_plan or [])]
     if not durs:
         return 0.0, max(SHORTS_MIN, min(SHORTS_MAX - card_sec, target - card_sec))
-    full = sum(durs) - XFADE * (len(durs) - 1)
+    full = sum(durs) - xf * (len(durs) - 1)
     total = float(total or full)
     body = max(15.0, min(target - card_sec, SHORTS_MAX - card_sec))
     if total <= body:
         return 0.0, round(max(1.0, total), 2)
-    offs = scene_offsets(scene_plan)
+    offs = scene_offsets(scene_plan, xfade=xf)
     texts = [str((s or {}).get("text") or "") for s in (scenes or [])]
     best, best_score = (0.0, round(body, 2)), -1.0
     for i, off in enumerate(offs):
@@ -180,9 +186,9 @@ def _fit_lines(draw, text, font_path, size, max_w, max_lines, min_size=34):
     return font, _wrap(draw, text, font, max_w)[:max_lines]
 
 
-def pick_caption(scene_plan, scenes=None, start=0.0, dur=0.0, max_chars=58):
+def pick_caption(scene_plan, scenes=None, start=0.0, dur=0.0, max_chars=58, xfade=None):
     """쇼츠에 깔 '핵심 대사' 한 줄 — 잘라 낸 구간에서 가장 훅이 센 문장."""
-    offs = scene_offsets(scene_plan)
+    offs = scene_offsets(scene_plan, xfade=xfade)
     texts = [str((sc or {}).get("text") or "") for sc in (scene_plan or [])]
     if not texts and scenes:
         texts = [str((sc or {}).get("text") or "") for sc in (scenes or [])]

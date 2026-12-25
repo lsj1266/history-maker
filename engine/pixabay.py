@@ -183,8 +183,14 @@ def _photo_records(payload, query, real_only=True):
         if real_only and x.get("isAiGenerated"):
             continue                              # AI 생성물은 실사가 아니다
         tags = str(x.get("tags") or "").strip()
+        # v2.3.44 — 고해상도 URL 우선(fullHD 1920 → 원본 → large 1280). webformat(640) 썸네일은 쓰지 않는다
+        hd_url = (str(x.get("fullHDURL") or "").strip()
+                  or str(x.get("largeImageURL") or "").strip()
+                  or str(x.get("imageURL") or "").strip())
+        if not hd_url:
+            continue
         rec = {"query": str(query or ""),
-               "url": str(x.get("largeImageURL") or x.get("webformatURL") or ""),
+               "url": hd_url,
                "title": (tags or str(query or ""))[:80],
                "tags": tags[:300],
                "description": str(x.get("description") or "")[:120],
@@ -553,12 +559,13 @@ def download_photo(url, dest, timeout=25, getter=None):
         raise RuntimeError("too small")
     im = Image.open(io.BytesIO(raw))
     im.load()
-    if im.width < 640 or im.height < 360:
+    # v2.3.44 — 저해상도 썸네일 거부(1선 1000×562 미만은 받지 않는다 · 1920×1080 캔버스)
+    if im.width < 1000 or im.height < 562:
         raise RuntimeError("resolution too small")
     if im.mode != "RGB":
         im = im.convert("RGB")
     util.ensure_dir(os.path.dirname(os.path.abspath(dest)))
-    im.save(dest, "JPEG", quality=90)
+    im.save(dest, "JPEG", quality=92)
     return dest
 
 

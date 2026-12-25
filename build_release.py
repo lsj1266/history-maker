@@ -23,7 +23,7 @@ SKIP_DIRS = {"__pycache__", ".git", ".idea", ".vscode", ".venv", "venv",
 SKIP_FILES = {"설정.json", "client_secrets.json", "youtube_token.json", "제작이력.json",
               "version.json", ".update_state.json", ".update_pending", ".update_failed",
               ".remote_seen.json", ".remote_state.json", ".share_done.json", ".history_topics",
-              ".auto_state.json", ".remote_uploads.json", ".DS_Store", "Thumbs.db"}
+              ".auto_state.json", ".remote_uploads.json", "used_media.json", ".DS_Store", "Thumbs.db"}
 # v2.3.40 — 모드별 유튜브 토큰(youtube_token_history/story/health/essay….json)과 client_secrets 변형도 배포 ZIP에 넣지 않는다
 SKIP_PREFIXES = ("youtube_token", "client_secrets", ".auto_state_", "제작이력_")  # v2.3.41 채널별 상태·이력
 SKIP_EXT = (".pyc", ".pyo", ".log", ".tmp")

@@ -193,23 +193,27 @@ def _video_filter(k, dur, w, h, sw, sh, grade, out_label=None, speed=1.0):
             % (k, sw, sh, sw, sh, FPS, grade, sp, _video_tail(dur), dur, w, h, lab))
 
 
-def _tail_crossfade(clip_dur, scene_dur, extra=0.08):
+def _tail_crossfade(clip_dur, scene_dur, extra=0.08, xfade=None):
     """v2.3.21 — 짧은 동영상 클립 뒤를 정지 그림 슬로우 줌으로 부드럽게 이어받는 길이들.
 
     클립은 장면 길이만큼 딱 한 번만 재생한다(반복 없음). 클립이 끝나기 전 마지막 vx초 동안
     그 장면의 원본 정지 그림(느린 줌)으로 크로스디졸브해, 뚝 멈추지 않고 자연스럽게 이어진다.
     → (클립부 길이, 정지그림 꼬리 길이, 디졸브 시간, 디졸브 시작점). 이어받을 것이 없으면 None.
+    v2.3.44 — xfade=0(하드 컷)이면 클립 뒤 정지 그림 크로스페이드도 쓰지 않는다(None).
     """
     try:
         cd = float(clip_dur)
         D = float(scene_dur)
+        xf = float(XFADE if xfade is None else xfade)
     except Exception:
+        return None
+    if xf <= 0.0:
         return None
     if cd <= 0.2 or D - cd <= 0.15:
         return None
     clen = cd + float(extra)              # 프레임 반올림 여유 — 디졸브가 모자라지 않게
     gap = D - cd
-    vx = min(float(XFADE), gap, max(0.05, cd * 0.4))
+    vx = min(xf, gap, max(0.05, cd * 0.4))
     if vx < 0.05:
         return None
     rem = D - clen + vx                   # 정지 그림이 이어받는 길이
@@ -250,17 +254,35 @@ def sequence_offsets(narr_durs, gap=0.8, xfade=XFADE):
 
 
 def _xfade_chain(n, durations, start_label=0, xfade=XFADE):
+    """장면 n개를 잇는 필터 사슬.
+
+    v2.3.44 — xfade=0(하드 컷)이면 크로스페이드 없이 concat 으로 바로 이어 붙인다.
+    크로스페이드 중 두 장면의 배지·글자가 반투명하게 겹치던 문제(건강창고)를 없앤다.
+    """
     lines = []
     last = "v%d" % start_label
+    try:
+        xf = float(xfade)
+    except Exception:
+        xf = XFADE
+    total_d = float(sum(durations or []))
+    if n <= 1:
+        return lines, last, total_d
+    if xf <= 0.0:
+        labels = ["v%d" % (start_label + i) for i in range(n)]
+        out = "x%d" % (n - 1)
+        lines.append("%sconcat=n=%d:v=1:a=0[%s];"
+                     % ("".join("[%s]" % lb for lb in labels), n, out))
+        return lines, out, total_d
     cum = 0.0
     for i in range(1, n):
         cum += durations[i - 1]
-        off = cum - xfade * i
+        off = cum - xf * i
         out = "x%d" % i
         lines.append("[%s][v%d]xfade=transition=fade:duration=%.2f:offset=%.3f[%s];"
-                     % (last, i, xfade, max(0.0, off), out))
+                     % (last, i, xf, max(0.0, off), out))
         last = out
-    total = sum(durations) - xfade * (n - 1)
+    total = sum(durations) - xf * (n - 1)
     return lines, last, total
 
 
@@ -287,7 +309,7 @@ def _input_slots(inputs, idxs, stills=None):
 
 def _scene_graph(inputs, durs, idxs, w=W, h=H, sw=SW, sh=SH, grade=GRADE, motion=True,
                  sweeps=None, cams=None, stills=None, clip_durs=None, first_boost=False,
-                 clip_speeds=None):
+                 clip_speeds=None, xfade=XFADE):
     """묶음 하나의 필터 그래프 문자열(한 줄) + 마지막 라벨 + 길이.
 
     sweeps: {전체 장면 번호: 흑백→컬러 살아나는 시간(초)} — v2.3.7 옛 사진 복원 연출.
@@ -311,7 +333,7 @@ def _scene_graph(inputs, durs, idxs, w=W, h=H, sw=SW, sh=SH, grade=GRADE, motion
             cd = clip_durs.get(gi)
             spd = float(clip_speeds.get(gi) or 1.0)
             if extra_i is not None and cd:
-                mix = _tail_crossfade(cd, D)
+                mix = _tail_crossfade(cd, D, xfade=xfade)
             if mix:
                 clen, rem, vx, off = mix
                 parts.append(_video_filter(main_i, clen, w, h, sw, sh, g,
@@ -330,18 +352,18 @@ def _scene_graph(inputs, durs, idxs, w=W, h=H, sw=SW, sh=SH, grade=GRADE, motion
             parts.append(_image_filter(main_i, frames, D, w, h, sw, sh, g, motion,
                                        sweep=sweeps.get(gi, 0.0), cam=cams.get(gi),
                                        out_label="v%d" % k) + ";")
-    chain, last, total = _xfade_chain(len(idxs), [durs[i] for i in idxs])
+    chain, last, total = _xfade_chain(len(idxs), [durs[i] for i in idxs], xfade=xfade)
     text = "".join(parts + chain).rstrip(";")
     return text, last, total
 
 
-def _merge_graph(files, bdurs):
+def _merge_graph(files, bdurs, xfade=XFADE):
     """이미 구운 mp4들을 디졸브로 잇는 그래프 + 마지막 라벨 + 길이."""
     parts = []
     for k, _f in enumerate(files):
         parts.append("[%d:v]setsar=1,format=yuv420p,fps=%d,trim=duration=%.3f,"
                      "setpts=PTS-STARTPTS[v%d];" % (k, FPS, bdurs[k], k))
-    chain, last, total = _xfade_chain(len(files), bdurs)
+    chain, last, total = _xfade_chain(len(files), bdurs, xfade=xfade)
     return "".join(parts + chain).rstrip(";"), last, total
 
 
@@ -437,7 +459,8 @@ def _encode_group(ffmpeg, ffprobe, work, inputs, durs, idxs, tag, log, progress,
                   should_stop, base_pct, span_pct,
                   crf="20", maxrate="6M", bufsize="12M", depth=0,
                   w=W, h=H, sw=SW, sh=SH, grade=GRADE, motion=True, sweeps=None, cams=None,
-                  stills=None, clip_durs=None, first_boost=False, clip_speeds=None):
+                  stills=None, clip_durs=None, first_boost=False, clip_speeds=None,
+                  xfade=XFADE):
     """장면 묶음 하나를 mp4로 굽는다.
 
     · 필터는 인라인 -filter_complex (모든 ffmpeg 빌드에 있음)
@@ -451,7 +474,7 @@ def _encode_group(ffmpeg, ffprobe, work, inputs, durs, idxs, tag, log, progress,
     text, last, total = _scene_graph(inputs, durs, idxs, w=w, h=h, sw=sw, sh=sh,
                                      grade=grade, motion=motion, sweeps=sweeps, cams=cams,
                                      stills=stills, clip_durs=clip_durs, first_boost=first_boost,
-                                     clip_speeds=clip_speeds)
+                                     clip_speeds=clip_speeds, xfade=xfade)
     cmd = _encode_cmd(ffmpeg, inputs, idxs, text, last, total, out,
                       crf=crf, maxrate=maxrate, bufsize=bufsize, stills=stills)
     if len(idxs) > 1 and cmd_length(cmd) > MAX_CMD:
@@ -461,7 +484,7 @@ def _encode_group(ffmpeg, ffprobe, work, inputs, durs, idxs, tag, log, progress,
                              should_stop, base_pct, span_pct, crf, maxrate, bufsize, depth,
                              w=w, h=h, sw=sw, sh=sh, grade=grade, motion=motion,
                              sweeps=sweeps, cams=cams, stills=stills, clip_durs=clip_durs,
-                             first_boost=first_boost, clip_speeds=clip_speeds)
+                             first_boost=first_boost, clip_speeds=clip_speeds, xfade=xfade)
     try:
         _run_ffmpeg(cmd, work, total, log, progress, should_stop, base_pct, span_pct, ffmpeg)
         return out
@@ -473,33 +496,38 @@ def _encode_group(ffmpeg, ffprobe, work, inputs, durs, idxs, tag, log, progress,
                              should_stop, base_pct, span_pct, crf, maxrate, bufsize, depth,
                              w=w, h=h, sw=sw, sh=sh, grade=grade, motion=motion,
                              sweeps=sweeps, cams=cams, stills=stills, clip_durs=clip_durs,
-                             first_boost=first_boost, clip_speeds=clip_speeds)
+                             first_boost=first_boost, clip_speeds=clip_speeds, xfade=xfade)
 
 
 def _encode_split(ffmpeg, ffprobe, work, inputs, durs, idxs, tag, log, progress,
                   should_stop, base_pct, span_pct, crf, maxrate, bufsize, depth=0,
                   w=W, h=H, sw=SW, sh=SH, grade=GRADE, motion=True, sweeps=None, cams=None,
-                  stills=None, clip_durs=None, first_boost=False, clip_speeds=None):
+                  stills=None, clip_durs=None, first_boost=False, clip_speeds=None,
+                  xfade=XFADE):
     a, b = _split2(idxs)
     fa = _encode_group(ffmpeg, ffprobe, work, inputs, durs, a, tag + "a", log, progress,
                        should_stop, base_pct, span_pct, crf, maxrate, bufsize, depth + 1,
                        w=w, h=h, sw=sw, sh=sh, grade=grade, motion=motion,
                        sweeps=sweeps, cams=cams, stills=stills, clip_durs=clip_durs,
-                       first_boost=first_boost, clip_speeds=clip_speeds)
+                       first_boost=first_boost, clip_speeds=clip_speeds, xfade=xfade)
     fb = _encode_group(ffmpeg, ffprobe, work, inputs, durs, b, tag + "b", log, progress,
                        should_stop, base_pct, span_pct, crf, maxrate, bufsize, depth + 1,
                        w=w, h=h, sw=sw, sh=sh, grade=grade, motion=motion,
                        sweeps=sweeps, cams=cams, stills=stills, clip_durs=clip_durs,
-                       first_boost=first_boost, clip_speeds=clip_speeds)
+                       first_boost=first_boost, clip_speeds=clip_speeds, xfade=xfade)
     return _xfade_merge(ffmpeg, ffprobe, work, [fa, fb], tag + ".mp4", log, progress,
-                        should_stop, base_pct, span_pct * 0.2)
+                        should_stop, base_pct, span_pct * 0.2, xfade=xfade)
 
 
 def _xfade_merge(ffmpeg, ffprobe, work, files, out, log, progress, should_stop,
-                 base_pct=85.0, span_pct=5.0, crf="22", maxrate="5M", bufsize="10M"):
-    """구운 mp4들을 디졸브로 이어 붙인다(묶음 병합·쪼갠 묶음 재결합 공용)."""
+                 base_pct=85.0, span_pct=5.0, crf="22", maxrate="5M", bufsize="10M",
+                 xfade=XFADE):
+    """구운 mp4들을 디졸브로 이어 붙인다(묶음 병합·쪼갠 묶음 재결합 공용).
+
+    v2.3.44 — xfade=0 이면 크로스페이드 없이 concat 으로 이어 붙인다(하드 컷).
+    """
     bdurs = [_dur(os.path.join(work, f), ffprobe) for f in files]
-    text, last, total = _merge_graph(files, bdurs)
+    text, last, total = _merge_graph(files, bdurs, xfade=xfade)
     cmd = _merge_cmd(ffmpeg, files, text, last, total, out,
                      crf=crf, maxrate=maxrate, bufsize=bufsize)
     _run_ffmpeg(cmd, work, total, log, progress, should_stop, base_pct, span_pct, ffmpeg)
@@ -744,18 +772,20 @@ def _burn_rows(ffmpeg, work, src, rows, out, crf="20", fps=FPS, w=W, h=H,
 
 
 def render(scene_plan, workdir, audio_wav, log=print, progress=None, should_stop=None,
-           bgm_volume=0.11, size=None, grade=None, motion=True, fallback=True, first_boost=False):
+           bgm_volume=0.11, size=None, grade=None, motion=True, fallback=True, first_boost=False,
+           xfade=None):
     """영상 조립 — 고급 렌더(줌·디졸브·챕터 자막) → 실패하면 기본 렌더로 반드시 mp4 를 만든다.
 
     v2.3.6 — 성재님 "사진만있고 영상이없니" · "아예없어". 어떤 이유로든 고급 렌더가
     실패했을 때 사진만 남기고 끝나는 일이 없도록, 기본 렌더(정지 그림 이어 붙이기)를
     자동으로 한 번 더 돌린다.
+    v2.3.44 — xfade=0 이면 장면 사이 크로스페이드 없이 하드 컷(concat)으로 잇는다.
     """
     _set_render_mode("")
     try:
         return _render_main(scene_plan, workdir, audio_wav, log=log, progress=progress,
                             should_stop=should_stop, bgm_volume=bgm_volume, size=size,
-                            grade=grade, motion=motion, first_boost=first_boost)
+                            grade=grade, motion=motion, first_boost=first_boost, xfade=xfade)
     except InterruptedError:
         raise
     except Exception as ex:
@@ -773,7 +803,8 @@ def render(scene_plan, workdir, audio_wav, log=print, progress=None, should_stop
 
 
 def _render_main(scene_plan, workdir, audio_wav, log=print, progress=None, should_stop=None,
-                 bgm_volume=0.11, size=None, grade=None, motion=True, first_boost=False):
+                 bgm_volume=0.11, size=None, grade=None, motion=True, first_boost=False,
+                 xfade=None):
     """
     scene_plan: [{"image": path, "duration": sec, "cues": [{png,start,end}]}] 또는
                 [{"video": path, "duration": sec}]
@@ -787,6 +818,7 @@ def _render_main(scene_plan, workdir, audio_wav, log=print, progress=None, shoul
     w, h = (int(size[0]), int(size[1])) if size else (W, H)
     sw, sh = (int(w * SW / float(W)), int(h * SH / float(H)))
     grade = GRADE if grade is None else grade
+    xf = float(XFADE if xfade is None else xfade)      # v2.3.44 — 0 = 하드 컷
     ffmpeg, ffprobe = find_ffmpeg(log)
     banner = ffmpeg_banner(ffmpeg)
     log("영상 엔진: " + (banner or "(버전 확인 실패)"))
@@ -816,7 +848,7 @@ def _render_main(scene_plan, workdir, audio_wav, log=print, progress=None, shoul
             if cd > 0.2:
                 clip_durs[i] = cd
             img = s.get("image") or s.get("img") or ""
-            if img and os.path.isfile(img) and _tail_crossfade(cd, durs[i]):
+            if img and os.path.isfile(img) and _tail_crossfade(cd, durs[i], xfade=xf):
                 stills[i] = os.path.relpath(img, work).replace("\\", "/")
         else:
             inputs.append(("image", os.path.relpath(s["image"], work).replace("\\", "/")))
@@ -854,7 +886,7 @@ def _render_main(scene_plan, workdir, audio_wav, log=print, progress=None, shoul
     for bi, idxs in enumerate(batches):
         if should_stop and should_stop():
             raise InterruptedError("사용자가 중지했습니다")
-        btotal = sum(durs[i] for i in idxs) - XFADE * (len(idxs) - 1)
+        btotal = sum(durs[i] for i in idxs) - xf * (len(idxs) - 1)
         log("영상 묶음 %d/%d 렌더링 (%.0f초 분량)" % (bi + 1, len(batches), btotal))
         base = 5 + 80 * (done_dur / max(1, total_all))
         span = 80 * (btotal / max(1, total_all))
@@ -862,7 +894,7 @@ def _render_main(scene_plan, workdir, audio_wav, log=print, progress=None, shoul
                             log, progress, should_stop, base, span,
                             w=w, h=h, sw=sw, sh=sh, grade=grade, motion=motion,
                             sweeps=sweeps, cams=cams, stills=stills, clip_durs=clip_durs,
-                            first_boost=first_boost, clip_speeds=clip_speeds)
+                            first_boost=first_boost, clip_speeds=clip_speeds, xfade=xf)
         # 이 묶음에 속한 자막을 묶음 시작 기준 시간으로 옮겨 얹는다
         cue_rows, acc = [], 0.0
         for gi in idxs:
@@ -876,7 +908,7 @@ def _render_main(scene_plan, workdir, audio_wav, log=print, progress=None, shoul
                         row["x"] = int(c["x"])
                         row["y"] = int(c.get("y") or 0)
                     cue_rows.append(row)
-            acc += durs[gi] - XFADE
+            acc += durs[gi] - xf
         if cue_rows:
             burned = "batch_%02d_subs.mp4" % bi
             try:
@@ -904,7 +936,7 @@ def _render_main(scene_plan, workdir, audio_wav, log=print, progress=None, shoul
                 continue
             log("영상 합치는 중 %d단계 %d/%d" % (level, gi + 1, len(groups)))
             out = "merged_%d_%02d.mp4" % (level, gi)
-            _xfade_merge(ffmpeg, ffprobe, work, g, out, log, progress, should_stop, 85, 5)
+            _xfade_merge(ffmpeg, ffprobe, work, g, out, log, progress, should_stop, 85, 5, xfade=xf)
             new_files.append(out)
         batch_files = new_files
         merged = batch_files[0]

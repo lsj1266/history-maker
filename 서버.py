@@ -120,6 +120,7 @@ from engine import sleep as sleep_mod          # noqa: E402  v2.3.23 🌙 수면
 from engine import chart as chart_mod          # noqa: E402  v2.3.23 📊 랭킹·비교 차트
 from engine import infographic as info_mod     # noqa: E402  v2.3.28 📋 인포그래픽 다큐(요약카드·핵심라벨)
 from engine import health as health_mod        # noqa: E402  v2.3.29 💪 건강·운동 도표(건강창고 · 0원)
+from engine import used_media as used_media_mod  # noqa: E402  v2.3.44 편 간 실사 사진 중복 방지
 from engine import essay as essay_mod          # noqa: E402  v2.3.34 📚 교양·철학 만화 정리(밝고 깔끔한 2D 웹툰·애니 선화 비교)
 from engine import pace as pace_mod            # noqa: E402  v2.3.32 건강창고 업로드 페이스
 from engine import typecast_tts as typecast_mod  # noqa: E402  v2.3.32 Typecast 공식 성우
@@ -1064,9 +1065,21 @@ def run_pipeline(job, plan_override=None, script_override=None):
             # v2.3.29 — 건강창고: 합법 무료 실사 사진(실사 우선) + 스틱맨·비교 도표·체크리스트(0원 코드 렌더링)
             job.set_step(3, 8, "실사 사진·건강 도표를 준비하는 중… (합법 무료 실사 + 코드 도표 · AI 그림 0%)")
             job.log("건강창고: " + health_mod.board_summary(plan.get("board") or {}))
+            # v2.3.44 — 편 간 실사 사진 중복 방지: 이전 편에 쓴 id·url 은 이번 검색에서 건너뜀
+            health_photo_text = bool(s.get("healthPhotoText", False))
+            _um_path = used_media_mod.default_path()
+            um_skip_ids, um_skip_urls = set(), set()
+            try:
+                um_skip_ids, um_skip_urls = used_media_mod.used_sets(channel=_ch_id, path=_um_path)
+                if um_skip_ids or um_skip_urls:
+                    job.log("편 간 사진 중복 방지: 이전 편에 쓴 실사 자산 %d건(id %d · url %d)은 이번 편에서 건너뜁니다"
+                            % (len(um_skip_ids) + len(um_skip_urls), len(um_skip_ids), len(um_skip_urls)))
+            except Exception as ex:
+                job.log("실사 사진 사용 기록을 읽지 못했습니다: %s" % str(ex)[:80])
             scene_images = health_mod.build_stills(
                 plan.get("board") or {}, len(scenes), job.folder, log=job.log,
-                progress=_progress(job, 3, 0, 100), watermark=health_wm, settings=s)
+                progress=_progress(job, 3, 0, 100), watermark=health_wm, settings=s,
+                skip_ids=um_skip_ids, skip_urls=um_skip_urls, photo_text=health_photo_text)
             try:
                 job.result["healthPhotoCredits"] = health_mod.photo_credits(plan.get("board") or {})
             except Exception:
@@ -1261,7 +1274,10 @@ def run_pipeline(job, plan_override=None, script_override=None):
             gap = float(narration.get("gap", 0.8) or 0.8)
         except Exception:
             gap = 0.8
-        tail = video_mod.scene_tail(gap)
+        # v2.3.44 — 건강창고는 장면·컷 전환을 크로스페이드 없는 하드 컷(0초)으로 잇는다
+        #   (크로스페이드 중 05/224·06/224 배지와 글자가 반투명하게 겹치던 문제 제거)
+        xfade_v = float(health_mod.XFADE_CUT) if health_on else float(video_mod.XFADE)
+        tail = video_mod.scene_tail(gap, xfade_v)
         # v2.3.0 — 웹툰·실화 스토리 모드: 하단 핵심 단어 강조 자막 (역사 다큐는 무자막 그대로)
         scene_subs = {}
         # v2.3.28 — 인포그래픽 다큐는 자체 0원 오버레이(노란 배지·요약카드·큰 자막)로 자막을 만든다
@@ -1403,12 +1419,25 @@ def run_pipeline(job, plan_override=None, script_override=None):
                 cut_images, cut_plan, cut_info = health_mod.expand_cuts(
                     plan.get("board") or {}, scenes, narration["scenes"], scene_plan,
                     scene_images, job.folder, gap=gap, settings=s, watermark=health_wm,
-                    log=job.log)
+                    log=job.log, skip_ids=um_skip_ids, skip_urls=um_skip_urls,
+                    xfade=xfade_v, photo_text=health_photo_text)
                 if cut_images and len(cut_plan) == len(cut_images):
                     scene_images, scene_plan = cut_images, cut_plan
                     job.result["healthCuts"] = cut_info
                     job.result["healthPhotoCredits"] = list(cut_info.get("credits") or [])
                     job.log("건강창고 다중 컷: " + health_mod.cut_summary(cut_info))
+                    # v2.3.44 — 이번 편에 쓴 실사 사진·영상을 기록 → 다음 편은 다른 사진을 뽑는다
+                    try:
+                        _ep = str((job.base or {}).get("batch") or (job.base or {}).get("taskId")
+                                  or os.path.basename(job.folder) or "")
+                        _added = used_media_mod.remember(
+                            [c for c in scene_images if c.get("photo_asset_id") or c.get("video_asset_id")],
+                            channel=_ch_id, episode=_ep, path=_um_path)
+                        if _added:
+                            job.log("편 간 사진 중복 방지 기록: 새 실사 자산 %d건 → %s"
+                                    % (_added, used_media_mod.FILENAME))
+                    except Exception as ex:
+                        job.log("실사 사진 사용 기록을 남기지 못했습니다: %s" % str(ex)[:80])
             except Exception as ex:
                 job.log("건강창고 다중 컷을 만들지 못해 장면당 1컷으로 계속합니다: %s" % str(ex)[:160])
         elif info_on:
@@ -1432,7 +1461,8 @@ def run_pipeline(job, plan_override=None, script_override=None):
                                         (video_mod.SLEEP_GRADE if sleep_on else
                                          (video_mod.ESSAY_GRADE if essay_on else
                                           (video_mod.HEALTH_GRADE if health_on else None)))),
-                                 motion=(not stick), first_boost=bool(health_on))
+                                 motion=(not stick), first_boost=bool(health_on),
+                                 xfade=xfade_v)
         video_path = os.path.join(job.folder, "본편.mp4")
         if os.path.abspath(final) != os.path.abspath(video_path):
             if os.path.isfile(video_path):
@@ -1478,20 +1508,39 @@ def run_pipeline(job, plan_override=None, script_override=None):
                 (cs0.get("periods") or [""])[0], (cs0.get("periods") or [""])[-1],
                 cs0.get("note") or ("예시 수치" if cs0.get("fallback") else "공개 자료 기반 재구성")))
         thumb_img = _pick_thumb_source(scene_images, scenes, settings=s, log=job.log)
+        if health_on:
+            # v2.3.44 — 건강창고 썸네일은 글자·배지가 구워 넣은 컷이 아니라 '원본 실사 사진'으로
+            #   만든다(분할 썸네일 왼쪽 경계에서 글자가 잘리는 문제 원천 차단)
+            try:
+                _raw = []
+                for c in scene_images:
+                    p0 = str(c.get("photo_path") or "")
+                    if c.get("kind") == "photo" and p0 and os.path.isfile(p0):
+                        _raw.append({"path": p0, "source": "health", "title": str(c.get("query") or "")})
+                if _raw:
+                    from engine import pixabay as _pb_mod
+                    _bright = [r for r in _raw if (_pb_mod.image_luma(r["path"]) or 0) >= 90]
+                    cand_thumb = _bright or _raw
+                    _t = _pick_thumb_source(cand_thumb, None, settings=s, log=job.log)
+                    if _t:
+                        thumb_img = _t
+                        job.log("건강창고 썸네일 배경: 글자·배지 없는 원본 실사 사진으로 고름")
+            except Exception as ex:
+                job.log("건강창고 썸네일 원본 사진을 고르지 못해 컷으로 계속합니다: %s" % str(ex)[:80])
         thumbs = thumb_mod.make_variants(thumb_img, job.folder,
                                          meta.get("thumbnail_lines") or [],
                                          meta.get("thumbnail_alt_lines") or [],
                                          fallback_text=plan.get("title") or "",
                                          tag=meta.get("thumbnail_tag") or "",
                                          subject=meta.get("thumbnail_subject") or "",
-                                         minutes=job.minutes)
+                                         minutes=job.minutes, safe=bool(health_on))
         thumb_path = thumbs.get("a") or ""
         thumb_b = thumbs.get("b") or ""
         if not thumb_path:
             job.log("썸네일 생성 실패")
         if thumb_b:
             job.log("썸네일 2종 완성 (A/B 테스트용)")
-        ad_breaks = _ad_breaks(scene_plan, dur)
+        ad_breaks = _ad_breaks(scene_plan, dur, xfade=xfade_v)
         credits = _credits(scene_images)
         shorts = ""
         shorts_info = {}
@@ -1516,17 +1565,18 @@ def run_pipeline(job, plan_override=None, script_override=None):
                     if sw:
                         start, sec = shorts_mod.pick_window(scene_plan, scenes, dur,
                                                             target=sw["target"],
-                                                            card_sec=sw["cardSec"])
+                                                            card_sec=sw["cardSec"],
+                                                            xfade=xfade_v)
                         job.log("건강창고 쇼츠 페이스: 약 %d~%d초 (본편 링크 자동 포함)"
                                 % (sw["secMin"], sw["secMax"]))
                     else:
-                        start, sec = shorts_mod.pick_window(scene_plan, scenes, dur)
+                        start, sec = shorts_mod.pick_window(scene_plan, scenes, dur, xfade=xfade_v)
                     # v2.3.16 카드형 역사 쇼츠 — 흰 카드 + 위 후킹 제목 + 가운데 실사 영상 + 아래 대사
                     card, frame = None, None
                     hook = (plan.get("title") or (meta.get("titles") or [""])[0] or "").strip()
                     caption = ""
                     try:
-                        caption = shorts_mod.pick_caption(scene_plan, scenes, start, sec)
+                        caption = shorts_mod.pick_caption(scene_plan, scenes, start, sec, xfade=xfade_v)
                         if health_on:
                             # v2.3.33 — 알고보면(건강) 쇼츠는 유튜브 쇼츠 안전 구역 프레임(720×1280)
                             #   배지 y>=0.095H · 제목 0.14~0.24H · 자막 하단<=0.675H · 우측 여백 16%
@@ -2989,14 +3039,14 @@ def _ts(sec):
     return "%02d:%02d" % (int(sec) // 60, int(sec) % 60)
 
 
-def _ad_breaks(scene_plan, dur):
+def _ad_breaks(scene_plan, dur, xfade=0.8):
     """8분 이상 영상: 중간광고 넣기 좋은 장면 전환 시점."""
     if dur < 480:
         return []
     bounds = []
     acc = 0.0
     for sc in scene_plan:
-        acc += sc["duration"] - 0.8
+        acc += sc["duration"] - float(xfade)
         bounds.append(acc)
     targets = [dur * f for f in (0.22, 0.45, 0.68, 0.88)]
     out = []

@@ -46,6 +46,15 @@ CHANNEL_HANDLE = "@algobomyeon_tv"
 LEGACY_CHANNEL_NAMES = ("건강창고", "알고보면")
 W, H = 1920, 1080
 XFADE = 0.8
+# v2.3.44 — 성재님 4편 실물 검수: 크로스페이드 중 두 장면의 배지(05/224·06/224)·글자가
+#   반투명하게 겹치고, 실사 사진 위 가운데 큰 노란 글자가 자막과 3중으로 겹쳤다.
+#   → 건강창고는 장면/컷 전환을 크로스페이드 없는 하드 컷(0초)으로 잇고,
+#   → 실사 컷의 가운데 큰 글자(키워드 오버레이)는 기본 OFF 로 둔다.
+XFADE_CUT = 0.0              # health 컷·장면 전환 크로스페이드 길이(0 = 하드 컷)
+PHOTO_TEXT_DEFAULT = False    # 실사 배경 위 가운데 큰 글씨(노란 키워드) 기본 OFF
+PHOTO_SHARPEN = (1.4, 60, 3)  # 사진 리사이즈 후 약한 선명화 (radius, percent, threshold)
+MIN_PHOTO_W, MIN_PHOTO_H = 1280, 720   # 검색 후보 최소 해상도(1920×1080 캔버스)
+MIN_DL_W, MIN_DL_H = 1000, 562         # 다운로드 파일 최소 해상도(저해상도 썸네일 거부)
 SUB_MARGIN_B = 24
 SUB_LIMIT = 24               # 자막 한 조각 최대 글자 수 (2줄로 나뉜다)
 FOOTER_NOTE = "참고용 건강 정보 · 질병의 진단·치료를 대신하지 않습니다"
@@ -350,6 +359,148 @@ ACTION_QUERIES = (
     (("전기요금", "가스요금", "공과금", "통신비", "절약", "절전"), "utility bill savings home"),
     (("건강보험", "병원비", "실비", "의료비"), "health insurance documents"),
 )
+# v2.3.44 — 건강·식습관·생활·금융 핵심 어휘 → 정확한 영문 검색어 매핑
+#   (성재님 4편 검수: "찌개 국물·나트륨" 대사에 자전거 타는 사람·웃는 얼굴 사진이 나옴)
+#   · 앞쪽(더 구체적인) 어휘부터 본다. 1글자 키(물·국…)는 _ko_has 로 복합어(국물·선물)를 거른다.
+TOPIC_KO_EN = (
+    # --- 나트륨·국물·찌개·가공식품
+    ("찌개", ("korean stew soup", "stew bowl hot soup")),
+    ("국물", ("soup broth bowl", "korean soup")),
+    ("나트륨", ("salt sodium", "salt shaker")),
+    ("소금", ("salt shaker", "salt bowl")),
+    ("짠", ("salty food", "salt")),
+    ("간장", ("soy sauce bottle",)),
+    ("된장", ("soybean paste stew",)),
+    ("고추장", ("red pepper paste",)),
+    ("젓갈", ("salted seafood",)),
+    ("반찬", ("korean side dishes", "side dish bowls")),
+    ("절임", ("pickled vegetables", "pickles jar")),
+    ("장아찌", ("pickled vegetables", "pickles")),
+    ("피클", ("pickles jar",)),
+    ("가공육", ("processed meat", "sausage ham")),
+    ("햄", ("ham slices", "ham")),
+    ("소시지", ("sausage",)),
+    ("베이컨", ("bacon",)),
+    ("라면", ("instant noodles ramen", "ramen bowl")),
+    ("국수", ("noodles bowl",)),
+    ("통조림", ("canned food tin",)),
+    ("가공식품", ("packaged food", "processed food package")),
+    ("인스턴트", ("instant food",)),
+    ("밀키트", ("packaged meal",)),
+    ("커피", ("coffee cup", "coffee mug")),
+    ("탄산", ("sparkling soda glass", "soda drink")),
+    ("사이다", ("soda glass",)),
+    ("콜라", ("cola glass",)),
+    ("음료", ("drink glass beverage",)),
+    ("주스", ("juice glass",)),
+    ("설탕", ("sugar sweet", "sugar cubes")),
+    ("당분", ("sugar sweet",)),
+    ("단 음식", ("sweet dessert",)),
+    ("과자", ("snack chips",)),
+    ("빵", ("bread loaf",)),
+    ("물", ("water glass", "drinking water cup")),
+    ("수분", ("water glass hydration",)),
+    ("생수", ("bottled water",)),
+    ("야채", ("fresh vegetables",)),
+    ("채소", ("fresh vegetables",)),
+    ("과일", ("fresh fruit",)),
+    ("생선", ("fish dish",)),
+    ("고기", ("meat dish",)),
+    ("식사", ("meal table",)),
+    ("식단", ("healthy meal plate",)),
+    # --- 장기·혈관·영양
+    ("신장", ("kidney", "kidney health")),
+    ("혈관", ("blood vessel", "blood circulation")),
+    ("혈압", ("blood pressure monitor",)),
+    ("혈당", ("glucose blood test",)),
+    ("콜레스테롤", ("cholesterol", "blood test")),
+    ("혈액", ("blood test tube",)),
+    ("단백질", ("protein food",)),
+    ("오메가3", ("omega 3 fish oil", "fish oil capsule")),
+    ("오메가 3", ("omega 3 fish oil",)),
+    ("크릴오일", ("krill oil capsule", "fish oil capsule")),
+    ("크릴 오일", ("krill oil capsule",)),
+    ("영양제", ("vitamin supplement", "supplement pills")),
+    ("식이섬유", ("fiber vegetables",)),
+    ("비타민", ("vitamin pills",)),
+    # --- 금융·생활비
+    ("국민연금", ("pension retirement", "pension document")),
+    ("연금", ("pension retirement", "retirement planning")),
+    ("건보료", ("health insurance bill",)),
+    ("건강보험", ("health insurance document",)),
+    ("보험료", ("insurance bill",)),
+    ("세금", ("tax document calculator",)),
+    ("종합소득세", ("tax return form",)),
+    ("재산세", ("property tax bill",)),
+    ("통장", ("bankbook bank account",)),
+    ("영수증", ("receipt paper",)),
+    ("공과금", ("utility bill",)),
+    ("전기요금", ("electricity bill",)),
+    ("가스요금", ("gas bill",)),
+    ("통신비", ("phone bill",)),
+    ("지원금", ("government subsidy document",)),
+    ("환급", ("tax refund",)),
+    ("적금", ("savings bankbook",)),
+    ("예금", ("bank account money",)),
+    ("대출", ("loan document",)),
+    ("카드", ("credit card",)),
+    ("지갑", ("wallet money",)),
+    ("절약", ("saving money jar",)),
+    ("물가", ("grocery price receipt",)),
+    ("전세", ("apartment contract",)),
+    ("월세", ("apartment contract",)),
+    # --- 집·생활
+    ("곰팡이", ("mold wall",)),
+    ("결로", ("condensation window",)),
+    ("제습", ("dehumidifier",)),
+    ("빨래", ("laundry washing",)),
+    ("냉장고", ("refrigerator kitchen",)),
+    ("청소", ("cleaning house",)),
+    ("수도꼭지", ("faucet tap",)),
+    ("보일러", ("boiler heater",)),
+)
+# v2.3.44 — 대사 주제와 무관한 스포츠·자전거·스킨케어·인물 클로즈업 태그는 감점/제외
+SPORT_OFFTOPIC_WORDS = ("cycling", "bicycle", "bike", "biker", "cyclist", "road bike",
+                        "athlete", "athletics", "race", "racing", "competition", "tournament",
+                        "helmet", "soccer", "football", "basketball", "baseball", "tennis",
+                        "golf", "ski", "snowboard", "surfing", "boxing", "wrestling",
+                        "motocross", "skateboard", "skating", "stadium", "rugby", "volleyball",
+                        "badminton", "hockey", "sport", "sports")
+BEAUTY_OFFTOPIC_WORDS = ("skincare", "skin care", "cosmetic", "cosmetics", "makeup", "make-up",
+                         "beauty", "facial", "lotion", "serum", "moisturizer", "lipstick",
+                         "perfume", "manicure", "nail polish", "eyeshadow", "shampoo")
+PORTRAIT_WORDS = ("portrait", "headshot", "face", "smile", "smiling", "closeup", "close-up")
+
+
+def _ko_has(text, key):
+    """한국어 키가 문장에 있나 — 한 글자 키(물·국…)는 앞 글자에 붙은 복합어(국물·선물)를 거른다."""
+    t = str(text or "")
+    k = str(key or "")
+    if not k:
+        return False
+    if len(k) == 1:
+        return bool(re.search(r"(?<![가-힣])" + re.escape(k), t))
+    return k in t
+
+
+def topic_queries(text, limit=3):
+    """v2.3.44 — 대사 문장의 건강·식습관·생활·금융 핵심 어휘 → 영문 실사 검색어 목록."""
+    t = str(text or "")
+    out = []
+    for ko, ens in TOPIC_KO_EN:
+        if not _ko_has(t, ko):
+            continue
+        added = False
+        for e in ens:
+            e = str(e or "").strip()
+            if e and e not in out:
+                out.append(e)
+                added = True
+        if added and len(out) >= int(limit):
+            break
+    return out[:max(1, int(limit))]
+
+
 # 운동·동작 설명 구간에 들어오면 안 되는 무관한 음식 사진 (빵·버터·아침상 등)
 FOOD_OFFTOPIC_WORDS = ("bread", "butter", "toast", "bakery", "pastry", "croissant", "bagel",
                        "pancake", "cereal", "jam", "cheese board", "breakfast table",
@@ -370,7 +521,7 @@ def action_queries(text, limit=2):
     t = str(text or "")
     out = []
     for keys, q in ACTION_QUERIES:
-        if any(k in t for k in keys) and q not in out:
+        if any(_ko_has(t, k) for k in keys) and q not in out:
             out.append(q)
             if len(out) >= limit:
                 break
@@ -428,6 +579,39 @@ def _is_offtopic(rec, query=""):
     return any(w in hay for w in FOOD_OFFTOPIC_WORDS) or any(w in hay for w in _EXTRA_FOOD_WORDS)
 
 
+def _tag_hay(rec):
+    """제목·태그·설명을 합친 소문자 문자열과 낱말 집합."""
+    hay = " ".join(str((rec or {}).get(k) or "") for k in ("title", "tags", "description")).lower()
+    toks = set(re.findall(r"[a-z0-9]+", hay))
+    return hay, toks
+
+
+def _topic_penalty(rec, query="", text=None):
+    """v2.3.44 — 대사 주제와 무관한 스포츠·자전거·스킨케어·인물 클로즈업 태그 감점(0·1·2·3).
+
+    예: "찌개 국물·나트륨" 대사에 자전거 타는 사람(cycling·bicycle·helmet…),
+        웃는 외국인 얼굴(portrait·face·smile) 사진이 끼어들지 않게 한다.
+    운동 검색어(exercise·squat·walking…)에서는 스포츠·인물 태그를 허용한다.
+    3 이상이면 후보에서 제외한다.
+    """
+    hay, toks = _tag_hay(rec)
+    if not hay.strip():
+        return 0
+    q = str(query or "").lower()
+    ex_ok = _is_exercise_query(q) or any(w in q for w in ("cycl", "bike", "sport", "race"))
+    pen = 0
+    if any(w in hay for w in BEAUTY_OFFTOPIC_WORDS):
+        pen += 3
+    if not ex_ok:
+        if any(w in toks for w in SPORT_OFFTOPIC_WORDS) or "road bike" in hay:
+            pen += 3
+        if ({"face", "portrait", "headshot"} & toks) or "close-up" in hay or "closeup" in toks:
+            pen += 2
+        elif {"smile", "smiling"} & toks:
+            pen += 1
+    return pen
+
+
 def _query_keywords(query):
     """검색어에서 밝은 톤 수식어·불용어를 뺀 주제 핵심 낱말 목록."""
     q = str(query or "").lower()
@@ -460,7 +644,14 @@ def concrete_keywords(text):
         out.append(w)
 
     for ko, ens in CONCRETE_KO_EN:
-        if ko in t:
+        if _ko_has(t, ko):
+            for e in ens:
+                for w in str(e).lower().split():
+                    if len(w) >= 3:
+                        add(w)
+    # v2.3.44 — 식습관·금융·생활 어휘(나트륨·찌개·소금·햄·연금·영수증…)도 구체 핵심어로 본다
+    for ko, ens in TOPIC_KO_EN:
+        if _ko_has(t, ko):
             for e in ens:
                 for w in str(e).lower().split():
                     if len(w) >= 3:
@@ -565,8 +756,10 @@ def aux_queries(text, limit=3):
 
     for q in _motion_group_queries(t):
         add(q)
+    for tq in topic_queries(t, limit=3):
+        add(tq)
     for ko, ens in CONCRETE_KO_EN:
-        if ko in t:
+        if _ko_has(t, ko):
             add(" ".join(ens[:2]))
     for q in sentence_terms(t, limit=3):
         add(q + " photo")
@@ -699,18 +892,21 @@ def _rank_photos(recs, query):
     want = min(2, len(core))
     recs = list(recs or [])
     recs = [r for r in recs if not _is_offtopic(r, q)]
-    scored = [((len(_concrete_hits(query, r)), _relevance(r, query)), i, r)
-              for i, r in enumerate(recs)]
-    ranked = [r for sc, _i, r in sorted(scored, key=lambda x: (-x[0][0], -x[0][1], x[1]))
-              if sc[1] > 0]
+    scored = []
+    for i, r in enumerate(recs):
+        pen = _topic_penalty(r, query)
+        if pen >= 3:
+            continue                     # v2.3.44 — 스포츠·자전거·스킨케어 등 엉뚱한 태그는 버린다
+        scored.append((len(_concrete_hits(query, r)), _relevance(r, query), pen, i, r))
+    ordered = sorted(scored, key=lambda x: (-x[0], -(x[1] - 1.5 * x[2]), x[3]))
     if want >= 2:
-        strong = [r for sc, _i, r in sorted(scored, key=lambda x: (-x[0][0], -x[0][1], x[1]))
-                  if sc[1] >= want]
+        strong = [r for c, rel, pen, i, r in ordered if rel >= want and pen == 0]
         if strong:
             return strong
+    ranked = [r for c, rel, pen, i, r in ordered if rel > 0]
     if ranked:
         return ranked
-    return recs
+    return [r for c, rel, pen, i, r in ordered]
 
 
 def _photo_ok(rec, query=""):
@@ -730,11 +926,15 @@ def _photo_ok(rec, query=""):
     except Exception:
         w, h = 0, 0
     if w and h:
-        if w < 900 or h < 500:
+        # v2.3.44 — 1920×1080 캔버스에 늘려 쓰므로 1280×720 이상만(저해상도·흔리짐 방지)
+        if w < 1280 or h < 720:
             return False
         if (w / float(h)) < 1.15:
             return False
-    if "/960w/" in url or "/320w/" in url or "_thumb." in url:
+    # v2.3.44 — 저해상도 썸네일 URL 거부( Pixabay _640·_340·_150 · 960/320/640w 변형 )
+    if re.search(r"_(?:150|180|340|640|960)\.(?:jpe?g|png|webp)", url):
+        return False
+    if "/960w/" in url or "/640w/" in url or "/320w/" in url or "_thumb." in url:
         return False
     return True
 
@@ -837,7 +1037,7 @@ def search_unsplash(query, key, limit=8, timeout=18, page=1):
     out = []
     for x in (d.get("results") or []):
         urls = x.get("urls") or {}
-        rec = {"query": query, "url": str(urls.get("regular") or urls.get("full") or ""),
+        rec = {"query": query, "url": str(urls.get("full") or urls.get("regular") or ""),
                "title": _s(x.get("alt_description") or x.get("description") or query, 80),
                "creator": _s(((x.get("user") or {}).get("name")) or "", 40),
                "license": "Unsplash License", "source": "unsplash",
@@ -950,16 +1150,18 @@ def download_photo(url, dest, timeout=25):
         raise RuntimeError("too small")
     im = Image.open(io.BytesIO(raw))
     im.load()
-    if im.width < 640 or im.height < 360:
+    # v2.3.44 — 1920×1080 캔버스에 쓰므로 저해상도 썸네일은 거부
+    if im.width < MIN_DL_W or im.height < MIN_DL_H:
         raise RuntimeError("resolution too small")
     if im.mode != "RGB":
         im = im.convert("RGB")
     ensure_dir(os.path.dirname(os.path.abspath(dest)))
-    im.save(dest, "JPEG", quality=90)
+    im.save(dest, "JPEG", quality=92)
     return dest
 
 
-def resolve_photos(board, folder, settings=None, log=print, progress=None, searcher=None):
+def resolve_photos(board, folder, settings=None, log=print, progress=None, searcher=None,
+                   skip_ids=None, skip_urls=None):
     """실사 배경 컷(hook·big_number·photo)에 합법 무료 사진을 자동 매칭한다.
 
     · 이미 photo 로컬 파일이 있으면 그대로 둔다(시험·미리보기).
@@ -974,7 +1176,8 @@ def resolve_photos(board, folder, settings=None, log=print, progress=None, searc
     pdir = ensure_dir(os.path.join(folder, "photos"))
     searcher = searcher or (lambda q, s, limit=8: search_photos(q, s, limit=limit, log=log))
     cache = {}
-    used = set()
+    used = set(str(u).strip().lower() for u in (skip_urls or []) if str(u or "").strip())
+    used_ids = set(str(i) for i in (skip_ids or []) if str(i or "").strip())
     resolved, total = 0, 0
     credits = []
     for i, sl in enumerate(slides):
@@ -1025,10 +1228,17 @@ def resolve_photos(board, folder, settings=None, log=print, progress=None, searc
                     cache[q] = []
             for cand in cache[q]:
                 u = str(cand.get("url") or "")
-                if not u or u in used:
+                if not u or u in used or u.split("?")[0].split("#")[0].strip().lower() in used:
+                    continue
+                if str(cand.get("id") or "") in used_ids:
                     continue
                 if _is_offtopic(cand, q):
                     continue
+                if _topic_penalty(cand, q) >= 3:
+                    continue                     # v2.3.44 — 스포츠·자전거·스킨케어 등 엉뚱한 태그 제외
+                _rel0 = _subtitle_relevance(q, cand)
+                if _rel0 is not None and _rel0 < SUBTITLE_MATCH_MIN:
+                    continue                     # v2.3.44 — 검색어와 태그가 안 맞는 후보는 버린다
                 if first and _is_dark_first_frame(cand):
                     continue
                 if tries >= try_limit and fallback is not None:
@@ -1050,6 +1260,9 @@ def resolve_photos(board, folder, settings=None, log=print, progress=None, searc
                 cand_rec = dict(cand, path=dest, brightness=lv, tone=_photo_tone_score(dest),
                                 query=q, tags=_s(cand.get("tags") or "", 300))
                 used.add(u)
+                used.add(u.split("?")[0].split("#")[0].strip().lower())
+                if str(cand.get("id") or ""):
+                    used_ids.add(str(cand.get("id")))
                 if first and lv is not None and lv < bmin:
                     # 첫 장면은 더 밝은 사진이 있는지 끝까지 찾아본다
                     if fallback_dark is None or lv > (fallback_dark.get("brightness") or 0):
@@ -1092,6 +1305,15 @@ def resolve_photos(board, folder, settings=None, log=print, progress=None, searc
             rec = fallback
         if rec is None and fallback_dark is not None:
             rec = fallback_dark
+        if rec:
+            # v2.3.44 — 후보들이 같은 파일(photo_XX.jpg)을 덮어써 왔어도 마지막 선택 사진으로 되돌린다
+            try:
+                _final_dest = os.path.join(pdir, "photo_%02d.jpg" % (i + 1))
+                if str(rec.get("url") or "") and os.path.abspath(str(rec.get("path") or "")) == os.path.abspath(_final_dest):
+                    download_photo(str(rec.get("url")), _final_dest)
+                    rec["path"] = _final_dest
+            except Exception:
+                pass
         if rec:
             q_used = str(rec.get("query") or "")
             _attach_photo(sl, rec, query=q_used, segment_idx=i)
@@ -1145,13 +1367,21 @@ def photo_canvas(path, w=W, h=H, first=False):
     v2.3.33 — first=True(첫 화면 0.0초): 더 밝게(×1.16 · 채도 ×1.13) 올리고 어두운 그라데이션을
     대폭 약하게 해 모바일 피드 첫 프레임이 화사하게 보이게 한다.
     """
-    from PIL import Image, ImageDraw, ImageEnhance
+    from PIL import Image, ImageDraw, ImageEnhance, ImageFilter
     im = Image.open(path).convert("RGB")
     s = max(w / float(im.width), h / float(im.height))
+    up = s > 1.02
     im = im.resize((max(w, int(im.width * s + 0.5)), max(h, int(im.height * s + 0.5))), Image.LANCZOS)
     x = (im.width - w) // 2
     y = (im.height - h) // 2
     im = im.crop((x, y, x + w, y + h))
+    # v2.3.44 — 늘려 키운 사진은 약하게만 선명화(과한 샤픈·AI 티 방지)
+    if up:
+        try:
+            rad, pct, thr = PHOTO_SHARPEN
+            im = im.filter(ImageFilter.UnsharpMask(radius=rad, percent=pct, threshold=thr))
+        except Exception:
+            pass
     # 밝고 화사하게
     im = ImageEnhance.Brightness(im).enhance(FIRST_FRAME_BRIGHT if first else 1.10)
     im = ImageEnhance.Color(im).enhance(FIRST_FRAME_SATURATION if first else 1.10)
@@ -2759,7 +2989,13 @@ def _draw_crisp(d, xy, text, font, fill, stroke=(0, 0, 0), sw=None, anchor=None,
 
 
 def _draw_photo_text(d, sl, box, th, photo=True):
-    """실사 배경 위 큰 핵심 숫자/라벨 3단 — 왼쪽 정렬 + 노란 포인트 바."""
+    """실사 배경 위 큰 핵심 숫자/라벨 3단 — 왼쪽 정렬 + 노란 포인트 바.
+
+    v2.3.44 — 성재님 4편 검수: 화면 한가운데 큰 노란 글자("신장 부담")가 하단 자막·
+    말풍선과 3중으로 겹쳤다. 실사 사진 위 가운데 글씨는 기본 OFF(PHOTO_TEXT_DEFAULT=False).
+    """
+    if not bool(sl.get("_photo_text", PHOTO_TEXT_DEFAULT)):
+        return
     x0, y0, x1, y1 = box
     x = x0 + 24
     t = sl.get("type")
@@ -2797,18 +3033,22 @@ def _draw_photo(im, d, sl, box, th):
 
 
 def draw_slide(slide, idx=0, total=1, w=W, h=H, board_note="", fallback=False,
-               watermark=DEFAULT_CHANNEL_NAME, overlay_only=False):
+               watermark=DEFAULT_CHANNEL_NAME, overlay_only=False, photo_text=None):
     """슬라이드 하나 = 1920×1080 컷(PIL Image) — 실사 배경 컷 또는 다크/아이보리 도표 컷.
 
     우상단에 '알고보면 TV' 워터마크가 항상 찍힌다.
     v2.3.31 — overlay_only=True: 배경 사진 없이 글자·뱃지·워터마크만 투명 PNG 로 그린다
     (실사 동영상 클립 위에 겹쳐 쓸 때 쓴다).
+    v2.3.44 — photo_text: 실사 배경 위 가운데 큰 글씨(노란 키워드) 표시. 기본 OFF.
     """
     from PIL import Image, ImageDraw
     sl = slide if isinstance(slide, dict) else {}
     theme = theme_of(sl.get("theme"), "dark" if idx % 2 == 0 else "ivory")
     th = THEMES[theme]
     photo_ok = False
+    show_pt = PHOTO_TEXT_DEFAULT if photo_text is None else bool(photo_text)
+    if sl.get("photo_text") is not None:
+        show_pt = bool(sl.get("photo_text"))
     ph = str(sl.get("photo") or "")
     if overlay_only:
         im = Image.new("RGBA", (w, h), (0, 0, 0, 0))
@@ -2832,39 +3072,46 @@ def draw_slide(slide, idx=0, total=1, w=W, h=H, board_note="", fallback=False,
     sx = w / float(W)
     sy = h / float(H)
     mx = int(110 * sx)
-    sl_draw = dict(sl, _photo=photo_ok) if photo_ok else sl
-    # 머리글 — 왼쪽 태그('건강·운동 도표') · 우상단 워터마크('건강창고') · 장면 번호
+    sl_draw = dict(sl, _photo=photo_ok, _photo_text=show_pt) if photo_ok else sl
+    # 머리글 — 왼쪽 태그('건강·운동 도표') · 우상단 워터마크('알고보면 TV') · 배지 번호
     if photo_ok:
-        # v2.3.32 — 화사하고 깔끔한 배지: 크림 화이트 칩 + 골드 테두리 + 짙은 글씨
-        f_tag = _font(int(24 * sy), True)
+        # v2.3.44 — 배지 축소·정리: 좌상단 칩은 작게, 우상단 번호는 어두운 알약 배경(겹침 방지)
+        f_tag = _font(int(22 * sy), True)
         tw = _text_w(d, "건강·운동 도표", f_tag) if f_tag is not None else 0
-        d.rounded_rectangle([mx, int(42 * sy), mx + tw + int(34 * sx), int(42 * sy) + int(48 * sy)],
-                            radius=int(14 * sy), fill=(255, 252, 244),
-                            outline=(255, 190, 70), width=max(2, int(3 * sy)))
-        d.rounded_rectangle([mx + int(11 * sx), int(55 * sy),
-                             mx + int(17 * sx), int(77 * sy)],
+        bx0, by0 = mx, int(30 * sy)
+        bh = int(42 * sy)
+        d.rounded_rectangle([bx0, by0, bx0 + tw + int(30 * sx), by0 + bh],
+                            radius=int(12 * sy), fill=(255, 252, 244),
+                            outline=(255, 190, 70), width=max(2, int(2 * sy)))
+        d.rounded_rectangle([bx0 + int(9 * sx), by0 + int(11 * sy),
+                             bx0 + int(15 * sx), by0 + bh - int(11 * sy)],
                             radius=int(3 * sy), fill=(255, 176, 32))
-        _draw(d, (mx + int(24 * sx), int(48 * sy)), "건강·운동 도표", f_tag, (24, 30, 40), bold=True)
+        _draw(d, (bx0 + int(21 * sx), by0 + int(5 * sy)), "건강·운동 도표", f_tag, (24, 30, 40), bold=True)
     else:
         _chip(d, (mx, int(42 * sy)), "건강·운동 도표", th, size=int(24 * sy),
               fg=th["bg_top"], bg=th["accent"], border=th["accent"], pad=(int(14 * sx), int(6 * sy)))
     wm = _s(watermark or DEFAULT_CHANNEL_NAME, 12) or DEFAULT_CHANNEL_NAME
-    f_wm = _font(int(42 * sy), True)
+    f_wm = _font(int((36 if photo_ok else 42) * sy), True)
     wm_w = _text_w(d, wm, f_wm) if f_wm is not None else 0
     if f_wm is not None:
         if photo_ok:
             # 사진 위 워터마크 — 부드러운 그림자 + 흰 글씨 (둘 다 오른쪽 정렬)
-            d.text((w - mx + 3, int(36 * sy) + 3), wm, font=f_wm, fill=(0, 0, 0), anchor="ra")
-            _draw_crisp(d, (w - mx, int(36 * sy)), wm, f_wm, (255, 255, 255),
+            d.text((w - mx + 3, int(30 * sy) + 3), wm, font=f_wm, fill=(0, 0, 0), anchor="ra")
+            _draw_crisp(d, (w - mx, int(30 * sy)), wm, f_wm, (255, 255, 255),
                         stroke=(0, 0, 0), sw=3, anchor="ra")
         else:
             _draw(d, (w - mx, int(36 * sy)), wm, f_wm, th["sub"], bold=True, anchor="ra")
     if total:
-        ix = w - mx - wm_w - int(26 * sx)
+        ix = w - mx - wm_w - int(24 * sx)
         if photo_ok:
-            f_ix = _font(int(24 * sy), True)
-            _draw_crisp(d, (ix, int(44 * sy)), "%02d / %02d" % (min(total, idx + 1), total),
-                        f_ix, (255, 255, 255), stroke=(0, 0, 0), sw=2, anchor="ra")
+            f_ix = _font(int(21 * sy), True)
+            txt_ix = "%02d / %02d" % (min(total, idx + 1), total)
+            tw_ix = _text_w(d, txt_ix, f_ix) if f_ix is not None else 0
+            d.rounded_rectangle([ix - tw_ix - int(14 * sx), int(30 * sy),
+                                 ix + int(8 * sx), int(30 * sy) + int(36 * sy)],
+                                radius=int(10 * sy), fill=(10, 16, 26))
+            _draw_crisp(d, (ix, int(36 * sy)), txt_ix, f_ix, (255, 255, 255),
+                        stroke=(0, 0, 0), sw=2, anchor="ra")
         else:
             _chip(d, (ix, int(42 * sy)), "%02d / %02d" % (min(total, idx + 1), total), th,
                   size=int(24 * sy), fg=th["sub"], bg=th["chip"], anchor_right=True,
@@ -2881,33 +3128,35 @@ def draw_slide(slide, idx=0, total=1, w=W, h=H, board_note="", fallback=False,
         drawer(im, d, sl_draw, box, th)
     except Exception:
         pass
-    # 꼬리 안내문 + (실사면) 사진 출처
-    f_foot = _font(int(23 * sy), False)
-    if photo_ok:
-        _draw_crisp(d, (mx, int(876 * sy)), FOOTER_NOTE, f_foot, (240, 244, 250),
-                    stroke=(0, 0, 0), sw=2, bold=False)
-        credit = photo_credit_line(sl)
-        if credit:
-            # 왼쪽 안내문과 겹치지 않게 남는 폭에 맞춰 줄인다(길면 …로 자름)
-            foot_w = _text_w(d, FOOTER_NOTE, f_foot)
-            room = (w - mx) - (mx + foot_w + int(36 * sx))
-            txt = "사진: " + credit
-            f_cr = _font(int(20 * sy), False)
-            while f_cr is not None and _text_w(d, txt, f_cr) > room and int(getattr(f_cr, "size", 20)) > int(14 * sy):
-                f_cr = _font(int(getattr(f_cr, "size", 20)) - 1, False)
-            if f_cr is not None and _text_w(d, txt, f_cr) > room:
-                while len(txt) > 8 and _text_w(d, txt + "…", f_cr) > room:
-                    txt = txt[:-1]
-                txt = txt.rstrip(" ·") + "…"
-            if f_cr is not None and room > 60:
-                _draw_crisp(d, (w - mx, int(878 * sy)), txt, f_cr, (232, 238, 248),
-                            stroke=(0, 0, 0), sw=2, bold=False, anchor="ra")
-    else:
-        _draw(d, (mx, int(876 * sy)), FOOTER_NOTE, f_foot, th["muted"], bold=False)
-    tag = "예시 수치" if (fallback or "예시" in str(sl.get("note") or "")) else ""
-    if tag and not photo_ok:
-        _chip(d, (w - mx, int(870 * sy)), tag, th, size=int(22 * sy), fg=th["muted"],
-              bg=th["chip"], anchor_right=True, pad=(int(12 * sx), int(5 * sy)))
+    # 꼬리 안내문 + (실사면) 사진 출처 — v2.3.44: 하단 자막 박스(1~2줄)와 겹치므로 기본 생략
+    #   (면책·사진 출처는 설명란·메타에 그대로 들어간다). photo_text=True 인 예전 모드에서만 그린다.
+    if show_pt:
+        f_foot = _font(int(23 * sy), False)
+        if photo_ok:
+            _draw_crisp(d, (mx, int(876 * sy)), FOOTER_NOTE, f_foot, (240, 244, 250),
+                        stroke=(0, 0, 0), sw=2, bold=False)
+            credit = photo_credit_line(sl)
+            if credit:
+                # 왼쪽 안내문과 겹치지 않게 남는 폭에 맞춰 줄인다(길면 …로 자름)
+                foot_w = _text_w(d, FOOTER_NOTE, f_foot)
+                room = (w - mx) - (mx + foot_w + int(36 * sx))
+                txt = "사진: " + credit
+                f_cr = _font(int(20 * sy), False)
+                while f_cr is not None and _text_w(d, txt, f_cr) > room and int(getattr(f_cr, "size", 20)) > int(14 * sy):
+                    f_cr = _font(int(getattr(f_cr, "size", 20)) - 1, False)
+                if f_cr is not None and _text_w(d, txt, f_cr) > room:
+                    while len(txt) > 8 and _text_w(d, txt + "…", f_cr) > room:
+                        txt = txt[:-1]
+                    txt = txt.rstrip(" ·") + "…"
+                if f_cr is not None and room > 60:
+                    _draw_crisp(d, (w - mx, int(878 * sy)), txt, f_cr, (232, 238, 248),
+                                stroke=(0, 0, 0), sw=2, bold=False, anchor="ra")
+        else:
+            _draw(d, (mx, int(876 * sy)), FOOTER_NOTE, f_foot, th["muted"], bold=False)
+        tag = "예시 수치" if (fallback or "예시" in str(sl.get("note") or "")) else ""
+        if tag and not photo_ok:
+            _chip(d, (w - mx, int(870 * sy)), tag, th, size=int(22 * sy), fg=th["muted"],
+                  bg=th["chip"], anchor_right=True, pad=(int(12 * sx), int(5 * sy)))
     return im
 
 
@@ -2919,25 +3168,28 @@ _DRAWERS = {
 
 
 # ------------------------------------------------------------------ 정지 그림 목록 (서버 그림 단계)
-def render_still(slide, idx, total, path, w=W, h=H, fallback=False, watermark=DEFAULT_CHANNEL_NAME):
-    im = draw_slide(slide, idx=idx, total=total, w=w, h=h, fallback=fallback, watermark=watermark)
+def render_still(slide, idx, total, path, w=W, h=H, fallback=False, watermark=DEFAULT_CHANNEL_NAME,
+                 photo_text=None):
+    im = draw_slide(slide, idx=idx, total=total, w=w, h=h, fallback=fallback, watermark=watermark,
+                    photo_text=photo_text)
     ensure_dir(os.path.dirname(os.path.abspath(path)))
     im.save(path, "PNG")
     return path
 
 
 def render_overlay_still(slide, idx, total, path, w=W, h=H, fallback=False,
-                         watermark=DEFAULT_CHANNEL_NAME):
+                         watermark=DEFAULT_CHANNEL_NAME, photo_text=None):
     """v2.3.31 — 실사 동영상 컷 위에 겹쳐 쓸 투명 PNG(글자·뱃지·워터마크만)."""
     im = draw_slide(slide, idx=idx, total=total, w=w, h=h, fallback=fallback,
-                    watermark=watermark, overlay_only=True)
+                    watermark=watermark, overlay_only=True, photo_text=photo_text)
     ensure_dir(os.path.join(os.path.dirname(os.path.abspath(path))))
     im.save(path, "PNG")
     return path
 
 
 def build_stills(board, n_scenes, folder, log=print, progress=None, watermark=DEFAULT_CHANNEL_NAME,
-                 settings=None, searcher=None, photos=True):
+                 settings=None, searcher=None, photos=True, skip_ids=None, skip_urls=None,
+                 photo_text=None):
     """장면 수만큼 건강 도표/실사 컷(1920×1080)을 만든다 → image plan 과 같은 모양의 기록 목록.
 
     photos=True 면 실사 배경 컷(hook·big_number·photo)에 합법 무료 스톡 사진을 먼저 매칭한다.
@@ -2947,7 +3199,8 @@ def build_stills(board, n_scenes, folder, log=print, progress=None, watermark=DE
         board = {}
     if photos:
         try:
-            res = resolve_photos(board, folder, settings=settings, log=log, searcher=searcher)
+            res = resolve_photos(board, folder, settings=settings, log=log, searcher=searcher,
+                                 skip_ids=skip_ids, skip_urls=skip_urls)
             board["photoStats"] = {k: res.get(k) for k in ("resolved", "total")}
         except Exception as ex:
             log("실사 사진 매칭을 건너뜁니다 — 코드 도표로 계속: %s" % str(ex)[:120])
@@ -2960,7 +3213,7 @@ def build_stills(board, n_scenes, folder, log=print, progress=None, watermark=DE
         sl = slides[i % len(slides)] if slides else {"type": "hook", "big": "?", "title": "건강 도표"}
         path = os.path.join(img_dir, "scene_%03d.png" % (i + 1))
         try:
-            render_still(sl, i, n, path, fallback=fallback, watermark=watermark)
+            render_still(sl, i, n, path, fallback=fallback, watermark=watermark, photo_text=photo_text)
         except Exception as ex:
             log("건강 도표 %d를 그리지 못했습니다: %s" % (i + 1, str(ex)[:120]))
             continue
@@ -2988,7 +3241,7 @@ def sentence_terms(text, limit=3):
     t = str(text or "")
     out = []
     for ko, en in KO_EN_TERMS:
-        if ko in t and en not in out:
+        if _ko_has(t, ko) and en not in out:
             out.append(en)
         if len(out) >= limit:
             break
@@ -2996,12 +3249,15 @@ def sentence_terms(text, limit=3):
 
 
 def queries_for_cut(text, base=None, preset="", strict_action=False):
-    """컷 하나에 쓸 검색어 후보 — 핵심 동작 전용 검색어 → 문장 키워드 → 프리셋 → 일반 풀.
+    """컷 하나에 쓸 검색어 후보 — 핵심 동작 전용 검색어 → 대사 핵심 어휘 → 문장 키워드 → 프리셋 → 일반 풀.
 
     v2.3.33 — '의자 스쿼트'·'허벅지'·'물 마시기'·'산책' 같은 핵심 동작·소재가 있으면
     일반 건강·아침식사 사진보다 그 동작 전용 검색어를 가장 먼저 쓴다.
     v2.3.35 — 자막 문장의 실제 동작·사물을 ACTION_QUERIES 전체에서 최대 3개까지 찾아 앞에 둔다.
     strict_action=True 면 동작 전용 검색어만 돌려준다(항목별 다른 사진 강제).
+    v2.3.44 — '찌개 국물·나트륨' 같은 식습관·금융·생활 문장에 'exercise·workout·fitness'를 붙여
+    자전거·운동 사진이 끼어들던 문제 수정: 대사 핵심 어휘(TOPIC_KO_EN)를 먼저 쓰고,
+    운동 문장(동작 검색어·운동 용어·움직임 단어)에만 exercise 문구를 붙인다.
     """
     out = []
 
@@ -3022,19 +3278,28 @@ def queries_for_cut(text, base=None, preset="", strict_action=False):
             add(a + " " + HEALTH_BRIGHT_WORDS[0])
     if strict_action and acts:
         return out
+    exercise_text = bool(acts) or is_motion_text(text)
+    # v2.3.44 — 대사 핵심 어휘(나트륨·찌개·소금·햄·연금·영수증…)를 문장 키워드보다 먼저
+    for i, tq in enumerate(topic_queries(text, limit=3)):
+        add(tq)
+        if i == 0:
+            for bw in HEALTH_BRIGHT_WORDS[:2]:
+                add(tq + " " + bw)
     terms = sentence_terms(text)
     if terms:
         base_q = " ".join(terms[:2]) if len(terms) >= 2 else terms[0]
+        ex_term = exercise_text or _is_exercise_query(base_q)
         # v2.3.32 — 건강영상은 밝게: 밝은 자연광·화이트·따뜻한 톤 검색어를 먼저 넣는다
         for bw in HEALTH_BRIGHT_WORDS:
             add(base_q + " " + bw)
         if len(terms) >= 2:
             add(" ".join(terms[:2]))
-            add(" ".join(terms[:2]) + " exercise")
-        else:
+            if ex_term:
+                add(" ".join(terms[:2]) + " exercise")
+        elif ex_term:
             add(terms[0] + " exercise")
             add(terms[0] + " workout")
-        add(terms[0] + " fitness")
+        add(terms[0] + (" fitness" if ex_term else " photo"))
     for q in (base or []):
         add(q)
     for q in (PRESET_PHOTO_QUERIES.get(normalize_preset(preset)) or []):
@@ -3067,6 +3332,8 @@ def video_queries_for_cut(text, base=None, preset=""):
         add(a)
         if "senior" in a.lower():
             add(re.sub(r"\bsenior\b", " ", a, flags=re.I))
+    for tq in topic_queries(text, limit=2):
+        add(tq)
     terms = sentence_terms(text)
     if terms:
         add(" ".join(terms[:2]) if len(terms) >= 2 else terms[0])
@@ -3210,79 +3477,97 @@ def _find_cut_photo(queries, cache, used_urls, pdir, tag, s, searcher, downloade
         cid = str(cand.get("id") or "")
         if not u:
             return True, u, cid
-        return bool(u in used_urls or (cid and cid in used_ids)), u, cid
+        nu = u.split("?")[0].split("#")[0].strip().lower()
+        return bool(u in used_urls or nu in used_urls or (cid and cid in used_ids)), u, cid
 
     def _mark_used(rec):
-        used_urls.add(str(rec.get("url") or ""))
+        u = str(rec.get("url") or "")
+        used_urls.add(u)
+        if u:
+            used_urls.add(u.split("?")[0].split("#")[0].strip().lower())
         if rec.get("id") is not None and str(rec.get("id")) != "":
             used_ids.add(str(rec.get("id")))
 
+    def _pen(cand, q):
+        return _topic_penalty(cand, q, match_text)
+
     if best_bright:
-        bright_best = None
+        # v2.3.44 — 첫 컷(첫 프레임): 전에는 '밝기'만 보고 골라 엉뚱한 사진(자전거·웃는 얼굴)이 나왔다.
+        #   이제 '진짜 대사와 맞는 사진(SUBTITLE_MATCH_MIN 이상)' 중에서 가장 밝고 화사한 것을 고른다.
+        best = None          # (score, rec)
         trial = 0
-        for q in qlist:
-            for page in range(1, pages + 1):
-                key = (str(q), page, per_page)
-                if key not in cache:
-                    cache[key] = _search_page(searcher, q, s, per_page, page)
-                for cand in cache[key]:
-                    if not isinstance(cand, dict):
-                        continue
-                    is_used, u, cid = _used_flag(cand)
-                    if is_used:
-                        continue
-                    if _is_offtopic(cand, q):
-                        continue
-                    if _is_dark_first_frame(cand):
-                        continue
-                    dest = os.path.join(pdir, "first_%s_%d.jpg" % (tag, trial))
-                    try:
-                        dl(u, dest)
-                    except Exception:
-                        continue
-                    trial += 1
-                    lv = _pb.image_luma(dest)
-                    if lv is not None and lv < FIRST_FRAME_MIN:
+        for strict_pass in ((True, False) if strict else (False,)):
+            for q in qlist:
+                for page in range(1, pages + 1):
+                    key = (str(q), page, per_page)
+                    if key not in cache:
+                        cache[key] = _search_page(searcher, q, s, per_page, page)
+                    for cand in cache[key]:
+                        if not isinstance(cand, dict) or trial >= 6:
+                            continue
+                        is_used, u, cid = _used_flag(cand)
+                        if is_used:
+                            continue
+                        if _is_offtopic(cand, q) or _is_dark_first_frame(cand):
+                            continue
+                        if _pen(cand, q) >= 3:
+                            continue
+                        rel = _rel(cand, q)
+                        if strict_pass and rel is not None and rel < SUBTITLE_MATCH_MIN:
+                            continue
+                        if (not strict_pass) and rel is not None and rel <= 0.0:
+                            continue
+                        dest = os.path.join(pdir, "first_%s_%d.jpg" % (tag, trial))
                         try:
-                            os.remove(dest)
+                            dl(u, dest)
                         except Exception:
-                            pass
-                        if trial >= 4:
-                            break
-                        continue
-                    rel = _rel(cand, q)
-                    rec = dict(cand, path=dest, brightness=lv, tone=_photo_tone_score(dest),
-                               query=q, tags=_s(cand.get("tags") or "", 300),
-                               relevance=rel, match_ok=(rel is None or rel >= SUBTITLE_MATCH_MIN),
-                               reused=False, rescued=bool(q in aux_set))
-                    if bright_best is None or (lv or 0) > (bright_best.get("brightness") or 0):
-                        if bright_best is not None:
+                            continue
+                        trial += 1
+                        lv = _pb.image_luma(dest)
+                        if lv is not None and lv < FIRST_FRAME_MIN:
                             try:
-                                os.remove(bright_best.get("path"))
+                                os.remove(dest)
                             except Exception:
                                 pass
-                        bright_best = rec
-                    else:
-                        try:
-                            os.remove(dest)
-                        except Exception:
-                            pass
-                    if (bright_best is not None
-                            and (bright_best.get("brightness") or 0) >= 200.0) or trial >= 4:
+                            continue
+                        rec = dict(cand, path=dest, brightness=lv, tone=_photo_tone_score(dest),
+                                   query=q, tags=_s(cand.get("tags") or "", 300),
+                                   relevance=rel, match_ok=(rel is None or rel >= SUBTITLE_MATCH_MIN),
+                                   reused=False, rescued=bool(q in aux_set))
+                        score = float(rel if rel is not None else 0.5) * 2.0 \
+                            + min(255.0, float(lv or 0)) / 255.0
+                        if best is None or score > best[0]:
+                            if best is not None:
+                                try:
+                                    os.remove(best[1].get("path"))
+                                except Exception:
+                                    pass
+                            best = (score, rec)
+                        else:
+                            try:
+                                os.remove(dest)
+                            except Exception:
+                                pass
+                        if (best is not None and (best[1].get("relevance") or 0) >= 0.5
+                                and (best[1].get("brightness") or 0) >= 200.0):
+                            break
+                    if trial >= 6 or (best is not None and (best[1].get("relevance") or 0) >= 0.5
+                                      and (best[1].get("brightness") or 0) >= 200.0):
                         break
-                if trial >= 4 or (bright_best is not None
-                                  and (bright_best.get("brightness") or 0) >= 200.0):
+                if trial >= 6 or (best is not None and (best[1].get("relevance") or 0) >= 0.5
+                                  and (best[1].get("brightness") or 0) >= 200.0):
                     break
-            if trial >= 4 or (bright_best is not None
-                              and (bright_best.get("brightness") or 0) >= 200.0):
+            if best is not None:
                 break
-        if bright_best is not None:
-            _mark_used(bright_best)
-        return bright_best
+        if best is not None:
+            _mark_used(best[1])
+            return best[1]
+        return None
 
-    passes = (True, False) if strict else (False,)
+    # v2.3.44 — 3단계: ① 대사 일치(임계치 이상) → ② 태그가 조금이라도 겹침 → ③ 최후엔 일반 태그 사진
+    passes = [(True, False), (False, False), (False, True)] if strict else [(False, False), (False, True)]
     best_used = None
-    for strict_pass in passes:
+    for strict_pass, last_resort in passes:
         fallback = None
         tries = 0
         for q in qlist:
@@ -3298,10 +3583,14 @@ def _find_cut_photo(queries, cache, used_urls, pdir, tag, s, searcher, downloade
                         continue
                     if _is_offtopic(cand, q):
                         continue
+                    if _pen(cand, q) >= 3:
+                        continue                  # v2.3.44 — 스포츠·자전거·스킨케어 등 엉뚱한 태그 제외
                     rel = _rel(cand, q)
                     matched = (rel is None) or (rel >= SUBTITLE_MATCH_MIN)
                     if strict_pass and not matched:
                         continue
+                    if (not strict_pass) and (not last_resort) and rel is not None and rel <= 0.0:
+                        continue                  # v2.3.44 — 완화 패스에서도 태그 겹침 0 은 먼저 피한다
                     if is_used:
                         if allow_reuse and (not strict_pass or matched):
                             rec0 = used_records.get(u)
@@ -3396,7 +3685,8 @@ def _attach_photo(sl, rec, query="", segment_idx=None):
 def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folder, gap=0.8,
                 settings=None, log=print, progress=None, watermark=DEFAULT_CHANNEL_NAME,
                 searcher=None, max_seg=None, min_seg=None, videos=True,
-                video_searcher=None, video_downloader=None):
+                video_searcher=None, video_downloader=None, skip_ids=None, skip_urls=None,
+                xfade=None, photo_text=None):
     """v2.3.30 — 건강창고: 긴 장면을 대본 문장 경계로 3~5초 컷으로 나누고
     컷마다 다른 실사 사진/스틱맨·도표 변형을 배정한다.
 
@@ -3409,6 +3699,8 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
     from . import pixabay as _pb
     max_seg = float(max_seg or multicut.MAX_SEG)
     min_seg = float(min_seg or multicut.MIN_SEG)
+    # v2.3.44 — 컷 전환 크로스페이드 길이(기본은 기존 multicut.XFADE 유지 · 서버는 건강창고에 0을 넘긴다)
+    xf = float(multicut.XFADE if xfade is None else xfade)
     board = board if isinstance(board, dict) else {}
     slides = list(board.get("slides") or [])
     scenes = list(scenes or [])
@@ -3431,13 +3723,19 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
         orig_photos[i] = sl.get("photo") if isinstance(sl, dict) else None
     used_urls = set(str(sl.get("photo_url") or "") for sl in slides
                     if isinstance(sl, dict) and sl.get("photo_url"))
+    # v2.3.44 — 이전 편에서 쓴 실사 사진(skip_urls·skip_ids)은 이번 편에서 자동 제외
+    for _u in (skip_urls or []):
+        _u = str(_u or "").strip()
+        if _u:
+            used_urls.add(_u)
+            used_urls.add(_u.split("?")[0].split("#")[0].lower())
     cache = {}
     # 1) 장면별 컷 설계 (문장 경계 분할 + 컷 종류/검색어)
     plan_specs = []
     for i, scp in enumerate(scene_plan):
         nar = nar_all[i] if i < len(nar_all) else {}
         pic = float(scp.get("duration") or 0.0)
-        d = max(0.5, pic - gap - multicut.XFADE) if pic > 0 else float(nar.get("duration") or 4.0)
+        d = max(0.5, pic - gap - xf) if pic > 0 else float(nar.get("duration") or 4.0)
         segs = multicut.scene_cuts(nar, d, gap=gap, max_seg=max_seg, min_seg=min_seg)
         sl = slides[i] if i < len(slides) and isinstance(slides[i], dict) else None
         if sl is None:
@@ -3495,6 +3793,11 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
     first_cut_done = False
     used_ids = set(str(sl.get("photo_id") or "") for sl in slides
                    if isinstance(sl, dict) and sl.get("photo_id"))
+    # v2.3.44 — 이전 편에서 쓴 사진 id 도 자동 제외
+    for _i in (skip_ids or []):
+        _i = str(_i or "").strip()
+        if _i:
+            used_ids.add(_i)
     used_records = {}
     for sl in slides:
         if isinstance(sl, dict) and sl.get("photo_url") and sl.get("photo"):
@@ -3513,24 +3816,33 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
                 first_cut_done = first_cut_done or (i == 0 and j == 0)
                 continue
             slv = spec["slide"]
-            if slv.get("photo") and os.path.isfile(str(slv.get("photo"))):
+            had_photo = bool(slv.get("photo") and os.path.isfile(str(slv.get("photo"))))
+            if had_photo:
                 q0 = str(slv.get("asset_query") or slv.get("photo_query") or slv.get("query") or "")
                 rel0 = slv.get("asset_relevance")
                 if rel0 is None:
                     rel0 = _subtitle_relevance(q0, {"tags": slv.get("photo_tags") or "",
                                                     "title": slv.get("photo_title") or ""})
-                slv["segment_idx"] = spec["_seg_idx"]
-                slv["asset_id"] = str(slv.get("asset_id") or slv.get("photo_id")
-                                       or slv.get("photo_url") or "")
-                slv["asset_query"] = q0
-                slv["asset_tags"] = str(slv.get("photo_tags") or slv.get("asset_tags") or "")
-                slv["asset_relevance"] = rel0
-                slv["match_ok"] = (rel0 is None or rel0 >= SUBTITLE_MATCH_MIN)
-                slv["_match_query"] = q0
-                if i == 0 and j == 0:
-                    slv["_first"] = True
-                first_cut_done = first_cut_done or (i == 0 and j == 0)
-                continue
+                # v2.3.44 — 기존 사진이 이 컷 대사와 정말 맞나? 안 맞으면 대사 문장으로 다시 찾는다
+                _qcut = queries_for_cut(spec["text"],
+                                        list(slv.get("_queries") or []) + [slv.get("query") or ""], preset)
+                _mq0 = _qcut[0] if _qcut else ""
+                _rel_cut = (_subtitle_relevance(_mq0, {"tags": slv.get("photo_tags") or "",
+                                                       "title": slv.get("photo_title") or ""},
+                                                spec["text"]) if _mq0 else None)
+                if _rel_cut is None or _rel_cut >= SUBTITLE_MATCH_MIN:
+                    slv["segment_idx"] = spec["_seg_idx"]
+                    slv["asset_id"] = str(slv.get("asset_id") or slv.get("photo_id")
+                                           or slv.get("photo_url") or "")
+                    slv["asset_query"] = q0
+                    slv["asset_tags"] = str(slv.get("photo_tags") or slv.get("asset_tags") or "")
+                    slv["asset_relevance"] = rel0
+                    slv["match_ok"] = (rel0 is None or rel0 >= SUBTITLE_MATCH_MIN)
+                    slv["_match_query"] = q0
+                    if i == 0 and j == 0:
+                        slv["_first"] = True
+                    first_cut_done = first_cut_done or (i == 0 and j == 0)
+                    continue
             if spec.get("enum") and list(slv.get("_queries") or []):
                 qs = list(slv.get("_queries") or [])
             else:
@@ -3572,7 +3884,9 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
             else:
                 # 사진을 못 구하면 도표 변형으로 (제작은 절대 멈추지 않는다)
                 base = slides[i] if i < len(slides) and isinstance(slides[i], dict) else {}
-                if base.get("type") in PHOTO_TYPES:
+                if had_photo:
+                    pass                       # v2.3.44 — 다시 찾지 못하면 기존 사진을 그대로 쓴다
+                elif base.get("type") in PHOTO_TYPES:
                     spec["kind"] = "diagram"
                 else:
                     spec["slide"] = variant_slide(base or slv, max(2, j), len(specs), spec["text"], preset)
@@ -3593,7 +3907,7 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
     photo_seq = -1
     for i, specs in enumerate(plan_specs):
         segs = [sp["seg"] for sp in specs]
-        items = multicut.items_for_scene(scene_plan[i], segs)
+        items = multicut.items_for_scene(scene_plan[i], segs, xfade=xf)
         base_img = scene_images[i].get("path") if i < len(scene_images) and isinstance(scene_images[i], dict) else ""
         for j, spec in enumerate(specs):
             cut_no += 1
@@ -3607,7 +3921,7 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
             if not reuse:
                 try:
                     render_still(slv, cut_no, total_cuts, out_path, fallback=bool(board.get("fallback")),
-                                 watermark=watermark)
+                                 watermark=watermark, photo_text=photo_text)
                 except Exception as ex:
                     log("건강 도표 컷 %d를 그리지 못해 기본 카드로 대체합니다: %s" % (cut_no, str(ex)[:100]))
                     try:
@@ -3676,7 +3990,8 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
                     ov_path = os.path.join(img_dir, "ov_%03d_%02d.png" % (i + 1, j + 1))
                     try:
                         render_overlay_still(slv, cut_no, total_cuts, ov_path,
-                                             fallback=bool(board.get("fallback")), watermark=watermark)
+                                             fallback=bool(board.get("fallback")), watermark=watermark,
+                                             photo_text=photo_text)
                     except Exception as ex:
                         log("실사 동영상 위 글자를 만들지 못해 사진 컷으로 남깁니다: %s" % str(ex)[:80])
                         video_rec = None
@@ -3705,7 +4020,12 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
                             "photo_asset_id": photo_asset_id,
                             "photo_query": str(slv.get("asset_query") or ""),
                             "photo_tags": str(slv.get("asset_tags") or ""),
-                            "photo_relevance": slv.get("asset_relevance")})
+                            "photo_relevance": slv.get("asset_relevance"),
+                            # v2.3.44 — 편 간 중복 방지 기록(used_media)용 사진 id·url·출처
+                            "photo_url": str(slv.get("photo_url") or ""),
+                            "photo_id": str(slv.get("photo_id") or photo_asset_id or ""),
+                            "photo_source": str(slv.get("photo_source") or ""),
+                            "photo_path": str(slv.get("photo") or "")})
             else:
                 rec.update({"asset_id": "", "asset_kind": "", "asset_url": "",
                             "query": "", "tags": "", "relevance": None,
@@ -3754,7 +4074,7 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
                     item["video_speed"] = _sp      # v2.3.39 — 짧은 클립을 천천히 재생해 컷 길이에 맞춤
                 dur_item = float(item.get("duration") or 0.0)
                 if dur_item <= 0:
-                    dur_item = float(spec["seg"]["seg"]) + float(multicut.XFADE)
+                    dur_item = float(spec["seg"]["seg"]) + xf
                 item["cues"] = list(item.get("cues") or []) + [
                     {"png": ov_path, "start": 0.0, "end": round(max(0.2, dur_item - 0.05), 3),
                      "x": 0, "y": 0}]
@@ -3953,8 +4273,9 @@ def sub_mod_build_cues(narration_scenes, **kw):
     return sub_mod.build_cues(narration_scenes, **kw)
 
 
-def chapter_markers(scene_plan, scenes):
+def chapter_markers(scene_plan, scenes, xfade=None):
     """설명란 타임스탬프 — 장면(도표) 제목이 바뀌는 지점."""
+    xf = float(XFADE_CUT if xfade is None else xfade)
     scenes = list(scenes or [])
     out = []
     acc = 0.0
@@ -3965,7 +4286,7 @@ def chapter_markers(scene_plan, scenes):
         if last is None or name != last:
             out.append({"t": int(round(acc)), "label": name, "scene": i, "sub": ""})
             last = name
-        acc += max(0.0, float((sc or {}).get("duration") or 0.0) - XFADE)
+        acc += max(0.0, float((sc or {}).get("duration") or 0.0) - xf)
     if not out and scenes:
         out.append({"t": 0, "label": _s(scenes[0].get("heading") or "건강 도표", 24),
                     "scene": 0, "sub": ""})

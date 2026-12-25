@@ -1,9 +1,9 @@
 {
-  "version": "2.3.43",
+  "version": "2.3.44",
   "released": "2026-12-25",
-  "notes": "v2.3.43 — 📺 설정 ④ 유튜브 자동 업로드에 channelId 기반 채널 프로필 버튼 추가 — 📺 알고보면 TV(youtube_token_health.json · client_secrets.json) · 📺 머니체크 TV(youtube_token_moneycheck.json · client_secrets_moneycheck.json)를 골라 🔗 유튜브 계정 연결(기존 history·story·stickman 버튼 유지 · pickYtChannel 이 채널·모드(health)를 맞추고 연결될 토큰/클라이언트 파일을 안내 · 선택 버튼 강조) · pollYt·completeYoutubeManual(/api/youtube/code)까지 channelId·mode 전달 · 배지·완료 문구는 고른 채널 이름 · engine/channels.py resolve 가 프로필 id·이름·핸들·YouTube 채널 ID 외에 토큰/클라이언트 파일명(youtube_token_moneycheck.json · client_secrets_moneycheck.json)으로도 채널을 찾음 · channels.summary 에 mode 추가 · 서버 _yt_channel_arg(): /api/youtube/connect·status·client·disconnect·code 의 channelId 를 프로필 id 로 해석(1호 알고보면 TV 는 기존 승계 토큰 슬롯) · v2.3.42 포함: 📤 원격 업로드 명령(upload_task · taskId·publishMode[youtube_unlisted·youtube_schedule·public]·upload:true 가드·channelId·중복 차단·OAuth 누락/만료/불일치 차단·업로드 원장 .remote_uploads.json) · 🧪 tests/test_v2343.py",
-  "zip": "https://raw.githubusercontent.com/lsj1266/history-maker/dist/history-maker-2.3.43.zip",
-  "zipFallback": "https://github.com/lsj1266/history-maker/raw/refs/heads/dist/history-maker-2.3.43.zip",
-  "sha256": "993e39b648707da7e2238a2d5e2479c3bcfda05fa08830c1c799c4cba9b62769",
-  "size": 1302640
+  "notes": "v2.3.44 — 🛠 화질·자막겹침·사진매칭 근본 수리 + 편 간 실사 사진 중복 방지 — ① 실사 배경 가운데 노란 키워드 글자 기본 OFF(PHOTO_TEXT_DEFAULT=False · healthPhotoText) · 하단 자막 1개 레이어(1~2줄) · 자막과 겹치던 꼬리 안내문·사진 출처 줄 제거 · 좌상단 배지 축소·우상단 번호 알약 배경 ② 건강창고 장면·컷 전환 크로스페이드 제거(XFADE_CUT=0 · video.render(xfade=0) → ffmpeg concat 하드 컷 · 챕터·광고·쇼츠 시각 일치) ③ TOPIC_KO_EN 식습관·금융·생활 어휘 영문 매핑(찌개·국물·나트륨·소금·반찬·절임·가공육·햄·소시지·커피·탄산·물·신장·혈관·단백질·오메가3·크릴오일·연금·세금·건보료·통장·영수증…) · 운동 문장에만 exercise 접미 · 한글 1글자 키 복합어 차단 · _topic_penalty(스포츠·자전거·스킨케어·인물 클로즈업 감점/제외) · 첫 컷도 대사 일치 우선 · 기존 첫 컷 사진이 대사와 안 맞으면 재검색 · resolve_photos 관련도 검사 ④ Pixabay fullHDURL(1920)→largeImageURL(1280) 만 사용(webformat 640 거부) · _photo_ok 1280×720 미만·저해상도 URL 거부 · photo_canvas LANCZOS + 약한 UnsharpMask · 분할 썸네일 safe 모드(안전 여백·제목 텍스트 박스·줄바꿈·…) · 건강창고 썸네일은 글자 없는 원본 실사 사진 ⑤ engine/used_media.py 신규 — used_media.json 에 채널별 실사 id·url 기록 → 다음 편 skip_ids/skip_urls 자동 제외 · 편 내 중복 금지 · updater/build_release/.gitignore 보호 · 🧪 tests/test_v2344.py",
+  "zip": "https://raw.githubusercontent.com/lsj1266/history-maker/dist/history-maker-2.3.44.zip",
+  "zipFallback": "https://github.com/lsj1266/history-maker/raw/refs/heads/dist/history-maker-2.3.44.zip",
+  "sha256": "ac9dee938a2e031cb4ebe5ef57f6043dd9b35d93d15c9c21f18938d99a4ccc4e",
+  "size": 1324158
 }

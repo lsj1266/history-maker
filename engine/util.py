@@ -126,6 +126,8 @@ DEFAULT_SETTINGS = {
     "mode": "history",
     "storyPreset": "issue",     # issue(1인칭 이슈·실화) | business(사업·장부 팩트 분석)
     "storySubs": True,          # 스토리 모드 하단 핵심 단어 강조 자막
+    # v2.3.44 — 건강창고 실사 컷 가운데 큰 글씨(노란 키워드) 기본 OFF (자막 겹침 방지)
+    "healthPhotoText": False,
     "autoComment": True,        # 업로드 뒤 긍정 첫 댓글 자동 게시(고정은 스튜디오에서 1클릭)
     # v2.1 완전 자동 모드 — 마지막으로 고른 값 기억
     "autoCount": 1,
@@ -208,6 +210,7 @@ def load_settings():
     except Exception:
         s["mode"] = "history" if str(s.get("mode")) != "story" else "story"
     s["storySubs"] = bool(s.get("storySubs", True))
+    s["healthPhotoText"] = bool(s.get("healthPhotoText", False))
     s["autoUpdate"] = bool(s.get("autoUpdate", True))
     # v2.3.4 — 목소리 프로파일 정규화 (차분한 다큐 남성이 기본)
     try:
