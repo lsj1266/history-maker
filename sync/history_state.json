@@ -2,8 +2,8 @@
   "schema": 1,
   "what": "히스토리메이커 실시간 상태 — 프로그램이 자동으로 씁니다 (로이가 바로 읽는 파일)",
   "version": "2.3.43",
-  "updatedAt": "2026-12-25 14:30:14",
-  "updatedAtIso": "2026-12-25T14:30:14+09:00",
+  "updatedAt": "2026-12-25 14:40:17",
+  "updatedAtIso": "2026-12-25T14:40:17+09:00",
   "device": "DESKTOP-JKR3KH6",
   "status": "running",
   "statusNote": "제작 중 — 오메가3 vs 크릴오일, 50대 혈관·간엔 뭐가 진짜 나을까? — A vs B 흡수율·가격·부작용 비교 (0초 손해 숫자 후킹 · 구어체 · 월 가격/함량 비교 · 공감 멘트 · 고정댓글 5줄 체크표 + 질문 1줄) · 영상 조립 · 90.1%",
@@ -17,7 +17,7 @@
     "overall": 90.1,
     "percent": 90.1,
     "stepPct": 55.0,
-    "elapsed": 1394,
+    "elapsed": 1997,
     "count": 1
   },
   "lastTask": null,
@@ -36,7 +36,7 @@
   "veoOpening": false,
   "openingClips": 1,
   "remote": {
-    "lastCheck": "2026-12-25 14:30:07",
+    "lastCheck": "2026-12-25 14:40:09",
     "lastResult": "ran",
     "lastId": "2026-12-25-algobomyeon-ep5-omega3-vs-krill",
     "lastTitle": "[건강 도표] 오메가3 vs 크릴오일, 50대 혈관·간엔 ",
