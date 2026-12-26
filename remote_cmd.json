@@ -1,16 +1,24 @@
 {
-  "id": "2026-12-25-remake-moneycheck-ep3-v2345",
-  "at": "2026-12-26T12:48:00+09:00",
-  "action": "run",
-  "oneShot": true,
-  "minVersion": "2.3.46",
-  "channelId": "moneycheck",
-  "mode": "health",
-  "topic": "50~60대가 몰라서 매달 손해 보는 연금·건보료·생활비 실수 5가지 — 2026년 기준 (0초 손해 숫자 후킹 · 구어체 · 절세/절약 금액 비교 · 공감 멘트 · 고정댓글 5줄 체크표 + 질문 1줄)",
-  "title": "5060 연금·건보료 매달 손해 보는 실수 5가지 — 2026년 기준",
-  "minutes": 9,
-  "voiceEngine": "typecast",
-  "publishMode": "youtube_unlisted",
-  "shorts": true,
-  "upload": true
+  "approved": true,
+  "commands": [
+    {
+      "id": "2026-12-26-remake-moneycheck-ep3-v2346",
+      "kind": "auto_batch",
+      "approved": true,
+      "channel_id": "moneycheck",
+      "channelId": "moneycheck",
+      "mode": "health",
+      "topic": "50~60대가 몰라서 매달 손해 보는 연금·건보료·생활비 실수 5가지 — 2026년 기준 (0초 손해 숫자 후킹 · 구어체 · 절세/절약 금액 비교 · 공감 멘트 · 고정댓글 5줄 체크표 + 질문 1줄)",
+      "title": "5060 연금·건보료 매달 손해 보는 실수 5가지 — 2026년 기준",
+      "minutes": 9,
+      "count": 1,
+      "voiceEngine": "typecast",
+      "publishMode": "youtube_unlisted",
+      "shorts": true,
+      "upload": true,
+      "oneShot": true,
+      "minVersion": "2.3.46",
+      "note": "v2.3.46 재제작 · 머니체크 TV 3편 · 연금·건보료·생활비 실수 5가지 · 우하단 재생시간 안전 여백 + 운동 사진 차단 + 머니체크 TV 배지 · 일부공개 업로드"
+    }
+  ]
 }
