@@ -2,11 +2,11 @@
   "schema": 1,
   "what": "히스토리메이커 실시간 상태 — 프로그램이 자동으로 씁니다 (로이가 바로 읽는 파일)",
   "version": "2.3.49",
-  "updatedAt": "2026-12-26 16:48:54",
-  "updatedAtIso": "2026-12-26T16:48:54+09:00",
+  "updatedAt": "2026-12-26 16:58:57",
+  "updatedAtIso": "2026-12-26T16:58:57+09:00",
   "device": "DESKTOP-JKR3KH6",
   "status": "idle",
-  "statusNote": "쉬는 중 — 최신 버전 확인됨 (2026-12-26 16:47:53)",
+  "statusNote": "쉬는 중 — 최신 버전 확인됨 (2026-12-26 16:57:53)",
   "currentTask": null,
   "lastTask": {
     "id": "2026-12-26-reshorts-moneycheck-ep3-v2349",
@@ -20,7 +20,7 @@
   "updater": {
     "enabled": true,
     "version": "2.3.49",
-    "lastCheck": "2026-12-26 16:47:53",
+    "lastCheck": "2026-12-26 16:57:53",
     "lastResult": "uptodate",
     "latest": "2.3.49",
     "applied": "",
@@ -32,7 +32,7 @@
   "veoOpening": false,
   "openingClips": 1,
   "remote": {
-    "lastCheck": "2026-12-26 16:48:51",
+    "lastCheck": "2026-12-26 16:58:54",
     "lastResult": "ran",
     "lastId": "2026-12-26-reshorts-moneycheck-ep3-v2349",
     "lastTitle": "🔁 쇼츠 재굽기 · auto261226-134930-740 (youtube_unlisted)",
