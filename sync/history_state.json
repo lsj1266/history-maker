@@ -2,8 +2,8 @@
   "schema": 1,
   "what": "히스토리메이커 실시간 상태 — 프로그램이 자동으로 씁니다 (로이가 바로 읽는 파일)",
   "version": "2.3.51",
-  "updatedAt": "2026-12-26 22:00:20",
-  "updatedAtIso": "2026-12-26T22:00:20+09:00",
+  "updatedAt": "2026-12-26 22:00:41",
+  "updatedAtIso": "2026-12-26T22:00:41+09:00",
   "device": "DESKTOP-JKR3KH6",
   "status": "running",
   "statusNote": "제작 중 — 아파트 15층 엘리베이터, 케이블이 끊어지면 정말 그대로 떨어질까? · 영상 조립 · 87.2%",
@@ -17,7 +17,7 @@
     "overall": 87.2,
     "percent": 87.2,
     "stepPct": 41.9,
-    "elapsed": 2515,
+    "elapsed": 2536,
     "count": 1
   },
   "lastTask": null,
@@ -36,7 +36,7 @@
   "veoOpening": false,
   "openingClips": 1,
   "remote": {
-    "lastCheck": "2026-12-26 22:00:17",
+    "lastCheck": "2026-12-26 22:00:32",
     "lastResult": "ran",
     "lastId": "2026-12-26-remake-pilot1-elevator-v2351",
     "lastTitle": "[건강 도표] 아파트 15층 엘리베이터, 케이블이 끊어지면",
