@@ -128,6 +128,7 @@ from engine import golden_axes as axes_mod     # noqa: E402  v2.3.32 황금 3축
 from engine import how_it_works as how_mod    # noqa: E402  v2.3.36 원리·공학 쇼츠 템플릿
 from engine import channels as channels_mod    # noqa: E402  v2.3.41 다채널 프로필(알고보면 TV·머니체크 TV·추가)
 from engine import helmand as helmand_mod      # noqa: E402  v2.3.41 헬마드 공식 + 참여형 대본 엔진
+from engine import curiosity as curiosity_mod  # noqa: E402  v2.3.50 🏙️ 일상·도시 원리 전용 프리셋
 from engine import monetization as mon_mod     # noqa: E402  v2.3.41 수익화 6기능(CTR·중간광고·쇼츠·슬롯·안전·게이지)
 from engine import story as story_mod          # noqa: E402
 from engine import subtitle as sub_mod        # noqa: E402
@@ -717,9 +718,13 @@ def run_pipeline(job, plan_override=None, script_override=None):
                 _axis = helmand_mod.axis_of(job.input, default="health")
         subs_on = story_mod.is_text_mode(mode) and bool((job.base or {}).get(
             "subs", s.get("storySubs", True)))
+        # v2.3.50 — 🏙️ 일상·도시 원리 프리셋이면 전용 공식·점검·얼짜 장면을 쓴다 (머니체크 TV 불변)
+        _curio = bool(story_mod.is_health(mode) and curiosity_mod.is_curiosity_preset(preset))
         job.log("제작 모드: %s%s" % (story_mod.MODE_LABEL[mode],
                                   (" · " + story_mod.preset_label(preset, mode)) if story_mod.has_presets(mode) else ""))
-        if story_mod.is_health(mode):
+        if _curio:
+            job.log("일상·도시 원리: " + curiosity_mod.FORMULA_LINE)
+        elif story_mod.is_health(mode):
             job.log("헬마드 공식: " + helmand_mod.formula_line(_axis))
         # v2.3.15 — 0원 로컬 AI 도구(Whisper·Real-ESRGAN)가 없으면 백그라운드 자동 설치를 걸어 둔다
         #   (설치가 끝날 때까지 이번 편은 기존 방식으로 안전하게 진행 — 제작을 막지 않는다)
@@ -972,34 +977,58 @@ def run_pipeline(job, plan_override=None, script_override=None):
                         check_chars=False, mode=mode)
                     job.log(script_mod.health_text(health))
                 try:
-                    _drep = health_mod.depth_report(scenes)
-                    job.log("심화 품질: " + health_mod.depth_text(_drep))
-                    job.log("  요소: 원리=%s · 수치=%s · 반전=%s · 경고=%s · 숫자 %d개 · 상투어 구간 %d곳"
-                            % ("✓" if _drep["elements"]["mechanism"] else "✗",
-                               "✓" if _drep["elements"]["numbers"] else "✗",
-                               "✓" if _drep["elements"]["myth"] else "✗",
-                               "✓" if _drep["elements"]["warning"] else "✗",
-                               int(_drep.get("numbers") or 0), len(_drep.get("shallow") or [])))
-                    if _drep.get("shallow") or _drep.get("missing"):
-                        _fixed = script_mod.deepen_health_scenes(
-                            g, plan, scenes, facts, per, preset=preset, report=_drep,
-                            log=job.log, should_stop=job.stop.is_set, axis=_axis, channel=_ch_name)
-                        if _fixed:
-                            _drep = health_mod.depth_report(scenes)
-                            job.log("심화 재작성 %d장면 후: %s" % (_fixed, health_mod.depth_text(_drep)))
-                    job.result["depthReport"] = _drep
-                    job.result["depthText"] = health_mod.depth_text(_drep)
+                    if _curio:
+                        # v2.3.50 — 일상·도시 원리: 구조 추리(원리)·숫자·반전·예외 + 톤 어긋남 점검
+                        _drep = curiosity_mod.depth_report(scenes)
+                        job.log(curiosity_mod.depth_text(_drep))
+                        if _drep.get("shallow") or _drep.get("missing"):
+                            _fixed = script_mod.deepen_curiosity_scenes(
+                                g, plan, scenes, facts, per, log=job.log,
+                                should_stop=job.stop.is_set, preset=preset)
+                            if _fixed:
+                                _drep = curiosity_mod.depth_report(scenes)
+                                job.log("일상·도시 원리 재작성 %d장면 후: %s"
+                                        % (_fixed, curiosity_mod.depth_text(_drep)))
+                        job.result["depthReport"] = _drep
+                        job.result["depthText"] = curiosity_mod.depth_text(_drep)
+                    else:
+                        _drep = health_mod.depth_report(scenes)
+                        job.log("심화 품질: " + health_mod.depth_text(_drep))
+                        job.log("  요소: 원리=%s · 수치=%s · 반전=%s · 경고=%s · 숫자 %d개 · 상투어 구간 %d곳"
+                                % ("✓" if _drep["elements"]["mechanism"] else "✗",
+                                   "✓" if _drep["elements"]["numbers"] else "✗",
+                                   "✓" if _drep["elements"]["myth"] else "✗",
+                                   "✓" if _drep["elements"]["warning"] else "✗",
+                                   int(_drep.get("numbers") or 0), len(_drep.get("shallow") or [])))
+                        if _drep.get("shallow") or _drep.get("missing"):
+                            _fixed = script_mod.deepen_health_scenes(
+                                g, plan, scenes, facts, per, preset=preset, report=_drep,
+                                log=job.log, should_stop=job.stop.is_set, axis=_axis, channel=_ch_name)
+                            if _fixed:
+                                _drep = health_mod.depth_report(scenes)
+                                job.log("심화 재작성 %d장면 후: %s" % (_fixed, health_mod.depth_text(_drep)))
+                        job.result["depthReport"] = _drep
+                        job.result["depthText"] = health_mod.depth_text(_drep)
                 except Exception as ex:
                     job.log("심화 품질 점검을 건너뜁니다: %s" % str(ex)[:120])
             # v2.3.41 — 헬마드 공식(권위후킹·숫자단계·금액비교·공감·원리·구어체) 점검 + 8분 30초 중간광고 길이 가드
             if story_mod.is_health(mode):
                 try:
-                    _hrep = helmand_mod.validate(scenes, axis=_axis, hook=plan.get("hook") or "")
-                    job.log("헬마드 공식 점검: " + helmand_mod.report_text(_hrep))
-                    job.result["helmandReport"] = _hrep
-                    job.result["helmandText"] = helmand_mod.report_text(_hrep)
+                    if _curio:
+                        # v2.3.50 — 제목 공식(숫자+질문) + 15초 훅 점검
+                        _trep = curiosity_mod.title_report(plan.get("title") or "", topic_text)
+                        job.log("제목 공식(숫자+질문): %s — %s"
+                                % ("✓" if _trep.get("ok") else "✗", plan.get("title") or ""))
+                        _hkrep = curiosity_mod.hook_report(scenes)
+                        job.log(curiosity_mod.hook_report_text(_hkrep))
+                        job.result["curiosityReport"] = {"title": _trep, "hook": _hkrep}
+                    else:
+                        _hrep = helmand_mod.validate(scenes, axis=_axis, hook=plan.get("hook") or "")
+                        job.log("헬마드 공식 점검: " + helmand_mod.report_text(_hrep))
+                        job.result["helmandReport"] = _hrep
+                        job.result["helmandText"] = helmand_mod.report_text(_hrep)
                 except Exception as ex:
-                    job.log("헬마드 공식 점검을 건너뜁니다: %s" % str(ex)[:120])
+                    job.log("공식 점검을 건너뜁니다: %s" % str(ex)[:120])
                 try:
                     _mg = mon_mod.midroll_guard(seconds=health.get("seconds"))
                     job.log(mon_mod.midroll_line(seconds=health.get("seconds")))
@@ -1493,6 +1522,9 @@ def run_pipeline(job, plan_override=None, script_override=None):
                           channel=_ch)
         if _ch and _ch.get("disclaimer"):
             meta["channelDisclaimer"] = str(_ch.get("disclaimer"))
+        if story_mod.is_health(mode) and curiosity_mod.is_curiosity_preset(preset):
+            # v2.3.50 — 일상·도시 원리: '의학적 진단' 고지 대신 공개 자료·예시 수치 고지(notices 에 포함)
+            meta["channelDisclaimer"] = ""
         if story_mod.is_health(mode):
             meta["shortsFunnel"] = mon_mod.shorts_funnel("", plan.get("title") or "")
             job.log("고정댓글: 저장용 5줄 체크표 + 질문 1줄"
@@ -2099,12 +2131,17 @@ def start_auto_batch(b):
     s = util.load_settings()
     # v2.3.0 — 모드별 전용 채널·화풍: 모드를 따라 전부 분기한다
     mode = story_mod.normalize_mode(b.get("mode") or b.get("style") or s.get("mode"))
-    preset = story_mod.normalize_preset(b.get("preset") or b.get("storyPreset") or s.get("storyPreset"), mode)
     # v2.3.41 — 다채널: channel_id(또는 channelId)로 프로필 선택 · 미지정이면 활성 채널
     _ch_ref = str(b.get("channelId") or b.get("channel_id") or b.get("channel") or "").strip()
     _ch = channels_mod.resolve(s, _ch_ref)
     if not _ch:
         _ch = channels_mod.resolve(s, "")
+    # v2.3.50 — 프리셋: 명령에 없으면 채널 기본 프리셋 → 저장값. (다른 채널의 저장 프리셋이 넘어오지 않게)
+    _preset_arg = b.get("preset") or b.get("storyPreset") or ""
+    if not str(_preset_arg).strip():
+        _preset_arg = str((_ch or {}).get("defaultPreset") or "") or s.get("storyPreset")
+    preset = story_mod.normalize_preset(_preset_arg, mode)
+    _curio_b = bool(story_mod.is_health(mode) and curiosity_mod.is_curiosity_preset(preset))
     _ch_id = str(_ch.get("id") or "") if _ch else channels_mod.active_id(s)
     _ch_arg = "" if _ch_id in ("", channels_mod.ALGOBOMYEON["id"]) else _ch_id
     # v2.3.23 — 분량: 수면 낭독은 기본 30분(60분까지), 나머지는 5·15·30분
@@ -2380,6 +2417,12 @@ def start_auto_batch(b):
                                                           if (_ch and _ch.get("axesNote")) else ""))
         batch.log("황금 3축 주제 로테이션: " + axes_mod.ratio_line(s))
         batch.log(axes_mod.how_line(s))
+        if _curio_b:
+            # v2.3.50 — 🏙️ 일상·도시 원리 프리셋 로그
+            batch.log("일상·도시 원리: " + curiosity_mod.FORMULA_LINE)
+            batch.log("  전용 실사 풀: 고해상도 동영상 클립 목표 %d%%(최대 %d%%) · 켄번즈 사진 · 컷 최대 %.1f초 · 금지어 필터(건강·운동·음식·영양제·캡슐·병원)"
+                      % (int(round(curiosity_mod.VIDEO_TARGET_RATIO * 100)),
+                         int(round(curiosity_mod.VIDEO_MAX_RATIO * 100)), curiosity_mod.MAX_SEG))
         try:
             batch.log("황금 3축 " + axes_mod.rotation_line(s, channel=_ch_arg))
         except Exception:
@@ -2411,6 +2454,9 @@ def start_auto_batch(b):
                 batch.log("0원 모드: 랭킹 차트 — AI 그림 0% · 직접 그린 움직이는 막대그래프")
             elif story_mod.is_stickman(mode):
                 batch.log("0원 모드: 스틱맨 — AI 그림 0% · 직접 그린 2분할 카드")
+            elif _curio_b:
+                batch.log("0원 모드: 일상·도시 원리 — 합법 무료 실사(동영상 클립+켄번즈 사진) · AI 그림 0% · 워터마크 '%s'"
+                          % _channel_display_name(s, _ch))
             elif story_mod.is_health(mode):
                 batch.log("0원 모드: 건강창고 — 합법 무료 실사 사진 + 코드 도표(스틱맨·차트·체크리스트) · AI 그림 0% · 워터마크 '건강창고'")
             elif story_mod.is_essay(mode):
@@ -2861,9 +2907,18 @@ def _make_meta(s, plan, scenes, data, minutes, mode="", preset="", axis="", chan
         out["channelName"] = _ch_name
         out["channelId"] = str((channel or {}).get("id") or "") if isinstance(channel, dict) else ""
         out["topic"] = _topic_txt
+        out["preset"] = str(preset or "")          # v2.3.50 — 설명란 고지·공지 분기용
+        _is_cur = curiosity_mod.is_curiosity_preset(preset)
         try:
-            out = helmand_mod.finalize_meta(out, plan, scenes, axis=axis or "health")
-            out = mon_mod.apply_ctr(out, plan, scenes, axis=axis or "health", channel=_ch_name)
+            if _is_cur:
+                # v2.3.50 — 일상·도시 원리: '의학 고지·금융 고지'가 아닌 공개 자료·예시 수치 기준 안내
+                out = helmand_mod.finalize_meta(out, plan, scenes, axis="home")
+                out["factCheckNote"] = curiosity_mod.factcheck_note()
+                out["ctrTitles"] = []
+                out["ctrThumbnailLines"] = []
+            else:
+                out = helmand_mod.finalize_meta(out, plan, scenes, axis=axis or "health")
+                out = mon_mod.apply_ctr(out, plan, scenes, axis=axis or "health", channel=_ch_name)
             g = mon_mod.guard_meta(out, extra_texts=[plan.get("hook") or "", plan.get("title") or ""])
             out = g["meta"]
             out["safetyReport"] = g["report"]
@@ -2910,9 +2965,11 @@ def _make_meta(s, plan, scenes, data, minutes, mode="", preset="", axis="", chan
                       else ("수면 낭독" if story_mod.is_sleep(mode)
                             else ("랭킹·비교 차트" if story_mod.is_chart(mode)
                                   else ("인포그래픽 다큐" if story_mod.is_infographic(mode)
-                                        else ("건강 정보 도표" if story_mod.is_health(mode)
-                                              else ("교양·철학 만화 정리" if story_mod.is_essay(mode)
-                                                    else "역사 다큐")))))))
+                                        else ("일상·도시 원리" if (story_mod.is_health(mode) and curiosity_mod.is_curiosity_preset(preset))
+                                              else ("건강 정보 도표" if story_mod.is_health(mode)
+                                                    else ("교양·철학 만화 정리" if story_mod.is_essay(mode)
+                                                          else "역사 다큐"))))))))
+        _curio = bool(story_mod.is_health(mode) and curiosity_mod.is_curiosity_preset(preset))
         ref_schema = ""
         if story_mod.is_infographic(mode) or story_mod.is_health(mode) or story_mod.is_essay(mode):
             # v2.3.28 — 설명란 '📚 참고 근거자료 / 키워드'용 실제 문헌·사료명
@@ -2936,8 +2993,8 @@ def _make_meta(s, plan, scenes, data, minutes, mode="", preset="", axis="", chan
  "tags": ["유튜브 검색 태그 10개. 실제로 검색할 법한 명사형 키워드, 15자 이내, # 없이"],
  "playlist": "이 영상을 넣으면 좋은 재생목록 이름 (12자 이내)",
  "pinned_comment": "고정 댓글 초안 2~3문장. 시청자에게 질문을 던져 댓글을 유도"{ref_schema}}}
-{story_mod.alt_title_hint(mode)}
-{story_mod.thumbnail_hint(mode, topic=_topic_txt, channel=_ch_name, handle=_ch_handle)}
+{story_mod.alt_title_hint(mode, preset=preset)}
+{story_mod.thumbnail_hint(mode, topic=_topic_txt, channel=_ch_name, handle=_ch_handle, preset=preset)}
 {story_mod.meta_extra(mode, preset, topic=_topic_txt, channel=_ch_name, handle=_ch_handle)}
 - hashtags는 3~5개. 이 영상에서 실제로 검색될 핵심어로.
 """
@@ -2946,16 +3003,20 @@ def _make_meta(s, plan, scenes, data, minutes, mode="", preset="", axis="", chan
                   for t in d.get("titles", []) if str(t).strip()][:4]
         if plan["title"] not in titles:
             titles = [plan["title"]] + titles[:3]
+        if _curio:
+            # v2.3.50 — 메인 제목은 '숫자 + 질문' 공식을 반드시 지킨다
+            titles = [curiosity_mod.guard_title(titles[0], plan["title"])] + [x for x in titles[1:] if x]
         hashtags = [h.strip() for h in d.get("hashtags", []) if str(h).strip()]
         if not hashtags:
             hashtags = _default_hashtags(mode, preset, topic=_topic_txt, channel=_ch_name)
-        lines = topics_mod.guard_lines(d.get("thumbnail_lines", []),
+        _line_limit = 16 if _curio else 12
+        lines = topics_mod.guard_lines(d.get("thumbnail_lines", []), limit=_line_limit,
                                        count=2 if (story_mod.is_story(mode) or story_mod.is_stickman(mode)
                                                    or story_mod.is_sleep(mode) or story_mod.is_chart(mode)
                                                    or story_mod.is_infographic(mode)
                                                    or story_mod.is_health(mode)
                                                    or story_mod.is_essay(mode)) else 3)
-        alt = topics_mod.guard_lines(d.get("thumbnail_alt_lines", []),
+        alt = topics_mod.guard_lines(d.get("thumbnail_alt_lines", []), limit=_line_limit,
                                      count=2 if (story_mod.is_story(mode) or story_mod.is_stickman(mode)
                                                  or story_mod.is_sleep(mode) or story_mod.is_chart(mode)
                                                  or story_mod.is_infographic(mode)
@@ -2975,9 +3036,10 @@ def _make_meta(s, plan, scenes, data, minutes, mode="", preset="", axis="", chan
                                                  subject=subject, minutes=minutes)
         if story_mod.is_health(mode):
             # v2.3.45 — 비운동 주제: 운동 상투어·채널명 오염 제거 · A vs B 비교 키워드 보장
+            # v2.3.50 — 일상·도시 원리: '큰 숫자 + 핵심어' 2줄 + 질문 2줄
             lines, alt, tag, subject = health_mod.clean_thumbnail_copy(
                 lines, alt, tag, subject, topic=_topic_txt, title=plan.get("title") or "",
-                channel_name=_ch_name)
+                channel_name=_ch_name, preset=preset)
         tags = [t.strip().lstrip("#") for t in d.get("tags", []) if str(t).strip()][:10]
         refs = []
         kws = []
@@ -3018,7 +3080,7 @@ def _make_meta(s, plan, scenes, data, minutes, mode="", preset="", axis="", chan
         if story_mod.is_health(mode):
             lines, _alt_fb, tag, subject = health_mod.clean_thumbnail_copy(
                 lines, [], tag, subject, topic=_topic_txt, title=plan.get("title") or "",
-                channel_name=_ch_name)
+                channel_name=_ch_name, preset=preset)
         return _finish({"titles": [plan["title"]],
                         "thumbnail_lines": lines,
                         "thumbnail_alt_lines": _alt_fb if story_mod.is_health(mode) else [],
@@ -3206,15 +3268,16 @@ def _description_text(meta, chapters, data, credits=None, mode=""):
     """유튜브 설명란(후킹 + AI 안내 + 챕터 타임스탬프 + 자료 + 해시태그 + 이미지 출처)."""
     _chn = str((meta or {}).get("channelName") or "").strip() or None
     _tp = str((meta or {}).get("topic") or "").strip()
+    _ps = str((meta or {}).get("preset") or "").strip()      # v2.3.50 — 일상·도시 원리 분기
     desc = [meta.get("description", "").strip(), ""]
-    for notice in story_mod.notices(mode, channel=_chn, topic=_tp):
+    for notice in story_mod.notices(mode, channel=_chn, topic=_tp, preset=_ps):
         desc += [notice, ""]
     # v2.3.41 — 채널별 면책 안내 + 헬마드 사실 검증 기준 안내(수치 출처·연도 기준)
     if meta.get("channelDisclaimer"):
         desc += [str(meta.get("channelDisclaimer")).strip(), ""]
     if meta.get("factCheckNote"):
         desc += ["■ 기준 안내", str(meta.get("factCheckNote")).strip(), ""]
-    desc += [(story_mod.ai_notice(mode, channel=_chn) or AI_NOTICE), ""]
+    desc += [(story_mod.ai_notice(mode, channel=_chn, preset=_ps) or AI_NOTICE), ""]
     if meta.get("chartNote"):
         desc += ["■ 차트 기준", str(meta.get("chartNote")), ""]
     is_info = story_mod.is_infographic(mode) or story_mod.is_health(mode) or story_mod.is_essay(mode)

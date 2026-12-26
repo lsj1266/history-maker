@@ -36,7 +36,9 @@ ALGOBOMYEON = {
     "youtube_channel_id": "UCDzu0AlMNMF4VlOR70bCafA", "mode": "health",
     "client_secrets_path": "", "token_path": "", "inherit_mode_tokens": True,
     "axes": ["health", "money", "home"], "goldenAxes": ["health", "money", "home"],
-    "axesNote": "건강·생활운동·생활원리",
+    "axesNote": "일상·도시 원리(숫자+질문 · 구조 추리)",
+    # v2.3.50 — 1호 채널은 '일상·도시 원리'(curiosity)가 기본 프리셋 (신비한 건축사전 결 리브랜딩)
+    "defaultPreset": "curiosity",
     "theme": "bright_ivory",
     "disclaimer": "이 영상은 참고용 건강·생활 정보이며 의학적 진단·치료를 대신하지 않습니다.",
     "output_dir": "", "state_file": ".auto_state.json", "history_file": "",
@@ -57,6 +59,9 @@ MONEY_TAX = {
     "inherit_mode_tokens": False,
     "axes": ["지원금", "절세", "연금", "건강보험료"], "goldenAxes": ["money"],
     "axesNote": "지원금·절세·연금·건강보험료",
+    # v2.3.50 — 2호(금융·절세)는 기존 건강 정보 프리셋(squat → 비운동 주제 = HEALTH_INFO_RULES) 유지.
+    #           저장 설정의 storyPreset 이 'curiosity' 로 바뀌어도 2호에는 절대 넘어오지 않는다.
+    "defaultPreset": "squat",
     "theme": "bright_ivory",
     "disclaimer": ("※ 본 채널의 콘텐츠는 일반 정보 제공 목적이며, 개인별 금융·세무·법률 자문을 "
                    "대체하지 않습니다."),
@@ -74,7 +79,7 @@ DEFAULT_CHANNELS = (ALGOBOMYEON, MONEY_TAX)
 
 _EDITABLE = ("name", "handle", "youtube_channel_id", "client_secrets_path", "token_path",
              "axes", "goldenAxes", "axesNote", "theme", "disclaimer", "output_dir", "mode",
-             "enabled", "daily_limit_guard", "upload_pace", "monetization")
+             "defaultPreset", "enabled", "daily_limit_guard", "upload_pace", "monetization")
 _LIST_CAP = 500
 
 

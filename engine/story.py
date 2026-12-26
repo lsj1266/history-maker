@@ -466,8 +466,8 @@ STORY_AI_NOTICE = ("[안내] 본 영상의 그림과 목소리는 AI로 만들�
                    "공식 입장이 아니며, 확인된 보도·공식 자료를 바탕으로 재구성한 스토리입니다.")
 
 
-def notices(mode, channel=None, topic=""):
-    """설명란에 넣을 고지문 목록. v2.3.45 — health 는 채널 이름·주제별 문구."""
+def notices(mode, channel=None, topic="", preset=""):
+    """설명란에 넣을 고지문 목록. v2.3.45 — health 는 채널 이름·주제별 문구. v2.3.50 — preset 으로 일상·도시 원리 분기."""
     m = normalize_mode(mode)
     if m == MODE_STICKMAN:
         return stick_mod.notices()
@@ -478,7 +478,7 @@ def notices(mode, channel=None, topic=""):
     if m == MODE_INFOGRAPHIC:
         return info_mod.notices()
     if m == MODE_HEALTH:
-        return health_mod.notices(channel or health_mod.DEFAULT_CHANNEL_NAME, topic)
+        return health_mod.notices(channel or health_mod.DEFAULT_CHANNEL_NAME, topic, preset=preset)
     if m == MODE_ESSAY:
         return essay_mod.notices()
     if m != MODE_STORY:
@@ -486,7 +486,7 @@ def notices(mode, channel=None, topic=""):
     return [FICTION_NOTICE, STORY_AI_NOTICE]
 
 
-def ai_notice(mode, channel=None):
+def ai_notice(mode, channel=None, preset=""):
     """영상 속 그림·목소리 안내 — 스틱맨은 'AI 이미지'가 아니다."""
     m = normalize_mode(mode)
     if m == MODE_STICKMAN:
@@ -498,7 +498,7 @@ def ai_notice(mode, channel=None):
     if m == MODE_INFOGRAPHIC:
         return info_mod.ai_notice()
     if m == MODE_HEALTH:
-        return health_mod.ai_notice(channel or health_mod.DEFAULT_CHANNEL_NAME)
+        return health_mod.ai_notice(channel or health_mod.DEFAULT_CHANNEL_NAME, preset=preset)
     if m == MODE_ESSAY:
         return essay_mod.ai_notice()
     return ""
@@ -508,7 +508,7 @@ def ai_notice(mode, channel=None):
 TITLE_TYPES = ("호기심형", "숫자형", "반전형")
 
 
-def alt_title_hint(mode):
+def alt_title_hint(mode, preset=""):
     if is_stickman(mode):
         return stick_mod.alt_title_hint()
     if is_sleep(mode):
@@ -518,7 +518,7 @@ def alt_title_hint(mode):
     if is_infographic(mode):
         return info_mod.alt_title_hint()
     if is_health(mode):
-        return health_mod.alt_title_hint()
+        return health_mod.alt_title_hint(preset=preset)
     if is_essay(mode):
         return essay_mod.alt_title_hint()
     if is_story(mode):
@@ -528,7 +528,7 @@ def alt_title_hint(mode):
             "숫자형은 연도·수치를 제목 앞에, 반전형은 통념을 뒤집는 구조. 각 32자 이내, 낚시 금지.")
 
 
-def thumbnail_hint(mode, topic="", channel="", handle=""):
+def thumbnail_hint(mode, topic="", channel="", handle="", preset=""):
     if is_stickman(mode):
         return stick_mod.thumbnail_hint()
     if is_sleep(mode):
@@ -539,7 +539,7 @@ def thumbnail_hint(mode, topic="", channel="", handle=""):
         return info_mod.thumbnail_hint()
     if is_health(mode):
         return health_mod.thumbnail_hint(topic=topic, channel=channel or health_mod.DEFAULT_CHANNEL_NAME,
-                                         handle=handle or health_mod.CHANNEL_HANDLE)
+                                         handle=handle or health_mod.CHANNEL_HANDLE, preset=preset)
     if is_essay(mode):
         return essay_mod.thumbnail_hint()
     if is_story(mode):
@@ -630,7 +630,7 @@ def meta_extra(mode, preset="", topic="", channel="", handle=""):
         return info_mod.meta_prompt_extra()
     if m == MODE_HEALTH:
         return health_mod.meta_prompt_extra(topic=topic, channel=channel or health_mod.DEFAULT_CHANNEL_NAME,
-                                            handle=handle or health_mod.CHANNEL_HANDLE)
+                                            handle=handle or health_mod.CHANNEL_HANDLE, preset=preset)
     if m == MODE_ESSAY:
         return essay_mod.meta_prompt_extra()
     return ""

@@ -309,7 +309,8 @@ def upload_payload(result, mode=None):
     hashtags = [str(h).strip() for h in (result.get("hashtags") or []) if str(h or "").strip()][:5]
     desc = str(result.get("description") or "").strip()
     _chn = str(result.get("channelName") or "").strip() or None
-    for notice in story_mod.notices(mode, channel=_chn, topic=str(result.get("title") or "")):
+    for notice in story_mod.notices(mode, channel=_chn, topic=str(result.get("title") or ""),
+                                    preset=str(result.get("preset") or "")):
         if notice not in desc:
             desc = (desc + "\n\n" + notice).strip()
     if AI_NOTICE not in desc:

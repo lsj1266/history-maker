@@ -38,6 +38,7 @@ from . import essay as essay_mod
 from . import topics as topics_mod
 from . import pace as pace_mod
 from . import helmand as helmand_mod      # v2.3.41 헬마드 공식 + 참여형 대본 엔진
+from . import curiosity as curiosity_mod   # v2.3.50 🏙️ 일상·도시 원리 전용 프리셋
 
 API = "https://generativelanguage.googleapis.com/v1beta/models/"
 
@@ -1261,6 +1262,9 @@ def plan_scenes(g: Gemini, facts, keyword, minutes, n_scenes, log=print, categor
             filler.update(info_mod.plan_extra(filler, len(out), n_scenes, keyword))
         out.append(filler)
     title = topics_mod.guard_title(d.get("title") or keyword, 60, fallback=keyword)
+    if health_mode and curiosity_mod.is_curiosity_preset(preset):
+        # v2.3.50 — 제목 공식: 구체적 숫자 + 일상 대상 + 어디로/어떻게/왜? 질문 한 문장
+        title = curiosity_mod.guard_title(title, keyword) or title
     plan = {"title": title, "hook": (d.get("hook") or "").strip(),
             "category": cat, "scenes": out, "mode": mode, "preset": preset,
             "axis": (helmand_mod.normalize_axis(axis, default="health") if health_mode else "")}
@@ -1411,6 +1415,9 @@ def _plan_prompt(facts, keyword, minutes, n_scenes, cat, extra_rules, mode, pres
                                     extra_rules=extra)
     if story_mod.is_health(mode):
         extra = (str(extra_rules).strip() + tone.strip()) if (extra_rules or tone) else ""
+        # v2.3.50 — 🏙️ 일상·도시 원리: 전 장면 실사 컷 설계도(숫자+질문 제목 · A→B→C 추리)
+        if curiosity_mod.is_curiosity_preset(preset):
+            return curiosity_mod.plan_prompt(facts, keyword, minutes, n_scenes, extra_rules=extra)
         # v2.3.41 — 헬마드 공식 내장: 연금·생활비·생활상식 축은 전용 설계도 프롬프트(스틱맨 자세 없음)
         if not helmand_mod.is_health_axis(axis):
             return helmand_mod.plan_prompt(facts, keyword, minutes, n_scenes, preset=preset,
@@ -1718,7 +1725,10 @@ def write_scenes(g: Gemini, plan, facts, minutes, chars_per_scene, log=print, pr
     _axis = helmand_mod.normalize_axis(axis or (plan.get("axis") if isinstance(plan, dict) else "") or "health") \
         if health_mode else ""
     _topic = str((plan.get("title") if isinstance(plan, dict) else "") or (plan.get("hook") if isinstance(plan, dict) else "") or "").strip()
-    if health_mode and not helmand_mod.is_health_axis(_axis):
+    _curio = bool(health_mode and curiosity_mod.is_curiosity_preset(preset))   # v2.3.50
+    if _curio:
+        head = curiosity_mod.script_rules(minutes, topic=_topic)     # 일상·도시 원리 규칙 (헬마드·건강 규칙 안 씀)
+    elif health_mode and not helmand_mod.is_health_axis(_axis):
         # v2.3.41 — 연금·생활비·생활상식 축: 헬마드 공식 + 교과서체 금지 규칙으로 대본을 쓴다
         head = helmand_mod.script_rules(_axis, minutes, channel=channel)
     else:
@@ -1780,6 +1790,41 @@ def write_scenes(g: Gemini, plan, facts, minutes, chars_per_scene, log=print, pr
         budget = ("\n[분량 — 이번 묶음] 장면 %d개 · 합계 약 %d자. 묶음 합계가 %d자를 넘으면 "
                   "너무 긴 대본이다(영상이 요청한 분량보다 길어진다).\n"
                   % (want, int(per) * want, int(int(per) * want * 1.15)))
+        if _curio:
+            # v2.3.50 — 🏙️ 일상·도시 원리: 전 장면 실사 컷 해설 내레이션 (숫자+질문 제목 · A→B→C 추리)
+            _hint = curiosity_mod.narration_hint(minutes, topic=_topic)
+            last_cl = ("\n- [마지막 묶음 — 넉넉한 진짜 마무리] 마지막 장면은 오늘의 구조를 한 줄로 정리하고, "
+                       "\"그럼 다음엔 어디가 궁금할까요?\"처럼 다음 편의 일상 소재(물·도로·건물·시설) 예고 질문으로 닫는다. "
+                       "인사말·로고·자기소개 없이 0초부터 일상 장면+숫자+반전 질문으로 후킹한다. 억지 '구독과 좋아요'는 쓰지 않는다."
+                       ) if ci == len(chunks) - 1 else ""
+            return head + budget + f"""
+[영상 제목] {plan["title"]}
+[첫 30초 훅] {plan["hook"]}
+[전체 장면 목록] {heads}
+[지난 내레이션 끝부분] {prev_tail[-260:] or "(없음)"}
+
+[이번에 쓸 장면 — 화면에 뜨는 실사 컷 내용 포함]
+{body}
+
+[자료]
+{facts}
+
+[임무] 이번 장면들의 일상·도시 원리 해설 내레이션을 쓴다. 장면당 약 {per}자(±15%), 문장 {lo if not per_scene else 2}~{hi if not per_scene else 4}개.
+{_hint}{last_cl}
+- 화면은 전부 실사 사진·동영상 클립이다. 각 장면의 실사 소재를 말로 그려 주고, 장면 사이가 매끄럽게 이어지게 쓴다.
+- 각 장면 첫 문장은 앞 장면의 마지막 상황을 "그래서 이게 왜 버티냐면요"처럼 받아 시작한다.
+- 장면 제목·번호("1장", "다음 장면에서는")를 읽지 않는다.
+- 각 장면은 **완결된 문장**으로 끝낸다. 모든 문장은 마침표(.)·물음표(?)로 끝나야 하며, 단어·문장을 중간에서 자르지 않는다.
+- "~에 따르면", "~로 알려져 있다", "따라서", "즉", "또한", "지금부터", "살펴보겠습니다", "~하세요", "~드세요", "권장합니다"를 쓰지 않는다.
+- "충격적입니다", "놀랍게도", "경악을 금치 못합니다", "흥미롭게도", "결론적으로" 같은 AI 상투어를 쓰지 않는다.
+
+[출력 형식] 정확히 이 형식만. 다른 말 금지. 장면 {want}개를 빠짐없이 쓴다.
+[장면: {ch[0]["keyword_ko"]} | Romanized or English image keywords]
+(내레이션 문장들)
+
+[장면: ...]
+(내레이션 문장들)
+""" + tone + (("\n\n" + str(extra_rules).strip()) if extra_rules else "")
         if health_mode:
             # v2.3.29 — 건강창고 도표 해설: 화면의 도표 숫자·항목·루틴과 말을 맞춘다
             # v2.3.41 — 연금·생활비·생활상식 축은 헬마드 공식 문구·힌트로 바꿔 쓴다
@@ -2685,22 +2730,49 @@ def health_text(h):
 
 def _chapter_narration(g, kind, slide, heads, facts, per, preset, keyword, prev_tail, log=print, axis="",
                        channel=""):
-    """v2.3.39 — 얼짜 챕터 1장면 내레이션 (AI가 못 쓰면 기본 문장으로 안전 대체)."""
+    """v2.3.39 — 얼짜 챕터 1장면 내레이션 (AI가 못 쓰면 기본 문장으로 안전 대체).
+
+    v2.3.50 — 일상·도시 원리 프리셋이면 전용 규칙·제목·기본 문장을 쓴다.
+    """
     text = ""
+    _curio = curiosity_mod.is_curiosity_preset(preset)
+    _title = (curiosity_mod.chapter_title(kind) if _curio else health_mod.chapter_title(kind))
     if g is not None:
-        _hr = health_mod.MIDROLL_RULES
-        if not helmand_mod.is_health_axis(axis):
-            _hr = helmand_mod.script_rules(axis, 8.5, channel=channel) + "\n" + _hr
-        _nh = (health_mod.narration_hint(preset, 8.5, topic=str(keyword or ""))
-               if helmand_mod.is_health_axis(axis) else helmand_mod.narration_hint(axis, 8.5))
-        prompt = _hr + f"""
+        if _curio:
+            _hr = curiosity_mod.script_rules(8.5, topic=str(keyword or ""))
+            _nh = curiosity_mod.narration_hint(8.5, topic=str(keyword or ""))
+            prompt = _hr + f"""
 [영상 제목] {keyword}
 [전체 장면 목록] {heads}
 [앞 장면 끝부분] {(str(prev_tail or ''))[-200:] or "(없음)"}
 [자료]
 {facts}
 
-[임무] 8~9분 미들롤 본편의 얼짜 챕터 '{health_mod.chapter_title(kind)}' 장면 내레이션 하나만 쓴다. 약 {per}자(±15%), 문장 4~6개.
+[임무] 8~9분 미들롤 본편의 얼짜 장면 '{_title}' 내레이션 하나만 쓴다. 약 {per}자(±15%), 문장 4~6개.
+화면 실사 컷: {health_mod.slide_text(slide)}
+{_nh}
+- 반드시 구조 추리(원리) · 숫자·거리·시간 · 흔한 오해 반전 · 예외·한계 중 2가지를 넣는다.
+- "~하세요", "~드세요", "권장합니다", "~에 따르면" 같은 설교·교과서 톤은 쓰지 않는다.
+- 모든 문장을 마침표·물음표로 끝낸다. 장면 제목·번호를 읽지 않는다.
+
+[출력 형식] 정확히 이 형식만.
+[장면: {keyword} | ]
+(내레이션)
+"""
+        else:
+            _hr = health_mod.MIDROLL_RULES
+            if not helmand_mod.is_health_axis(axis):
+                _hr = helmand_mod.script_rules(axis, 8.5, channel=channel) + "\n" + _hr
+            _nh = (health_mod.narration_hint(preset, 8.5, topic=str(keyword or ""))
+                   if helmand_mod.is_health_axis(axis) else helmand_mod.narration_hint(axis, 8.5))
+            prompt = _hr + f"""
+[영상 제목] {keyword}
+[전체 장면 목록] {heads}
+[앞 장면 끝부분] {(str(prev_tail or ''))[-200:] or "(없음)"}
+[자료]
+{facts}
+
+[임무] 8~9분 미들롤 본편의 얼짜 챕터 '{_title}' 장면 내레이션 하나만 쓴다. 약 {per}자(±15%), 문장 4~6개.
 화면 도표: {health_mod.slide_text(slide)}
 {_nh}
 - 반드시 원리(왜) · 수치·시간 · 흔한 오해 반박 · 위험 신호(병원·전문의 상담 수준) 중 2가지를 넣는다.
@@ -2720,8 +2792,13 @@ def _chapter_narration(g, kind, slide, heads, facts, per, preset, keyword, prev_
                 text = _clean_narration(raw)
         except Exception as ex:
             log("얼짜 챕터(%s) 대본을 받지 못해 기본 문장으로 채웁니다: %s"
-                % (health_mod.chapter_title(kind), str(ex)[:80]))
+                % (_title, str(ex)[:80]))
     text = str(text or "").strip()
+    if _curio:
+        bad_tone = len(curiosity_mod.tone_hits(text)) >= 2
+        if len(text) < 60 or is_cut_sentence(text) or bad_tone:
+            text = curiosity_mod.chapter_narration(kind, keyword)
+        return text
     if (len(text) < 60 or is_cut_sentence(text)
             or len(health_mod.shallow_advice_hits(text)) >= health_mod.SHALLOW_MIN_HITS):
         text = (health_mod.chapter_narration(kind, keyword, preset) if helmand_mod.is_health_axis(axis)
@@ -2754,8 +2831,12 @@ def boost_health_midroll(g, plan, scenes, facts, minutes=None, per=None, preset=
             raise InterruptedError("사용자가 중지했습니다")
         kind = queue.popleft()
         idx = len(slides)
-        slide = (health_mod.chapter_slide(kind, kw, preset, idx) if helmand_mod.is_health_axis(axis)
-                 else helmand_mod.chapter_slide(kind, kw, axis, idx))
+        _curio = curiosity_mod.is_curiosity_preset(preset)
+        if _curio:
+            slide = health_mod.chapter_slide(kind, kw, preset, idx)   # v2.3.50 — 실사 컷 얼짜 장면
+        else:
+            slide = (health_mod.chapter_slide(kind, kw, preset, idx) if helmand_mod.is_health_axis(axis)
+                     else helmand_mod.chapter_slide(kind, kw, axis, idx))
         uses[kind] = uses.get(kind, 0) + 1
         if uses[kind] > 1:
             # 같은 얼짜 챕터가 또 필요할 만큼 짧으면 ② ③ 으로 구분한다
@@ -2789,6 +2870,8 @@ def boost_health_midroll(g, plan, scenes, facts, minutes=None, per=None, preset=
 
 def _deepen_prompt(src, prev_tail, facts, per, preset="", axis="", channel=""):
     """v2.3.39 — 뻔한 상투어만 반복하는 장면 하나를 심화 기준으로 다시 쓰게 하는 지시."""
+    if curiosity_mod.is_curiosity_preset(preset):
+        return curiosity_mod.deepen_prompt(src, prev_tail, facts, per)   # v2.3.50
     slide = health_mod.slide_text((src or {}).get("slide") or {})
     _topic = str((src or {}).get("keyword_ko") or "")
     _rules = (health_mod.script_rules(preset, 8.5, topic=_topic) if helmand_mod.is_health_axis(axis)
@@ -2872,11 +2955,87 @@ def deepen_health_scenes(g, plan, scenes, facts, per, preset="", report=None, lo
     return done
 
 
+def deepen_curiosity_scenes(g, plan, scenes, facts, per, log=print, should_stop=None,
+                            limit=6, preset=""):
+    """v2.3.50 — 일상·도시 원리: 구조 추리·숫자·반전·예외가 얇거나 톤이 어긋난 장면을 다시 쓴다.
+
+    길이가 크게 달라지거나(0.6~1.45배 밖) 잘린 문장·건강/설교 톤이면 쓰지 않는다. 반환: 다시 쓴 장면 수
+    """
+    scenes = scenes if isinstance(scenes, list) else []
+    if not scenes or g is None:
+        return 0
+    rep = curiosity_mod.depth_report(scenes)
+    picks = [int(x.get("scene") or 0) for x in (rep.get("shallow") or [])]
+    if rep.get("missing"):
+        order = sorted(range(len(scenes)), key=lambda i: len(str(scenes[i].get("text") or "")))
+        for i in order[:2]:
+            if (i + 1) not in picks:
+                picks.append(i + 1)
+    done = 0
+    for no in picks[:max(1, int(limit))]:
+        i = int(no) - 1
+        if i < 0 or i >= len(scenes):
+            continue
+        if should_stop and should_stop():
+            raise InterruptedError("사용자가 중지했습니다")
+        src = scenes[i]
+        old = str(src.get("text") or "")
+        prev = str(scenes[i - 1].get("text") or "") if i > 0 else ""
+        try:
+            prompt = _deepen_prompt(src, prev, facts, per, preset=curiosity_mod.PRESET)
+            raw = _ask(g, prompt, max_tokens=int(per * 2.6) + 600, temperature=0.8, want_complete=True)
+            got = parse_script(raw)
+            txt = ""
+            if got:
+                txt = max(got, key=lambda x: len(str(x.get("text") or ""))).get("text") or ""
+            if not str(txt).strip():
+                txt = _clean_narration(raw)
+        except Exception as ex:
+            log("장면 %s 일상·도시 원리 재작성을 건너뜁니다: %s" % (no, str(ex)[:80]))
+            continue
+        txt = str(txt or "").strip()
+        if len(txt) < MIN_SCENE_CHARS or is_cut_sentence(txt):
+            continue
+        if old and not (len(old) * 0.6 <= len(txt) <= max(len(old) * 1.8, 400)):
+            continue
+        if len(curiosity_mod.tone_hits(txt)) >= 2:
+            continue
+        el_new = curiosity_mod.depth_elements(txt)
+        el_old = curiosity_mod.depth_elements(old)
+        if sum(1 for k in ("mechanism", "numbers", "myth", "warning") if el_new.get(k)) \
+                <= sum(1 for k in ("mechanism", "numbers", "myth", "warning") if el_old.get(k)):
+            continue
+        scenes[i] = dict(src, text=txt)
+        done += 1
+        log("장면 %s(%s)를 일상·도시 원리 기준으로 다시 썼습니다 (%d자 → %d자)"
+            % (no, str(src.get("heading") or "")[:14], len(old), len(txt)))
+    return done
+
+
 def _repair_prompt(src, prev_tail, facts, chars_per_scene, mode, preset):
     _topic = str((src or {}).get("keyword_ko") or "")
     head = story_mod.script_rules(mode, preset, topic=_topic) if story_mod.has_presets(mode) else STYLE
     ko = src.get("keyword_ko") or ""
     en = src.get("keyword_en") or ""
+    if story_mod.is_health(mode) and curiosity_mod.is_curiosity_preset(preset):
+        # v2.3.50 — 일상·도시 원리 장면 다시 쓰기
+        slide = health_mod.slide_text(src.get("slide") or {})
+        return head + f"""
+[이번 장면] {src.get('no', '')}. {src.get('heading', '')} — 화면 실사 컷: {slide}
+[앞 장면 끝부분] {(str(prev_tail or ''))[-200:] or "(없음)"}
+[자료]
+{facts}
+
+[임무] 이 장면 하나의 내레이션만 다시 쓴다. 약 {chars_per_scene}자(±15%), 문장 2~4개.
+{health_mod.narration_hint(preset, topic=_topic)}
+- 화면 실사 컷의 사물·숫자를 말로 풀어 주고, 장면 제목·번호를 읽지 않는다.
+- "~하세요", "~드세요", "~에 따르면" 같은 설교·교과서 톤은 쓰지 않는다.
+- 모든 문장을 마침표·물음표로 끝낸다. 단어 중간에서 자르지 않는다.
+
+[출력 형식] 정확히 이 형식만.
+[장면: {ko} | {en}]
+(내레이션 문장들)
+"""
     if story_mod.is_health(mode):
         slide = health_mod.slide_text(src.get("slide") or {})
         _num = ("- 화면 도표의 숫자·자세 이름·루틴을 말로 풀어 준다. 장면 제목·번호를 읽지 않는다."

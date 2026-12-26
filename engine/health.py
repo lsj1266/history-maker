@@ -29,6 +29,7 @@ import urllib.request
 
 from .util import ensure_dir
 from . import pace as pace_mod
+from . import curiosity as curiosity_mod   # v2.3.50 — 🏙️ 일상·도시 원리 전용 프리셋
 
 
 def is_midroll_minutes(minutes):
@@ -95,6 +96,8 @@ def is_exercise_topic(topic="", title="", preset="", text=""):
     · 그 밖의 모르는 주제는 안전하게 False (스틱맨 자세 도표를 넣지 않는다).
     """
     blob = " ".join(str(x or "").strip() for x in (topic, title, text) if str(x or "").strip())
+    if curiosity_mod.is_curiosity_preset(preset):
+        return False      # v2.3.50 — 일상·도시 원리 프리셋은 운동 도표·세트 루틴을 쓰지 않는다
     if any(w in blob for w in NON_EXERCISE_TOPIC_WORDS):
         return False
     if any(w in blob for w in EXERCISE_TOPIC_WORDS):
@@ -271,6 +274,12 @@ PRESETS = {
                        "하루 15분 목·어깨 스트레칭 루틴",
                        "라운드숄더, 어깨를 뒤로 펴는 3가지 동작"],
     },
+    # v2.3.50 — 🏙️ 일상·도시 원리 (벤치마크: 신비한 건축사전 결) — 전 장면 실사 클립+켄번즈
+    "curiosity": {
+        "label": curiosity_mod.LABEL,
+        "desc": curiosity_mod.FORMULA + " — 일상·도시 구조를 실사 클립·사진으로 추리하는 8~9분 본편",
+        "topicHints": list(curiosity_mod.TOPIC_HINTS),
+    },
 }
 PRESET_KEYS = tuple(PRESETS)
 
@@ -279,6 +288,9 @@ _PRESET_ALIAS = {"스쿼트": "squat", "하체": "squat", "엉덩이": "squat",
                  "걷기": "walk", "유산소": "walk", "산책": "walk",
                  "자세": "posture", "스트레칭": "posture", "거북목": "posture",
                  "라운드숄더": "posture"}
+for _ca in curiosity_mod.ALIASES:
+    _PRESET_ALIAS[str(_ca).lower()] = "curiosity"
+    _PRESET_ALIAS[str(_ca)] = "curiosity"
 
 
 def normalize_preset(preset, default=DEFAULT_PRESET):
@@ -1318,6 +1330,8 @@ def resolve_photos(board, folder, settings=None, log=print, progress=None, searc
         return {"resolved": 0, "total": 0, "credits": []}
     slides = board.get("slides") or []
     preset = normalize_preset(board.get("preset") or "")
+    # v2.3.50 — 일상·도시 원리: 전용 검색어 풀·금지어 필터·밝기 기준
+    curio = curiosity_mod if curiosity_mod.is_curiosity_preset(preset) else None
     # v2.3.46 — 비운동 주제면 운동·헬스장·피트니스 사진·검색어를 차단한다
     exercise_ok = is_exercise_topic(str(board.get("title") or ""), preset=board.get("preset") or "")
     pdir = ensure_dir(os.path.join(folder, "photos"))
@@ -1338,40 +1352,49 @@ def resolve_photos(board, folder, settings=None, log=print, progress=None, searc
             continue
         qs = []
         first = (i == 0)          # v2.3.33 — 첫 장면은 가장 밝은 자연광 사진으로 강제
-        # v2.3.33 — 슬라이드의 한국어 제목·라벨에 핵심 동작이 있으면 전용 검색어를 맨 앞에
         ko_txt = " ".join(str(sl.get(k) or "") for k in ("big", "number", "title", "label", "sub"))
-        for aq in action_queries(ko_txt):
-            if not exercise_ok and _query_looks_exercise(aq):
-                continue                 # v2.3.46 — 비운동 주제엔 운동 검색어 금지
-            for bw in HEALTH_BRIGHT_WORDS:
-                q = (aq + " " + bw).strip()
+        if curio is not None:
+            # v2.3.50 — 일상·도시 원리 전용 검색어: 대사·슬라이드 핵심어 → 슬라이드 query → 전용 풀
+            qs = curio.slide_queries(sl, limit=6)
+            for q in curio.PHOTO_POOL:
                 if q not in qs:
                     qs.append(q)
-            if aq not in qs:
-                qs.append(aq)
-        # v2.3.32 — 건강영상은 밝게: 밝은 자연광·화이트·따뜻한 톤 검색어를 먼저 넣는다
-        base_q = str(sl.get("query") or "").strip()
-        if not base_q and exercise_ok:
-            base_q = (PRESET_PHOTO_QUERIES.get(preset) or [""])[0]
-        if base_q and (exercise_ok or not _query_looks_exercise(base_q)):
-            for bw in HEALTH_BRIGHT_WORDS:
-                q = (base_q + " " + bw).strip()
-                if q not in qs:
-                    qs.append(q)
-        preset_pool, generic_pool = _fallback_photo_queries(preset, exercise_ok)
-        for q in ([sl.get("query")] + preset_pool + generic_pool):
-            q = str(q or "").strip()
-            if not q or q in qs:
-                continue
-            if not exercise_ok and _query_looks_exercise(q):
-                continue                 # v2.3.46 — 비운동 주제엔 운동·헬스장 검색어 금지
-            qs.append(q)
+        else:
+            # v2.3.33 — 슬라이드의 한국어 제목·라벨에 핵심 동작이 있으면 전용 검색어를 맨 앞에
+            for aq in action_queries(ko_txt):
+                if not exercise_ok and _query_looks_exercise(aq):
+                    continue                 # v2.3.46 — 비운동 주제엔 운동 검색어 금지
+                for bw in HEALTH_BRIGHT_WORDS:
+                    q = (aq + " " + bw).strip()
+                    if q not in qs:
+                        qs.append(q)
+                if aq not in qs:
+                    qs.append(aq)
+            # v2.3.32 — 건강영상은 밝게: 밝은 자연광·화이트·따뜻한 톤 검색어를 먼저 넣는다
+            base_q = str(sl.get("query") or "").strip()
+            if not base_q and exercise_ok:
+                base_q = (PRESET_PHOTO_QUERIES.get(preset) or [""])[0]
+            if base_q and (exercise_ok or not _query_looks_exercise(base_q)):
+                for bw in HEALTH_BRIGHT_WORDS:
+                    q = (base_q + " " + bw).strip()
+                    if q not in qs:
+                        qs.append(q)
+            preset_pool, generic_pool = _fallback_photo_queries(preset, exercise_ok)
+            for q in ([sl.get("query")] + preset_pool + generic_pool):
+                q = str(q or "").strip()
+                if not q or q in qs:
+                    continue
+                if not exercise_ok and _query_looks_exercise(q):
+                    continue                 # v2.3.46 — 비운동 주제엔 운동·헬스장 검색어 금지
+                qs.append(q)
         from . import pixabay as _pb
         rec, fallback = None, None
         fallback_dark = None
         tries = 0
-        bmin = FIRST_FRAME_MIN if first else HEALTH_BRIGHT_MIN
-        good = 200.0 if first else HEALTH_BRIGHT_GOOD
+        bmin = (curio.FIRST_MIN if first else curio.BRIGHT_MIN) if curio is not None else (
+            FIRST_FRAME_MIN if first else HEALTH_BRIGHT_MIN)
+        good = (curio.FIRST_GOOD if first else curio.BRIGHT_GOOD) if curio is not None else (
+            200.0 if first else HEALTH_BRIGHT_GOOD)
         try_limit = 4 if first else 8
         for q in qs:
             if q not in cache:
@@ -1386,11 +1409,17 @@ def resolve_photos(board, folder, settings=None, log=print, progress=None, searc
                     continue
                 if str(cand.get("id") or "") in used_ids:
                     continue
-                if _is_offtopic(cand, q):
-                    continue
-                if _topic_penalty(cand, q, exercise_ok=exercise_ok) >= 3:
-                    continue                     # v2.3.44 — 스포츠·자전거·스킨케어 등 엉뚱한 태그 제외 · v2.3.46 비운동 주제 운동컷 제외
-                _rel0 = _subtitle_relevance(q, cand)
+                if curio is not None:
+                    # v2.3.50 — 금지어(건강·운동·음식·영양제·캡슐·병원) 후보 차단
+                    if curio.is_offtopic(cand, q) or curio.penalty(cand, q) >= 3:
+                        continue
+                    _rel0 = curio.subtitle_relevance(q, cand)
+                else:
+                    if _is_offtopic(cand, q):
+                        continue
+                    if _topic_penalty(cand, q, exercise_ok=exercise_ok) >= 3:
+                        continue                     # v2.3.44 — 스포츠·자전거·스킨케어 등 엉뚱한 태그 제외 · v2.3.46 비운동 주제 운동컷 제외
+                    _rel0 = _subtitle_relevance(q, cand)
                 if _rel0 is not None and _rel0 < SUBTITLE_MATCH_MIN:
                     continue                     # v2.3.44 — 검색어와 태그가 안 맞는 후보는 버린다
                 if first and _is_dark_first_frame(cand):
@@ -1405,7 +1434,8 @@ def resolve_photos(board, folder, settings=None, log=print, progress=None, searc
                     continue
                 tries += 1
                 lv = _pb.image_luma(dest)
-                if lv is not None and lv < HEALTH_BRIGHT_MIN:      # 저조도 사진 제외
+                _bmin_all = curio.BRIGHT_MIN if curio is not None else HEALTH_BRIGHT_MIN
+                if lv is not None and lv < _bmin_all:      # 저조도 사진 제외
                     try:
                         os.remove(dest)
                     except Exception:
@@ -1474,7 +1504,8 @@ def resolve_photos(board, folder, settings=None, log=print, progress=None, searc
             sl["asset_id"] = str(rec.get("id") or rec.get("url") or "")
             sl["asset_query"] = q_used
             sl["asset_tags"] = _s(rec.get("tags") or "", 300)
-            rel = _subtitle_relevance(q_used, rec)
+            rel = (curio.subtitle_relevance(q_used, rec) if curio is not None
+                   else _subtitle_relevance(q_used, rec))
             sl["asset_relevance"] = rel
             sl["match_ok"] = (rel is None or rel >= SUBTITLE_MATCH_MIN)
             resolved += 1
@@ -1841,6 +1872,8 @@ HEALTH_INFO_RULES = """당신은 한국 유튜브 '건강 정보 도표' 채널�
 def script_rules(preset="", minutes=None, topic="", title=""):
     """대본 규칙 — 운동·자세 주제면 운동 도표 규칙, 비운동 주제면 건강 정보 규칙."""
     p = normalize_preset(preset)
+    if curiosity_mod.is_curiosity_preset(p):
+        return curiosity_mod.script_rules(minutes, topic=topic or title)   # v2.3.50 일상·도시 원리
     exercise = is_exercise_topic(topic, title, preset=p)
     if exercise:
         head = HEALTH_RULES + "\n" + (PRESET_RULES.get(p) or "")
@@ -1858,6 +1891,8 @@ def script_rules(preset="", minutes=None, topic="", title=""):
 
 def narration_hint(preset="", minutes=None, topic="", title=""):
     p = normalize_preset(preset)
+    if curiosity_mod.is_curiosity_preset(p):
+        return curiosity_mod.narration_hint(minutes, topic=topic or title)   # v2.3.50
     if is_exercise_topic(topic, title, preset=p):
         out = ("- 화면에는 스틱맨 자세 도해·비교 막대/꺾은선 차트·체크리스트·30일 타임라인·큰 숫자가 함께 뜬다. "
                "그 숫자와 자세 이름을 그대로 말로 확인해 준다.\n"
@@ -2055,9 +2090,12 @@ def chapter_slide(kind, keyword="", preset="", idx=0):
     """v2.3.39 — 얼짜 챕터 1장면의 도표 슬라이드 (checklist 모양 · 화면에 그대로 그려진다).
 
     v2.3.45 — 비운동 주제면 운동 동작·세트가 들어간 프리셋 항목 대신 건강 정보 항목을 쓴다.
+    v2.3.50 — 일상·도시 원리 프리셋이면 실사 컷(photo) 얼짜 장면으로.
     """
     k = str(kind or "")
     p = normalize_preset(preset)
+    if curiosity_mod.is_curiosity_preset(p):
+        return curiosity_mod.chapter_slide(k, keyword, idx)
     if str(keyword or "").strip() and not is_exercise_topic(keyword):
         items = list(HEALTH_INFO_CHAPTER_ITEMS.get(k) or ())
     else:
@@ -2081,6 +2119,8 @@ def chapter_narration(kind, keyword="", preset=""):
     """
     k = str(kind or "")
     p = normalize_preset(preset)
+    if curiosity_mod.is_curiosity_preset(p):
+        return curiosity_mod.chapter_narration(k, keyword)
     if str(keyword or "").strip() and not is_exercise_topic(keyword):
         if k == "caution":
             return ("주의할 점부터 짚어 드리겠습니다. 가장 흔한 오해가 '몸에 좋은 건 많이 먹을수록 좋다'는 생각입니다. "
@@ -2151,6 +2191,8 @@ def plan_prompt(facts, keyword, minutes, n_scenes, preset="", extra_rules=""):
     p = normalize_preset(preset)
     n = max(4, int(n_scenes or 5))
     tail = ("\n\n" + str(extra_rules).strip()) if extra_rules else ""
+    if curiosity_mod.is_curiosity_preset(p):
+        return curiosity_mod.plan_prompt(facts, keyword, minutes, n, extra_rules=tail)   # v2.3.50
     if not is_exercise_topic(keyword, preset=p):
         return _plan_prompt_info(facts, keyword, minutes, n, p, tail)
     poses = ", ".join(SUPPORTED_POSES)
@@ -2691,7 +2733,9 @@ def _nonexercise_templates(keyword=""):
 
 
 def _fill_slides(preset, need, start=0, topic=""):
-    if str(topic or "").strip() and not is_exercise_topic(topic):
+    if curiosity_mod.is_curiosity_preset(preset):
+        tpl = curiosity_mod.templates(topic)       # v2.3.50 — 전 장면 실사 컷 템플릿
+    elif str(topic or "").strip() and not is_exercise_topic(topic):
         tpl = _nonexercise_templates(topic)
     else:
         tpl = _templates(normalize_preset(preset))
@@ -2737,6 +2781,10 @@ def normalize_board(raw, keyword="", n_scenes=0, preset=""):
     while len(slides) < n:
         slides.extend(_fill_slides(preset, n - len(slides), len(slides), topic=keyword or title_txt))
     slides = slides[:n]
+    if curiosity_mod.is_curiosity_preset(preset):
+        # v2.3.50 — 일상·도시 원리: 어떤 슬라이드든 실사 컷(photo)으로 바꾼다(전 장면 클립+켄번즈)
+        slides = [curiosity_mod.as_photo_slide(sl, i, keyword or title_txt)
+                  for i, sl in enumerate(slides)]
     for i, sl in enumerate(slides):
         sl["theme"] = theme_of(sl.get("theme"), "") or _theme_for(i, base_theme)
     return {"title": _s(src.get("title") or raw.get("title") or keyword, 60),
@@ -3627,6 +3675,8 @@ def sentence_terms(text, limit=3):
 
 def _fallback_photo_queries(preset, exercise_ok):
     """v2.3.46 — 폴백 검색어 풀: 비운동 주제면 운동·헬스장 검색어를 빼고 정보성 검색어를 쓴다."""
+    if curiosity_mod.is_curiosity_preset(preset):
+        return list(curiosity_mod.PHOTO_POOL[:4]), list(curiosity_mod.PHOTO_POOL[4:])  # v2.3.50
     preset_pool = list(PRESET_PHOTO_QUERIES.get(normalize_preset(preset)) or [])
     if exercise_ok is False:
         preset_pool = [q for q in preset_pool if not _query_looks_exercise(q)]
@@ -3649,6 +3699,9 @@ def queries_for_cut(text, base=None, preset="", strict_action=False, exercise_ok
     """
     out = []
     ex_topic_ok = True if exercise_ok is None else bool(exercise_ok)
+    if curiosity_mod.is_curiosity_preset(preset):
+        # v2.3.50 — 일상·도시 원리: 전용 검색어 풀 + 금지어 필터 (건강·운동·음식 검색어를 붙이지 않는다)
+        return curiosity_mod.queries_for_cut(text, base=base, strict_action=strict_action)
 
     def add(q):
         q = re.sub(r"\s+", " ", str(q or "")).strip()
@@ -3707,7 +3760,10 @@ def video_queries_for_cut(text, base=None, preset="", exercise_ok=None):
     자막의 핵심 동작·사물(예: 의자 스쿼트·물 마시기·혈압·산책)을 그대로 쿼리로 쓴다.
     'senior'가 붙은 쿼리는 뺀 형태도 함께 넣어 짧은 클립 풀을 넓힌다.
     v2.3.46 — exercise_ok=False(비운동 주제)면 운동 검색어를 뺀다.
+    v2.3.50 — 일상·도시 원리 프리셋이면 전용 클립 검색어 풀(curiosity.video_queries_for_cut)로 간다.
     """
+    if curiosity_mod.is_curiosity_preset(preset):
+        return curiosity_mod.video_queries_for_cut(text, base=base)
     out = []
 
     def add(q):
@@ -3831,7 +3887,7 @@ def _search_page(searcher, q, s, limit=12, page=1):
 def _find_cut_photo(queries, cache, used_urls, pdir, tag, s, searcher, downloader=None,
                     best_bright=False, used_ids=None, match_query=None, per_page=12,
                     max_pages=2, used_records=None, allow_reuse=False, strict=True,
-                    aux_queries=None, match_text=None, exercise_ok=None):
+                    aux_queries=None, match_text=None, exercise_ok=None, curio=None):
     """검색어 후보를 돌며 아직 안 쓴 자막-맞춤 사진을 하나 내려받는다.
 
     v2.3.31 — 밝은 톤 우선: 너무 어두운 사진(BRIGHT_MIN 미만)은 버리고, 밝은 사진(BRIGHT_GOOD 이상)을
@@ -3868,11 +3924,30 @@ def _find_cut_photo(queries, cache, used_urls, pdir, tag, s, searcher, downloade
             return None
         if match_q not in qlist:
             match_q = qlist[0]
+    # v2.3.50 — 일상·도시 원리: 금지어(영양제·캡슐·병원·운동·음식…)가 든 검색어는 쓰지 않는다
+    _rel_fn = _subtitle_relevance
+    _min_luma = HEALTH_BRIGHT_MIN
+    _good_luma = HEALTH_BRIGHT_GOOD
+    _first_min = FIRST_FRAME_MIN
+    _first_good = 200.0
+    _first_pen = 0.5
+    if curio is not None:
+        qlist = [q for q in qlist if not curio.is_blocked_query(q)]
+        if not qlist:
+            return None
+        if match_q not in qlist:
+            match_q = qlist[0]
+        _rel_fn = curio.subtitle_relevance
+        _min_luma = curio.BRIGHT_MIN
+        _good_luma = curio.BRIGHT_GOOD
+        _first_min = curio.FIRST_MIN
+        _first_good = curio.FIRST_GOOD
+        _first_pen = 0.4
 
     def _rel(cand, q=""):
-        r1 = _subtitle_relevance(match_q, cand, match_text)
+        r1 = _rel_fn(match_q, cand, match_text)
         if q and q != match_q:
-            r2 = _subtitle_relevance(q, cand, match_text)
+            r2 = _rel_fn(q, cand, match_text)
             if r1 is None:
                 r1 = r2
             elif r2 is not None and r2 > r1:
@@ -3896,7 +3971,15 @@ def _find_cut_photo(queries, cache, used_urls, pdir, tag, s, searcher, downloade
             used_ids.add(str(rec.get("id")))
 
     def _pen(cand, q):
-        return _topic_penalty(cand, q, match_text, exercise_ok=exercise_ok)
+        p = _topic_penalty(cand, q, match_text, exercise_ok=exercise_ok)
+        if curio is not None:
+            p = max(p, curio.penalty(cand, q, match_text))
+        return p
+
+    def _offtopic(cand, q):
+        if curio is not None:
+            return curio.is_offtopic(cand, q)
+        return _is_offtopic(cand, q)
 
     if best_bright:
         # v2.3.44 — 첫 컷(첫 프레임): 전에는 '밝기'만 보고 골라 엉뚱한 사진(자전거·웃는 얼굴)이 나왔다.
@@ -3915,7 +3998,7 @@ def _find_cut_photo(queries, cache, used_urls, pdir, tag, s, searcher, downloade
                         is_used, u, cid = _used_flag(cand)
                         if is_used:
                             continue
-                        if _is_offtopic(cand, q) or _is_dark_first_frame(cand):
+                        if _offtopic(cand, q) or _is_dark_first_frame(cand):
                             continue
                         if _pen(cand, q) >= 3:
                             continue
@@ -3931,7 +4014,7 @@ def _find_cut_photo(queries, cache, used_urls, pdir, tag, s, searcher, downloade
                             continue
                         trial += 1
                         lv = _pb.image_luma(dest)
-                        if lv is not None and lv < FIRST_FRAME_MIN:
+                        if lv is not None and lv < _first_min:
                             try:
                                 os.remove(dest)
                             except Exception:
@@ -3941,7 +4024,7 @@ def _find_cut_photo(queries, cache, used_urls, pdir, tag, s, searcher, downloade
                                    query=q, tags=_s(cand.get("tags") or "", 300),
                                    relevance=rel, match_ok=(rel is None or rel >= SUBTITLE_MATCH_MIN),
                                    reused=False, rescued=bool(q in aux_set))
-                        score = float(rel if rel is not None else 0.5) * 2.0 \
+                        score = float(rel if rel is not None else _first_pen) * 2.0 \
                             + min(255.0, float(lv or 0)) / 255.0
                         if best is None or score > best[0]:
                             if best is not None:
@@ -3956,13 +4039,13 @@ def _find_cut_photo(queries, cache, used_urls, pdir, tag, s, searcher, downloade
                             except Exception:
                                 pass
                         if (best is not None and (best[1].get("relevance") or 0) >= 0.5
-                                and (best[1].get("brightness") or 0) >= 200.0):
+                                and (best[1].get("brightness") or 0) >= _first_good):
                             break
                     if trial >= 6 or (best is not None and (best[1].get("relevance") or 0) >= 0.5
-                                      and (best[1].get("brightness") or 0) >= 200.0):
+                                      and (best[1].get("brightness") or 0) >= _first_good):
                         break
                 if trial >= 6 or (best is not None and (best[1].get("relevance") or 0) >= 0.5
-                                  and (best[1].get("brightness") or 0) >= 200.0):
+                                  and (best[1].get("brightness") or 0) >= _first_good):
                     break
             if best is not None:
                 break
@@ -3988,7 +4071,7 @@ def _find_cut_photo(queries, cache, used_urls, pdir, tag, s, searcher, downloade
                     is_used, u, cid = _used_flag(cand)
                     if not u:
                         continue
-                    if _is_offtopic(cand, q):
+                    if _offtopic(cand, q):
                         continue
                     if _pen(cand, q) >= 3:
                         continue                  # v2.3.44 — 스포츠·자전거·스킨케어 등 엉뚱한 태그 제외
@@ -4017,7 +4100,7 @@ def _find_cut_photo(queries, cache, used_urls, pdir, tag, s, searcher, downloade
                     tries += 1
                     lv = _pb.image_luma(dest)
                     # v2.3.32 — 건강영상은 밝게: 저조도 사진은 바로 버린다(기준 58)
-                    if lv is not None and lv < HEALTH_BRIGHT_MIN:
+                    if lv is not None and lv < _min_luma:
                         try:
                             os.remove(dest)
                         except Exception:
@@ -4028,7 +4111,7 @@ def _find_cut_photo(queries, cache, used_urls, pdir, tag, s, searcher, downloade
                                tags=_s(cand.get("tags") or "", 300),
                                relevance=rel, match_ok=matched, reused=False,
                                rescued=bool(q in aux_set))
-                    if lv is None or lv >= HEALTH_BRIGHT_GOOD:
+                    if lv is None or lv >= _good_luma:
                         _mark_used(rec)
                         return rec
                     if fallback is None or (rec.get("tone") or lv or 0) > (fallback.get("tone") or fallback.get("brightness") or 0):
@@ -4115,6 +4198,10 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
     scene_images = list(scene_images or [])
     nar_all = list(narration_scenes or [])
     preset = normalize_preset(board.get("preset") or "")
+    # v2.3.50 — 일상·도시 원리: 전용 검색어 풀·금지어·동영상 비율·빠른 컷 호흡
+    curio = curiosity_mod if curiosity_mod.is_curiosity_preset(preset) else None
+    if curio is not None and max_seg > curio.MAX_SEG:
+        max_seg = float(curio.MAX_SEG)
     # v2.3.46 — 비운동 주제(영양제·식습관·금융·연금·절세…)면 운동·헬스장·피트니스 컷 차단
     exercise_ok = is_exercise_topic(str(board.get("title") or ""), preset=board.get("preset") or "")
     s = settings or {}
@@ -4230,16 +4317,18 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
                 q0 = str(slv.get("asset_query") or slv.get("photo_query") or slv.get("query") or "")
                 rel0 = slv.get("asset_relevance")
                 if rel0 is None:
-                    rel0 = _subtitle_relevance(q0, {"tags": slv.get("photo_tags") or "",
-                                                    "title": slv.get("photo_title") or ""})
+                    _r0_fn = curio.subtitle_relevance if curio is not None else _subtitle_relevance
+                    rel0 = _r0_fn(q0, {"tags": slv.get("photo_tags") or "",
+                                      "title": slv.get("photo_title") or ""})
                 # v2.3.44 — 기존 사진이 이 컷 대사와 정말 맞나? 안 맞으면 대사 문장으로 다시 찾는다
                 _qcut = queries_for_cut(spec["text"],
                                         list(slv.get("_queries") or []) + [slv.get("query") or ""],
                                         preset, exercise_ok=exercise_ok)
                 _mq0 = _qcut[0] if _qcut else ""
-                _rel_cut = (_subtitle_relevance(_mq0, {"tags": slv.get("photo_tags") or "",
-                                                       "title": slv.get("photo_title") or ""},
-                                                spec["text"]) if _mq0 else None)
+                _rc_fn = curio.subtitle_relevance if curio is not None else _subtitle_relevance
+                _rel_cut = (_rc_fn(_mq0, {"tags": slv.get("photo_tags") or "",
+                                          "title": slv.get("photo_title") or ""},
+                                   spec["text"]) if _mq0 else None)
                 if _rel_cut is None or _rel_cut >= SUBTITLE_MATCH_MIN:
                     slv["segment_idx"] = spec["_seg_idx"]
                     slv["asset_id"] = str(slv.get("asset_id") or slv.get("photo_id")
@@ -4259,11 +4348,12 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
                 qs = queries_for_cut(spec["text"],
                                      list(slv.get("_queries") or []) + [slv.get("query") or ""],
                                      preset, exercise_ok=exercise_ok)
-                if not exercise_ok:
+                if not exercise_ok and curio is None:
                     qs = [q for q in qs if not _query_looks_exercise(q)]
             match_q = qs[0] if qs else ""
             is_first = (not first_cut_done) and i == 0 and j == 0
-            _aux = aux_queries(spec["text"], limit=3)
+            _aux = (curio.aux_queries(spec["text"], limit=3) if curio is not None
+                    else aux_queries(spec["text"], limit=3))
             if not exercise_ok:
                 _aux = [q for q in _aux if not _query_looks_exercise(q)]
             rec = _find_cut_photo(qs, cache, used_urls, pdir, "%03d_%02d" % (i + 1, j + 1), s, searcher,
@@ -4272,7 +4362,7 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
                                   used_records=used_records,
                                   allow_reuse=(reuse_used < reuse_max),
                                   aux_queries=_aux, match_text=spec["text"],
-                                  exercise_ok=exercise_ok)
+                                  exercise_ok=exercise_ok, curio=curio)
             if rec:
                 _attach_photo(slv, rec, query=str(rec.get("query") or match_q),
                               segment_idx=spec["_seg_idx"])
@@ -4314,8 +4404,14 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
         for spec in specs:
             if spec["kind"] == "photo" and (spec["slide"].get("photo")
                                              and os.path.isfile(str(spec["slide"].get("photo")))):
-                photo_flags.append(is_motion_text(spec["text"]))
-    motion_video_idx, periodic_video_idx, video_target = video_schedule(photo_flags, VIDEO_TARGET_RATIO)
+                photo_flags.append(curio.is_motion_text(spec["text"]) if curio is not None
+                                   else is_motion_text(spec["text"]))
+    if curio is not None:
+        # v2.3.50 — 일상·도시 원리는 동영상 클립을 더 적극적으로(목표 42% · 최대 52%)
+        motion_video_idx, periodic_video_idx, video_target = video_schedule(
+            photo_flags, curio.VIDEO_TARGET_RATIO, curio.VIDEO_MAX_RATIO)
+    else:
+        motion_video_idx, periodic_video_idx, video_target = video_schedule(photo_flags, VIDEO_TARGET_RATIO)
     # 3) 렌더링 + scene_plan 항목 만들기
     cut_images, cut_plan, credits = [], [], []
     n_photo = n_diagram = 0
@@ -4363,18 +4459,41 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
             vq = []
             if video_slot:
                 try:
-                    if _is_motion_cut:
-                        vq = motion_video_queries(spec["text"], limit=4)
-                    if not vq:
-                        vq = video_queries_for_cut(spec["text"],
-                                                   list(slv.get("_queries") or []) + [slv.get("query") or ""],
-                                                   preset, exercise_ok=exercise_ok)
-                    if not exercise_ok:
-                        vq = [q for q in vq if not _query_looks_exercise(q)]
+                    if curio is not None:
+                        # v2.3.50 — 일상·도시 원리 전용 클립 검색어 (동작 문장 우선)
+                        vq = curio.video_queries_for_cut(
+                            spec["text"], list(slv.get("_queries") or []) + [slv.get("query") or ""],
+                            motion=bool(_is_motion_cut))
+                    else:
+                        if _is_motion_cut:
+                            vq = motion_video_queries(spec["text"], limit=4)
+                        if not vq:
+                            vq = video_queries_for_cut(spec["text"],
+                                                       list(slv.get("_queries") or []) + [slv.get("query") or ""],
+                                                       preset, exercise_ok=exercise_ok)
+                        if not exercise_ok:
+                            vq = [q for q in vq if not _query_looks_exercise(q)]
                     before_urls = set(used_videos)
                     before_ids = set(used_video_ids)
                     vsearch = video_searcher
-                    if not exercise_ok:
+                    if curio is not None:
+                        # v2.3.50 — 금지어(건강·운동·음식·영양제·캡슐·병원) 클립 제외
+                        _base_vsearch = video_searcher or (
+                            lambda qq, ss, limit=4: _pb.search_videos_for(qq, ss, limit=limit, log=log))
+
+                        def vsearch(qq, ss, limit=4, _b=_base_vsearch):
+                            try:
+                                _cands = list(_b(qq, ss, limit) or [])
+                            except TypeError:
+                                try:
+                                    _cands = list(_b(qq, ss) or [])
+                                except Exception:
+                                    return []
+                            except Exception:
+                                return []
+                            return [c for c in _cands if isinstance(c, dict)
+                                    and not curio.is_offtopic(c, qq) and curio.penalty(c, qq) < 3]
+                    elif not exercise_ok:
                         # v2.3.46 — 비운동 주제: 운동·헬스장·피트니스 동영상 클립 제외
                         _base_vsearch = video_searcher or (
                             lambda qq, ss, limit=4: _pb.search_videos_for(qq, ss, limit=limit, log=log))
@@ -4394,15 +4513,18 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
                     cand_v = _pb.pick_video(vq[:4], settings, vid_dir, "%03d_%02d" % (i + 1, j + 1),
                                             log=log, used=used_videos, used_ids=used_video_ids,
                                             searcher=vsearch, downloader=video_downloader,
-                                            min_luma=HEALTH_BRIGHT_MIN,
-                                            good_luma=HEALTH_BRIGHT_GOOD)
+                                            min_luma=(curio.BRIGHT_MIN if curio is not None else HEALTH_BRIGHT_MIN),
+                                            good_luma=(curio.BRIGHT_GOOD if curio is not None else HEALTH_BRIGHT_GOOD))
                     if cand_v:
                         v_url = str(cand_v.get("url") or "")
                         v_id = str(cand_v.get("id") or cand_v.get("url") or "")
                         # 시험용 video_searcher 가 used 를 무시하고 같은 클립을 돌려줘도 재사용 금지
                         if (v_url and v_url in before_urls) or (v_id and v_id in before_ids):
                             cand_v = None
-                        elif not exercise_ok and has_exercise_keyword(cand_v):
+                        elif curio is not None and (curio.has_offtopic(cand_v)
+                                                    or curio.is_offtopic(cand_v, vq[0] if vq else "")):
+                            cand_v = None      # v2.3.50 — 금지어 클립 최종 차단
+                        elif curio is None and not exercise_ok and has_exercise_keyword(cand_v):
                             cand_v = None      # v2.3.46 — 비운동 주제 운동 클립 최종 차단
                     video_rec = cand_v
                 except Exception as ex:
@@ -4414,11 +4536,12 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
                     video_query = str(video_rec.get("query") or (vq[0] if vq else ""))
                     video_tags = str(video_rec.get("tags") or "")
                     mq = str(slv.get("_match_query") or "")
-                    video_rel = (_subtitle_relevance(mq, {"tags": video_tags}, spec["text"])
+                    _vrel_fn = curio.subtitle_relevance if curio is not None else _subtitle_relevance
+                    video_rel = (_vrel_fn(mq, {"tags": video_tags}, spec["text"])
                                  if video_tags.strip() else None)
                     if video_rel is not None and video_rel < SUBTITLE_MATCH_MIN:
                         # 검색어(q) 자체와 맞는 클립이면 그것도 인정 (동작 전용 쿼리)
-                        vr2 = _subtitle_relevance(video_query, {"tags": video_tags}, spec["text"])
+                        vr2 = _vrel_fn(video_query, {"tags": video_tags}, spec["text"])
                         if vr2 is not None and vr2 > video_rel:
                             video_rel = vr2
                     video_match_ok = (video_rel is None or video_rel >= SUBTITLE_MATCH_MIN)
@@ -4753,23 +4876,32 @@ def health_ai_notice(channel=DEFAULT_CHANNEL_NAME):
             "화면의 수치는 공개 자료·권장 기준을 바탕으로 재구성했으며, 일부는 예시 수치로 표시했습니다.")
 
 
-def notices(channel=DEFAULT_CHANNEL_NAME, topic=""):
+def notices(channel=DEFAULT_CHANNEL_NAME, topic="", preset=""):
+    # v2.3.50 — 일상·도시 원리 프리셋(또는 도시·시설 주제)은 전용 고지(실사 스토어·수치 예시)
+    if curiosity_mod.is_curiosity_preset(preset) or curiosity_mod.is_curiosity_topic(topic):
+        return curiosity_mod.notices(channel)
     return [health_disclaimer(channel, topic), health_ai_notice(channel)]
 
 
-def ai_notice(channel=DEFAULT_CHANNEL_NAME):
+def ai_notice(channel=DEFAULT_CHANNEL_NAME, preset=""):
+    if curiosity_mod.is_curiosity_preset(preset):
+        return curiosity_mod.ai_notice(channel)
     return health_ai_notice(channel)
 
 
-def alt_title_hint():
+def alt_title_hint(preset=""):
+    if curiosity_mod.is_curiosity_preset(preset):
+        return curiosity_mod.title_hint()
     return ("titles는 4개: 첫 번째가 메인 제목, 나머지 3개는 대체 제목. '숫자 + 질문'형"
             "(예: '스쿼트 10주, 왜 3배 차이 날까?'), 'A vs B'형, '한 번에 끝내는 ~ 루틴'형 중 하나로 만든다. "
             "각 32자 이내, 낚시·자극 표현·질병 완치 표현 금지.")
 
 
-def thumbnail_hint(topic="", title="", channel=DEFAULT_CHANNEL_NAME, handle=CHANNEL_HANDLE):
+def thumbnail_hint(topic="", title="", channel=DEFAULT_CHANNEL_NAME, handle=CHANNEL_HANDLE, preset=""):
     """썸네일 문구 지시 — v2.3.45: 비운동 주제엔 운동 상투어·자세·세트 예시를 넣지 않는다."""
     ch = _s(channel or DEFAULT_CHANNEL_NAME, 20) or DEFAULT_CHANNEL_NAME
+    if curiosity_mod.is_curiosity_preset(preset):
+        return curiosity_mod.thumbnail_hint(ch)     # v2.3.50 — 큰 숫자+핵심어 2줄
     ex = is_exercise_topic(topic, title)
     base = ("thumbnail_alt_lines에는 결이 다른 대체 카피 1~2줄. "
             "질병 치료·완치 표현은 쓰지 않는다. 썸네일 왼쪽 위 태그에는 채널 이름 '%s'를 쓴다." % ch)
@@ -4787,10 +4919,12 @@ def thumbnail_hint(topic="", title="", channel=DEFAULT_CHANNEL_NAME, handle=CHAN
     return body + base
 
 
-def meta_prompt_extra(topic="", title="", channel=DEFAULT_CHANNEL_NAME, handle=CHANNEL_HANDLE):
+def meta_prompt_extra(topic="", title="", channel=DEFAULT_CHANNEL_NAME, handle=CHANNEL_HANDLE, preset=""):
     """메타 프롬프트 보강 — v2.3.45: 채널 이름·주제 유형(운동/비운동)을 동적으로."""
     ch = _s(channel or DEFAULT_CHANNEL_NAME, 20) or DEFAULT_CHANNEL_NAME
     hd = str(handle or "").strip() or (CHANNEL_HANDLE if ch == DEFAULT_CHANNEL_NAME else "")
+    if curiosity_mod.is_curiosity_preset(preset):
+        return curiosity_mod.meta_prompt_extra(ch)     # v2.3.50 — 일상·도시 원리
     ex = is_exercise_topic(topic, title)
     if ex:
         kw = ("- 이 영상은 스틱맨 자세 도해와 비교 도표로 설명하는 건강·운동 영상이다. 제목·설명·태그에 "
@@ -4813,6 +4947,8 @@ def meta_prompt_extra(topic="", title="", channel=DEFAULT_CHANNEL_NAME, handle=C
 
 
 def first_comment(title="", url="", preset=""):
+    if curiosity_mod.is_curiosity_preset(preset):
+        return curiosity_mod.first_comment(title, url, preset)
     if str(title or "").strip() and not is_exercise_topic(title, ""):
         return ("오늘 영상의 기준, 몇 번이 제일 헷갈리셨나요? "
                 "궁금한 점은 댓글로 남겨 주시면 다음 편에서 이어서 다뤄 보겠습니다. "
@@ -4824,6 +4960,8 @@ def first_comment(title="", url="", preset=""):
 
 def hashtags(preset="", topic="", title="", channel=DEFAULT_CHANNEL_NAME):
     ch = channel or DEFAULT_CHANNEL_NAME
+    if curiosity_mod.is_curiosity_preset(preset):
+        return curiosity_mod.hashtags(ch)     # v2.3.50 — 일상·도시 원리 해시태그
     ex = is_exercise_topic(topic, title, preset=normalize_preset(preset))
     if ex:
         base = ["#건강", "#운동", "#홈트", "#자세교정", "#루틴"]
@@ -4843,20 +4981,26 @@ def hashtags(preset="", topic="", title="", channel=DEFAULT_CHANNEL_NAME):
 
 def playlist(preset="", topic="", channel=""):
     ch = str(channel or "").strip()
+    if curiosity_mod.is_curiosity_preset(preset):
+        return curiosity_mod.playlist()     # v2.3.50 — 일상·도시 원리
     if ch and ch != DEFAULT_CHANNEL_NAME:
         return ch
     ex = is_exercise_topic(topic, "", preset=normalize_preset(preset))
     return "건강·운동 도표" if ex else "건강 정보"
 
 
-def clean_thumbnail_copy(lines, alt, tag, subject, topic="", title="", channel_name=""):
+def clean_thumbnail_copy(lines, alt, tag, subject, topic="", title="", channel_name="", preset=""):
     """v2.3.45 — 비운동 주제 썸네일 문구 정화.
 
     · 운동·자세 상투어('10초 6세트', '바른 자세', '건강 루틴') 제거
     · 태그·주제 문구에 섞인 채널 이름(예: '알고보면 TV') 제거 — 채널 이름은 배지로 따로 찍힌다.
     · A vs B 주제면 ['A vs B', '흡수율·가격·부작용 비교']로 정리
+    v2.3.50 — 일상·도시 원리 프리셋이면 '큰 숫자 + 핵심어' 2줄 + 질문 2줄로 정리한다.
     """
     topic_txt = str(topic or title or "")
+    if curiosity_mod.is_curiosity_preset(preset):
+        return curiosity_mod.clean_thumbnail_copy(lines, alt, tag, subject, topic=topic_txt,
+                                                 title=title, channel_name=channel_name)
     if is_exercise_topic(topic_txt):
         return list(lines or []), list(alt or []), str(tag or ""), str(subject or "")
     ch_full = str(channel_name or "").strip()

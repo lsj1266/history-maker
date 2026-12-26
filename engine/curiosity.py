@@ -1,0 +1,1118 @@
+# -*- coding: utf-8 -*-
+"""v2.3.50 — 🏙️ 「일상·도시 원리」 전용 프리셋 (벤치마크: 신비한 건축사전 결).
+
+성재님 2026-12-26 — 신비한 건축사전(@신비한_건축사전_1 · 86.5만 구독)을 보고
+  "이런비슷한 채널만들자. 영상+성우" · "이런스타일로 똑같이 벤치마킹해보자"로 확정.
+  (원작의 대본·문장은 가져오지 않는다 — 형식만 새로 만든다)
+
+ · 제목  : 구체적 숫자 + 일상 대상 + 어디로 / 어떻게 / 왜? 질문 한 문장
+           예) "아파트 15층 엘리베이터, 케이블이 끊어지면 정말 떨어질까?"
+ · 도입  : 첫 15초 — 눈에 보이는 일상 장면 + 구체적 숫자 + 반전 질문 훅
+ · 전개  : A가 벌어지면 → B가 막히고 → 실제로는 C 구조 덕분에 버틴다 (단계별 원리·숫자 해부)
+ · 톤    : 교과서 설명·건강/설교 톤 금지. 옆집 아저씨가 신나서 풀어 주는 구어체 추리
+ · 화면  : 전 장면 실사 — 고해상도 동영상 클립(Pixabay videos) + 켄번즈 줌·팬 사진.
+           전용 검색어 풀(PHOTO_POOL·VIDEO_POOL·KO_EN) + 금지어 필터(OFFTOPIC_WORDS)로
+           건강·운동·음식·영양제·캡슐·병원 사진이 섞이지 않게 한다.
+ · 쓰기  : 건강 모드(health) 안의 프리셋 'curiosity' 로 돈다.
+           머니체크 TV(금융·절세 · preset 'squat')의 기존 동작은 건드리지 않는다.
+
+이 모듈은 순수 문자열·계산만 둔다(서버·UI·네트워크 없이 시험 가능).
+health.py · script.py · 서버.py 가 이 모듈을 부른다(반대 방향 import 없음 — 순환 없음).
+"""
+import re
+
+from . import pace as pace_mod
+
+PRESET = "curiosity"
+LABEL = "일상·도시 원리 (신비한 건축사전 결)"
+SHORT = "일상·도시 원리"
+EMOJI = "🏙️"
+
+# 프리셋 이름 별칭 — normalize_preset 이 그대로 받는다
+ALIASES = ("curiosity", "urban", "city", "일상", "도시", "원리", "일상도시", "일상도시원리",
+           "일상·도시", "일상·도시 원리", "도시 원리", "도시원리", "건축사전", "신비한 건축사전",
+           "신비한건축사전", "curiosity_urban")
+
+FORMULA = "구체적 숫자 + 일상 대상 + 어디로/어떻게/왜? 질문 한 문장"
+FORMULA_LINE = ("일상·도시 원리 공식 — 숫자+질문 제목 → 15초 반전 훅 → A→B→C 구조 추리 → 구조 반전 "
+                "(실사 클립+켄번즈 · 알고보면 TV)")
+
+# 대표 주제 — 모두 '숫자 + 일상 대상 + 질문 한 문장' 공식
+TOPIC_HINTS = (
+    "아파트 15층 엘리베이터, 케이블이 끊어지면 정말 떨어질까?",
+    "변기에 버린 물티슈 한 장, 하수처리장까지 12km 동안 무슨 일이 벌어질까?",
+    "겨울 도로에 뿌린 염화칼슘, 24시간 뒤 아스팔트 속에서 무슨 일이 일어날까?",
+    "아파트 옥상 물탱크 하나로 100가구가 24시간 물을 쓰는 방법",
+    "도로 한가운데 맨홀 뚜껑은 왜 하나같이 둥글까?",
+    "지하철 1호선 터널 15km, 밤 12시 전원이 꺼지면 무슨 일이 벌어질까?",
+    "100m 고층 빌딩, 초속 30m 강풍에도 흔들리며 버티는 구조",
+    "아파트 지하 3층 주차장, 비 200mm가 쏟아져도 잠기지 않는 이유",
+    "우리 집 싱크대 배수관, 15층에서 내려간 물은 어디로 갈까?",
+    "전봇대 한 그루에서 1,000가구 전기가 나뉘는 방법",
+    "에스컬레이터 30m, 발판 하나가 사라지면 무슨 일이 벌어질까?",
+    "도로 위 신호등 3색, 비 오는 밤에도 50m 밖에서 보이는 원리",
+    "현수교 케이블 30cm, 차 1,000대 무게를 견디는 구조",
+    "아파트 현관 자동문, 100kg 문이 사람을 알아보고 멈추는 원리",
+    "솟아오르는 하수구 냄새, U자 배수 트랩 하나가 막는 이유",
+)
+TOPIC_HINTS_STR = "\n".join("  · " + t for t in TOPIC_HINTS)
+
+# 주제 자동 감지용 낱말 (공지·문구 분기에만 쓴다 — 금융·절세 주제는 절대 잡지 않는다)
+_TOPIC_WORDS = ("엘리베이터", "에스컬레이터", "하수", "변기", "맨홀", "지하철", "터널", "아스팔트",
+                "염화칼슘", "제설", "현수교", "교량", "교각", "송전탑", "전봇대", "신호등", "가로등",
+                "아파트", "물탱크", "소각장", "매립지", "우수관", "집수구", "정수장", "상수도",
+                "하수도", "배수관", "지하주차장", "고가도로", "도로", "물티슈", "싱크대", "배수",
+                "수도관", "자동문", "중수도")
+_MONEY_WORDS = ("연금", "세금", "절세", "연말정산", "보험료", "건보료", "지원금", "수당", "환급",
+                "생활비", "전기요금", "가스요금", "통신비", "공과금", "대출", "예금", "적금", "퇴직",
+                "피부양자", "건강보험")
+
+# ------------------------------------------------------------------ 톤 금지 → 😀
+# health.notices / thumbnail 분기에서도 쓰므로 health 쪽 import 없이 둔다.
+DEFAULT_CHANNEL_NAME = "알고보면 TV"
+
+# 교과서·뉴스 낭독체 금지
+TEXTBOOK_BAN = ("에 따르면", "로 알려져 있다", "로 알려져 있습니다", "다음과 같습니다", "다음과 같다",
+                "이상입니다", "요약하면", "결론적으로", "지금부터 알아보겠습니다", "살펴보겠습니다",
+                "알아보겠습니다", "첫 번째로 살펴볼", "설명드리겠습니다", "말씀드리겠습니다",
+                "것으로 나타났습니다", "시사하는 바")
+# 건강·설교 톤 금지 (일상·도시 원리에서는 쓰지 않는다)
+HEALTH_TONE_BAN = ("드세요", "하세요", "권장합니다", "권장해요", "치료", "병원에 가", "영양제",
+                   "건강에 좋", "꾸준히 운동", "균형 잡힌", "전문의", "상담하세요", "섭취하세요",
+                   "완치", "효능", "식습관", "다이어트", "혈압약", "혈당을")
+# 자극어 금지 (노란딱지 회피)
+SENSATIONAL_BAN = ("충격", "경악", "소름", "최악", "섬뜩", "공포")
+
+# 전개 표지 — A가 벌어지면 → B가 막히고 → C 구조 덕분에 버틴다
+CAUSE_MARKERS = ("막히", "막아", "막고", "막는", "막아내", "버티", "버틴", "버팁", "버텨", "덕분",
+                 "때문", "구조", "원리", "그래서", "결국", "대신", "역할", "작동", "알아서",
+                 "자동으로", "연결", "나뉘", "걸러", "받쳐", "지탱", "분산", "상쇄", "흡수",
+                 "배출", "순환", "흘러", "흐르", "퍼지", "감지", "조이", "조입", "잡아",
+                 "당겨", "멈추", "멈춰", "차단", "잠겨", "잠금", "통과", "떠받", "증발", "식혀")
+TWIST_MARKERS = ("사실은", "그런데", "하지만", "반전", "오해", "정반대", "아니었", "그렇지 않",
+                 "알고 보면", "알고보면", "모르는", "비밀", "살아남", "믿기 어렵", "예상과")
+WARNING_MARKERS = ("예외", "다만", "주의", "한계", "규정", "기준에 따라", "만약", "위험",
+                   "틀릴 수", "달라질 수", "확인", "점검", "반드시")
+_NUM_RE = re.compile(r"\d+(?:\.\d+)?\s*(?:층|가닥|개|대|가구|명|가지|번|시간|분|초|미터|m|km|킬로|리터|L|톤|kg|%|퍼센트|배|년|개월|일|주|도|℃|mm|cm|기압|bar|W|kW|V|볼트|Hz|만|억)")
+
+# ------------------------------------------------------------------ 제목 공식
+_KO_NUM_RE = re.compile(r"(한|두|세|네|다섯|여섯|일곱|여덟|아홉|열|스무|백|천|만|수십|수백)\s*"
+                        r"(층|가닥|개|대|가구|명|가지|번|시간|분|초|미터|킬로|리터|톤|배|년|개월|일|주)")
+
+
+def _clean(v, limit=None):
+    t = re.sub(r"\s+", " ", str(v or "")).strip()
+    t = t.replace("**", "").strip(" .·-–—:;")
+    if limit and len(t) > int(limit):
+        t = t[:int(limit)].rstrip()
+    return t
+
+
+def is_curiosity_preset(preset=""):
+    """프리셋 값이 일상·도시 원리(curiosity)인가 — normalize 전 문자열도 받는다."""
+    p = str(preset or "").strip().lower()
+    if not p:
+        return False
+    if p == PRESET:
+        return True
+    if p in [str(a).lower() for a in ALIASES]:
+        return True
+    return ("일상·도시" in p) or ("건축사전" in p)
+
+
+def is_curiosity_topic(text=""):
+    """주제 문장이 도시·일상 시설 원리인가 (공지·문구 분기용 · 금융 주제는 제외)."""
+    t = str(text or "")
+    if not t.strip():
+        return False
+    if any(w in t for w in _MONEY_WORDS):
+        return False
+    return any(w in t for w in _TOPIC_WORDS)
+
+
+def first_number(text=""):
+    """문장에서 첫 '구체적 숫자' 구절 — '15층', '12km', '24시간' (숫자+단위 우선, 없으면 숫자만)."""
+    t = str(text or "")
+    m = re.search(r"\d[\d,\.]*\s*(?:층|가닥|개|대|가구|명|가지|번|시간|분|초|미터|km|킬로|리터|L|톤|kg|%|퍼센트|배|년|개월|일|주|도|℃|mm|cm|m\b)", t)
+    if m:
+        return re.sub(r"\s+", " ", m.group(0)).strip()
+    m = re.search(r"\d[\d,\.]*", t)
+    if m:
+        return m.group(0)
+    m = _KO_NUM_RE.search(t)
+    if m:
+        return re.sub(r"\s+", " ", m.group(0)).strip()
+    return ""
+
+
+def title_has_number(text=""):
+    t = str(text or "")
+    return bool(re.search(r"\d", t)) or bool(_KO_NUM_RE.search(t))
+
+
+def title_is_question(text=""):
+    t = str(text or "").strip()
+    if not t:
+        return False
+    return ("?" in t) or ("？" in t)
+
+
+def title_ok(title=""):
+    """제목 공식 — 구체적 숫자 + 질문(?)."""
+    return title_has_number(title) and title_is_question(title)
+
+
+def title_report(title="", topic=""):
+    t = str(title or "")
+    return {"ok": title_ok(t), "number": title_has_number(t), "question": title_is_question(t),
+            "numberText": first_number(t), "length": len(t), "empty": not bool(t.strip())}
+
+
+def guard_title(title="", topic=""):
+    """제목 공식을 어긴 제목을 고친다.
+
+    · 이미 공식을 지키면 그대로(60자).
+    · 아니면 주제(공식을 지킨 문장)를 쓴다.
+    · 둘 다 어긋나면 숫자가 있는 쪽을 골라 질문 꼬리를 붙인다.
+    """
+    t = _clean(title, 60)
+    tp = _clean(topic, 60)
+    if title_ok(t):
+        return t
+    if tp and title_ok(tp):
+        return tp
+    base = t or tp
+    if not base:
+        return ""
+    if not title_has_number(base) and tp and title_has_number(tp):
+        base = tp
+    if not title_is_question(base):
+        base = base.rstrip(" .!~") + " — 왜 그럴까?"
+    return _clean(base, 60)
+
+
+def title_hint():
+    return ("titles는 4개: 첫 번째가 메인 제목. 반드시 **구체적 숫자 + 일상 대상 + 어디로/어떻게/왜?** "
+            "질문 한 문장(예: '아파트 15층 엘리베이터, 케이블이 끊어지면 정말 떨어질까?'). "
+            "나머지 3개는 숫자형·반전형·질문형 대체 제목. 각 60자 이내, 낚시·자극 표현 금지.")
+
+
+# ------------------------------------------------------------------ 도입 15초 훅
+def hook_ok(text=""):
+    """첫 15초 훅 — 숫자 하나와 반전 질문 하나가 들어 있는가."""
+    t = str(text or "")
+    return title_has_number(t) and ("?" in t or "？" in t)
+
+
+def hook_report(scenes=None):
+    rows = list(scenes or [])
+    first = ""
+    if rows:
+        first = str((rows[0] or {}).get("text") or "") if isinstance(rows[0], dict) else str(rows[0])
+    blob = first[:220]
+    return {"ok": hook_ok(blob), "number": title_has_number(blob),
+            "question": ("?" in blob or "？" in blob), "first": _clean(blob, 80)}
+
+
+def hook_report_text(rep):
+    r = rep or {}
+    return ("15초 훅 %s — 숫자 %s · 질문 %s (%s)" % ("✓" if r.get("ok") else "✗",
+                                                 "✓" if r.get("number") else "✗",
+                                                 "✓" if r.get("question") else "✗",
+                                                 str(r.get("first") or "")[:40]))
+
+
+# ------------------------------------------------------------------ 대본 규칙
+CURIOSITY_RULES = """당신은 한국 유튜브 '일상·도시 원리' 채널(알고보면 TV)의 메인 작가입니다. 매일 쓰는 물건·도로·건물·시설 뒤에 숨은 구조를 숫자와 단계별 추리로 풀어, 시청자가 "그래서 그렇게 버텼구나" 하고 끝까지 보게 만드는 것이 유일한 목표입니다. (원작 채널의 문장을 베끼지 않고 형식만 새로 씁니다)
+
+[제목 공식 — 한 문장]
+- **구체적 숫자 + 일상 대상 + 어디로 / 어떻게 / 왜?** 질문 한 문장.
+  예: "아파트 15층 엘리베이터, 케이블이 끊어지면 정말 떨어질까?"
+  예: "변기에 버린 물티슈 한 장, 하수처리장까지 12km 동안 무슨 일이 벌어질까?"
+  예: "겨울 도로에 뿌린 염화칼슘, 24시간 뒤 아스팔트 속에서 무슨 일이 일어날까?"
+- 예시 문장을 그대로 쓰지 않고 주제에 맞게 새로 쓴다. 숫자 없는 제목·질문 없는 제목은 쓰지 않는다.
+
+[첫 15초 도입 — 첫 2~3문장]
+- 눈에 보이는 일상 장면 하나로 시작한다. ("여러분이 매일 타는 이 엘리베이터, 15층 위에서 줄이 끊어지면 어떨까요?")
+- 그 안에 **구체적 숫자 하나**(층·거리·시간·무게·개수)와 **반전 질문 하나**를 반드시 넣는다.
+- 인사·정의·연도 나열·"지금부터 알아보겠습니다"로 시작하지 않는다. 답은 바로 주지 않는다.
+
+[전개 — A → B → C 3단 추리]
+- 장면마다 'A가 벌어지면 → B가 막히고 → 실제로는 C 구조 덕분에 버틴다' 흐름을 한 칸씩 쌓는다.
+  예: 케이블이 끊어진다(A) → 상부 도르래가 비어 헛돌고 → 조속기가 회전을 감지해 레일을 물고(A→B)
+  → 비상정지장치가 가이드 레일을 단단히 조여 1~2m 안에 선다(C 구조 덕분).
+- 장면마다 숫자·거리·시간·무게·압력·개수 중 하나를 박는다. 앞 장면의 질문은 반드시 뒤 장면에서 회수한다.
+- 40~60% 지점에 통념 반전 한 번: "다들 ~인 줄 알지만 사실은 ~" — 반전은 과장 없이 한 번만.
+- 마지막 2장면은 오늘의 구조를 한 줄로 정리하고, 다음 편의 일상 소재(물·도로·건물·시설)를 예고한다.
+
+[톤 — 금지]
+- 교과서 설명체·뉴스 낭독체 금지: "~에 따르면", "~로 알려져 있다", "따라서", "즉", "또한", "지금부터", "살펴보겠습니다".
+- **건강 정보·설교 톤 금지**: "~하세요", "~드세요", "권장합니다", "건강에 좋", "꾸준히", "균형 잡힌", "영양제", "병원에 가", "상담하세요" — 한 번도 쓰지 않는다.
+- 자극어 금지: "충격", "경악", "소름", "최악", "섬뜩", "공포". AI 상투어 금지: "놀랍게도", "흥미롭게도", "결론적으로".
+- 옆집 아저씨가 신나서 설명하듯 짧은 구어체: "그런데 말이죠", "여기서 잠깐", "왜 그럴까요?", "이게 바로", "놀라지 마세요".
+- 한 문장은 25~40자, 길어도 45자. 세 문장에 한 번은 짧게 끊는다.
+
+[수치 — 단정 금지]
+- [자료]에 있는 값이나 널리 알려진 공개 기준만 말한다.
+- 모르면 "정확한 수치는 공개되지 않았습니다"로 쓰고, 추정이면 "대략", "가정하면"이라고 밝힌다. 지어낸 정확한 숫자를 단정하지 않는다.
+- 고유 명칭·기관·규격은 아는 것만 쓰고, 없으면 "보통", "일반적으로"로 표현한다.
+
+[분량·마무리]
+- 영상은 1인 내레이터가 처음부터 끝까지 이어서 설명한다. 큰따옴표 대사(인물끼리 대화)는 넣지 않는다.
+- "시청해 주셔서 감사합니다", "구독과 좋아요 부탁드립니다", "다음 영상에서 만나요" 같은 마무리 인사를 절대 쓰지 않는다.
+- 마지막 문장은 여운·다음 편 질문(예: "그럼 지하철 터널은 왜 잠기지 않을까요?")으로 닫는다.
+- 모든 문장은 완결한다. 단어·문장 중간에서 자르지 않는다.
+"""
+
+MIDROLL_RULES = """[8~9분 미드롤 본편 — 깊이 있는 대본 기준]
+- 8분 30초(4,400~5,000자)를 새 정보로 채운다. 같은 말을 반복해 길이를 늘리지 않는다.
+- 장면마다 ① 작동 원리 ② 구체적 수치·거리·시간 ③ 흔한 오해 반전 ④ 예외·한계·확인할 점 중 최소 하나를 새로 넣는다.
+- 얼짜 장면 3개가 반드시 들어간다: 주의할 점·흔한 오해 / 실천 체크리스트·핵심 숫자 정리 / 자주 묻는 질문 Q&A.
+"""
+
+
+def script_rules(minutes=None, topic=""):
+    out = CURIOSITY_RULES
+    if pace_mod.is_midroll_minutes(minutes):
+        out = out + "\n" + MIDROLL_RULES
+    return out
+
+
+def narration_hint(minutes=None, topic=""):
+    out = ("- 화면은 전부 실사 사진·동영상 클립이다(도표·스틱맨 없음). 지금 장면의 실사 소재(하수관·엘리베이터·도로·케이블…)를 그대로 말로 풀어 준다.\n"
+           "- 숫자는 장면마다 하나씩: 거리·시간·무게·층수·개수. 다음 장면으로 넘어갈 때 '그래서 이게 왜 버티냐면요'처럼 원인을 이어 붙인다.\n"
+           "- 'A가 벌어지면 → B가 막히고 → C 구조 덕분에 버틴다' 3단 추리를 한 장면에 한 칸씩 든다.\n"
+           "- 교과서체·건강/설교 톤('~하세요', '~드세요', '권장합니다')은 금지. 옆집 아저씨 구어체.\n"
+           "- 40~60% 지점에서 통념을 한 번 뒤집는다(\"사실은, 다들 ~인 줄 아시죠?\").")
+    if pace_mod.is_midroll_minutes(minutes):
+        out += ("\n- 얼짜 장면(주의·흔한 오해 / 실천 체크리스트 / Q&A)은 화면 제목에 맞춰 그 내용을 설명한다.\n"
+                "- 뻔한 조언('조심하세요', '확인하세요')만 늘어놓지 말고 숫자·원리·예외로 채운다.")
+    return out
+
+
+# ------------------------------------------------------------------ 설계도 프롬프트
+def _midroll_block(keyword=""):
+    return ("\n- [8~9분 미드롤 본편 — 필수 얼짜 장면 3장을 slides 안에 반드시 포함한다]\n"
+            "  · {\"type\": \"photo\", \"big\": \"오해\", \"title\": \"주의할 점 · 흔한 오해\", \"sub\": \"흔히 잘못 아는 점 하나\", \"query\": \"English stock-photo search terms\"}\n"
+            "  · {\"type\": \"photo\", \"big\": \"숫자\", \"title\": \"실천 체크리스트 · 핵심 숫자\", \"sub\": \"오늘 기억할 숫자 3개\", \"query\": \"English stock-photo search terms\"}\n"
+            "  · {\"type\": \"photo\", \"big\": \"Q&A\", \"title\": \"자주 묻는 질문 Q&A\", \"sub\": \"시청자가 가장 많이 묻는 질문\", \"query\": \"English stock-photo search terms\"}\n"
+            "- 같은 말을 반복해 장면 수를 늘리지 않는다. 장면마다 새 정보(원리·수치·반전·예외)를 담는다.\n"
+            "- sub·title 에 그 장면의 구체 사물·장소를 넣는다(예: '강철 케이블 8가닥', '비상정지장치 레일', '하수관 1.2m').\n")
+
+
+def plan_prompt(facts, keyword, minutes, n_scenes, extra_rules=""):
+    """일상·도시 원리 설계도 — slides 전부 실사 컷(hook·big_number·photo)으로 받는다."""
+    n = max(4, int(n_scenes or 5))
+    mid = _midroll_block(keyword) if pace_mod.is_midroll_minutes(minutes) else ""
+    tail = ("\n\n" + str(extra_rules).strip()) if extra_rules else ""
+    return script_rules(minutes, topic=keyword) + """
+[임무] 아래 자료로 유튜브 '일상·도시 원리' 영상의 설계도를 만든다. 주제는 **%s** 하나다.
+[영상 길이] 약 %s분 → slides 는 정확히 %d개, 각 slide 가 한 장면(약 18초 호흡)이다.
+[자료]
+%s
+
+[출력] JSON 하나만. 다른 말 금지.
+{
+ "title": "구체적 숫자 + 일상 대상 + 어디로/어떻게/왜? 질문 한 문장 (60자 이내, 예: '아파트 15층 엘리베이터, 케이블이 끊어지면 정말 떨어질까?')",
+ "hook": "첫 15초에 말할 반전 질문 한 문장 (숫자 + 질문)",
+ "theme": "ivory (밝고 화사한 기본. 필요할 때만 dark)",
+ "slides": [
+   {"type": "hook", "big": "핵심 숫자 (10자 이내, 예: '15층')", "title": "일상 장면 + 반전 질문 한 문장 (40자 이내)", "sub": "보조 한 줄 (44자 이내)", "query": "English stock search terms for this everyday scene (2~5 words)"},
+   {"type": "big_number", "number": "구체적 숫자 (12자 이내, 예: '8가닥')", "label": "한 줄 설명 (28자 이내)", "sub": "보조 한 줄", "query": "English stock search terms (2~5 words)"},
+   {"type": "photo", "big": "핵심어 또는 숫자 (10자 이내, 예: '12km')", "title": "장면 한 줄 (40자 이내)", "sub": "보조 한 줄 (44자 이내)", "query": "English stock search terms (2~5 words)"}
+ ]
+}
+- slides 는 정확히 %d개. **모든 slide 는 실사 컷**이다 — type 은 hook(1개) · big_number(2~3개) · photo(나머지)만 쓴다.
+  bar·line·checklist·timeline·summary·stick_compare 같은 도표 슬라이드는 쓰지 않는다.
+- 장면 순서 = 도입(일상 장면+숫자+반전 질문) → 통념 반전 → A가 벌어지면 → B가 막히고 → C 구조 덕분에 버틴다 → 핵심 숫자 정리 → 다음 편 질문.
+- 각 slide 의 title·sub 에 그 장면의 구체 사물·장소·동작을 넣는다(예: '강철 케이블 8가닥', '조속기·비상정지장치', '완충기'). 그래야 실사 검색이 그 장면과 1:1로 맞는다.
+- query 는 반드시 영어 2~5단어, 그 장면에 실제로 보이는 사물·장소로 쓴다 (예: "elevator shaft cables", "steel wire rope pulley", "underground sewer pipe", "road salt truck winter", "subway tunnel lights", "water treatment tank").
+  'people'·'person'·'life'·'city' 같은 범용 단어만 쓰지 않는다.
+- **음식·영양제·캡슐·약·병원·의사·운동·헬스장·피트니스 사진은 절대 검색어에 넣지 않는다.**
+- 수치는 [자료]에 있는 값·널리 알려진 공개 기준만 쓴다. 없으면 "대략", "가정하면"이라고 밝히고 지어낸 정확한 숫자를 단정하지 않는다.
+- 모든 글자는 위 글자 수 안의 한국어. 영어·이모지·마크다운 금지.%s""" % (
+        keyword, minutes, n, facts, n, mid + tail)
+
+
+# ------------------------------------------------------------------ 기본 실사 템플릿 (설계도 실패·빈칸)
+def templates(keyword=""):
+    kw = _clean(keyword or "일상 속 구조", 28)
+    return [
+        {"type": "hook", "big": "?", "title": "%s — 이게 정말 버틸까?" % kw, "sub": "일상 장면 + 숫자 + 반전 질문",
+         "query": "underground pipes basement"},
+        {"type": "big_number", "number": "1", "label": "첫 번째 숫자", "sub": "이 구조를 이해하는 열쇠",
+         "query": "water treatment plant tank"},
+        {"type": "photo", "big": "A", "title": "A가 벌어지면 — 먼저 무슨 일이 생기나", "sub": "평소에는 보이지 않던 첫 단추",
+         "query": "steel cable wire rope"},
+        {"type": "photo", "big": "B", "title": "B가 막힌다 — 그래서 다들 실패한다고 믿는다", "sub": "통념이 무너지는 지점",
+         "query": "elevator shaft building"},
+        {"type": "big_number", "number": "C", "label": "실제로는 구조 덕분", "sub": "안전장치가 작동하는 순서",
+         "query": "machine room motor gears"},
+        {"type": "photo", "big": "구조", "title": "한 번 더 감싸는 안전장치", "sub": "두 번째, 세 번째 겹으로 버틴다",
+         "query": "concrete structure tunnel"},
+        {"type": "photo", "big": "숫자", "title": "핵심 숫자 정리 — 거리·시간·무게", "sub": "기억할 숫자만 뽑았다",
+         "query": "asphalt road surface"},
+        {"type": "photo", "big": "Q&A", "title": "자주 묻는 질문 Q&A", "sub": "가장 많이 묻는 질문 세 가지",
+         "query": "street manhole cover"},
+        {"type": "photo", "big": "다음", "title": "그럼 다음 도시의 구조는?", "sub": "다음 편 예고 질문",
+         "query": "city street aerial"},
+    ]
+
+
+def _num_label(v):
+    try:
+        f = float(v)
+    except Exception:
+        return str(v or "")
+    if abs(f - round(f)) < 0.05:
+        return format(int(round(f)), ",")
+    return ("%.1f" % f).rstrip("0").rstrip(".")
+
+
+def as_photo_slide(sl, i=0, keyword=""):
+    """어떤 슬라이드든 실사 컷(photo)으로 바꾼다 — 일상·도시 원리는 전 장면 실사.
+
+    hook·big_number·photo 는 그대로(검색어만 보강). bar·line·checklist·timeline·summary·
+    stick_compare 는 숫자·제목을 뽑아 photo 카드로 옮긴다.
+    """
+    sl = dict(sl or {}) if isinstance(sl, dict) else {}
+    t = str(sl.get("type") or "")
+    if t in ("hook", "big_number", "photo"):
+        out = dict(sl)
+        out["type"] = t
+        q0 = str(out.get("query") or "").strip()
+        if q0 and not is_blocked_query(q0):
+            out["query"] = q0
+        else:
+            out.pop("query", None)
+            ko = " ".join(str(out.get(k) or "") for k in ("big", "number", "title", "label", "sub"))
+            qs = topic_queries(ko, limit=1)
+            if qs:
+                out["query"] = qs[0]
+        return out
+    title = _clean(sl.get("title") or keyword or "", 40)
+    big = ""
+    sub = ""
+    if t == "bar":
+        items = list(sl.get("items") or [])
+        if items:
+            top = max(items, key=lambda x: float(x.get("value") or 0))
+            big = ("%s%s" % (_num_label(top.get("value")), sl.get("unit") or ""))[:12]
+            sub = " · ".join("%s %s%s" % (x.get("name") or "", _num_label(x.get("value")),
+                                          sl.get("unit") or "") for x in items[:3])
+    elif t == "line":
+        vals = list(sl.get("values") or [])
+        labs = list(sl.get("labels") or [])
+        if vals:
+            big = ("%s%s" % (_num_label(vals[-1]), sl.get("unit") or ""))[:12]
+        sub = " → ".join("%s %s" % (labs[k] if k < len(labs) else "", _num_label(v))
+                         for k, v in enumerate(vals[:4]))
+    elif t in ("checklist", "summary"):
+        items = list(sl.get("items") or [])
+        big = (items[0] if items else title)[:12]
+        sub = " · ".join(items[:3])
+    elif t == "timeline":
+        steps = list(sl.get("steps") or [])
+        big = (steps[0].get("label") or "")[:12] if steps else ""
+        sub = " → ".join("%s: %s" % (x.get("label") or "", x.get("text") or "") for x in steps[:4])
+    elif t == "stick_compare":
+        big = title[:12]
+    if not big:
+        big = (title or "?")[:12]
+    out = {"type": "photo", "big": big or "?", "title": title, "sub": _clean(sub, 44),
+           "theme": sl.get("theme") or "", "_from": t}
+    q0 = str(sl.get("query") or "").strip()
+    if q0 and not is_blocked_query(q0):
+        out["query"] = q0
+    else:
+        qs = topic_queries(" ".join([title, sub, big, keyword]), limit=1)
+        if qs:
+            out["query"] = qs[0]
+    return out
+
+
+# ------------------------------------------------------------------ 8~9분 얼짜 장면
+CHAPTER_TITLES = {"caution": "주의할 점 · 흔한 오해",
+                  "daily_checklist": "실천 체크리스트 · 핵심 숫자",
+                  "faq": "자주 묻는 질문 Q&A"}
+_CHAPTER_BIG = {"caution": "오해", "daily_checklist": "숫자", "faq": "Q&A"}
+
+
+def chapter_title(kind):
+    return CHAPTER_TITLES.get(str(kind or ""), "정리")
+
+
+def chapter_slide(kind, keyword="", idx=0):
+    k = str(kind or "")
+    title = CHAPTER_TITLES.get(k, "정리")
+    qs = topic_queries(str(keyword or ""), limit=1)
+    return {"type": "photo", "big": _CHAPTER_BIG.get(k, "정리"), "title": title,
+            "sub": "%s — 이 편에서 꼭 기억할 것" % _clean(keyword or "이 주제", 24),
+            "chapter": k, "query": qs[0] if qs else PHOTO_POOL[5],
+            "theme": "ivory" if int(idx or 0) % 2 == 0 else "dark"}
+
+
+def chapter_narration(kind, keyword=""):
+    k = str(kind or "")
+    topic = _clean(keyword or "이 구조", 30)
+    if k == "caution":
+        return ("자, 여기서 잠깐요. 흔히 잘못 알고 계신 것부터 짚어 볼게요. %s, 다들 '사고가 나면 그대로 무너진다'고 "
+                "생각하시죠. 그런데 실제로는 한 겹이 끊어져도 남은 겹이 버티고, 두 번째 장치가 바로 잡아요. "
+                "다만 아무리 안전해도 정비를 건너뛰면 말이 달라집니다. 점검 주기를 넘기면 작은 균열이 먼저 신호를 보내요. "
+                "이상한 소리나 떨림이 느껴지면 바로 멈추고 전문가에게 확인하는 게 순서입니다." % topic)
+    if k == "daily_checklist":
+        return ("오늘 기억해 둘 숫자 세 가지입니다. 첫째, 숫자 하나만 기억하셔도 이 구조가 보입니다 — "
+                "기준값을 넘기 전에 먼저 작동하는 장치가 있다는 점이에요. 둘째, 사람이 손대지 않아도 알아서 막아 주는 "
+                "순서가 정해져 있습니다. 셋째, 그 장치도 한계가 있어서 정해진 주기마다 점검을 받아야 제 몫을 합니다. "
+                "%s의 원리는 결국 '한 겹이 아니라 여러 겹이 번갈아 버틴다'는 한 줄로 정리됩니다." % topic)
+    if k == "faq":
+        return ("마지막으로 자주 묻는 질문에 답해 드릴게요. '정말 사고가 나면 어떻게 되나요?'라는 질문을 많이 하시는데요, "
+                "결론부터 말하면 설계 단계에서 이미 한 겹이 빠져도 버틸 수 있게 숫자를 잡아 두었습니다. "
+                "'오래되면 위험하지 않나요?'라는 질문도 많은데, 위험은 나이가 아니라 정비를 건너뛴 횟수에서 옵니다. "
+                "'직접 확인할 방법이 있나요?' — 소리와 떨림, 그리고 고지서처럼 눈에 보이는 변화를 먼저 보시면 됩니다.")
+    return ("%s에서 꼭 기억하실 점을 정리합니다. 기준은 구조와 숫자로 정해져 있으니, 한 겹이 아니라 여러 겹이 "
+            "어떤 순서로 버티는지 기억해 두시면 됩니다." % topic)
+
+
+# ------------------------------------------------------------------ 심화 품질 점검
+def tone_hits(text=""):
+    """교과서체·건강/설교 톤·자극어에 걸린 표현 목록."""
+    t = str(text or "")
+    out = []
+    for w in list(TEXTBOOK_BAN) + list(HEALTH_TONE_BAN) + list(SENSATIONAL_BAN):
+        if w and w in t and w not in out:
+            out.append(w)
+    return out
+
+
+def tone_report(text=""):
+    hits = tone_hits(text)
+    return {"ok": len(hits) <= 1, "hits": hits}
+
+
+def _shallow_hits(text):
+    """장면 하나에 건강·설교 톤 표현이 2개 이상이면 '톤 어긋남'."""
+    t = str(text or "")
+    return [w for w in HEALTH_TONE_BAN if w in t]
+
+
+def depth_elements(text=""):
+    t = str(text or "")
+    mech = [m for m in CAUSE_MARKERS if m in t]
+    nums = _NUM_RE.findall(t)
+    twist = [m for m in TWIST_MARKERS if m in t]
+    warn = [m for m in WARNING_MARKERS if m in t]
+    mechanism = len(mech) >= 2
+    numbers = len(nums) >= 3
+    myth_ok = bool(twist) or ("생각하기 쉽" in t and any(x in t for x in ("아닙니다", "아니다", "않습니다")))
+    warning = bool(warn)
+    return {"mechanism": bool(mechanism), "numbers": bool(numbers), "myth": bool(myth_ok),
+            "warning": bool(warning),
+            "counts": {"mechanism": len(mech), "numbers": len(nums), "myth": len(twist),
+                       "warning": len(warn)}}
+
+
+DEPTH_MIN_SCORE = 75
+
+
+def depth_report(scenes=None):
+    """일상·도시 원리 대본 점검 — 구조 추리(원리)·숫자·반전·예외 + 톤 어긋남."""
+    rows = list(scenes or [])
+    texts = [str((s or {}).get("text") or "") for s in rows] if rows else [str(scenes or "")]
+    all_text = " ".join(texts)
+    el = depth_elements(all_text)
+    shallow = []
+    total_hits = 0
+    for i, t in enumerate(texts):
+        hits = _shallow_hits(t)
+        total_hits += len(hits)
+        if len(hits) >= 2:
+            no = (rows[i].get("no") if rows and isinstance(rows[i], dict) else None) or (i + 1)
+            shallow.append({"scene": no, "text": t[:120], "hits": hits})
+    missing = [k for k in ("mechanism", "numbers", "myth", "warning") if not el.get(k)]
+    score = 25 * sum(1 for k in ("mechanism", "numbers", "myth", "warning") if el.get(k))
+    score = max(0, score - min(40, 10 * len(shallow)))
+    return {"ok": bool(score >= DEPTH_MIN_SCORE and not missing), "score": score,
+            "minScore": DEPTH_MIN_SCORE,
+            "elements": {k: bool(el.get(k)) for k in ("mechanism", "numbers", "myth", "warning")},
+            "counts": el.get("counts") or {}, "missing": missing, "shallow": shallow,
+            "shallowHits": total_hits,
+            "shallowRate": round(len(shallow) / float(max(1, len(texts))), 3),
+            "chars": len(all_text), "numbers": int((el.get("counts") or {}).get("numbers") or 0)}
+
+
+def depth_text(rep):
+    r = rep or {}
+    el = r.get("elements") or {}
+    names = {"mechanism": "원리", "numbers": "수치", "myth": "반전", "warning": "예외"}
+    mark = lambda k: ("✓" if el.get(k) else "✗") + names[k]
+    return ("일상·도시 원리 점검 %d/%d점 · %s %s %s %s · 톤 어긋남 %d곳 · 숫자 %d개"
+            % (int(r.get("score") or 0), int(r.get("minScore") or DEPTH_MIN_SCORE),
+               mark("mechanism"), mark("numbers"), mark("myth"), mark("warning"),
+               len(r.get("shallow") or []), int(r.get("numbers") or 0)))
+
+
+def deepen_prompt(src, prev_tail, facts, per):
+    slide = ""
+    try:
+        from . import health as _health
+        slide = _health.slide_text((src or {}).get("slide") or {})
+    except Exception:
+        slide = ""
+    return (CURIOSITY_RULES + """
+[이번 장면] %s. %s — 화면 실사 컷: %s
+[지금 대본 — 구조 추리·숫자가 얇거나 톤이 어긋남]
+%s
+[앞 장면 끝부분] %s
+[자료]
+%s
+
+[임무] 이 장면 하나를 일상·도시 원리 공식에 맞게 다시 쓴다. 약 %d자(±15%%), 문장 3~5개.
+- 'A가 벌어지면 → B가 막히고 → C 구조 덕분에 버틴다' 흐름 중 이 장면 몫을 숫자와 함께 분명히 쓴다.
+- 숫자(거리·시간·무게·층수·개수)를 최소 하나 박고, 통념을 뒤집는 말('사실은', '다들 ~인 줄 아시죠?') 하나를 넣는다.
+- "~하세요", "~드세요", "권장합니다", "건강에 좋" 같은 건강·설교 톤과 "~에 따르면", "따라서" 같은 교과서체는 쓰지 않는다.
+- 모든 문장을 마침표·물음표로 끝낸다. 장면 제목·번호를 읽지 않는다.
+
+[출력 형식] 정확히 이 형식만.
+[장면: %s | ]
+(내레이션 문장들)
+""" % ((src or {}).get("no", ""), (src or {}).get("heading", ""), slide,
+       str((src or {}).get("text") or "").strip() or "(없음)",
+       (str(prev_tail or ""))[-200:] or "(없음)", facts, int(per), src.get("keyword_ko", "")))
+
+
+# ------------------------------------------------------------------ 전용 검색어 풀 · 금지어 필터
+# 건강·운동·음식·영양제·캡슐·병원 사진이 일상·도시 원리 화면에 섞이지 않게 하는 금지어.
+OFFTOPIC_WORDS = (
+    # 영양제·약·캡슐·병원
+    "supplement", "supplements", "vitamin", "vitamins", "capsule", "capsules", "pill", "pills",
+    "medicine", "medication", "tablet", "tablets", "pharmacy", "drug", "drugs", "omega",
+    "fish oil", "protein powder", "doctor", "hospital", "clinic", "nurse", "stethoscope",
+    "syringe", "injection", "vaccine", "blood pressure", "glucose", "x-ray", "surgery",
+    "patient", "dentist", "ambulance", "wheelchair", "crutch", "bandage", "thermometer",
+    # 운동·헬스
+    "fitness", "workout", "workouts", "gym", "exercise", "exercises", "yoga", "squat",
+    "dumbbell", "dumbbells", "barbell", "plank", "jogging", "running", "runner", "treadmill",
+    "stretching", "athlete", "bodybuilding", "weightlifting", "kettlebell", "pilates",
+    "crossfit", "pushup", "push-up", "sit-up", "situps", "cardio", "aerobics", "abs",
+    # 음식·식단
+    "food", "meal", "meals", "breakfast", "lunch", "dinner", "dish", "dishes", "cuisine",
+    "recipe", "salad", "vegetable", "vegetables", "fruit", "fruits", "bread", "cake",
+    "dessert", "coffee", "juice", "soda", "beer", "wine", "cocktail", "soup", "ramen",
+    "noodle", "noodles", "pizza", "burger", "hamburger", "chicken", "meat", "fish", "egg",
+    "eggs", "milk", "cheese", "snack", "candy", "chocolate", "restaurant", "cooking", "chef",
+    "grocery", "supermarket",
+    # 한글
+    "영양제", "비타민", "캡슐", "약국", "약사", "병원", "의사", "간호사", "주사", "혈압", "혈당",
+    "운동", "헬스", "덤벨", "요가", "스쿼트", "음식", "식사", "요리", "과일", "채소",
+    "커피", "라면", "빵", "고기", "생선", "계란", "우유", "보약",
+)
+BEAUTY_WORDS = ("skincare", "skin care", "cosmetic", "cosmetics", "makeup", "make-up",
+                "beauty", "facial", "lotion", "serum", "moisturizer", "lipstick", "perfume",
+                "manicure", "shampoo")
+SPORT_WORDS = frozenset(("cycling", "bicycle", "bike", "biker", "cyclist", "athlete",
+                         "athletics", "soccer", "football", "basketball", "baseball", "tennis",
+                         "golf", "ski", "snowboard", "surfing", "boxing", "wrestling",
+                         "skateboard", "skating", "stadium", "rugby", "volleyball",
+                         "badminton", "hockey", "sport", "sports", "tournament"))
+_BLOCK_WORDS = ("firearm", "handgun", "rifle", "pistol", "weapon", "casino", "slot machine",
+                "dinosaur", "cigarette", "smoking", "alcohol", "whiskey")
+_GENERIC = frozenset(("people", "person", "human", "life", "lifestyle", "family", "friend",
+                      "smile", "happy", "portrait", "face", "hand", "morning", "day", "time",
+                      "care", "man", "woman", "men", "women", "couple", "indoor", "inside",
+                      "outdoor", "outdoors", "view", "photo", "background", "closeup",
+                      "close-up", "daylight", "nobody", "world"))
+
+# 전용 사진 검색어 풀 (폴백) — 도시·시설·구조물
+PHOTO_POOL = (
+    "underground sewer pipe", "drainage pipe water", "water treatment plant",
+    "manhole cover street", "subway tunnel", "elevator shaft", "escalator",
+    "asphalt road surface", "road salt winter", "suspension bridge", "power lines sky",
+    "electric transformer", "street light", "traffic light", "garbage truck",
+    "recycling plant", "rooftop water tank", "plumbing pipes basement", "boiler pipes",
+    "rain gutter", "storm drain grate", "steel wire rope", "concrete structure",
+    "city aerial view", "apartment building exterior", "tunnel lights",
+)
+# 전용 동영상 클립 검색어 풀 — 실제로 움직이는 장면
+VIDEO_POOL = (
+    "water flowing pipe", "sewer water flow", "underground tunnel", "subway train tunnel",
+    "elevator", "escalator", "cars on highway", "rain street", "snow plow road",
+    "water treatment tank", "factory machine working", "power lines", "traffic light",
+    "garbage truck", "construction crane", "bridge traffic", "city aerial timelapse",
+    "steam pipe", "water pump",
+)
+
+# 대사·장면의 한국어 낱말 → 전용 영어 검색어 (앞쪽이 더 구체적)
+KO_EN = (
+    ("엘리베이터", ("elevator shaft", "elevator cables")),
+    ("에스컬레이터", ("escalator", "escalator steps")),
+    ("케이블", ("steel cable", "wire rope")),
+    ("와이어", ("steel wire rope",)),
+    ("도르래", ("pulley wheel", "elevator machine")),
+    ("기계실", ("machine room motor", "motor gears")),
+    ("비상정지", ("elevator brake", "safety gear rail")),
+    ("가이드레일", ("guide rail steel",)),
+    ("가이드", ("guide rail", "safety gear rail")),
+    ("레일", ("steel rail", "guide rail")),
+    ("완충기", ("elevator pit buffer",)),
+    ("추락", ("elevator shaft",)),
+    ("변기", ("toilet bowl flush", "toilet")),
+    ("물티슈", ("drain clog", "sewer pipe")),
+    ("하수처리장", ("water treatment plant", "wastewater treatment tank")),
+    ("하수구", ("storm drain", "drain grate")),
+    ("하수관", ("sewer pipe", "underground sewer")),
+    ("하수", ("sewer", "sewer pipe")),
+    ("맨홀", ("manhole cover", "manhole street")),
+    ("우수관", ("storm drain", "rainwater drain")),
+    ("집수구", ("drain grate", "storm drain")),
+    ("배수관", ("drain pipe", "drainage pipe")),
+    ("배수펌프", ("water pump", "pump station")),
+    ("배수", ("drainage", "drain pipe")),
+    ("배관", ("plumbing pipes", "water pipes")),
+    ("파이프", ("steel pipe", "pipeline")),
+    ("수도관", ("water pipe", "water main")),
+    ("상수도", ("water supply plant",)),
+    ("정수장", ("water treatment plant", "water purification")),
+    ("수도꼭지", ("water faucet", "tap water")),
+    ("물탱크", ("rooftop water tank", "water tank")),
+    ("옥상", ("rooftop", "rooftop water tank")),
+    ("아파트", ("apartment building", "apartment block")),
+    ("고층", ("high rise building", "skyscraper")),
+    ("빌딩", ("office building", "skyscraper")),
+    ("계단", ("staircase", "stairs")),
+    ("지하철", ("subway", "subway tunnel")),
+    ("터널", ("road tunnel", "tunnel lights")),
+    ("현수교", ("suspension bridge",)),
+    ("교량", ("bridge",)),
+    ("교각", ("bridge pier", "bridge pillar")),
+    ("고가도로", ("highway overpass", "overpass")),
+    ("아스팔트", ("asphalt road", "asphalt surface")),
+    ("도로", ("road surface", "highway traffic")),
+    ("염화칼슘", ("road salt", "salt spreading truck")),
+    ("제설", ("snow plow", "snow removal road")),
+    ("빗물", ("rain gutter", "rain street")),
+    ("저수지", ("reservoir dam",)),
+    ("댐", ("dam water",)),
+    ("펌프", ("water pump", "industrial pump")),
+    ("보일러", ("boiler pipe", "heating pipes")),
+    ("난방", ("heating pipes", "radiator")),
+    ("단열", ("insulation wall",)),
+    ("결로", ("condensation window",)),
+    ("전선", ("power lines", "electric cable")),
+    ("전봇대", ("utility pole", "power pole")),
+    ("송전탑", ("power transmission tower", "electricity pylon")),
+    ("변압기", ("power transformer", "transformer station")),
+    ("가로등", ("street light", "street lamp")),
+    ("신호등", ("traffic light", "traffic signal")),
+    ("신호", ("traffic light",)),
+    ("자동문", ("automatic sliding door",)),
+    ("주차장", ("parking garage", "underground parking")),
+    ("지하주차장", ("underground parking garage",)),
+    ("쓰레기", ("garbage truck", "trash bin")),
+    ("재활용", ("recycling plant", "recycling bins")),
+    ("소각장", ("incinerator plant", "waste facility")),
+    ("매립지", ("landfill",)),
+    ("수거차", ("garbage truck",)),
+    ("환풍기", ("ventilation fan", "vent duct")),
+    ("에어컨", ("air conditioner outdoor unit", "air conditioner")),
+    ("실외기", ("air conditioner outdoor unit",)),
+    ("냉장고", ("refrigerator",)),
+    ("세탁기", ("washing machine",)),
+    ("가스관", ("gas pipe", "gas meter")),
+    ("전기차", ("electric car charging",)),
+    ("충전기", ("charging station",)),
+    ("지하", ("underground tunnel", "underground pipes")),
+    ("콘크리트", ("concrete structure", "concrete wall")),
+    ("강철", ("steel beams", "steel structure")),
+    ("철근", ("rebar construction",)),
+    ("공항", ("airport runway",)),
+    ("비행기", ("airplane runway",)),
+    ("기차", ("train railway",)),
+    ("철도", ("railway tracks",)),
+    ("지하철역", ("subway station",)),
+    ("버스", ("city bus",)),
+    ("자전거", ("bicycle lane",)),
+    ("창문", ("window glass", "window frame")),
+    ("천장", ("ceiling",)),
+    ("수압", ("water pressure", "pipe gauge")),
+    ("압력", ("pressure gauge", "pipe pressure")),
+    ("단면", ("cross section pipe",)),
+    ("경사", ("sloped pipe",)),
+    ("커브", ("curved pipe",)),
+    ("물", ("water pipe", "flowing water")),
+    ("증기", ("steam pipe", "steam")),
+    ("겨울", ("winter road snow",)),
+    ("여름", ("summer city street",)),
+    ("강설", ("snow road",)),
+    ("폭우", ("rain street",)),
+    ("강풍", ("wind city",)),
+    ("바람", ("wind city",)),
+    ("지진", ("earthquake damage",)),
+    ("화재", ("fire smoke building",)),
+    ("소방", ("fire truck", "fire hydrant")),
+    ("소화전", ("fire hydrant",)),
+    ("스프링클러", ("fire sprinkler",)),
+    ("감지기", ("smoke detector",)),
+    ("배선", ("electrical wiring", "electric panel")),
+    ("전기", ("electric meter", "power lines")),
+    ("분전함", ("electric panel", "circuit breaker")),
+    ("차단기", ("circuit breaker", "electric panel")),
+    ("두께", ("steel plate",)),
+    ("용접", ("welding steel",)),
+    ("리벳", ("rivets steel",)),
+    ("기둥", ("steel column", "concrete pillar")),
+    ("벽", ("brick wall", "concrete wall")),
+)
+
+_STOP = frozenset(("the", "and", "for", "with", "from", "into", "over", "under", "near", "high",
+                   "wide", "large", "small", "that", "this", "are", "was", "has", "have", "its"))
+
+
+def _ko_has(text, key):
+    t = str(text or "")
+    k = str(key or "")
+    if not k:
+        return False
+    if len(k) == 1:
+        return bool(re.search(r"(?<![가-힣])" + re.escape(k), t))
+    return k in t
+
+
+def topic_queries(text, limit=3):
+    """대사·장면의 한국어 핵심 낱말 → 전용 영어 실사 검색어 목록."""
+    t = str(text or "")
+    out = []
+    for ko, ens in KO_EN:
+        if not _ko_has(t, ko):
+            continue
+        added = False
+        for e in ens:
+            e = str(e or "").strip()
+            if e and e not in out and not is_blocked_query(e):
+                out.append(e)
+                added = True
+        if added and len(out) >= int(limit):
+            break
+    return out[:max(1, int(limit))]
+
+
+def concrete_keywords(text):
+    out = []
+    for q in topic_queries(text, limit=6):
+        for w in re.split(r"[^a-z0-9]+", q.lower()):
+            if len(w) >= 3 and w not in _STOP and w not in out:
+                out.append(w)
+    return out
+
+
+def is_blocked_query(query):
+    """검색어 자체에 금지어(영양제·캡슐·병원·운동·음식…)가 들어 있나."""
+    q = str(query or "").lower().strip()
+    if not q:
+        return True
+    qtoks = set(re.findall(r"[a-z0-9가-힣]+", q))
+    for w in OFFTOPIC_WORDS:
+        if (" " in w) or ("-" in w):
+            if w in q:
+                return True
+        elif w in qtoks:
+            return True
+    return False
+
+
+def _tag_hay(rec):
+    hay = " ".join(str((rec or {}).get(k) or "") for k in ("title", "tags", "description")).lower()
+    toks = set(re.findall(r"[a-z0-9가-힣]+", hay))
+    return hay, toks
+
+
+def penalty(rec, query="", text=None):
+    """후보 사진·영상 감점 — 금지어(건강·운동·음식·영양제·캡슐·병원) + 스포츠·뷰티·얼굴. 3 이상이면 제외."""
+    hay, toks = _tag_hay(rec)
+    if not hay.strip():
+        return 0
+    q = str(query or "").lower()
+    qtoks = set(re.findall(r"[a-z0-9가-힣]+", q))
+    pen = 0
+    for w in OFFTOPIC_WORDS:
+        if (" " in w) or ("-" in w):
+            hit = w in hay
+            inq = w in q
+        else:
+            hit = w in toks
+            inq = w in qtoks
+        if hit and not inq:
+            pen += 3
+            break
+    if pen < 3:
+        if any(w in hay for w in BEAUTY_WORDS):
+            pen += 3
+        elif toks & SPORT_WORDS:
+            pen += 3
+        elif ({"face", "portrait", "headshot"} & toks) or "close-up" in hay or "closeup" in toks:
+            pen += 2
+    return min(pen, 3)
+
+
+def has_offtopic(rec):
+    return penalty(rec) >= 3
+
+
+def is_offtopic(rec, query=""):
+    """후보 자체를 버릴 무기·카지노·담배 같은 낱말만 막는다 (자동차·기차·배는 도시 원리 소재라 허용)."""
+    hay, _toks = _tag_hay(rec)
+    return any(w in hay for w in _BLOCK_WORDS)
+
+
+def subtitle_relevance(query, rec, text=None):
+    """검색어 핵심 낱말 ∩ 후보 태그 겹침 비율(0~1) — 일반 태그 단독 통과 금지."""
+    core = [w for w in re.split(r"[^a-z0-9가-힣]+", str(query or "").lower()) if len(w) >= 3]
+    core = [w for w in core if w not in _STOP]
+    if not core:
+        return None
+    tags = str((rec or {}).get("tags") or "").strip().lower()
+    if not tags:
+        tags = " ".join(str((rec or {}).get(k) or "") for k in ("title", "description")).lower()
+    if not tags.strip():
+        return None
+    hits = [t for t in core if t in tags]
+    concrete = [t for t in hits if t not in _GENERIC]
+    if not concrete and text:
+        concrete = [k for k in concrete_keywords(text) if k in tags]
+        if concrete:
+            return round(min(1.0, max(0.5, len(hits) / float(len(core)))), 3)
+    if not concrete:
+        return 0.0
+    return round(len(hits) / float(len(core)), 3)
+
+
+def queries_for_cut(text, base=None, strict_action=False):
+    """컷 하나의 검색어 후보 — 대사 핵심 어휘 → 슬라이드 검색어 → 전용 풀."""
+    out = []
+
+    def add(q):
+        q = re.sub(r"\s+", " ", str(q or "")).strip()
+        if q and q not in out and not is_blocked_query(q):
+            out.append(q)
+
+    tqs = topic_queries(text, limit=3)
+    if strict_action and tqs:
+        return tqs
+    for q in tqs:
+        add(q)
+    for q in (base or []):
+        add(q)
+    for q in topic_queries(text, limit=6):
+        add(q)
+    for q in PHOTO_POOL:
+        add(q)
+    return out
+
+
+def slide_queries(sl, limit=6):
+    """설계도 슬라이드 하나 → 실사 사진 검색어 목록."""
+    sl = sl if isinstance(sl, dict) else {}
+    out = []
+
+    def add(q):
+        q = re.sub(r"\s+", " ", str(q or "")).strip()
+        if q and q not in out and not is_blocked_query(q):
+            out.append(q)
+
+    ko = " ".join(str(sl.get(k) or "") for k in ("big", "number", "title", "label", "sub"))
+    for q in topic_queries(ko, limit=3):
+        add(q)
+    for q in (sl.get("_queries") or []):
+        add(q)
+    add(sl.get("query") or "")
+    for q in topic_queries(ko, limit=6):
+        add(q)
+    return out[:max(1, int(limit))]
+
+
+def aux_queries(text, limit=3):
+    out = []
+    for q in topic_queries(text, limit=5):
+        if q not in out:
+            out.append(q)
+    for q in concrete_keywords(text):
+        if q not in out and not is_blocked_query(q):
+            out.append(q)
+    return out[:max(1, int(limit))]
+
+
+def video_queries_for_cut(text, base=None, motion=False):
+    """컷 대사에 맞는 실사 동영상 클립 검색어 (밝은 톤 수식어 없음)."""
+    out = []
+
+    def add(q):
+        q = re.sub(r"\s+", " ", str(q or "")).strip()
+        if q and q not in out and not is_blocked_query(q):
+            out.append(q)
+
+    for q in topic_queries(text, limit=3):
+        add(q)
+    for q in (base or []):
+        add(q)
+    for q in topic_queries(text, limit=5):
+        add(q)
+    for q in VIDEO_POOL:
+        add(q)
+    return out
+
+
+# 움직임·동작 문장 → 영상 클립 우선 (일상·도시 원리용 낱말)
+_MOTION_WORDS = ("내려가", "흘러", "흐르", "돌아", "지나", "지나가", "쏟아", "뿌리", "쓸", "가동",
+                 "작동", "움직", "돌고", "열리", "닫히", "올라", "떨어", "쏟", "내리", "튀",
+                 "식힌", "녹", "얼", "말라", "틀어", "돌려", "밀", "당기", "잠그", "가열",
+                 "냉각", "감지", "잡아", "조여", "버티", "흔들", "굴러", "통과", "분사")
+
+
+def is_motion_text(text):
+    t = str(text or "")
+    return any(w in t for w in _MOTION_WORDS)
+
+
+# 밝기 기준 — 지하·터널 사진도 후보에 들도록 건강 모드(58/105)보다 조금 낮춘다
+BRIGHT_MIN = 45.0
+BRIGHT_GOOD = 85.0
+FIRST_MIN = 110.0
+FIRST_GOOD = 170.0
+
+# 컷 호흡 — 빠른 장면 전환 (기본 5.2초 → 4.6초)
+MAX_SEG = 4.6
+# 실사 동영상 클립 비율 — 기본 30%(25~35%)보다 적극적으로 섞는다
+VIDEO_TARGET_RATIO = 0.42
+VIDEO_MAX_RATIO = 0.52
+
+
+# ------------------------------------------------------------------ 썸네일 · 문구
+def _short_line(text, limit=14):
+    t = re.sub(r"\s+", " ", str(text or "")).strip(" ·,.-—")
+    if len(t) <= limit:
+        return t
+    cut = t[:limit]
+    if " " in cut:
+        cut = cut.rsplit(" ", 1)[0]
+    return cut.rstrip(" ,·-") or t[:limit]
+
+
+def thumbnail_lines_from_title(title="", topic=""):
+    """제목 → '큰 숫자 + 핵심어' 2줄 카피 (예: ['15층 엘리베이터', '정말 떨어질까?'])."""
+    t = _clean(title or topic, 70)
+    if not t:
+        return ["일상·도시 원리", "숫자로 풀기"]
+    num = first_number(t)
+    m = re.search(r"([^.?!,]*\?)\s*$", t)
+    q = m.group(1).strip() if m else ""
+    head = t[:m.start()].strip(" ,—") if m else t
+    # 질문 줄 — 질문 표지(정말·무슨 일·어떻게·어디로·왜)부터 짧게
+    q2 = ""
+    if q:
+        qm = re.search(r"(정말|과연|무슨 일이|무슨 일|어떻게|어디로|왜)[^?]*\?", q)
+        q2 = (qm.group(0) if qm and len(qm.group(0)) <= 16 else _short_line(q, 14))
+    # 첫 줄 — 숫자가 든 어절부터 '핵심어'까지
+    l1 = ""
+    if num and num in head:
+        idx = head.find(num)
+        if idx > 0 and len(head[idx:]) <= 16:
+            l1 = head[idx:]
+        else:
+            l1 = head
+    elif num and num in q:
+        l1 = _short_line(q, 14)
+    else:
+        l1 = head or t
+    l1 = _short_line(l1, 16)
+    q2 = _short_line(q2, 16)
+    lines = [x for x in (l1, q2) if x]
+    if not lines:
+        lines = [_short_line(t, 16)]
+    return lines[:2]
+
+
+def clean_thumbnail_copy(lines, alt, tag, subject, topic="", title="", channel_name=""):
+    """일상·도시 원리 썸네일 카피 — '큰 숫자 + 핵심어' 2줄 보장 + 채널명·금지어 정리."""
+    topic_txt = str(topic or title or "")
+
+    def _strip(x):
+        t = str(x or "")
+        for w in (channel_name, DEFAULT_CHANNEL_NAME, "머니체크 TV", "알고보면", "건강창고"):
+            if w:
+                t = t.replace(w, "")
+        return re.sub(r"\s+", " ", t).strip(" ·|,-—")
+
+    src = [_strip(x) for x in (lines or []) if _strip(x)][:2]
+    has_num = any(title_has_number(x) for x in src)
+    if len(src) < 2 or not has_num:
+        src = thumbnail_lines_from_title(title, topic_txt)
+    src = [_clean(x, 16) for x in src if _clean(x)][:2]
+    alt2 = [_clean(_strip(x), 16) for x in (alt or []) if _strip(x)][:2]
+    if not alt2 or alt2 == src:
+        alt2 = list(reversed(src))
+    tag2 = _strip(tag)
+    if len(re.sub(r"[^가-힣A-Za-z]", "", tag2)) < 2:
+        tag2 = SHORT
+    subject2 = _strip(subject)
+    if len(re.sub(r"[^가-힣A-Za-z]", "", subject2)) < 2:
+        subject2 = src[0] if src else SHORT
+    return src, alt2, _clean(tag2, 24), _clean(subject2, 24)
+
+
+def thumbnail_hint(channel=DEFAULT_CHANNEL_NAME):
+    ch = _clean(channel or DEFAULT_CHANNEL_NAME, 20) or DEFAULT_CHANNEL_NAME
+    return ("thumbnail_lines는 정확히 2줄 — 1줄은 **큰 숫자 + 핵심어**(예: '15층 엘리베이터', '12km 하수관', '24시간 염화칼슘'), "
+            "2줄은 **반전 질문**(예: '정말 떨어질까?', '어디로 갈까?'). 각 14자 이내, 숫자는 반드시 1줄에 들어간다. "
+            "thumbnail_alt_lines에는 결이 다른 2줄(질문 먼저 또는 다른 숫자). 자극어·질병 표현 금지. "
+            "썸네일 왼쪽 위 배지에는 채널 이름 '%s'를 쓴다." % ch)
+
+
+def meta_prompt_extra(channel=DEFAULT_CHANNEL_NAME):
+    ch = _clean(channel or DEFAULT_CHANNEL_NAME, 20) or DEFAULT_CHANNEL_NAME
+    return ("- 채널 이름은 '%s'다. 설명란 첫 줄에 %s 채널임이 드러나게 쓴다.\n"
+            "- 이 영상은 '일상·도시 원리' 영상이다. 제목(titles[0])은 반드시 '구체적 숫자 + 일상 대상 + 어디로/어떻게/왜? 질문 한 문장' 공식으로 쓴다.\n"
+            "- 제목·설명·태그에 '원리', '구조', '도시', 주제 핵심어(엘리베이터·하수관·아스팔트 등)를 자연스럽게 넣는다. "
+            "운동·건강·식단·영양제·병원 같은 단어는 넣지 않는다.\n"
+            "- thumbnail_tag: 분량·범위의 약속 한 줄(예: '8분이면 아는 도시의 원리'). thumbnail_subject: 주제 이름(예: '아파트 엘리베이터').\n"
+            "- 설명란에 '수치는 공개 자료·표준 기준을 바탕으로 한 예시 가정일 수 있다'는 안내를 한 줄 밝힌다.\n"
+            "- 자극적 단어(충격·경악·소름·최악)는 쓰지 않는다.\n"
+            "- pinned_comment(고정댓글)는 저장용 5줄 체크표(1.~5. 각 34자 이내) + 줄바꿈 + 댓글 유도 질문 1줄로 쓴다."
+            % (ch, ch))
+
+
+def notices(channel=DEFAULT_CHANNEL_NAME):
+    ch = _clean(channel or DEFAULT_CHANNEL_NAME, 20) or DEFAULT_CHANNEL_NAME
+    return [
+        ("※ '%s'의 일상·도시 원리 영상은 공개 자료·표준 기준을 바탕으로 재구성한 참고·교양 콘텐츠이며, "
+         "수치는 예시 가정일 수 있습니다. 실제 시설·장비의 동작과 안전 기준은 공식 설명서·기관 안내를 따르세요." % ch),
+        ("[안내] '%s'의 실사 사진·영상은 무료 스톡(Pixabay 등)이며, 내레이션 목소리는 AI로 만들었습니다." % ch),
+    ]
+
+
+def ai_notice(channel=DEFAULT_CHANNEL_NAME):
+    ch = _clean(channel or DEFAULT_CHANNEL_NAME, 20) or DEFAULT_CHANNEL_NAME
+    return ("[안내] '%s'의 실사 사진·영상은 무료 스톡(Pixabay 등)이며, 목소리는 AI로 만들었습니다." % ch)
+
+
+def factcheck_note():
+    """설명란 '기준 안내' — 의학 고지 대신 공개 자료·예시 수치 고지."""
+    return ("※ 이 영상의 수치는 공개 자료·표준 기준을 바탕으로 한 예시 가정이며, "
+            "실제 시설·장비·현장 조건에 따라 달라질 수 있습니다.")
+
+
+def first_comment(title="", url="", preset=""):
+    return ("오늘 영상의 구조, 어느 대목이 제일 의외였나요? "
+            "궁금한 점은 댓글로 남겨 주시면 다음 편에서 이어서 다뤄 보겠습니다. 끝까지 봐 주셔서 고맙습니다.")
+
+
+def hashtags(channel=DEFAULT_CHANNEL_NAME):
+    ch = _clean(channel or DEFAULT_CHANNEL_NAME, 20) or DEFAULT_CHANNEL_NAME
+    ch_tag = "#" + re.sub(r"\s+", "", ch)
+    tags = ["#일상원리", "#도시의원리", "#구조", "#알고보면"]
+    if ch_tag not in tags:
+        tags = ["#일상원리", "#도시의원리", "#구조", ch_tag]
+    return tags[:5]
+
+
+def playlist():
+    return SHORT
