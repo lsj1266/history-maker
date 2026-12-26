@@ -1,0 +1,110 @@
+■ 추천 제목 — 메인 + 대체 3개 (CTR 테스트용)
+1. 아파트 15층 엘리베이터, 케이블이 끊어지면 정말 그대로 떨어질까?
+2. 아파트 15층 엘리베이터, 케이블 8가닥이 끊어지면 정말 그대로 떨어질까
+3. 8가닥 강철 로프가 모조리 잘려도 엘리베이터가 1m 안에서 멈추는 물리적 원리
+4. 전기가 완전히 끊겨도 엘리베이터 추락이 물리적으로 불가능한 이중 안전 구조
+
+■ 썸네일 카피 A
+15층 엘리베이터 줄 끊기면 떨어질까
+■ 썸네일 카피 B
+로프 8가닥 끊겨도 정말 추락 안 할까
+· 왼쪽 위 서브 태그: 8분 만에 파헤치는 도시의 원리
+· 왼쪽 아래 박스: 아파트 승강기의 안전 구조
+· 두 장 모두 저장됨 (썸네일.png · 썸네일_B.png) — 유튜브 스튜디오 '테스트 및 비교'에 쓰세요
+
+■ 설명란
+알고보면 TV에서 알려드리는 일상과 도시 속 숨겨진 과학 원리입니다. 아파트 엘리베이터는 8가닥의 강철 케이블이 허용 하중의 12배를 견디도록 설계되어 있으며, 설령 줄이 모두 끊겨도 전력이 필요 없는 기계식 조속기와 강철 쐐기가 1m 이내에 레일을 틀어쥐어 멈춰 세웁니다. 수직 통로 내부의 공기 쿠션 현상과 바닥 피트의 유압 완충기까지 맞물려 이중 삼중의 기계적 방어선이 구축되어 있습니다. 본 영상의 수치는 공개된 법정 안전 기준을 바탕으로 한 예시입니다. 내용이 유익하셨다면 구독과 좋아요, 댓글 부탁드립니다!
+
+※ '알고보면 TV'의 일상·도시 원리 영상은 공개 자료·표준 기준을 바탕으로 재구성한 참고·교양 콘텐츠이며, 수치는 예시 가정일 수 있습니다. 실제 시설·장비의 동작과 안전 기준은 공식 설명서·기관 안내를 따르세요.
+
+[안내] '알고보면 TV'의 실사 사진·영상은 무료 스톡(Pixabay 등)이며, 내레이션 목소리는 AI로 만들었습니다.
+
+■ 기준 안내
+※ 이 영상의 수치는 공개 자료·표준 기준을 바탕으로 한 예시 가정이며, 실제 시설·장비·현장 조건에 따라 달라질 수 있습니다.
+
+[안내] '알고보면 TV'의 실사 사진·영상은 무료 스톡(Pixabay 등)이며, 목소리는 AI로 만들었습니다.
+
+⏱ 타임스탬프
+00:00 15층 45m — 매일 타는 승강기 케이블이
+00:28 줄이 모두 끊어져도 추락하지 않습니다
+00:57 8가닥의 밧줄 하중을 분산하는 강철 와이어
+01:23 설계 단계부터 12배 높은 무게를 견넙니다
+01:46 만약 메인 강철 케이블 8가닥이 끊어지면
+02:10 카 상자가 중력 따라 하강을 시작합니다
+02:34 이때 기계실의 조속기가 회전을 감지합니다
+03:03 정격 속도 과속 시 조속기 로프가 잡힙니다
+03:30 조속기 케이블이 팽팽하게 당겨지면서
+03:56 상자 바깥쪽 쐐기가 밖으로 튀어나옵니다
+04:24 비상정지장치가 가이드 레일을 틀어잡습니다
+04:54 강철과 강철이 꽉 마찰하며 상자를 멈춥니다
+05:20 반대편에 달린 무거운 강철 균형추
+05:41 케이블이 끊기면 균형추가 바닥으로 떨어집니다
+06:02 상승 과속도 조속기가 똑같이 잡아냅니다
+06:24 주의할 점 · 흔한 오해
+06:43 낙하 속도가 체중 점프력보다 훨씬 빠릅니다
+07:03 최하층 바닥까지 내려왔을 때의 3차 방어선
+07:31 유압 피스톤이 충격 에너지를 흡수합니다
+07:59 수직 통로 내의 공기 쿠션 효과
+08:26 실천 체크리스트 · 핵심 숫자
+08:53 자주 묻는 질문 Q&A
+09:19 승강기 탑승 상자는 밀폐 공간이 아닙니다
+09:44 정전이 되어도 브레이크는 물리적으로 닫힙니다
+10:15 3중 이중화 절대 무너지지 않는 백업 물리
+10:43 케이블 절단은 과속 정지와 쐐기로 막아냅니다
+11:08 줄이 끊겨도 1m 안에 레일을 물어 멈춥니다
+11:35 겨울 도로에 뿌린 염화칼슘의 비밀
+
+📚 참고 근거자료 / 키워드
+· 승강기 안전관리법 승강기 안전기준
+· 승강기 안전공학 법정 설계기준
+· 우리역사넷(국사편찬위원회) · 1970년대 도시 빈민층의 애환-난장이가 쏘아올린 작은 공 — https://contents.history.go.kr/id/hm_164_0050
+· 우리역사넷(국사편찬위원회) · 5) 도시인의 주거지역과 생태적 특성 — https://contents.history.go.kr/id/nh_001_0020_0030_0050
+· 우리역사넷(국사편찬위원회) · (1) 중간층의 서민 주거지역 — https://contents.history.go.kr/id/nh_001_0020_0030_0050_0010
+· 키워드: 15층, 45m, —, 매일, 타는, 승강기, 케이블이, 끊어진, 줄이, 모두, 끊어져도, 추락하지
+
+🖼 실사 사진 출처 (합법 무료 스톡)
+· road, lonely road, isolated highway, wilderness road, curving road, wet asphalt, · terski · Pixabay License · Pixabay
+· senior, man, lake, shore, water, mist, fog, solitude, lonely, peaceful, quiet, m · pasja1000 · Pixabay License · Pixabay
+· 동영상: bridge, railway bridge, Linz, Danube, Austria, river, steel, · NickyPe · Pixabay License · Pixabay
+· brooklyn-bridge, bridge, new-york-city, nyc, manhattan, usa, america, landmark, · schliff · Pixabay License · Pixabay
+· newspaper, senior, man, reading, street, sidewalk, crosswalk, urban, city, outdo · hitesh0141 · Pixabay License · Pixabay
+· senior, elderly, man, silhouette, walking, cane, lake, shore, bench, water, clou · pasja1000 · Pixabay License · Pixabay
+· sewer, wastewater, wastewater-pipe, drain, shaft, pipe, line, drainage, installa · kuehholzer · Pixabay License · Pixabay
+· 동영상: water, pipe, drainage, culvert, outflow, discharge, stream,  · danydory · Pixabay License · Pixabay
+· concrete, pipe, conduit, drainage, sewer, culvert, infrastructure, construction, · mainblick · Pixabay License · Pixabay
+· pipe, pipeline, plastic, pvc, conduit, tube, culvert, drainage, sewer, water, in · PublicDomainPictures · Pixabay License · Pixabay
+· construction, construction-site, concrete, pipe, drainage, sewer, infrastructure · Photographer2575 · Pixabay License · Pixabay
+· elevator, lift, atrium, architecture, interior, modern, futuristic, symmetry, pe · 3093594 · Pixabay License · Pixabay
+
+
+#엘리베이터 #도시원리 #과학원리 #일상원리
+
+■ 검색 태그(유튜브 태그칸에 붙여넣기)
+엘리베이터원리, 승강기안전장치, 엘리베이터추락, 조속기원리, 비상정지장치, 아파트엘리베이터, 도시과학, 일상속과학, 강철케이블, 유압완충기
+
+■ 재생목록 추천
+도시와 일상 원리
+
+■ 고정 댓글 초안
+📌 저장용 5줄 체크표
+1. 강철 로프 8가닥 분산 지지 및 12배 하중 허용 설계
+2. 기준 속도 115% 초과 시 기계식 조속기 즉시 작동
+3. 추락 하중 자체를 이용한 강철 쐐기 레일 억류 구조
+4. 수직 통로 공기 압축 및 바닥 유압 완충기 3차 방어
+5. 환기구 자연 대류로 정전 시에도 산소 부족 위험 제로 매일 타는 엘리베이터의 안전 원리 중 가장 놀라웠던 장치는 무엇인가요?
+
+■ 중간광고 넣기 좋은 시점
+02:38 , 05:24 , 08:10 , 10:33
+
+■ 영상 정보
+길이: 11분 58초 · 장면 28개 · 대본 4551자
+
+■ 쇼츠 → 본편 유입 체크
+· 설명란 자리: {MAIN_VIDEO_URL}
+☑ 쇼츠 설명란 맨 앞에 본편 URL 넣기 (자리: {MAIN_VIDEO_URL})
+☑ 유튜브 스튜디오 → 콘텐츠 → 쇼츠 → '관련 동영상' → 본편 선택
+☑ 쇼츠 고정댓글에 본편 링크 남기기
+☑ 본편 설명란에 쇼츠 기능은 자동 연결(같은 채널 업로드 시)
+
+· 쇼츠 설명란: 본편에서 이어집니다 / ▶ 아파트 15층 엘리베이터, 케이블이 끊어지면 정말 그대로 떨어질까? / ▶ 본편 전체 보기 {MAIN_VIDEO_URL} /  / #Shorts
+
