@@ -2,7 +2,7 @@
   "approved": true,
   "commands": [
     {
-      "id": "2026-12-26-reshorts-algobomyeon-ep4-v2348",
+      "id": "2026-12-26-reshorts-algobomyeon-ep4-v2349",
       "kind": "reshorts_task",
       "approved": true,
       "taskId": "auto261226-104835-684",
@@ -11,11 +11,11 @@
       "channelId": "algobomyeon",
       "publishMode": "youtube_unlisted",
       "upload": true,
-      "minVersion": "2.3.48",
-      "note": "v2.3.48 쇼츠만 재굽기 · 알고보면 TV 4편(신장·혈관 식습관) · 본편 R6fTYCtQOqI 불변 · 옛 쇼츠 Idu21Auta5g 교체 대상 · 새 쇼츠 일부공개"
+      "minVersion": "2.3.49",
+      "note": "v2.3.49 쇼츠만 재굽기(검수보고 검수/패키지 찾기 수리) · 알고보면 TV 4편 · 본편 R6fTYCtQOqI 불변 · 옛 쇼츠 Idu21Auta5g 교체 대상 · 새 쇼츠 일부공개"
     },
     {
-      "id": "2026-12-26-reshorts-algobomyeon-ep5-v2348",
+      "id": "2026-12-26-reshorts-algobomyeon-ep5-v2349",
       "kind": "reshorts_task",
       "approved": true,
       "taskId": "auto261225-171908-515",
@@ -24,11 +24,11 @@
       "channelId": "algobomyeon",
       "publishMode": "youtube_unlisted",
       "upload": true,
-      "minVersion": "2.3.48",
-      "note": "v2.3.48 쇼츠만 재굽기 · 알고보면 TV 5편(오메가3 vs 크릴오일) · 본편 n103J4ZkuWA 불변 · 옛 쇼츠 cN-WIPjjyMY 교체 대상 · 새 쇼츠 일부공개"
+      "minVersion": "2.3.49",
+      "note": "v2.3.49 쇼츠만 재굽기 · 알고보면 TV 5편(오메가3 vs 크릴오일) · 본편 n103J4ZkuWA 불변 · 옛 쇼츠 cN-WIPjjyMY 교체 대상 · 새 쇼츠 일부공개"
     },
     {
-      "id": "2026-12-26-reshorts-moneycheck-ep3-v2348",
+      "id": "2026-12-26-reshorts-moneycheck-ep3-v2349",
       "kind": "reshorts_task",
       "approved": true,
       "taskId": "auto261226-134930-740",
@@ -37,8 +37,8 @@
       "channelId": "moneycheck",
       "publishMode": "youtube_unlisted",
       "upload": true,
-      "minVersion": "2.3.48",
-      "note": "v2.3.48 쇼츠만 재굽기 · 머니체크 TV 3편(연금·건보료 실수) · 본편 cpWM5NRCucU 불변 · 옛 쇼츠 dem1x5j-y58 교체 대상 · 새 쇼츠 일부공개"
+      "minVersion": "2.3.49",
+      "note": "v2.3.49 쇼츠만 재굽기 · 머니체크 TV 3편(연금·건보료 실수) · 본편 cpWM5NRCucU 불변 · 옛 쇼츠 dem1x5j-y58 교체 대상 · 새 쇼츠 일부공개"
     }
   ]
 }
