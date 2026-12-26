@@ -222,39 +222,174 @@ def parse_script_scenes(script):
     return out
 
 
+REPORT_CANDIDATES = ("검수보고.json", os.path.join("검수", "패키지", "검수보고.json"),
+                     os.path.join("검수", "reshorts", "검수보고.json"))
+
+
+def _read_text(path):
+    try:
+        with open(path, encoding="utf-8-sig") as f:
+            return f.read()
+    except Exception:
+        return ""
+
+
+def _hhmmss_to_sec(text):
+    parts = str(text or "").strip().split(":")
+    if not parts or any(not p.strip().isdigit() for p in parts):
+        return None
+    try:
+        nums = [int(p.strip()) for p in parts]
+    except Exception:
+        return None
+    sec = 0
+    for n in nums:
+        sec = sec * 60 + n
+    return float(sec)
+
+
+def load_report(folder, report=None, meta=None):
+    """작업 폴더의 검수보고 — 루트에 없으면 검수/패키지/검수보고.json 등에서 찾는다 (v2.3.49).
+
+    v2.3.48 은 폴더 루트의 검수보고.json 만 봤는데, 실제 완성 폴더에는 검수 패키지 배달 때
+    `폴더/검수/패키지/검수보고.json` 에만 저장돼 있어 3건이 artifacts_missing 으로 멈췄다.
+    없으면 `대본.md`(script) · `메타.json`(chapters(time) · duration · title · mode)으로 보강한다.
+    반환: (report dict, 찾은 경로 or "")
+    """
+    folder = str(folder or "")
+    rep = dict(report) if isinstance(report, dict) else {}
+    found = ""
+    if not rep:
+        for rel in REPORT_CANDIDATES:
+            p = os.path.join(folder, rel)
+            if os.path.isfile(p):
+                d = util.read_json(p, {})
+                if isinstance(d, dict) and d:
+                    rep, found = dict(d), p
+                    break
+    if not rep and folder and os.path.isdir(folder):
+        for root, dirs, files in os.walk(folder):
+            depth = root[len(folder):].count(os.sep)
+            if depth > 3:
+                dirs[:] = []
+                continue
+            for fn in files:
+                if fn == "검수보고.json" or (fn.startswith("검수보고") and fn.endswith(".json")):
+                    p = os.path.join(root, fn)
+                    d = util.read_json(p, {})
+                    if isinstance(d, dict) and d.get("script"):
+                        rep, found = dict(d), p
+                        break
+            if rep:
+                break
+    meta = meta if isinstance(meta, dict) else util.read_json(os.path.join(folder, META_JSON), {})
+    if not isinstance(meta, dict):
+        meta = {}
+    if folder and not rep.get("script"):
+        md = _read_text(os.path.join(folder, "대본.md"))
+        if md.strip():
+            rep["script"] = md
+    if not rep.get("chapters"):
+        out = []
+        for c in (meta.get("chapters") or []):
+            if not isinstance(c, dict):
+                continue
+            sec = _hhmmss_to_sec(c.get("time"))
+            if sec is not None:
+                out.append({"t": sec, "label": c.get("label") or ""})
+        if out:
+            rep["chapters"] = out
+    if not rep.get("duration"):
+        try:
+            rep["duration"] = int(meta.get("duration") or 0)
+        except Exception:
+            rep["duration"] = 0
+    if not rep.get("mode"):
+        rep["mode"] = str(meta.get("mode") or "")
+    if not rep.get("title"):
+        rep["title"] = str(meta.get("title") or "")
+    return rep, found
+
+
+def _scene_offsets(chapters, n, total_v):
+    """chapters → (장면 시작 시각 목록, 장면 수). 'scene' 인덱스가 있으면 그 자리에 배치하고 빈칸은 보간."""
+    pts = []
+    has_scene = False
+    for i, c in enumerate(chapters or []):
+        if not isinstance(c, dict):
+            continue
+        try:
+            t = float(c.get("t"))
+        except Exception:
+            continue
+        sc = c.get("scene")
+        idx = None
+        if sc is not None and str(sc).strip().lstrip("-").isdigit():
+            idx = int(sc)
+            has_scene = True
+        pts.append((i if idx is None else idx, t))
+    if not pts:
+        return None
+    if not has_scene:
+        n_use = min(n, len(pts))
+        t0 = pts[0][1]
+        return [round(max(0.0, pts[i][1] - t0), 3) for i in range(n_use)], n_use
+    off = [None] * n
+    for idx, t in pts:
+        if 0 <= idx < n and off[idx] is None:
+            off[idx] = t
+    known = [i for i, v in enumerate(off) if v is not None]
+    if not known:
+        return None
+    t0 = off[known[0]]
+    for i in range(known[0]):
+        off[i] = t0
+    i = 0
+    while i < n:
+        if off[i] is not None:
+            i += 1
+            continue
+        j = i
+        while j < n and off[j] is None:
+            j += 1
+        a = off[i - 1]
+        steps = (j - i + 1)
+        if j < n:
+            b = off[j]
+        else:
+            b = max(total_v, a + 1.0 * (n - i))
+        for m in range(i, j):
+            off[m] = round(a + (b - a) * (m - (i - 1)) / float(steps), 3)
+        i = j
+    base = off[0]
+    return [round(max(0.0, v - base), 3) for v in off], n
+
+
 def build_scene_plan(report, total=None):
     """검수보고(script·chapters·duration) → (scene_plan, scenes, dur, error).
 
     scene_plan: [{"duration": 초, "text": 장면 대사}] — shorts.pick_window / pick_caption 이 쓰는 모양.
-    chapters 의 t(초) 차이로 장면 길이를 되살린다.
+    chapters 의 t(초) 로 장면 길이를 되살린다 ('scene' 인덱스가 있으면 그 자리에 · 빈칸은 보간).
     """
     rep = report if isinstance(report, dict) else {}
     texts = parse_script_scenes(rep.get("script"))
     if len(texts) < 2:
         return None, None, 0.0, "reshoot_data_missing — 검수보고.json 의 script(대본)에서 장면 대사를 읽지 못했습니다"
     chapters = [c for c in (rep.get("chapters") or []) if isinstance(c, dict)]
-    ts = []
-    for c in chapters:
-        try:
-            ts.append(float(c.get("t")))
-        except Exception:
-            continue
-    if len(ts) < 2:
-        return None, None, 0.0, "reshoot_data_missing — 검수보고.json 에 chapters(장면 시작 시각)가 없습니다"
-    n = min(len(texts), len(ts))
-    texts, ts = texts[:n], ts[:n]
     try:
         total_v = float(total or rep.get("duration") or 0.0)
     except Exception:
         total_v = 0.0
-    if total_v <= ts[-1]:
-        total_v = ts[-1] + 1.0
+    res = _scene_offsets(chapters, len(texts), total_v)
+    if not res or res[1] < 2:
+        return None, None, 0.0, "reshoot_data_missing — 검수보고.json 에 chapters(장면 시작 시각)가 없습니다"
+    off, n = res
+    texts = texts[:n]
+    if total_v <= off[-1] + 0.5:
+        total_v = off[-1] + 1.0
     durs = []
     for i in range(n):
-        if i < n - 1:
-            d = ts[i + 1] - ts[i]
-        else:
-            d = total_v - ts[i]
+        d = (off[i + 1] - off[i]) if i < n - 1 else (total_v - off[i])
         durs.append(round(max(0.1, d), 3))
     scene_plan = [{"duration": d, "text": t} for d, t in zip(durs, texts)]
     scenes = [{"text": t} for t in texts]
@@ -586,12 +721,15 @@ def run(cmd, settings=None, base=None, ledger_path_=None,
     result = dict(art["result"])
     entry = task.get("entry") or {}
     folder = task.get("folder") or ""
-    report = art.get("report") or {}
     meta = art.get("meta") or {}
-    if not report:
+    # v2.3.49 — 검수보고는 폴더 루트가 아니라 `검수/패키지/검수보고.json` 에만 있는 경우가 많다
+    report, report_path = load_report(folder, art.get("report") or {}, meta)
+    if report_path:
+        _log("검수보고: %s" % report_path)
+    if not report.get("script") and not report.get("chapters"):
         return _fail("artifacts_missing",
-                     "artifacts_missing — 작업 폴더에 검수보고.json 이 없어 장면 시각·대본을 읽지 못했습니다 (%s)"
-                     % folder, task_id)
+                     "artifacts_missing — 작업 폴더에 검수보고.json(또는 검수/패키지/검수보고.json · 대본.md)이 "
+                     "없어 장면 시각·대본을 읽지 못했습니다 (%s)" % folder, task_id)
     mode = story_mod.normalize_mode(result.get("mode") or report.get("mode") or s.get("mode"))
     if not story_mod.is_health(mode):
         return _fail("unsupported_mode",
@@ -691,6 +829,8 @@ def run(cmd, settings=None, base=None, ledger_path_=None,
     result["channelName"] = ch_name
     payload = auto_mod.upload_payload(result, mode=mode)
     main_url = str(report.get("youtubeUrl") or "").strip()
+    if not main_url and str(entry.get("videoId") or "").strip():
+        main_url = "https://youtu.be/%s" % str(entry.get("videoId")).strip()
     up_title = str(payload.get("shorts_title") or "")[:100]
     up_desc = auto_mod.shorts_description(payload, main_url, payload.get("title") or "")
     up_tags = list(payload.get("tags") or [])

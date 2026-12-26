@@ -1,9 +1,9 @@
 {
-  "version": "2.3.48",
+  "version": "2.3.49",
   "released": "2026-12-26",
-  "notes": "v2.3.48 — 🔁 기존 편 쇼츠만 다시 굽기 + 단독 업로드 (원격 명령 reshorts_task) — ① engine/reshorts.py 신규 · kind \"reshorts_task\"(별칭 reshoots·reshoot_shorts·shorts_remake) · taskId(제작이력 batch) 또는 videoId(본편 영상 ID)로 대상 찾기 · publishMode(youtube_unlisted·youtube_schedule·public) · upload:true 안전 가드 · channelId 미지정이면 제작 당시 채널 → 활성 채널 · force:true 면 같은 taskId 재실행 · ② 본편은 건드리지 않는다 — 기존 본편.mp4·메타.json·검수보고.json 만 읽어 검수보고 script([장면: …]) + chapters(장면 시작 시각 t) + duration 으로 장면 계획을 되살려(build_scene_plan) v2.3.47 쇼츠 경로 그대로(shorts.pick_window → pick_caption 완결 문장 → make_health_frame → video.make_card_shorts 본편 위 80% 크롭) 쇼츠_예고편.mp4 만 새로 굽는다 · 기존 쇼츠는 쇼츠_예고편_구버전.mp4 로 백업 후 교체(임시 파일에 굽고 1080×1920 검증 후 교체, 실패 시 기존 보존) · ③ youtube_upload.upload_shorts 로 새 쇼츠만 단독 업로드(일부공개 default) — 제목 + \" #Shorts\" · auto.shorts_description(본편 링크·해시태그·#Shorts·AI 안내) · 채널별 OAuth 토큰 · ④ 기록: 원장 .remote_reshorts.json(배포 ZIP·업데이트 보호 목록 추가) · 제작이력 행엔 reshortsId·reshortsUrl·reshortsAt·reshortsPrivacy 만 덧붙이고 본편 videoId·기존 shortsId 는 불변 · ⑤ 미리보기: 새 쇼츠 프레임 8장 + 콘택트시트.jpg + 검수보고.json(kind 히스토리메이커 쇼츠 재굽기 보고 · reshoot·upload·frames) + 검수보고.md + 쇼츠_제목설명.txt 를 sync/history_previews/<폴더>_reshorts/ 에 push (원본 검수 폴더 불변) · ⑥ shorts.make_health_frame 자막 글씨 정렬 수정 — 짧은 줄에서 글씨가 칩 오른쪽 테두리 밖으로 3px 넘치던 것을 칩 안쪽 가운데 정렬로 · ⑦ 서버 _remote_reshorts_task + _remote_execute 배선 · 🧪 tests/test_v2348.py(43개 중 신규) · 전체 테스트 통과",
-  "zip": "https://raw.githubusercontent.com/lsj1266/history-maker/dist/history-maker-2.3.48.zip",
-  "zipFallback": "https://github.com/lsj1266/history-maker/raw/refs/heads/dist/history-maker-2.3.48.zip",
-  "sha256": "b1104d5fb928e0c698538efee0e0f030207daf85f12b67fc3db382c2c13ba82e",
-  "size": 1386837
+  "notes": "v2.3.49 — 🔧 쇼츠 재굽기(reshorts_task) 검수보고 찾기 수리 — v2.3.48 은 완성 폴더 루트의 검수보고.json 만 봐 집 PC 3건이 artifacts_missing 으로 멈췄다(실제로는 검수 패키지 배달 때 폴더\\검수\\패키지\\검수보고.json 에만 저장) · ① engine/reshorts.load_report 신규: 검수보고.json → 검수/패키지/검수보고.json → 검수/reshorts/검수보고.json → 폴더 아래 3단계 검수보고*.json 순으로 찾기 · 없으면 대본.md(script) · 메타.json(chapters 의 time 문자열·duration·title·mode)으로 보강 · ② chapters scene 인덱스 반영(_scene_offsets) — scene 번호 자리에 장면 시작 시각을 배치하고 빠진 장면은 이웃 사이 보간 · scene 이 없으면 기존처럼 순서 매칭 · ③ 본편 링크 보충 — 검수보고에 youtubeUrl 이 없으면 제작이력 videoId 로 https://youtu.be/<videoId> · ④ ✅ v2.3.48 유지 — 본편 불변 · 쇼츠만 재굽기(v2.3.47 품질) · 쇼츠_예고편_구버전.mp4 백업 후 교체 · 일부공개 단독 업로드 · sync/history_previews/<폴더>_reshorts/ 미리보기 · .remote_reshorts.json 원장 · 제작이력엔 reshortsId 만 추가 · 🧪 tests/test_v2349.py 추가 · 전체 테스트 통과",
+  "zip": "https://raw.githubusercontent.com/lsj1266/history-maker/dist/history-maker-2.3.49.zip",
+  "zipFallback": "https://github.com/lsj1266/history-maker/raw/refs/heads/dist/history-maker-2.3.49.zip",
+  "sha256": "4a7154d8fef4ddd480fd3dc150e8373efb6bc4b8d75493b25f2754a8b2d93786",
+  "size": 1393818
 }
