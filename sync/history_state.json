@@ -2,12 +2,24 @@
   "schema": 1,
   "what": "히스토리메이커 실시간 상태 — 프로그램이 자동으로 씁니다 (로이가 바로 읽는 파일)",
   "version": "2.3.48",
-  "updatedAt": "2026-12-26 16:26:11",
-  "updatedAtIso": "2026-12-26T16:26:11+09:00",
+  "updatedAt": "2026-12-26 16:26:20",
+  "updatedAtIso": "2026-12-26T16:26:20+09:00",
   "device": "DESKTOP-JKR3KH6",
-  "status": "idle",
-  "statusNote": "쉬는 중 — v2.3.48 로 업데이트됨 (2026-12-26 16:25:53)",
-  "currentTask": null,
+  "status": "running",
+  "statusNote": "제작 중 — 🔁 쇼츠 재굽기 · auto261225-171908-515 (youtube_unlisted) · 원격 명령",
+  "currentTask": {
+    "id": "2026-12-26-reshorts-algobomyeon-ep5-v2348",
+    "kind": "remote",
+    "title": "🔁 쇼츠 재굽기 · auto261225-171908-515 (youtube_unlisted)",
+    "step": 0,
+    "stepName": "원격 명령",
+    "message": "실행 중",
+    "overall": 0.0,
+    "percent": 0.0,
+    "stepPct": 0.0,
+    "elapsed": 0,
+    "count": 1
+  },
   "lastTask": null,
   "updater": {
     "enabled": true,
@@ -24,12 +36,12 @@
   "veoOpening": false,
   "openingClips": 1,
   "remote": {
-    "lastCheck": "2026-12-26 16:26:04",
-    "lastResult": "failed",
-    "lastId": "2026-12-26-reshorts-algobomyeon-ep4-v2348",
-    "lastTitle": "🔁 쇼츠 재굽기 · auto261226-104835-684 (youtube_unlisted)",
-    "current": "",
-    "lastMessage": "artifacts_missing — 작업 폴더에 검수보고.json 이 없어 장면 시각·대본을 읽지 못했습니다 (C:\\히스토리메이커_설치\\히스토리메이커\\영상\\건강창고\\2026-12-26_1048_대한민국 제21대 대통"
+    "lastCheck": "2026-12-26 16:26:19",
+    "lastResult": "running",
+    "lastId": "2026-12-26-reshorts-algobomyeon-ep5-v2348",
+    "lastTitle": "🔁 쇼츠 재굽기 · auto261225-171908-515 (youtube_unlisted)",
+    "current": "🔁 쇼츠 재굽기 · auto261225-171908-515 (youtube_unlisted)",
+    "lastMessage": "실행 중"
   },
   "stateUrl": "https://raw.githubusercontent.com/lsj1266/history-maker/cmd/sync/history_state.json"
 }
