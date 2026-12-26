@@ -19,6 +19,7 @@
 이 모듈은 순수 문자열·계산만 둔다(서버·UI·네트워크 없이 시험 가능).
 health.py · script.py · 서버.py 가 이 모듈을 부른다(반대 방향 import 없음 — 순환 없음).
 """
+import os
 import re
 
 from . import pace as pace_mod
@@ -58,7 +59,7 @@ TOPIC_HINTS = (
 TOPIC_HINTS_STR = "\n".join("  · " + t for t in TOPIC_HINTS)
 
 # 주제 자동 감지용 낱말 (공지·문구 분기에만 쓴다 — 금융·절세 주제는 절대 잡지 않는다)
-_TOPIC_WORDS = ("엘리베이터", "에스컬레이터", "하수", "변기", "맨홀", "지하철", "터널", "아스팔트",
+_TOPIC_WORDS = ("엘리베이터", "승강기", "에스컬레이터", "하수", "변기", "맨홀", "지하철", "터널", "아스팔트",
                 "염화칼슘", "제설", "현수교", "교량", "교각", "송전탑", "전봇대", "신호등", "가로등",
                 "아파트", "물탱크", "소각장", "매립지", "우수관", "집수구", "정수장", "상수도",
                 "하수도", "배수관", "지하주차장", "고가도로", "도로", "물티슈", "싱크대", "배수",
@@ -610,6 +611,19 @@ OFFTOPIC_WORDS = (
 BEAUTY_WORDS = ("skincare", "skin care", "cosmetic", "cosmetics", "makeup", "make-up",
                 "beauty", "facial", "lotion", "serum", "moisturizer", "lipstick", "perfume",
                 "manicure", "shampoo")
+# v2.3.51 — 시골·자연 풍경·생활 소품 오매칭 차단 (성재님 "화질이 떨어져" 1호 파일럿에서
+#   엘리베이터 편에 '시골 초원 도로'·'오두막'·'빨간 헛간 지붕'·'수도꼭지' 사진이 섞임).
+#   일상·도시 원리(공학·구조·도시 시설) 주제와 무관한 배경은 후보에서 감점 3 → 제외한다.
+SCENERY_OFFTOPIC_WORDS = (
+    "cabin", "cabins", "barn", "barns", "shed", "sheds", "hut", "huts", "cottage", "cottages",
+    "meadow", "meadows", "grass", "grassland", "pasture", "prairie", "hay", "haystack",
+    "countryside", "farm", "farms", "farmer", "farmers", "farmhouse", "rural",
+    "field", "fields", "faucet", "faucets", "tap", "landscape", "wilderness",
+    "오두막", "헛간", "초원", "풀밭", "시골", "농장", "목장", "농가", "수도꼭지",
+)
+# 검색어 자체를 막을 때는 수도꼭지(faucet·tap)를 뺀다 — KO_EN '수도꼭지' 주제 검색어는 살린다
+QUERY_BLOCK_SCENERY = tuple(w for w in SCENERY_OFFTOPIC_WORDS
+                            if w not in ("faucet", "faucets", "tap"))
 SPORT_WORDS = frozenset(("cycling", "bicycle", "bike", "biker", "cyclist", "athlete",
                          "athletics", "soccer", "football", "basketball", "baseball", "tennis",
                          "golf", "ski", "snowboard", "surfing", "boxing", "wrestling",
@@ -645,6 +659,7 @@ VIDEO_POOL = (
 # 대사·장면의 한국어 낱말 → 전용 영어 검색어 (앞쪽이 더 구체적)
 KO_EN = (
     ("엘리베이터", ("elevator shaft", "elevator cables")),
+    ("승강기", ("elevator shaft", "elevator cables")),
     ("에스컬레이터", ("escalator", "escalator steps")),
     ("케이블", ("steel cable", "wire rope")),
     ("와이어", ("steel wire rope",)),
@@ -806,12 +821,12 @@ def concrete_keywords(text):
 
 
 def is_blocked_query(query):
-    """검색어 자체에 금지어(영양제·캡슐·병원·운동·음식…)가 들어 있나."""
+    """검색어 자체에 금지어(영양제·캡슐·병원·운동·음식…)·시골/자연 낱말이 들어 있나."""
     q = str(query or "").lower().strip()
     if not q:
         return True
     qtoks = set(re.findall(r"[a-z0-9가-힣]+", q))
-    for w in OFFTOPIC_WORDS:
+    for w in OFFTOPIC_WORDS + QUERY_BLOCK_SCENERY:
         if (" " in w) or ("-" in w):
             if w in q:
                 return True
@@ -833,10 +848,18 @@ def penalty(rec, query="", text=None):
         return 0
     q = str(query or "").lower()
     qtoks = set(re.findall(r"[a-z0-9가-힣]+", q))
+    # 수도꼭지 낱말은 동의어(water faucet ↔ tap water)라 검색어에 한쪽이 있으면 나머지도 허용한다
+    _faucet_family = ("faucet", "faucets", "tap")
+    q_faucet = any(w in qtoks or w in q for w in _faucet_family)
     pen = 0
-    for w in OFFTOPIC_WORDS:
+    for w in OFFTOPIC_WORDS + SCENERY_OFFTOPIC_WORDS:
+        if w in _faucet_family and q_faucet:
+            continue
         if (" " in w) or ("-" in w):
             hit = w in hay
+            inq = w in q
+        elif w in SCENERY_OFFTOPIC_WORDS and not w.isascii():
+            hit = w in hay                 # 한글은 합성어·조사가 붙어도 잡는다
             inq = w in q
         else:
             hit = w in toks
@@ -1057,6 +1080,121 @@ def clean_thumbnail_copy(lines, alt, tag, subject, topic="", title="", channel_n
     if len(re.sub(r"[^가-힣A-Za-z]", "", subject2)) < 2:
         subject2 = src[0] if src else SHORT
     return src, alt2, _clean(tag2, 24), _clean(subject2, 24)
+
+
+# ------------------------------------------------------------------ v2.3.51 썸네일 배경 주제 일치
+# 1호 파일럿(엘리베이터)에서 엘리베이터가 아니라 '시골 초원 도로'가 썸네일 배경으로 뽑혔다
+# (thumbnail.pick_background 의 WIDE_WORDS 가 countryside·field·village 에 +0.35 점을 주고,
+#  장면 앞뒤 순서는 -0.05 뿐이라 뒤쪽 풍경 컷이 1번 엘리베이터 컷을 이겼다).
+# 이제 제목·주제 핵심어(엘리베이터 → elevator)가 검색어·태그에 직접 들어간 컷을 최우선으로
+# 고르고, 시골·자연 풍경 태그가 있는 배경은 제외한다. 앞쪽(오프닝·1번) 컷과 1280×720 이상을 우대한다.
+_FACE_HINTS = ("close-up", "closeup", "portrait", "headshot", "face", "얼굴", "초상", "클로즈업")
+
+
+def subject_words(title="", topic=""):
+    """제목·주제 → 영어 핵심어 (앞쪽 = 주제 중심 낱말 — 예: elevator)."""
+    text = (str(title or "") + " " + str(topic or "")).strip()
+    out = []
+    for q in topic_queries(text, limit=6):
+        for w in re.split(r"[^a-z0-9]+", str(q).lower()):
+            if len(w) >= 3 and w not in _STOP and w not in _GENERIC and w not in out:
+                out.append(w)
+    return out
+
+
+def _record_text(rec):
+    """후보 기록의 검색어·태그·설명을 한 덩어리로 (query·text 도 포함)."""
+    rec = rec if isinstance(rec, dict) else {}
+    hay = " ".join(str(rec.get(k) or "") for k in
+                   ("title", "tags", "description", "query", "photo_query", "text")).lower()
+    toks = set(re.findall(r"[a-z0-9가-힣]+", hay))
+    return hay, toks
+
+
+def scenery_hits(rec):
+    """시골·자연 풍경·생활 소품 낱말(오두막·헛간·초원·농장·수도꼭지…) — 썸네일 배경 제외."""
+    hay, toks = _record_text(rec)
+    hits = []
+    for w in SCENERY_OFFTOPIC_WORDS:
+        if w in toks or (not w.isascii() and w in hay):
+            hits.append(w)
+    return hits
+
+
+def _thumb_info(path):
+    """(가로, 세로, 평균 밝기) — 썸네일 후보 크기·밝기. 읽지 못하면 (0, 0, 0)."""
+    try:
+        from PIL import Image, ImageStat
+        with Image.open(path) as im:
+            w, h = im.size
+            g = im.convert("L").resize((32, 18))
+            luma = float(ImageStat.Stat(g).mean[0])
+        return w, h, luma
+    except Exception:
+        return 0, 0, 0.0
+
+
+def thumbnail_photo_score(rec, subject=None, index=0):
+    """썸네일 배경 후보 점수 → (점수, 이유). 시골·자연 태그는 -1(제외)."""
+    rec = rec if isinstance(rec, dict) else {}
+    if scenery_hits(rec):
+        return -1.0, "시골/자연 태그"
+    hay, toks = _record_text(rec)
+    q = str(rec.get("query") or rec.get("title") or "").lower()
+    subj = list(subject or [])
+    hits = [w for w in subj if (w in toks) or (w in q)]
+    score = 2.0 * min(4, len(hits))
+    if subj and subj[0] in hits:
+        score += 3.0                       # 제목 1순위 핵심어(예: elevator) 직접 일치
+    if not hits:
+        score -= 1.0                       # 핵심어가 하나도 없는 후보는 뒤로
+    if any(w in hay for w in _FACE_HINTS):
+        score -= 1.5
+    try:
+        idx = int(rec.get("scene"))
+    except Exception:
+        idx = int(index or 0)
+    score -= min(2.5, 0.15 * max(0, idx))  # 앞쪽(오프닝·1번) 컷 우선
+    try:
+        if int(rec.get("cut_no") or 0) == 1:
+            score += 0.6
+    except Exception:
+        pass
+    w, h, luma = _thumb_info(str(rec.get("path") or ""))
+    if w:
+        score *= 1.5 if w > h else 0.6
+        if w >= 1280 and h >= 720:
+            score += 0.5
+        elif w < 1000:
+            score = score * 0.75 - 1.0   # 작은 사진은 썸네일로 키우면 뭉개진다
+        if luma and luma < 55:
+            score -= 1.5                  # 너무 어두운 배경은 클릭이 안 된다
+        elif luma >= 110:
+            score += 0.3
+    return score, ("핵심어 %s" % ",".join(hits[:3]) if hits else "핵심어 없음")
+
+
+def pick_thumbnail_photo(records, title="", topic="", log=None):
+    """제목·주제 핵심어와 직접 맞는 앞쪽 고해상도 실사 컷 1장 → 경로 (없으면 "")."""
+    subj = subject_words(title, topic)
+    best = None
+    for i, rec in enumerate(list(records or [])):
+        rec = rec if isinstance(rec, dict) else {}
+        path = str(rec.get("path") or "")
+        if not path or not os.path.isfile(path):
+            continue
+        score, why = thumbnail_photo_score(rec, subj, i)
+        if score < 0:
+            continue
+        if best is None or score > best[0]:
+            best = (score, path, rec, why)
+    if best is None:
+        return ""
+    if log:
+        log("일상·도시 원리 썸네일 배경: 주제 핵심어 [%s] %s · 장면 %d → %s"
+            % (", ".join(subj[:4]) or "-", best[3],
+               int(best[2].get("scene") or 0) + 1, os.path.basename(best[1])))
+    return best[1]
 
 
 def thumbnail_hint(channel=DEFAULT_CHANNEL_NAME):

@@ -1,9 +1,9 @@
 {
-  "version": "2.3.50",
+  "version": "2.3.51",
   "released": "2026-12-26",
-  "notes": "v2.3.50 — 🏙 「일상·도시 원리」 전용 프리셋(curiosity) — 신비한 건축사전 결 벤치마킹 (알고보면 TV 리브랜딩 · 추가 비용 0원) · ① engine/curiosity.py 신규 · health 프리셋 'curiosity'(별칭 urban·city·일상·도시·원리·건축사전): 제목 공식 '구체적 숫자 + 일상 대상 + 어디로/어떻게/왜? 질문 한 문장'(title_ok·guard_title·title_report) · 첫 15초 일상 장면+숫자+반전 질문 훅(hook_report) · 'A가 벌어지면 → B가 막히고 → 실제로는 C 구조 덕분에 버틴다' 3단 추리 · 통념 반전 · 교과서·건강/설교 톤·자극어 금지 · ② 전 장면 실사: hook·big_number·photo 만(도표 슬라이드는 as_photo_slide 로 실사 컷 변환) · 컷 최대 4.6초 · 동영상 클립 목표 42%(최대 52%) + 켄번즈 사진 · 밝기 완화(45/85·첫 컷 110) · ③ 전용 검색어 풀(KO_EN 90여 낱말·PHOTO_POOL·VIDEO_POOL) + 금지어 필터(OFFTOPIC_WORDS: 건강·운동·음식·영양제·캡슐·약·병원 검색어 차단·후보 감점 3) · ④ 썸네일 '큰 숫자 + 핵심어' 2줄(clean_thumbnail_copy·thumbnail_lines_from_title) + 배지·안전 여백 그대로 · 설명란 고지(일상·도시 원리·수치 예시·실사 스톡·AI 목소리) · 해시태그 #일상원리 · 재생목록 '일상·도시 원리' · ⑤ 8~9분 미드롤 얼짜 장면 실사 컷(주의할 점·실천 체크리스트·Q&A) + depth_report(원리·수치·반전·예외·톤) + script.deepen_curiosity_scenes · ⑥ 채널 기본 프리셋 격리: 알고보면 TV defaultPreset=curiosity · 머니체크 TV defaultPreset=squat(기존 규칙·CTR 3안·의학 고지 그대로 · curiosity 절대 안 넘어옴) · ⑦ 쇼츠(v2.3.47~49)·Typecast·youtube_unlisted 업로드 그대로 · 🧪 tests/test_v2350.py 추가 · 전체 테스트 통과",
-  "zip": "https://raw.githubusercontent.com/lsj1266/history-maker/dist/history-maker-2.3.50.zip",
-  "zipFallback": "https://github.com/lsj1266/history-maker/raw/refs/heads/dist/history-maker-2.3.50.zip",
-  "sha256": "e08594376e00068ee2a18f9814f9b6eabccbb6c0ee27ffb5f5790e50c9cb6543",
-  "size": 1434836
+  "notes": "v2.3.51 — 🛠 화질·썸네일 매칭 수리 (1호 파일럿 \"화질이 떨어져\" · 1080p 고화질 인코딩 · 주제 일치 썸네일 · 시골/자연 오매칭 차단) · ① 1080p 고화질 인코딩: libx264 기본 CRF 23 확인 → 묶음 crf16·preset fast·maxrate 16M·bufsize 32M(상세 사진 4.6초 켄번즈 컷 실측 6.6 Mbps · 전 2.78 · 파일럿 본편은 2.67 Mbps) · 자막 굽기 crf16·fast · 기본 렌더 crf16 · 크로스페이드 병합 crf17·fast · 하드 컷(xfade=0) 병합은 concat 스트림 복사(-c copy)로 세대 손실 0·병합 시간↓ · ② 썸네일 배경 주제 일치: curiosity.pick_thumbnail_photo — 제목·주제 핵심어(엘리베이터·승강기→elevator) 직접 일치 앞쪽 고해상도 컷 최우선 · 시골/자연 태그(meadow·countryside·farm·barn·cabin·field…) 배경 제외 · ③ SCENERY_OFFTOPIC_WORDS(cabin·barn·shed·meadow·farm·faucet·countryside·hut·field·오두막·헛간·초원·농장·수도꼭지…) penalty 3 제외 + 검색어 차단(KO_EN 수도꼭지 검색어는 유지) · KO_EN·_TOPIC_WORDS 에 '승강기' 추가 · ④ 머니체크 TV(squat) 기존 동작 불변 · tests/test_v2351.py 추가 · 전체 테스트 통과",
+  "zip": "https://raw.githubusercontent.com/lsj1266/history-maker/dist/history-maker-2.3.51.zip",
+  "zipFallback": "https://github.com/lsj1266/history-maker/raw/refs/heads/dist/history-maker-2.3.51.zip",
+  "sha256": "5daf68f2024a7b6b0d97d33af418f5638a4868cde887f73f33d4426e321f21af",
+  "size": 1446488
 }

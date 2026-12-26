@@ -1554,12 +1554,29 @@ def run_pipeline(job, plan_override=None, script_override=None):
                 for c in scene_images:
                     p0 = str(c.get("photo_path") or "")
                     if c.get("kind") == "photo" and p0 and os.path.isfile(p0):
-                        _raw.append({"path": p0, "source": "health", "title": str(c.get("query") or "")})
+                        _raw.append({"path": p0, "source": "health", "title": str(c.get("query") or ""),
+                                     "query": str(c.get("query") or c.get("photo_query") or ""),
+                                     "tags": str(c.get("tags") or c.get("photo_tags") or ""),
+                                     "text": str(c.get("text") or ""),
+                                     "scene": int(c.get("scene") or 0),
+                                     "cut_no": int(c.get("cut_no") or 0)})
                 if _raw:
                     from engine import pixabay as _pb_mod
                     _bright = [r for r in _raw if (_pb_mod.image_luma(r["path"]) or 0) >= 90]
                     cand_thumb = _bright or _raw
-                    _t = _pick_thumb_source(cand_thumb, None, settings=s, log=job.log)
+                    _t = ""
+                    if curiosity_mod.is_curiosity_preset(preset):
+                        # v2.3.51 — 제목·주제 핵심어(엘리베이터 → elevator)와 직접 맞는 앞쪽 고해상도 컷 최우선
+                        #   · 시골·자연 풍경 태그(오두막·헛간·초원·농장·수도꼭지) 배경은 제외
+                        #   · 밝기 90 필터로 주제 컷이 빠지지 않게 전체 _raw 후보를 넘긴다
+                        try:
+                            _t = curiosity_mod.pick_thumbnail_photo(
+                                _raw, title=str(plan.get("title") or ""),
+                                topic=str(topic_text or job.input or ""), log=job.log)
+                        except Exception as ex:
+                            job.log("일상·도시 원리 썸네일 배경을 고르지 못해 기본 방식으로: %s" % str(ex)[:80])
+                    if not _t:
+                        _t = _pick_thumb_source(cand_thumb, None, settings=s, log=job.log)
                     if _t:
                         thumb_img = _t
                         job.log("건강창고 썸네일 배경: 글자·배지 없는 원본 실사 사진으로 고름")

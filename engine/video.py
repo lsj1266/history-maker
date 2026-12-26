@@ -31,6 +31,27 @@ FPS = 25
 XFADE = 0.8
 BATCH = 4          # 한 번에 굽는 컷 수 (메모리 4GB PC에서도 안전)
 
+# v2.3.51 — 1080p 고화질 인코딩 (성재님 "화질이 떨어져" · 1호 파일럿 2.67 Mbps)
+#   · libx264 기본 CRF 는 23 ( -crf 를 생략한 결과가 -crf 23 과 바이트까지 같음 — ffmpeg 9 실측).
+#     전에는 묶음 crf20 · veryfast(maxrate 6M) → 자막 굽기 crf20 → 병합 crf22 · veryfast(maxrate 5M) 로
+#     마지막 병합이 다시 굽는 바람에 718초 1920×1080 본편이 2.67 Mbps(유튜브 1080p 권장 8 Mbps 의 1/3)로 뭉갰다.
+#   · 이제 crf 16 · preset fast · maxrate 16M · bufsize 32M — 상세 사진 4.6초 켄번즈 컷 실측 6.6 Mbps(전 2.78).
+#     (필터만 2.4초 · 인코딩 포함 veryfast 2.7초 → fast 4.4초 · medium 5.0초 — medium 은 시간이 2배라 fast 로 균형)
+#   · 하드 컷(xfade=0 · 건강창고·일상·도시 원리) 병합은 재인코딩 대신 concat 스트림 복사(-c copy)
+#     → 세대 손실 0 · 3단계 병합 시간(전 6.7분)이 거의 0 으로 줄어 fast 상향분을 상쇄한다.
+ENCODE_CRF = "16"
+ENCODE_PRESET = "fast"
+ENCODE_MAXRATE = "16M"
+ENCODE_BUFSIZE = "32M"
+MERGE_CRF = "17"            # 크로스페이드 병합(역사 다큐·교양 등 xfade>0)용
+MERGE_PRESET = "fast"
+MERGE_MAXRATE = "16M"
+MERGE_BUFSIZE = "32M"
+BURN_CRF = "16"             # 자막·챕터 카드 굽기
+BURN_PRESET = "fast"
+SIMPLE_CRF = "16"           # 고급 렌더 실패 시 기본 렌더
+SIMPLE_PRESET = "fast"
+
 # v2.3.6 — 밝고 선명한 화면. 비네트(가장자리 어둡게)·채도 감소·음수 밝기는 '어둡고 올드'의 원인이라 뺐다.
 #   대신 살짝 밝게(+0.025)·채도 올림(1.10)·미세한 선명도(무료 그림 1024×576 확대 보정).
 GRADE = "eq=contrast=1.035:saturation=1.10:brightness=0.025,unsharp=3:3:0.45:3:3:0.0"
@@ -388,24 +409,26 @@ def _input_args(inputs, idxs, stills=None):
 
 
 def _encode_cmd(ffmpeg, inputs, idxs, text, last, total, out,
-                crf="20", maxrate="6M", bufsize="12M", threads="2", stills=None):
+                crf=ENCODE_CRF, maxrate=ENCODE_MAXRATE, bufsize=ENCODE_BUFSIZE,
+                threads="2", stills=None, preset=ENCODE_PRESET):
     return ([ffmpeg, "-v", "error", "-y"] + _input_args(inputs, idxs, stills)
             + filter_complex_args(ffmpeg, text)
             + ["-map", "[%s]" % last, "-t", "%.3f" % total, "-r", str(FPS),
-               "-c:v", "libx264", "-preset", "veryfast", "-crf", str(crf),
+               "-c:v", "libx264", "-preset", str(preset), "-crf", str(crf),
                "-maxrate", maxrate, "-bufsize", bufsize,
                "-pix_fmt", "yuv420p", "-threads", str(threads),
                "-progress", "pipe:1", "-nostats", out])
 
 
 def _merge_cmd(ffmpeg, files, text, last, total, out,
-               crf="22", maxrate="5M", bufsize="10M"):
+               crf=MERGE_CRF, maxrate=MERGE_MAXRATE, bufsize=MERGE_BUFSIZE,
+               preset=MERGE_PRESET):
     cmd = [ffmpeg, "-v", "error", "-y"]
     for f in files:
         cmd += ["-i", f]
     cmd += filter_complex_args(ffmpeg, text)
     cmd += ["-map", "[%s]" % last, "-t", "%.3f" % total, "-r", str(FPS),
-            "-c:v", "libx264", "-preset", "veryfast", "-crf", str(crf),
+            "-c:v", "libx264", "-preset", str(preset), "-crf", str(crf),
             "-maxrate", maxrate, "-bufsize", bufsize,
             "-pix_fmt", "yuv420p", "-progress", "pipe:1", "-nostats", out]
     return cmd
@@ -457,7 +480,7 @@ def _split2(idxs):
 
 def _encode_group(ffmpeg, ffprobe, work, inputs, durs, idxs, tag, log, progress,
                   should_stop, base_pct, span_pct,
-                  crf="20", maxrate="6M", bufsize="12M", depth=0,
+                  crf=ENCODE_CRF, maxrate=ENCODE_MAXRATE, bufsize=ENCODE_BUFSIZE, depth=0,
                   w=W, h=H, sw=SW, sh=SH, grade=GRADE, motion=True, sweeps=None, cams=None,
                   stills=None, clip_durs=None, first_boost=False, clip_speeds=None,
                   xfade=XFADE):
@@ -519,15 +542,45 @@ def _encode_split(ffmpeg, ffprobe, work, inputs, durs, idxs, tag, log, progress,
                         should_stop, base_pct, span_pct * 0.2, xfade=xfade)
 
 
+def _concat_copy(ffmpeg, work, files, out, log=print):
+    """v2.3.51 — 하드 컷(xfade=0) 병합: 재인코딩 없이 스트림 복사로 이어 붙인다.
+
+    묶음 mp4 들은 같은 인코더 설정(crf·preset·maxrate)으로 구워 SPS·PPS 가 같으므로
+    concat demuxer + `-c copy` 가 안전하다(자막 굽기 burn_cues 도 같은 방식으로 이어 붙인다).
+    → 화질 세대 손실 0 · 병합 시간 거의 0 (전에는 3단계 병합마다 crf22 로 다시 구웠다).
+    """
+    name = re.sub(r"[^0-9A-Za-z_]+", "_", os.path.splitext(os.path.basename(str(out)))[0])
+    lst = "merge_list_%s.txt" % name
+    with open(os.path.join(work, lst), "w", encoding="utf-8") as f:
+        for fn in files:
+            f.write("file '%s'\n" % os.path.basename(str(fn)))
+    if log:
+        log("영상 병합(무손실 복사) %d묶음 → %s" % (len(files), out))
+    run([ffmpeg, "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", lst,
+         "-c", "copy", "-movflags", "+faststart", out],
+        cwd=work, check=True, banner=ffmpeg_banner(ffmpeg))
+    return out
+
+
 def _xfade_merge(ffmpeg, ffprobe, work, files, out, log, progress, should_stop,
-                 base_pct=85.0, span_pct=5.0, crf="22", maxrate="5M", bufsize="10M",
-                 xfade=XFADE):
+                 base_pct=85.0, span_pct=5.0, crf=MERGE_CRF, maxrate=MERGE_MAXRATE,
+                 bufsize=MERGE_BUFSIZE, xfade=XFADE):
     """구운 mp4들을 디졸브로 이어 붙인다(묶음 병합·쪼갠 묶음 재결합 공용).
 
     v2.3.44 — xfade=0 이면 크로스페이드 없이 concat 으로 이어 붙인다(하드 컷).
+    v2.3.51 — xfade=0 이면 재인코딩 없이 스트림 복사(_concat_copy)로 이어 붙인다.
     """
+    try:
+        xf = float(xfade)
+    except Exception:
+        xf = XFADE
+    if xf <= 0.0:
+        _concat_copy(ffmpeg, work, files, out, log=log)
+        if progress:
+            progress(base_pct + span_pct, "영상 병합 완료")
+        return out
     bdurs = [_dur(os.path.join(work, f), ffprobe) for f in files]
-    text, last, total = _merge_graph(files, bdurs, xfade=xfade)
+    text, last, total = _merge_graph(files, bdurs, xfade=xf)
     cmd = _merge_cmd(ffmpeg, files, text, last, total, out,
                      crf=crf, maxrate=maxrate, bufsize=bufsize)
     _run_ffmpeg(cmd, work, total, log, progress, should_stop, base_pct, span_pct, ffmpeg)
@@ -659,8 +712,8 @@ def _cue_chunks(rows, size=BURN_CHUNK):
     return chunks
 
 
-def burn_cues(ffmpeg, work, src, cues, out, log=print, crf="20", fps=FPS, ffprobe=None,
-              w=W, h=H):
+def burn_cues(ffmpeg, work, src, cues, out, log=print, crf=BURN_CRF, fps=FPS, ffprobe=None,
+              w=W, h=H, preset=BURN_PRESET):
     """이미 구운 영상 위에 하단 자막·챕터 카드 PNG 를 시간대별로 얹는다.
 
     자막을 장면 필터그래프 안에서 섞으면 디졸브(xfade) 뒤가 검게 죽어서(2026-12 실제 확인)
@@ -678,7 +731,7 @@ def burn_cues(ffmpeg, work, src, cues, out, log=print, crf="20", fps=FPS, ffprob
     chunks = _cue_chunks(rows)
     if len(chunks) == 1 or total <= 0:
         _burn_rows(ffmpeg, work, src, rows, out, crf=crf, fps=fps, w=w, h=h, offset=0.0,
-                   dur=(total or None), ffprobe=ffprobe)
+                   dur=(total or None), ffprobe=ffprobe, preset=preset)
         log(_burn_log(rows))
         return out
     parts, starts = [], []
@@ -691,7 +744,7 @@ def burn_cues(ffmpeg, work, src, cues, out, log=print, crf="20", fps=FPS, ffprob
             continue
         name = "burn_%02d.mp4" % (k + 1)
         _burn_rows(ffmpeg, work, src, chunk, name, crf=crf, fps=fps, w=w, h=h,
-                   offset=st, ss=st, dur=en - st, ffprobe=ffprobe)
+                   offset=st, ss=st, dur=en - st, ffprobe=ffprobe, preset=preset)
         parts.append(name)
         starts.append(st)
         log(_burn_log(chunk) + " (%.0f~%.0f초)" % (st, en))
@@ -745,8 +798,8 @@ def _overlay_graph(rows, w=W, h=H, offset=0.0, fps=FPS):
     return "".join(parts) + "%sformat=yuv420p[v]" % cur
 
 
-def _burn_rows(ffmpeg, work, src, rows, out, crf="20", fps=FPS, w=W, h=H,
-               offset=0.0, ss=None, dur=None, ffprobe=None):
+def _burn_rows(ffmpeg, work, src, rows, out, crf=BURN_CRF, fps=FPS, w=W, h=H,
+               offset=0.0, ss=None, dur=None, ffprobe=None, preset=BURN_PRESET):
     """자막 PNG 묶음 하나를 얹어 새 mp4 로 굽는다. offset 만큼 시간축을 옮겨 얹는다."""
     if not dur and ffprobe:
         src_abs = src if os.path.isabs(src) else os.path.join(work, src)
@@ -765,7 +818,7 @@ def _burn_rows(ffmpeg, work, src, rows, out, crf="20", fps=FPS, w=W, h=H,
     args += ["-filter_complex", graph, "-map", "[v]", "-r", str(fps)]
     if dur:
         args += ["-t", "%.3f" % float(dur)]
-    args += ["-c:v", "libx264", "-preset", "veryfast", "-crf", crf,
+    args += ["-c:v", "libx264", "-preset", str(preset), "-crf", crf,
              "-pix_fmt", "yuv420p", "-threads", "2", "-an", out]
     run(args, cwd=work, check=True, banner=ffmpeg_banner(ffmpeg))
     return out
@@ -1014,8 +1067,8 @@ def render_simple(scene_plan, workdir, audio_wav, log=print, progress=None,
         out = "s_%02d.mp4" % bi
         cmd = ([ffmpeg, "-v", "error", "-y"] + _input_args(inputs, idxs)
                + ["-filter_complex", text, "-map", "[v]", "-t", "%.3f" % sec,
-                  "-r", str(FPS), "-c:v", "libx264", "-preset", "veryfast", "-crf", "21",
-                  "-maxrate", "6M", "-bufsize", "12M", "-pix_fmt", "yuv420p",
+                  "-r", str(FPS), "-c:v", "libx264", "-preset", SIMPLE_PRESET, "-crf", SIMPLE_CRF,
+                  "-maxrate", ENCODE_MAXRATE, "-bufsize", ENCODE_BUFSIZE, "-pix_fmt", "yuv420p",
                   "-threads", "2", "-progress", "pipe:1", "-nostats", out])
         _run_ffmpeg(cmd, work, sec, log, progress, should_stop,
                     5 + 80.0 * bi / max(1, len(batches)), 80.0 / max(1, len(batches)), ffmpeg)
