@@ -2,8 +2,8 @@
   "schema": 1,
   "what": "히스토리메이커 실시간 상태 — 프로그램이 자동으로 씁니다 (로이가 바로 읽는 파일)",
   "version": "2.3.49",
-  "updatedAt": "2026-12-26 16:37:26",
-  "updatedAtIso": "2026-12-26T16:37:26+09:00",
+  "updatedAt": "2026-12-26 16:37:30",
+  "updatedAtIso": "2026-12-26T16:37:30+09:00",
   "device": "DESKTOP-JKR3KH6",
   "status": "running",
   "statusNote": "제작 중 — 🔁 쇼츠 재굽기 · auto261225-171908-515 (youtube_unlisted) · 원격 명령",
@@ -13,7 +13,7 @@
     "title": "🔁 쇼츠 재굽기 · auto261225-171908-515 (youtube_unlisted)",
     "step": 0,
     "stepName": "원격 명령",
-    "message": "실행 중",
+    "message": "'알고보면 TV' 쇼츠 다시 굽는 중: 오메가3 vs 크릴오일 50대 혈관 흡수율과 가격 비밀",
     "overall": 0.0,
     "percent": 0.0,
     "stepPct": 0.0,
@@ -41,7 +41,7 @@
     "lastId": "2026-12-26-reshorts-algobomyeon-ep5-v2349",
     "lastTitle": "🔁 쇼츠 재굽기 · auto261225-171908-515 (youtube_unlisted)",
     "current": "🔁 쇼츠 재굽기 · auto261225-171908-515 (youtube_unlisted)",
-    "lastMessage": "실행 중"
+    "lastMessage": "'알고보면 TV' 쇼츠 다시 굽는 중: 오메가3 vs 크릴오일 50대 혈관 흡수율과 가격 비밀"
   },
   "stateUrl": "https://raw.githubusercontent.com/lsj1266/history-maker/cmd/sync/history_state.json"
 }
