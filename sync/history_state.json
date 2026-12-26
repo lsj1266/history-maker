@@ -2,17 +2,29 @@
   "schema": 1,
   "what": "히스토리메이커 실시간 상태 — 프로그램이 자동으로 씁니다 (로이가 바로 읽는 파일)",
   "version": "2.3.46",
-  "updatedAt": "2026-12-26 13:47:15",
-  "updatedAtIso": "2026-12-26T13:47:15+09:00",
+  "updatedAt": "2026-12-26 13:49:30",
+  "updatedAtIso": "2026-12-26T13:49:30+09:00",
   "device": "DESKTOP-JKR3KH6",
-  "status": "idle",
-  "statusNote": "쉬는 중 — 최신 버전 확인됨 (2026-12-26 13:46:54)",
-  "currentTask": null,
+  "status": "running",
+  "statusNote": "제작 중 — 50~60대가 몰라서 매달 손해 보는 연금·건보료·생활비 실수 5가지 — 2026년 기준 (0초 손해 숫자 후킹 · 구어체 · 절세/절약 금액 비교 · 공감 멘트 · 고정댓글 5줄 체크표 + 질문 1줄) · 자료 수집 · 0.8%",
+  "currentTask": {
+    "id": "auto261226-134930-740",
+    "kind": "batch",
+    "title": "50~60대가 몰라서 매달 손해 보는 연금·건보료·생활비 실수 5가지 — 2026년 기준 (0초 손해 숫자 후킹 · 구어체 · 절세/절약 금액 비교 · 공감 멘트 · 고정댓글 5줄 체크표 + 질문 1줄)",
+    "step": 1,
+    "stepName": "자료 수집",
+    "message": "나무위키 확인 중…",
+    "overall": 0.8,
+    "percent": 0.8,
+    "stepPct": 10.0,
+    "elapsed": 0,
+    "count": 1
+  },
   "lastTask": null,
   "updater": {
     "enabled": true,
     "version": "2.3.46",
-    "lastCheck": "2026-12-26 13:46:54",
+    "lastCheck": "2026-12-26 13:47:51",
     "lastResult": "uptodate",
     "latest": "2.3.46",
     "applied": "",
@@ -24,12 +36,12 @@
   "veoOpening": false,
   "openingClips": 1,
   "remote": {
-    "lastCheck": "2026-12-26 13:47:15",
-    "lastResult": "ignored",
-    "lastId": "2026-12-25-remake-moneycheck-ep3-v2345",
+    "lastCheck": "2026-12-26 13:49:30",
+    "lastResult": "ran",
+    "lastId": "2026-12-26-remake-moneycheck-ep3-v2346",
     "lastTitle": "[건강 도표] 50~60대가 몰라서 매달 손해 보는 연금·",
     "current": "",
-    "lastMessage": "승인되지 않은 명령입니다"
+    "lastMessage": "실행 완료"
   },
   "stateUrl": "https://raw.githubusercontent.com/lsj1266/history-maker/cmd/sync/history_state.json"
 }
