@@ -2,8 +2,8 @@
   "schema": 1,
   "what": "히스토리메이커 실시간 상태 — 프로그램이 자동으로 씁니다 (로이가 바로 읽는 파일)",
   "version": "2.3.49",
-  "updatedAt": "2026-12-26 16:38:30",
-  "updatedAtIso": "2026-12-26T16:38:30+09:00",
+  "updatedAt": "2026-12-26 16:38:33",
+  "updatedAtIso": "2026-12-26T16:38:33+09:00",
   "device": "DESKTOP-JKR3KH6",
   "status": "running",
   "statusNote": "제작 중 — 🔁 쇼츠 재굽기 · auto261226-134930-740 (youtube_unlisted) · 원격 명령",
@@ -13,7 +13,7 @@
     "title": "🔁 쇼츠 재굽기 · auto261226-134930-740 (youtube_unlisted)",
     "step": 0,
     "stepName": "원격 명령",
-    "message": "새 쇼츠 업로드 시작: 5060 매달 15만원 손해 보는 연금 건보료 실수 5가지 #Shorts",
+    "message": "미리보기 프레임·보고 정리 중…",
     "overall": 0.0,
     "percent": 0.0,
     "stepPct": 0.0,
@@ -41,7 +41,7 @@
     "lastId": "2026-12-26-reshorts-moneycheck-ep3-v2349",
     "lastTitle": "🔁 쇼츠 재굽기 · auto261226-134930-740 (youtube_unlisted)",
     "current": "🔁 쇼츠 재굽기 · auto261226-134930-740 (youtube_unlisted)",
-    "lastMessage": "새 쇼츠 업로드 시작: 5060 매달 15만원 손해 보는 연금 건보료 실수 5가지 #Shorts"
+    "lastMessage": "미리보기 프레임·보고 정리 중…"
   },
   "stateUrl": "https://raw.githubusercontent.com/lsj1266/history-maker/cmd/sync/history_state.json"
 }
