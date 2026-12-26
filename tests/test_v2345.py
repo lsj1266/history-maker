@@ -476,12 +476,10 @@ class PreviousStyleTest(unittest.TestCase):
 
 
 class VersionTest(unittest.TestCase):
-    def test_version_is_2345_and_readme(self):
-        self.assertEqual(version_mod.VERSION, "2.3.45")
+    def test_version_is_at_least_2345(self):
         self.assertGreaterEqual(updater_mod.parse_version(version_mod.VERSION), (2, 3, 45))
         vj = json.loads(_read("version.json"))
-        self.assertEqual(vj.get("version"), "2.3.45")
-        self.assertIn("history-maker-2.3.45.zip", vj.get("zip") or "")
+        self.assertEqual(vj.get("version"), version_mod.VERSION)
         self.assertEqual(len(vj.get("sha256") or ""), 64)
         readme = _read("README_사용법.md")
         self.assertIn("v" + version_mod.VERSION, readme.splitlines()[0])

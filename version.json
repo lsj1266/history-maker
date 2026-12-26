@@ -1,9 +1,9 @@
 {
-  "version": "2.3.45",
-  "released": "2026-12-25",
-  "notes": "v2.3.45 — 🛠 비운동 주제 자세·6세트 버그 수리 + 채널명 동적 표기(머니체크 TV) + 이전 스타일 복원 — ① health.is_exercise_topic: 식습관·영양제·오메가3·크릴오일·신장·혈관·질환·연금·절세 주제는 비운동 → 스틱맨 자세 도해(stick_compare)·10초×6세트 루틴 0개(프롬프트·대본 규칙·내레이션 힌트·기본 도표·얼짜 챕터·썸네일 문구), 운동·스트레칭·자세·걷기·스쿼트·플랭크 주제일 때만 허용 · normalize_board 가 비운동 주제의 stick_compare 를 버리고 비교 막대/체크리스트/핵심 숫자 카드로 채움 · clean_thumbnail_copy: 운동 상투어 제거, A vs B 주제는 '오메가3 vs 크릴오일' + '흡수율·가격·부작용 비교' ② 채널 표시명 동적(engine/channels.py 프로필 name): 알고보면 TV / 머니체크 TV — 좌상단 배지·썸네일 배지·도표 컷·설명란 면책·AI 안내·해시태그·대본/설계도 프롬프트·헬마드 규칙·CTR·쇼츠 배지, 머니체크 TV 결과물의 알고보면 TV·건강창고 문구 0건 정리 ③ 이전 스타일 기본값: 본편 실사 컷은 밝은 전체 실사 사진 + 작은 좌상단 채널명 배지 + 작은 우상단 번호 칩 + 하단 자막 박스(1~2줄)만(우상단 워터마크 문구·가운데 노란 키워드 없음) · 썸네일 make_photo_thumbnail(밝은 전체 실사 사진 + 안전 여백 5.5% 안 1~2줄 제목 + 채널 배지, 분할 검은 반쪽·스틱맨 없음) ④ v2.3.44 유지: 하드 컷(xfade=0)·TOPIC_KO_EN·fullHD·used_media.json ⑤ 🧪 tests/test_v2345.py",
-  "zip": "https://raw.githubusercontent.com/lsj1266/history-maker/dist/history-maker-2.3.45.zip",
-  "zipFallback": "https://github.com/lsj1266/history-maker/raw/refs/heads/dist/history-maker-2.3.45.zip",
-  "sha256": "a3612c7970d4778020154c2a072f3920ee1dc2efb3c4ded741774a21a3d48ebe",
-  "size": 1344239
+  "version": "2.3.46",
+  "released": "2026-12-26",
+  "notes": "v2.3.46 — 🛠 썸네일 우하단 재생시간 배지 안전 여백 + 비운동 주제 운동·헬스장 사진 차단 — ① 썸네일(1280×720) make_photo_thumbnail: REPLAY_SAFE_X=0.76 — 제목 글자(외곽선 stroke 포함 textbbox)의 오른쪽 경계를 0.76*W(973)로 제한, 넘치면 글자 크기 자동 축소·줄바꿈·… 처리 → 유튜브 앱 우하단 재생시간 배지 영역(x>=0.78W·y>=0.76H, 1000~1280·550~720)에 절대 들어가지 않음 · photo_title_rects·rects_hit_replay_badge 검증 헬퍼 · 샘플 2장(downloads/v2346_thumb_sample_1.png, _2.png) 겹침 0건 · ② 비운동 주제(is_exercise_topic=False: 영양제·식습관·금융·연금·절세) 사진 매칭: EXERCISE_OFFTOPIC_WORDS(pushup·dumbbell·gym·workout·fitness·exercise·barbell·deadlift·squat·yoga·running·athlete·bodybuilding·weightlifting·stretching·운동·헬스·덤벨·요가 등) has_exercise_keyword → _topic_penalty +3 제외 · queries_for_cut·video_queries_for_cut·resolve_photos·expand_cuts·_find_cut_photo 가 exercise_ok 를 받아 비운동 주제면 exercise·workout·fitness 접미사와 운동 폴백 검색어(프리셋 squat/gym·GENERIC fitness)를 GENERIC_INFO_PHOTO_QUERIES 로 대체, Pixabay 동영상 클립도 차단 · 운동 주제(exercise_ok=True)는 기존 허용 유지 · ③ 🧪 tests/test_v2346.py · 전체 테스트 통과",
+  "zip": "https://raw.githubusercontent.com/lsj1266/history-maker/dist/history-maker-2.3.46.zip",
+  "zipFallback": "https://github.com/lsj1266/history-maker/raw/refs/heads/dist/history-maker-2.3.46.zip",
+  "sha256": "ade9e5f9f6a9f281257fb11eeb76c6ddba403a398d08b4b25077b1d309f098fb",
+  "size": 1353125
 }

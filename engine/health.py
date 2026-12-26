@@ -371,6 +371,11 @@ PRESET_PHOTO_QUERIES = {
 # v2.3.30 — 실사 사진 풀 확대: 어느 프리셋에도 쓸 수 있는 0원 무료 스톡 검색어
 GENERIC_PHOTO_QUERIES = ("fitness exercise gym", "workout training", "healthy lifestyle",
                          "stretching fitness", "home workout", "running track")
+# v2.3.46 — 비운동 주제(영양제·식습관·금융·연금·절세…)의 일반 폴백 검색어 — 운동·헬스장 검색어 대신
+GENERIC_INFO_PHOTO_QUERIES = ("fresh vegetables healthy food", "vitamin supplement pills",
+                              "healthy meal plate vegetables", "pills medicine bottle",
+                              "doctor consultation senior", "finance paperwork desk",
+                              "kitchen cooking healthy", "water glass fresh")
 # v2.3.30 — 대본 문장의 한국어 키워드 → 무료 스톡 검색어(영어). 문장마다 다른 사진을 찾는다.
 KO_EN_TERMS = (
     ("스쿼트", "squat"), ("플랭크", "plank"), ("런지", "lunge"), ("푸시업", "push up"),
@@ -556,6 +561,23 @@ BEAUTY_OFFTOPIC_WORDS = ("skincare", "skin care", "cosmetic", "cosmetics", "make
                          "beauty", "facial", "lotion", "serum", "moisturizer", "lipstick",
                          "perfume", "manicure", "nail polish", "eyeshadow", "shampoo")
 PORTRAIT_WORDS = ("portrait", "headshot", "face", "smile", "smiling", "closeup", "close-up")
+# v2.3.46 — 비운동 주제(is_exercise_topic=False)에서 운동·헬스장·피트니스 사진 차단
+#   v2.3.45 5편(오메가3 vs 크릴오일) 콘택트시트에 팔굽혀펴기·덤벨 등 운동 컷이 섞임
+#   → 제목·태그·설명에 이 낱말이 있으면 후보를 제외한다(_topic_penalty +3).
+#   운동 주제(is_exercise_topic=True)에서는 그대로 허용한다.
+EXERCISE_OFFTOPIC_WORDS = (
+    "pushup", "pushups", "push-up", "push up", "press-up", "dumbbell", "dumbbells", "gym",
+    "gymnasium", "workout", "workouts", "work out", "fitness", "exercise", "exercises",
+    "exercising", "barbell", "deadlift", "squat", "squats", "yoga", "running", "runner",
+    "jogging", "jog", "athlete", "athletic", "bodybuilding", "bodybuilder", "weightlifting",
+    "weight lifting", "weight training", "stretching", "stretch", "plank", "lunge", "lunges",
+    "kettlebell", "treadmill", "aerobics", "aerobic", "cardio", "pilates", "crossfit",
+    "sit-up", "sit up", "situps", "exercise mat", "weight bench", "gym equipment",
+    "운동", "헬스", "헬스장", "덤벨", "요가", "피트니스", "워크아웃", "스쿼트", "플랭크",
+    "런지", "데드리프트", "바벨", "근력", "유산소", "홈트", "스트레칭", "팔굽혀펴기",
+    "윗몸일으키기", "턱걸이", "러닝", "조깅", "줄넘기", "웨이트", "트레이닝", "필라테스",
+    "크로스핏", "체육관",
+)
 
 
 def _ko_has(text, key):
@@ -666,31 +688,68 @@ def _is_offtopic(rec, query=""):
 
 
 def _tag_hay(rec):
-    """제목·태그·설명을 합친 소문자 문자열과 낱말 집합."""
+    """제목·태그·설명을 합친 소문자 문자열과 낱말 집합(한글 낱말 포함 · v2.3.46)."""
     hay = " ".join(str((rec or {}).get(k) or "") for k in ("title", "tags", "description")).lower()
-    toks = set(re.findall(r"[a-z0-9]+", hay))
+    toks = set(re.findall(r"[a-z0-9가-힣]+", hay))
     return hay, toks
 
 
-def _topic_penalty(rec, query="", text=None):
+def has_exercise_keyword(rec):
+    """v2.3.46 — 제목·태그·설명에 운동·헬스장·피트니스 낱말이 있나(후보 차단용)."""
+    hay, toks = _tag_hay(rec)
+    if not hay.strip():
+        return False
+    for w in EXERCISE_OFFTOPIC_WORDS:
+        if (" " in w) or ("-" in w):
+            if w in hay:
+                return True
+        elif w in toks:
+            return True
+    return False
+
+
+def _query_looks_exercise(query):
+    """v2.3.46 — 검색어 자체가 운동·헬스장 검색어인가(예: 'fitness exercise gym')."""
+    q = str(query or "").lower()
+    if not q.strip():
+        return False
+    toks = set(re.findall(r"[a-z0-9가-힣]+", q))
+    for w in EXERCISE_OFFTOPIC_WORDS:
+        if (" " in w) or ("-" in w):
+            if w in q:
+                return True
+        elif w in toks:
+            return True
+    return False
+
+
+def _topic_penalty(rec, query="", text=None, exercise_ok=None):
     """v2.3.44 — 대사 주제와 무관한 스포츠·자전거·스킨케어·인물 클로즈업 태그 감점(0·1·2·3).
 
     예: "찌개 국물·나트륨" 대사에 자전거 타는 사람(cycling·bicycle·helmet…),
         웃는 외국인 얼굴(portrait·face·smile) 사진이 끼어들지 않게 한다.
     운동 검색어(exercise·squat·walking…)에서는 스포츠·인물 태그를 허용한다.
+    v2.3.46 — exercise_ok: 그 주제가 운동 주제인가(is_exercise_topic).
+      False(비운동 주제: 영양제·식습관·금융·연금·절세…)면 운동·헬스장·피트니스 낱말이
+      있는 후보에 +3(제외). True(운동 주제)면 허용. None 이면 검색어로 판단(옛 동작).
     3 이상이면 후보에서 제외한다.
     """
     hay, toks = _tag_hay(rec)
     if not hay.strip():
         return 0
     q = str(query or "").lower()
-    ex_ok = _is_exercise_query(q) or any(w in q for w in ("cycl", "bike", "sport", "race"))
+    if exercise_ok is None:
+        ex_ok = _is_exercise_query(q) or any(w in q for w in ("cycl", "bike", "sport", "race"))
+    else:
+        ex_ok = bool(exercise_ok)
     pen = 0
     if any(w in hay for w in BEAUTY_OFFTOPIC_WORDS):
         pen += 3
     if not ex_ok:
         if any(w in toks for w in SPORT_OFFTOPIC_WORDS) or "road bike" in hay:
             pen += 3
+        if exercise_ok is False and has_exercise_keyword(rec):
+            pen += 3                     # v2.3.46 — 비운동 주제(exercise_ok=False)에 운동·헬스장 사진 금지
         if ({"face", "portrait", "headshot"} & toks) or "close-up" in hay or "closeup" in toks:
             pen += 2
         elif {"smile", "smiling"} & toks:
@@ -1259,6 +1318,8 @@ def resolve_photos(board, folder, settings=None, log=print, progress=None, searc
         return {"resolved": 0, "total": 0, "credits": []}
     slides = board.get("slides") or []
     preset = normalize_preset(board.get("preset") or "")
+    # v2.3.46 — 비운동 주제면 운동·헬스장·피트니스 사진·검색어를 차단한다
+    exercise_ok = is_exercise_topic(str(board.get("title") or ""), preset=board.get("preset") or "")
     pdir = ensure_dir(os.path.join(folder, "photos"))
     searcher = searcher or (lambda q, s, limit=8: search_photos(q, s, limit=limit, log=log))
     cache = {}
@@ -1280,6 +1341,8 @@ def resolve_photos(board, folder, settings=None, log=print, progress=None, searc
         # v2.3.33 — 슬라이드의 한국어 제목·라벨에 핵심 동작이 있으면 전용 검색어를 맨 앞에
         ko_txt = " ".join(str(sl.get(k) or "") for k in ("big", "number", "title", "label", "sub"))
         for aq in action_queries(ko_txt):
+            if not exercise_ok and _query_looks_exercise(aq):
+                continue                 # v2.3.46 — 비운동 주제엔 운동 검색어 금지
             for bw in HEALTH_BRIGHT_WORDS:
                 q = (aq + " " + bw).strip()
                 if q not in qs:
@@ -1287,17 +1350,22 @@ def resolve_photos(board, folder, settings=None, log=print, progress=None, searc
             if aq not in qs:
                 qs.append(aq)
         # v2.3.32 — 건강영상은 밝게: 밝은 자연광·화이트·따뜻한 톤 검색어를 먼저 넣는다
-        base_q = str(sl.get("query") or "").strip() or (
-            (PRESET_PHOTO_QUERIES.get(preset) or [""])[0])
-        for bw in HEALTH_BRIGHT_WORDS:
-            q = (base_q + " " + bw).strip()
-            if q not in qs:
-                qs.append(q)
-        for q in ([sl.get("query")] + list(PRESET_PHOTO_QUERIES.get(preset) or []) +
-                  list(GENERIC_PHOTO_QUERIES)):
+        base_q = str(sl.get("query") or "").strip()
+        if not base_q and exercise_ok:
+            base_q = (PRESET_PHOTO_QUERIES.get(preset) or [""])[0]
+        if base_q and (exercise_ok or not _query_looks_exercise(base_q)):
+            for bw in HEALTH_BRIGHT_WORDS:
+                q = (base_q + " " + bw).strip()
+                if q not in qs:
+                    qs.append(q)
+        preset_pool, generic_pool = _fallback_photo_queries(preset, exercise_ok)
+        for q in ([sl.get("query")] + preset_pool + generic_pool):
             q = str(q or "").strip()
-            if q and q not in qs:
-                qs.append(q)
+            if not q or q in qs:
+                continue
+            if not exercise_ok and _query_looks_exercise(q):
+                continue                 # v2.3.46 — 비운동 주제엔 운동·헬스장 검색어 금지
+            qs.append(q)
         from . import pixabay as _pb
         rec, fallback = None, None
         fallback_dark = None
@@ -1320,8 +1388,8 @@ def resolve_photos(board, folder, settings=None, log=print, progress=None, searc
                     continue
                 if _is_offtopic(cand, q):
                     continue
-                if _topic_penalty(cand, q) >= 3:
-                    continue                     # v2.3.44 — 스포츠·자전거·스킨케어 등 엉뚱한 태그 제외
+                if _topic_penalty(cand, q, exercise_ok=exercise_ok) >= 3:
+                    continue                     # v2.3.44 — 스포츠·자전거·스킨케어 등 엉뚱한 태그 제외 · v2.3.46 비운동 주제 운동컷 제외
                 _rel0 = _subtitle_relevance(q, cand)
                 if _rel0 is not None and _rel0 < SUBTITLE_MATCH_MIN:
                     continue                     # v2.3.44 — 검색어와 태그가 안 맞는 후보는 버린다
@@ -3557,7 +3625,16 @@ def sentence_terms(text, limit=3):
     return out
 
 
-def queries_for_cut(text, base=None, preset="", strict_action=False):
+def _fallback_photo_queries(preset, exercise_ok):
+    """v2.3.46 — 폴백 검색어 풀: 비운동 주제면 운동·헬스장 검색어를 빼고 정보성 검색어를 쓴다."""
+    preset_pool = list(PRESET_PHOTO_QUERIES.get(normalize_preset(preset)) or [])
+    if exercise_ok is False:
+        preset_pool = [q for q in preset_pool if not _query_looks_exercise(q)]
+        return preset_pool, list(GENERIC_INFO_PHOTO_QUERIES)
+    return preset_pool, list(GENERIC_PHOTO_QUERIES)
+
+
+def queries_for_cut(text, base=None, preset="", strict_action=False, exercise_ok=None):
     """컷 하나에 쓸 검색어 후보 — 핵심 동작 전용 검색어 → 대사 핵심 어휘 → 문장 키워드 → 프리셋 → 일반 풀.
 
     v2.3.33 — '의자 스쿼트'·'허벅지'·'물 마시기'·'산책' 같은 핵심 동작·소재가 있으면
@@ -3567,8 +3644,11 @@ def queries_for_cut(text, base=None, preset="", strict_action=False):
     v2.3.44 — '찌개 국물·나트륨' 같은 식습관·금융·생활 문장에 'exercise·workout·fitness'를 붙여
     자전거·운동 사진이 끼어들던 문제 수정: 대사 핵심 어휘(TOPIC_KO_EN)를 먼저 쓰고,
     운동 문장(동작 검색어·운동 용어·움직임 단어)에만 exercise 문구를 붙인다.
+    v2.3.46 — exercise_ok=False(비운동 주제)면 exercise·workout·fitness 접미사와 운동 폴백
+      검색어(프리셋 squat/gym·GENERIC fitness)를 붙이지 않는다(운동·헬스장 사진 차단).
     """
     out = []
+    ex_topic_ok = True if exercise_ok is None else bool(exercise_ok)
 
     def add(q):
         q = re.sub(r"\s+", " ", str(q or "")).strip()
@@ -3580,7 +3660,7 @@ def queries_for_cut(text, base=None, preset="", strict_action=False):
         for bw in HEALTH_BRIGHT_WORDS:
             add(acts[0] + " " + bw)
         add(acts[0])
-        if "exercise" not in acts[0].lower():
+        if ex_topic_ok and "exercise" not in acts[0].lower():
             add(acts[0] + " exercise")
         for a in acts[1:]:
             add(a)
@@ -3597,7 +3677,7 @@ def queries_for_cut(text, base=None, preset="", strict_action=False):
     terms = sentence_terms(text)
     if terms:
         base_q = " ".join(terms[:2]) if len(terms) >= 2 else terms[0]
-        ex_term = exercise_text or _is_exercise_query(base_q)
+        ex_term = ex_topic_ok and (exercise_text or _is_exercise_query(base_q))
         # v2.3.32 — 건강영상은 밝게: 밝은 자연광·화이트·따뜻한 톤 검색어를 먼저 넣는다
         for bw in HEALTH_BRIGHT_WORDS:
             add(base_q + " " + bw)
@@ -3611,18 +3691,22 @@ def queries_for_cut(text, base=None, preset="", strict_action=False):
         add(terms[0] + (" fitness" if ex_term else " photo"))
     for q in (base or []):
         add(q)
-    for q in (PRESET_PHOTO_QUERIES.get(normalize_preset(preset)) or []):
+    preset_pool, generic_pool = _fallback_photo_queries(preset, exercise_ok)
+    for q in preset_pool:
         add(q)
-    for q in GENERIC_PHOTO_QUERIES:
+    for q in generic_pool:
         add(q)
+    if exercise_ok is False:
+        out = [q for q in out if not _query_looks_exercise(q)]
     return out
 
 
-def video_queries_for_cut(text, base=None, preset=""):
+def video_queries_for_cut(text, base=None, preset="", exercise_ok=None):
     """v2.3.35 — 자막 구간과 같은 주제의 Pixabay 영상 클립 검색어(밝은 톤 수식어 제외).
 
     자막의 핵심 동작·사물(예: 의자 스쿼트·물 마시기·혈압·산책)을 그대로 쿼리로 쓴다.
     'senior'가 붙은 쿼리는 뺀 형태도 함께 넣어 짧은 클립 풀을 넓힌다.
+    v2.3.46 — exercise_ok=False(비운동 주제)면 운동 검색어를 뺀다.
     """
     out = []
 
@@ -3647,13 +3731,19 @@ def video_queries_for_cut(text, base=None, preset=""):
     if terms:
         add(" ".join(terms[:2]) if len(terms) >= 2 else terms[0])
     if out:
-        return out          # 자막 주제 전용 검색어가 있으면 일반 풀은 쓰지 않는다(엉뚱한 클립 방지)
+        if exercise_ok is False:
+            out = [q for q in out if not _query_looks_exercise(q)]
+        if out:
+            return out      # 자막 주제 전용 검색어가 있으면 일반 풀은 쓰지 않는다(엉뚱한 클립 방지)
     for q in (base or []):
         add(q)
-    for q in (PRESET_PHOTO_QUERIES.get(normalize_preset(preset)) or []):
+    preset_pool, generic_pool = _fallback_photo_queries(preset, exercise_ok)
+    for q in preset_pool:
         add(q)
-    for q in GENERIC_PHOTO_QUERIES:
+    for q in generic_pool:
         add(q)
+    if exercise_ok is False:
+        out = [q for q in out if not _query_looks_exercise(q)]
     return out
 
 
@@ -3672,10 +3762,11 @@ def _sentence_title(text, fallback=""):
     return _s(first, 40) or _s(fallback, 40)
 
 
-def _sentence_photo_slide(sl, text, preset=""):
+def _sentence_photo_slide(sl, text, preset="", exercise_ok=None):
     """도표 장면의 중간 컷 — 대본 문장에서 뽀은 큰 숫자·한 줄을 실사 사진 위에 얹는다."""
     sl = sl if isinstance(sl, dict) else {}
-    qs = queries_for_cut(text, [sl.get("query") or ""] if sl.get("type") in PHOTO_TYPES else [], preset)
+    qs = queries_for_cut(text, [sl.get("query") or ""] if sl.get("type") in PHOTO_TYPES else [],
+                         preset, exercise_ok=exercise_ok)
     return {"type": "photo",
             "big": _sentence_big(text, sl.get("number") or sl.get("big") or sl.get("title") or "?"),
             "title": _sentence_title(text, sl.get("title") or sl.get("label") or ""),
@@ -3684,7 +3775,7 @@ def _sentence_photo_slide(sl, text, preset=""):
             "theme": sl.get("theme") or "dark", "_variant": 1}
 
 
-def variant_slide(sl, part, total=1, text="", preset=""):
+def variant_slide(sl, part, total=1, text="", preset="", exercise_ok=None):
     """v2.3.30 — 한 장면을 여러 컷으로 나눌 때 컷마다 다른 시각 자료.
 
     · part 0 = 원래 슬라이드
@@ -3700,7 +3791,7 @@ def variant_slide(sl, part, total=1, text="", preset=""):
         return sl
     t = sl.get("type")
     if t in PHOTO_TYPES:
-        qs = queries_for_cut(text, [sl.get("query") or ""], preset)
+        qs = queries_for_cut(text, [sl.get("query") or ""], preset, exercise_ok=exercise_ok)
         return {"type": "photo",
                 "big": _sentence_big(text, sl.get("number") or sl.get("big") or ""),
                 "title": _sentence_title(text, sl.get("title") or sl.get("label") or ""),
@@ -3740,7 +3831,7 @@ def _search_page(searcher, q, s, limit=12, page=1):
 def _find_cut_photo(queries, cache, used_urls, pdir, tag, s, searcher, downloader=None,
                     best_bright=False, used_ids=None, match_query=None, per_page=12,
                     max_pages=2, used_records=None, allow_reuse=False, strict=True,
-                    aux_queries=None, match_text=None):
+                    aux_queries=None, match_text=None, exercise_ok=None):
     """검색어 후보를 돌며 아직 안 쓴 자막-맞춤 사진을 하나 내려받는다.
 
     v2.3.31 — 밝은 톤 우선: 너무 어두운 사진(BRIGHT_MIN 미만)은 버리고, 밝은 사진(BRIGHT_GOOD 이상)을
@@ -3770,6 +3861,13 @@ def _find_cut_photo(queries, cache, used_urls, pdir, tag, s, searcher, downloade
     for a in aux[:int(LOW_MATCH_RETRY)] if LOW_MATCH_RETRY else []:
         if a not in qlist:
             qlist.append(a)
+    if exercise_ok is False:
+        # v2.3.46 — 비운동 주제: 운동·헬스장 검색어로는 아예 찾지 않는다
+        qlist = [q for q in qlist if not _query_looks_exercise(q)]
+        if not qlist:
+            return None
+        if match_q not in qlist:
+            match_q = qlist[0]
 
     def _rel(cand, q=""):
         r1 = _subtitle_relevance(match_q, cand, match_text)
@@ -3798,7 +3896,7 @@ def _find_cut_photo(queries, cache, used_urls, pdir, tag, s, searcher, downloade
             used_ids.add(str(rec.get("id")))
 
     def _pen(cand, q):
-        return _topic_penalty(cand, q, match_text)
+        return _topic_penalty(cand, q, match_text, exercise_ok=exercise_ok)
 
     if best_bright:
         # v2.3.44 — 첫 컷(첫 프레임): 전에는 '밝기'만 보고 골라 엉뚱한 사진(자전거·웃는 얼굴)이 나왔다.
@@ -4017,6 +4115,8 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
     scene_images = list(scene_images or [])
     nar_all = list(narration_scenes or [])
     preset = normalize_preset(board.get("preset") or "")
+    # v2.3.46 — 비운동 주제(영양제·식습관·금융·연금·절세…)면 운동·헬스장·피트니스 컷 차단
+    exercise_ok = is_exercise_topic(str(board.get("title") or ""), preset=board.get("preset") or "")
     s = settings or {}
     pdir = ensure_dir(os.path.join(folder, "photos"))
     img_dir = ensure_dir(os.path.join(folder, "images"))
@@ -4061,7 +4161,7 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
             elabel = multicut.enum_label(text) if enum_labels else ""
             if elabel and elabel in enum_labels:
                 # v2.3.33 — 첫째·둘째·셋째 항목마다 별도 장면(컷) + 항목 전용 사진
-                qe = queries_for_cut(text, [], preset, strict_action=True)
+                qe = queries_for_cut(text, [], preset, strict_action=True, exercise_ok=exercise_ok)
                 sp_slide = {"type": "photo", "big": elabel,
                             "title": _sentence_title(text, ""), "sub": "",
                             "query": qe[0] if qe else "", "_queries": qe,
@@ -4071,15 +4171,15 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
                               "enum": elabel})
                 continue
             if sl.get("type") in PHOTO_TYPES:
-                specs.append({"slide": variant_slide(sl, j, k, text, preset),
+                specs.append({"slide": variant_slide(sl, j, k, text, preset, exercise_ok=exercise_ok),
                               "kind": "photo", "seg": seg, "text": text})
             elif j == 0:
                 specs.append({"slide": dict(sl), "kind": "diagram", "seg": seg, "text": text})
             elif j % 2 == 1:
-                specs.append({"slide": _sentence_photo_slide(sl, text, preset),
+                specs.append({"slide": _sentence_photo_slide(sl, text, preset, exercise_ok=exercise_ok),
                               "kind": "photo", "seg": seg, "text": text})
             else:
-                specs.append({"slide": variant_slide(sl, j, k, text, preset),
+                specs.append({"slide": variant_slide(sl, j, k, text, preset, exercise_ok=exercise_ok),
                               "kind": "diagram", "seg": seg, "text": text})
         plan_specs.append(specs)
     # v2.3.35 — 전역 자막 구간 번호 + 장편 동적 검색 풀 크기
@@ -4134,7 +4234,8 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
                                                     "title": slv.get("photo_title") or ""})
                 # v2.3.44 — 기존 사진이 이 컷 대사와 정말 맞나? 안 맞으면 대사 문장으로 다시 찾는다
                 _qcut = queries_for_cut(spec["text"],
-                                        list(slv.get("_queries") or []) + [slv.get("query") or ""], preset)
+                                        list(slv.get("_queries") or []) + [slv.get("query") or ""],
+                                        preset, exercise_ok=exercise_ok)
                 _mq0 = _qcut[0] if _qcut else ""
                 _rel_cut = (_subtitle_relevance(_mq0, {"tags": slv.get("photo_tags") or "",
                                                        "title": slv.get("photo_title") or ""},
@@ -4156,16 +4257,22 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
                 qs = list(slv.get("_queries") or [])
             else:
                 qs = queries_for_cut(spec["text"],
-                                     list(slv.get("_queries") or []) + [slv.get("query") or ""], preset)
+                                     list(slv.get("_queries") or []) + [slv.get("query") or ""],
+                                     preset, exercise_ok=exercise_ok)
+                if not exercise_ok:
+                    qs = [q for q in qs if not _query_looks_exercise(q)]
             match_q = qs[0] if qs else ""
             is_first = (not first_cut_done) and i == 0 and j == 0
             _aux = aux_queries(spec["text"], limit=3)
+            if not exercise_ok:
+                _aux = [q for q in _aux if not _query_looks_exercise(q)]
             rec = _find_cut_photo(qs, cache, used_urls, pdir, "%03d_%02d" % (i + 1, j + 1), s, searcher,
                                   best_bright=is_first, used_ids=used_ids, match_query=match_q,
                                   per_page=per_page, max_pages=max_pages,
                                   used_records=used_records,
                                   allow_reuse=(reuse_used < reuse_max),
-                                  aux_queries=_aux, match_text=spec["text"])
+                                  aux_queries=_aux, match_text=spec["text"],
+                                  exercise_ok=exercise_ok)
             if rec:
                 _attach_photo(slv, rec, query=str(rec.get("query") or match_q),
                               segment_idx=spec["_seg_idx"])
@@ -4261,12 +4368,32 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
                     if not vq:
                         vq = video_queries_for_cut(spec["text"],
                                                    list(slv.get("_queries") or []) + [slv.get("query") or ""],
-                                                   preset)
+                                                   preset, exercise_ok=exercise_ok)
+                    if not exercise_ok:
+                        vq = [q for q in vq if not _query_looks_exercise(q)]
                     before_urls = set(used_videos)
                     before_ids = set(used_video_ids)
+                    vsearch = video_searcher
+                    if not exercise_ok:
+                        # v2.3.46 — 비운동 주제: 운동·헬스장·피트니스 동영상 클립 제외
+                        _base_vsearch = video_searcher or (
+                            lambda qq, ss, limit=4: _pb.search_videos_for(qq, ss, limit=limit, log=log))
+
+                        def vsearch(qq, ss, limit=4, _b=_base_vsearch):
+                            try:
+                                _cands = list(_b(qq, ss, limit) or [])
+                            except TypeError:
+                                try:
+                                    _cands = list(_b(qq, ss) or [])
+                                except Exception:
+                                    return []
+                            except Exception:
+                                return []
+                            return [c for c in _cands if isinstance(c, dict)
+                                    and _topic_penalty(c, qq, exercise_ok=False) < 3]
                     cand_v = _pb.pick_video(vq[:4], settings, vid_dir, "%03d_%02d" % (i + 1, j + 1),
                                             log=log, used=used_videos, used_ids=used_video_ids,
-                                            searcher=video_searcher, downloader=video_downloader,
+                                            searcher=vsearch, downloader=video_downloader,
                                             min_luma=HEALTH_BRIGHT_MIN,
                                             good_luma=HEALTH_BRIGHT_GOOD)
                     if cand_v:
@@ -4275,6 +4402,8 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
                         # 시험용 video_searcher 가 used 를 무시하고 같은 클립을 돌려줘도 재사용 금지
                         if (v_url and v_url in before_urls) or (v_id and v_id in before_ids):
                             cand_v = None
+                        elif not exercise_ok and has_exercise_keyword(cand_v):
+                            cand_v = None      # v2.3.46 — 비운동 주제 운동 클립 최종 차단
                     video_rec = cand_v
                 except Exception as ex:
                     video_rec = None

@@ -382,10 +382,18 @@ def make_documentary_split(image_path, out_path, tag="", lines=None, subject="",
 SAFE_X = 0.055              # 좌우 안전 여백 비율
 SAFE_Y = 0.055              # 상하 안전 여백 비율
 PHOTO_TITLE_MAX_LINES = 2   # 제목은 최대 2줄
+# v2.3.46 — 유튜브 앱 썸네일 우하단 재생시간 배지(예: 12:51)가 x>=0.78W · y>=0.76H 를 덮는다.
+#   (v2.3.45 5편에서 둘째 줄 끝 '비교'가 배지에 가려짐) → 하단 제목의 오른쪽 경계를 0.76*W 로 제한한다.
+REPLAY_SAFE_X = 0.76        # 하단 제목 글자가 절대 넘지 않는 오른쪽 경계 비율
+REPLAY_BADGE_ZONE = (0.78, 0.76)   # 재생시간 배지가 덮는 영역 시작점 비율 (x, y)
 
 
 def _photo_title_fit(draw, fp, lines, max_w, avail_h, h):
-    """전체 실사 썸네일 제목 배치 — 최대 2줄·안전 폭 안에 들어가는 가장 큰 글씨."""
+    """전체 실사 썸네일 제목 배치 — 최대 2줄·안전 폭 안에 들어가는 가장 큰 글씨.
+
+    v2.3.46 — 외곽선(stroke)까지 포함한 실제 글자 폭(textbbox)으로 맞춰,
+    우하단 재생시간 배지 안전 경계(max_w = 0.76*W - pad_x)를 넘지 않게 한다.
+    """
     size = int(h * 0.165)
     min_size = 30
     while size >= min_size:
@@ -394,13 +402,13 @@ def _photo_title_fit(draw, fp, lines, max_w, avail_h, h):
         fit = []
         for ln in lines:
             fit.extend(_wrap_title_line(draw, ln, f, max_w, stroke))
-        if len(fit) <= PHOTO_TITLE_MAX_LINES and all(
-                draw.textlength(t, font=f) + stroke * 2 <= max_w for t in fit):
+        if len(fit) <= PHOTO_TITLE_MAX_LINES:
             hs = [draw.textbbox((0, 0), t, font=f, stroke_width=stroke) for t in fit]
             hts = [bb[3] - bb[1] for bb in hs]
-            gap = int(size * 0.14)
-            if sum(hts) + gap * max(0, len(fit) - 1) <= avail_h:
-                return (f, stroke, fit, hs, hts, gap)
+            if all((bb[2] - bb[0]) <= max_w for bb in hs):
+                gap = int(size * 0.14)
+                if sum(hts) + gap * max(0, len(fit) - 1) <= avail_h:
+                    return (f, stroke, fit, hs, hts, gap)
         size -= 3
     f = ImageFont.truetype(fp, min_size)
     stroke = max(4, int(min_size * 0.085))
@@ -408,20 +416,47 @@ def _photo_title_fit(draw, fp, lines, max_w, avail_h, h):
     for ln in lines:
         fit.extend(_wrap_title_line(draw, ln, f, max_w, stroke))
     fit = fit[:PHOTO_TITLE_MAX_LINES]
-    fit = [_ellipsis_text(draw, t, f, max_w - stroke * 2) for t in fit]
+    fit = [_ellipsis_text(draw, t, f, max_w, stroke) for t in fit]
     hs = [draw.textbbox((0, 0), t, font=f, stroke_width=stroke) for t in fit]
     hts = [bb[3] - bb[1] for bb in hs]
     gap = int(min_size * 0.14)
     return (f, stroke, fit, hs, hts, gap)
 
 
+def photo_title_rects(fit, hs, hts, gap, y_start, pad_x, right_limit):
+    """제목 줄들의 실제 글자 상자(외곽선 포함) [(x0, y0, x1, y1), …] — 배지 겹침 검증용."""
+    rects = []
+    y = int(y_start)
+    for i in range(len(fit)):
+        bb = hs[i]
+        tw = bb[2] - bb[0]
+        x0 = int(pad_x)
+        if x0 + tw > right_limit:
+            x0 = max(0, int(right_limit) - tw)
+        rects.append((x0, int(y + bb[1]), x0 + tw, int(y + bb[3])))
+        y += int(hts[i]) + int(gap)
+    return rects
+
+
+def rects_hit_replay_badge(rects, w=1280, h=720, zone=None):
+    """글자 상자가 유튜브 우하단 재생시간 배지 영역(x>=0.78W AND y>=0.76H)과 겹치나."""
+    zx, zy = zone if zone else (int(round(w * REPLAY_BADGE_ZONE[0])), int(round(h * REPLAY_BADGE_ZONE[1])))
+    for (x0, y0, x1, y1) in (rects or []):
+        if x1 > zx and y1 > zy and x0 < w and y0 < h:
+            return True
+    return False
+
+
 def make_photo_thumbnail(image_path, out_path, lines=None, badge="", w=1280, h=720,
-                         accent=TITLE_YELLOW, variant="a"):
+                         accent=TITLE_YELLOW, variant="a", layout_out=None):
     """v2.3.45 — 건강·생활 정보 기본 썸네일: 밝은 전체 실사 사진 + 안전 여백 안 1~2줄 제목.
 
     · 왼쪽 검은 분할 반쪽·스틱맨 도표·경계에서 잘리는 거대한 글자를 쓰지 않는다.
     · 제목은 사진 아래쪽, 좌우·상하 5.5% 안전 여백 안에만 놓는다(최대 2줄, 넘치면 …).
     · 좌상단에는 작은 채널명 배지(알고보면 TV / 머니체크 TV).
+    v2.3.46 — 유튜브 우하단 재생시간 배지 안전 여백: 제목의 오른쪽 경계를 0.76*W 로 제한한다.
+      (넘치면 글자 크기를 줄이거나 줄바꿈·… — 배지 영역 x>=0.78W · y>=0.76H 에 절대 들어가지 않는다)
+      layout_out(dict)을 주면 제목 글자 상자(rects)·경계값을 담아 돌려준다(시험·검증용).
     """
     lines = [re.sub(r"\s+", " ", str(x)).strip() for x in (lines or []) if str(x).strip()]
     lines = lines[:PHOTO_TITLE_MAX_LINES]
@@ -443,7 +478,9 @@ def make_photo_thumbnail(image_path, out_path, lines=None, badge="", w=1280, h=7
         return out_path
     pad_x = int(round(w * SAFE_X))
     pad_y = int(round(h * SAFE_Y))
-    max_w = w - pad_x * 2
+    # v2.3.46 — 재생시간 배지 안전 경계(오른쪽)를 넘지 않는 제목 폭
+    right_limit = min(w - pad_x, int(round(w * REPLAY_SAFE_X)))
+    max_w = max(120, right_limit - pad_x)
     b = str(variant).lower() == "b"
     # ① 좌상단 채널명 배지 (안전 여백 안)
     badge = re.sub(r"\s+", " ", str(badge or "")).strip()
@@ -460,27 +497,34 @@ def make_photo_thumbnail(image_path, out_path, lines=None, badge="", w=1280, h=7
         draw.text((pad_x + int(h * 0.025), pad_y + int(bh_ * 0.16)), btxt, font=bf,
                   fill=(255, 255, 255))
         badge_bottom = pad_y + bh_
-    # ② 제목 1~2줄 — 아래쪽 정렬, 안전 여백 안
+    # ② 제목 1~2줄 — 아래쪽 정렬, 안전 여백 안 + 우하단 배지 경계 안
     block_bottom = h - pad_y
     avail_h = block_bottom - (badge_bottom + int(h * 0.07))
     f, stroke, fit, hs, hts, gap = _photo_title_fit(draw, fp, lines, max_w, avail_h, h)
     total = sum(hts) + gap * max(0, len(fit) - 1)
     y = max(pad_y, block_bottom - total)
+    rects = photo_title_rects(fit, hs, hts, gap, y, pad_x, right_limit)
     colors = [(255, 255, 255), accent] if b else [accent, (255, 255, 255)]
     if accent and tuple(accent) != TITLE_YELLOW:
         colors = [tuple(accent) if c == TITLE_YELLOW else c for c in colors]
     off = max(3, int(f.size * 0.05))
     for i, ln in enumerate(fit):
         bb = hs[i]
-        tw = bb[2] - bb[0]
-        x = pad_x - bb[0]
-        if x + tw > w - pad_x:                 # 안전 여백 침범 금지
-            x = max(pad_x - bb[0], (w - pad_x) - tw - bb[0])
+        x0 = rects[i][0]                        # 글자(외곽선) 왼쪽 x — 항상 pad_x 이상·right_limit 이하
+        x = x0 - bb[0]
         draw.text((x + off, y + off), ln, font=f, fill=(0, 0, 0), stroke_width=stroke,
                   stroke_fill=(0, 0, 0))
         draw.text((x, y), ln, font=f, fill=colors[i % len(colors)], stroke_width=stroke,
                   stroke_fill=(10, 10, 12))
         y += hts[i] + gap
+    if isinstance(layout_out, dict):
+        layout_out["rects"] = rects
+        layout_out["font_size"] = int(f.size)
+        layout_out["lines"] = list(fit)
+        layout_out["right_limit"] = int(right_limit)
+        layout_out["max_w"] = int(max_w)
+        layout_out["badge_zone"] = (int(round(w * REPLAY_BADGE_ZONE[0])),
+                                    int(round(h * REPLAY_BADGE_ZONE[1])), w, h)
     img.save(out_path, "PNG")
     return out_path
 
@@ -549,7 +593,8 @@ def _legacy_thumbnail(image_path, out_path, lines, w=1280, h=720,
 
 def make_thumbnail(image_path, out_path, lines, w=1280, h=720,
                    accent=TITLE_YELLOW, default_text="", variant="a",
-                   tag="", subject="", minutes=0, safe=False, full=False, badge=""):
+                   tag="", subject="", minutes=0, safe=False, full=False, badge="",
+                   layout_out=None):
     """썸네일 1장 — 가로 16:9 는 「만물상」 좌/우 분할 다큐 구도(v2.3.17 기본).
 
     variant="b" 는 노란색/흰색을 뒤집은 A/B 테스트용 두 번째 시안이다.
@@ -568,7 +613,7 @@ def make_thumbnail(image_path, out_path, lines, w=1280, h=720,
             if not ls:
                 ls = fallback_lines(default_text, "", limit=2, width=14)
             return make_photo_thumbnail(image_path, out_path, lines=ls, badge=badge, w=w, h=h,
-                                        accent=accent, variant=variant)
+                                        accent=accent, variant=variant, layout_out=layout_out)
         t, ls, subj = doc_copy(lines, title=default_text, tag=tag, subject=subject,
                                minutes=minutes)
         return make_documentary_split(image_path, out_path, tag=t, lines=ls, subject=subj,
