@@ -1,0 +1,113 @@
+{
+  "kind": "히스토리메이커 쇼츠 재굽기 보고",
+  "version": "2.3.49",
+  "id": "2026-12-26_1048_대한민국 제21대 대통령 선거_reshorts",
+  "created": "2026-12-26 16:36:57",
+  "title": "매일 먹는 이 식습관, 5060 신장 혈관 망치는 5가지 실수",
+  "channelId": "algobomyeon",
+  "channelName": "알고보면 TV",
+  "mode": "health",
+  "folder": "C:\\히스토리메이커_설치\\히스토리메이커\\영상\\건강창고\\2026-12-26_1048_대한민국 제21대 대통령 선거",
+  "shorts": "쇼츠_예고편.mp4",
+  "shortsSec": 32.0,
+  "duration": 32,
+  "durationLabel": "0:32",
+  "shortsUrl": "https://youtu.be/F6-bqxEe3wQ",
+  "youtubeUrl": "https://youtu.be/R6fTYCtQOqI",
+  "upload": {
+    "status": "done",
+    "action": "unlisted",
+    "videoId": "F6-bqxEe3wQ",
+    "url": "https://youtu.be/F6-bqxEe3wQ",
+    "privacy": "unlisted"
+  },
+  "reshoot": {
+    "taskId": "auto261226-104835-684",
+    "start": 0.0,
+    "startLabel": "0:00",
+    "bodySec": 28.0,
+    "cardSec": 4.0,
+    "hookTitle": "매일 먹는 이 식습관, 5060 신장 혈관 망치는 5가지 실수",
+    "caption": "특히 50대와 60대분들이 자주 범하는 식습관 실수 5가지가 있습니다.",
+    "badge": "알고보면",
+    "frame": {
+      "size": [
+        720,
+        1280
+      ],
+      "badge": "알고보면",
+      "titleText": "매일 먹는 이 식습관, 5060 신장 혈관 망치는 5가지 실수",
+      "titleLines": [
+        "매일 먹는 이 식습관, 5060 신장",
+        "혈관 망치는 5가지 실수"
+      ],
+      "subtitleLines": [
+        "특히 50대와 60대분들이 자주 범하는",
+        "식습관 실수 5가지가 있습니다."
+      ],
+      "titleSize": 36,
+      "subtitleSize": 28
+    },
+    "backup": "쇼츠_예고편_구버전.mp4",
+    "oldShortsUrl": "https://youtu.be/Idu21Auta5g",
+    "oldShortsId": "",
+    "video": "본편.mp4",
+    "width": 1080,
+    "height": 1920,
+    "scenes": 28,
+    "version": "2.3.49"
+  },
+  "frames": [
+    {
+      "file": "frame_01.jpg",
+      "t": 2.0,
+      "label": "0:02"
+    },
+    {
+      "file": "frame_02.jpg",
+      "t": 6.0,
+      "label": "0:06"
+    },
+    {
+      "file": "frame_03.jpg",
+      "t": 10.0,
+      "label": "0:10"
+    },
+    {
+      "file": "frame_04.jpg",
+      "t": 14.0,
+      "label": "0:14"
+    },
+    {
+      "file": "frame_05.jpg",
+      "t": 18.0,
+      "label": "0:18"
+    },
+    {
+      "file": "frame_06.jpg",
+      "t": 22.0,
+      "label": "0:22"
+    },
+    {
+      "file": "frame_07.jpg",
+      "t": 26.0,
+      "label": "0:26"
+    },
+    {
+      "file": "frame_08.jpg",
+      "t": 30.0,
+      "label": "0:30"
+    }
+  ],
+  "sheet": "콘택트시트.jpg",
+  "warnings": [],
+  "logTail": [
+    "16:36:36  검수보고: C:\\히스토리메이커_설치\\히스토리메이커\\영상\\건강창고\\2026-12-26_1048_대한민국 제21대 대통령 선거\\검수\\패키지\\검수보고.json",
+    "16:36:36  '알고보면 TV' 쇼츠 다시 굽는 중: 매일 먹는 이 식습관, 5060 신장 혈관 망치는 5가지 실수",
+    "16:36:51  쇼츠 다시 구움: 32.0초 · 본편 0:00부터 · 대사: 특히 50대와 60대분들이 자주 범하는 식습관 실수 5가지가 있습니다.",
+    "16:36:51  새 쇼츠 업로드 시작: 매일 먹는 이 식습관, 5060 신장 혈관 망치는 5가지 실수 #Shor",
+    "16:36:53  업로드 시작: 매일 먹는 이 식습관, 5060 신장 혈관 망치는 5가지 실수 #Shorts (6.7MB)",
+    "16:36:55  업로드 100% 완료",
+    "16:36:55  업로드 완료: https://youtu.be/F6-bqxEe3wQ (unlisted)"
+  ]
+}
