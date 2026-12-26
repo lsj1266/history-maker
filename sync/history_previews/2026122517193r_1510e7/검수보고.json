@@ -1,0 +1,114 @@
+{
+  "kind": "히스토리메이커 쇼츠 재굽기 보고",
+  "version": "2.3.49",
+  "id": "2026-12-25_1719_오메가-3 지방산_reshorts",
+  "created": "2026-12-26 16:37:47",
+  "title": "오메가3 vs 크릴오일 50대 혈관 흡수율과 가격 비밀",
+  "channelId": "algobomyeon",
+  "channelName": "알고보면 TV",
+  "mode": "health",
+  "folder": "C:\\히스토리메이커_설치\\히스토리메이커\\영상\\건강창고\\2026-12-25_1719_오메가-3 지방산",
+  "shorts": "쇼츠_예고편.mp4",
+  "shortsSec": 32.0,
+  "duration": 32,
+  "durationLabel": "0:32",
+  "shortsUrl": "https://youtu.be/7V8L6jrulok",
+  "youtubeUrl": "https://youtu.be/n103J4ZkuWA",
+  "upload": {
+    "status": "done",
+    "action": "unlisted",
+    "videoId": "7V8L6jrulok",
+    "url": "https://youtu.be/7V8L6jrulok",
+    "privacy": "unlisted"
+  },
+  "reshoot": {
+    "taskId": "auto261225-171908-515",
+    "start": 0.0,
+    "startLabel": "0:00",
+    "bodySec": 28.0,
+    "cardSec": 4.0,
+    "hookTitle": "오메가3 vs 크릴오일 50대 혈관 흡수율과 가격 비밀",
+    "caption": "2022년 오메가3 영양제 매출만 무려 3,789억 원에 달했는데요.",
+    "badge": "알고보면",
+    "frame": {
+      "size": [
+        720,
+        1280
+      ],
+      "badge": "알고보면",
+      "titleText": "오메가3 vs 크릴오일 50대 혈관 흡수율과 가격 비밀",
+      "titleLines": [
+        "오메가3 vs 크릴오일 50대 혈관",
+        "흡수율과 가격 비밀"
+      ],
+      "subtitleLines": [
+        "2022년 오메가3 영양제 매출만",
+        "무려 3,789억 원에 달했는데요."
+      ],
+      "titleSize": 36,
+      "subtitleSize": 34
+    },
+    "backup": "쇼츠_예고편_구버전.mp4",
+    "oldShortsUrl": "https://youtu.be/cN-WIPjjyMY",
+    "oldShortsId": "",
+    "video": "본편.mp4",
+    "width": 1080,
+    "height": 1920,
+    "scenes": 28,
+    "version": "2.3.49"
+  },
+  "frames": [
+    {
+      "file": "frame_01.jpg",
+      "t": 2.0,
+      "label": "0:02"
+    },
+    {
+      "file": "frame_02.jpg",
+      "t": 6.0,
+      "label": "0:06"
+    },
+    {
+      "file": "frame_03.jpg",
+      "t": 10.0,
+      "label": "0:10"
+    },
+    {
+      "file": "frame_04.jpg",
+      "t": 14.0,
+      "label": "0:14"
+    },
+    {
+      "file": "frame_05.jpg",
+      "t": 18.0,
+      "label": "0:18"
+    },
+    {
+      "file": "frame_06.jpg",
+      "t": 22.0,
+      "label": "0:22"
+    },
+    {
+      "file": "frame_07.jpg",
+      "t": 26.0,
+      "label": "0:26"
+    },
+    {
+      "file": "frame_08.jpg",
+      "t": 30.0,
+      "label": "0:30"
+    }
+  ],
+  "sheet": "콘택트시트.jpg",
+  "warnings": [],
+  "logTail": [
+    "16:37:26  검수보고: C:\\히스토리메이커_설치\\히스토리메이커\\영상\\건강창고\\2026-12-25_1719_오메가-3 지방산\\검수\\패키지\\검수보고.json",
+    "16:37:26  '알고보면 TV' 쇼츠 다시 굽는 중: 오메가3 vs 크릴오일 50대 혈관 흡수율과 가격 비밀",
+    "16:37:41  쇼츠 다시 구움: 32.0초 · 본편 0:00부터 · 대사: 2022년 오메가3 영양제 매출만 무려 3,789억 원에 달했는데요.",
+    "16:37:41  새 쇼츠 업로드 시작: 오메가3 vs 크릴오일 50대 혈관 흡수율과 가격 비밀 #Shorts",
+    "16:37:42  업로드 시작: 오메가3 vs 크릴오일 50대 혈관 흡수율과 가격 비밀 #Shorts (9.6MB)",
+    "16:37:43  업로드 83% (8/9MB)",
+    "16:37:45  업로드 100% 완료",
+    "16:37:45  업로드 완료: https://youtu.be/7V8L6jrulok (unlisted)"
+  ]
+}
