@@ -2,11 +2,11 @@
   "schema": 1,
   "what": "히스토리메이커 실시간 상태 — 프로그램이 자동으로 씁니다 (로이가 바로 읽는 파일)",
   "version": "2.3.50",
-  "updatedAt": "2026-12-26 21:08:21",
-  "updatedAtIso": "2026-12-26T21:08:21+09:00",
+  "updatedAt": "2026-12-26 21:18:12",
+  "updatedAtIso": "2026-12-26T21:18:12+09:00",
   "device": "DESKTOP-JKR3KH6",
-  "status": "idle",
-  "statusNote": "쉬는 중 — 최신 버전 확인됨 (2026-12-26 21:08:10)",
+  "status": "updating",
+  "statusNote": "업데이트 적용 중 — 곧 새 버전으로 다시 켜집니다",
   "currentTask": null,
   "lastTask": {
     "id": "auto261226-185112-103",
@@ -20,7 +20,7 @@
   "updater": {
     "enabled": true,
     "version": "2.3.50",
-    "lastCheck": "2026-12-26 21:08:10",
+    "lastCheck": "2026-12-26 21:09:09",
     "lastResult": "uptodate",
     "latest": "2.3.50",
     "applied": "",
@@ -32,12 +32,12 @@
   "veoOpening": false,
   "openingClips": 1,
   "remote": {
-    "lastCheck": "2026-12-26 21:08:11",
-    "lastResult": "ran",
-    "lastId": "2026-12-26-pilot1-algobomyeon-curiosity-v2350",
+    "lastCheck": "2026-12-26 21:17:58",
+    "lastResult": "ignored",
+    "lastId": "2026-12-26-remake-pilot1-elevator-v2351",
     "lastTitle": "[건강 도표] 아파트 15층 엘리베이터, 케이블이 끊어지면",
     "current": "",
-    "lastMessage": "실행 완료"
+    "lastMessage": "이 명령은 v2.3.51 이상에서 실행합니다 (지금 v2.3.50) — 자동 업데이트가 끝나면 이어서 실행합니다"
   },
   "stateUrl": "https://raw.githubusercontent.com/lsj1266/history-maker/cmd/sync/history_state.json"
 }
