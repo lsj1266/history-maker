@@ -1,0 +1,110 @@
+■ 추천 제목 — 메인 + 대체 3개 (CTR 테스트용)
+1. 아파트 15층 엘리베이터, 케이블이 끊어지면 정말 그대로 떨어질까?
+2. 아파트 15층 엘리베이터, 줄이 끊어지면 정말 추락할까
+3. 강철 줄 8가닥이 몽땅 잘려도 엘리베이터가 바닥에 안 부딪히는 이유
+4. 15층 높이 엘리베이터 추락 사고가 현실에서 안 일어나는 4가지 원리
+
+■ 썸네일 카피 A
+15층 엘리베이터 정말 추락할까
+■ 썸네일 카피 B
+줄이 다 잘려도 안 떨어질까
+· 왼쪽 위 서브 태그: 9분 만에 배우는 도시 원리
+· 왼쪽 아래 박스: 아파트 엘리베이터
+· 두 장 모두 저장됨 (썸네일.png · 썸네일_B.png) — 유튜브 스튜디오 '테스트 및 비교'에 쓰세요
+
+■ 설명란
+안녕하세요, 알고보면 TV입니다. 매일 타는 아파트 엘리베이터는 강철 케이블이 하중을 분산하며 최대 정원의 8배 무게까지 버티도록 설계되어 있습니다. 속도가 1.15배 이상 빨라지면 기계식 조속기와 비상정지장치가 작동하여 1.4m 이내에 멈춰 서며 바닥 완충 장치가 을 흡수하는 4중 안전 구조를 갖추고 있습니다. 수치는 공개 자료·표준 기준을 바탕으로 한 예시 가정일 수 있습니다. 매일 이용하는 도시 시설 속 치밀한 과학 원리가 흥미로우셨다면 구독과 좋아요, 댓글 부탁드립니다!
+
+※ '알고보면 TV'의 일상·도시 원리 영상은 공개 자료·표준 기준을 바탕으로 재구성한 참고·교양 콘텐츠이며, 수치는 예시 가정일 수 있습니다. 실제 시설·장비의 동작과 안전 기준은 공식 설명서·기관 안내를 따르세요.
+
+[안내] '알고보면 TV'의 실사 사진·영상은 무료 스톡(Pixabay 등)이며, 내레이션 목소리는 AI로 만들었습니다.
+
+■ 기준 안내
+※ 이 영상의 수치는 공개 자료·표준 기준을 바탕으로 한 예시 가정이며, 실제 시설·장비·현장 조건에 따라 달라질 수 있습니다.
+
+[안내] '알고보면 TV'의 실사 사진·영상은 무료 스톡(Pixabay 등)이며, 목소리는 AI로 만들었습니다.
+
+⏱ 타임스탬프
+00:00 15층 높이 — 아파트 15층에서 엘리베이터
+00:27 줄이 끊기는 순간 바닥에 부딪힐 것 같은 공
+00:54 최소 4가닥 강철 케이블의 하중 분산 설계
+01:19 1가닥 굵기 12mm 강철선 굵은 다발 구조
+01:46 승객 15명이 타도 무게의 8배를 견디는 강
+02:12 만약 케이블 8가닥이 한꺼번에 끊어진다면?
+02:38 상부 도르래가 미친 듯이 돌기 시작하면?
+03:01 기계식 센서 조속기가 회전을 억제합니다
+03:24 속도가 빨라지면 추를 밖으로 밀어내 잡아채고
+03:45 승강기 양옆 가이드 레일에 쐐기를 박아 멈춤
+04:09 다들 영화처럼 아래로만 떨어진 줄 알지만
+04:29 승강기 탑승함보다 40% 더 무거운 반대편
+04:51 모터 힘을 아끼기 위해 무게를 맞춘 장치
+05:18 1.4m 비상 비상 브레이크 작동 시 멈추는
+05:50 강철 레일과 비상 쐐기가 부딪혀 불꽃 발생
+06:17 마지막 순간까지 남아있는 바닥 완충 스프링
+06:41 기름과 스프링이 마지막 남은 충격을 흡수
+07:07 주의할 점 · 흔한 오해
+07:33 낙하 속도가 빨라 점프 타이밍을 잡지 못함
+07:59 손잡이를 잡고 무릎을 약간 굽히는 것이 안전
+08:22 실천 체크리스트 · 핵심 숫자
+08:48 자주 묻는 질문 Q&A
+09:12 승강기 틈새와 환기 덕트로 공기는 늘 통함
+09:36 전기가 끊기면 브레이크가 자동으로 닫힘
+10:02 매월 1회 승강기 법정 정밀 점검 의무 주기
+10:31 케이블 조속기 비상 쐐기 완충기 4중 결합
+10:56 오늘의 구조: 4중 안전망의 물리 법칙
+11:23 그렇다면 매일 지나는 지하철 터널은 왜 침수
+
+📚 참고 근거자료 / 키워드
+· 승강기 안전기준
+· 한국승강기안전공단 기술자료
+· 우리역사넷(국사편찬위원회) · 1970년대 도시 빈민층의 애환-난장이가 쏘아올린 작은 공 — https://contents.history.go.kr/id/hm_164_0050
+· 우리역사넷(국사편찬위원회) · 5) 도시인의 주거지역과 생태적 특성 — https://contents.history.go.kr/id/nh_001_0020_0030_0050
+· 우리역사넷(국사편찬위원회) · (1) 중간층의 서민 주거지역 — https://contents.history.go.kr/id/nh_001_0020_0030_0050_0010
+· 키워드: 15층, 높이, —, 아파트, 15층에서, 엘리베이터, 줄이, 끊기는, 순간, 바닥에, 부딪힐, 것
+
+🖼 실사 사진 출처 (합법 무료 스톡)
+· cityscape, urban, residential, neighborhood, apartment, building, rooftop, housi · TheDigitalArtist · Pixabay License · Pixabay
+· 동영상: elevator, elevator-shaft, lift, guide-rail, steel-rail, cabl · tiburi · Pixabay License · Pixabay
+· architecture, building, modern, window, skyscraper, structure, glass, low angle · 652234 · Pixabay License · Pixabay
+· drainage-pipe, corrugated-pipe, culvert, sewer, stormwater, pipeline, plastic, h · paulbr75 · Pixabay License · Pixabay
+· hamburg, tunnel, old elbe tunnel, underground, path, tunnel, tunnel, tunnel, tun · MarkusDHamburg · Pixabay License · Pixabay
+· 동영상: water, pipe, drainage, culvert, outflow, discharge, stream,  · danydory · Pixabay License · Pixabay
+· mine, underground, mining, tunnel, adit, industry, industrial-plant, machine, co · 24ox24 · Pixabay License · Pixabay
+· stepper motor, engine, coil, stepper, the rotation of the, technology, step, rot · martinjurekcz · Pixabay License · Pixabay
+· 동영상: elevator, glass elevator, atrium, architecture, interior, up · Skylent · Pixabay License · Pixabay
+· umbrella, parasol, rain, weather, protection, blue, white, canopy, handle, shaft · jah7546 · Pixabay License · Pixabay
+· valve, ball-valve, pipe, pipe-fitting, coupling, connector, brass, metal, plasti · vedatzorluer · Pixabay License · Pixabay
+· child, toddler, preschooler, play, park, autumn, leaf, fall, outdoor, childhood, · DanielaElenaTentis · Pixabay License · Pixabay
+
+
+#엘리베이터 #도시원리 #알고보면TV #과학원리
+
+■ 검색 태그(유튜브 태그칸에 붙여넣기)
+엘리베이터원리, 엘리베이터추락, 승강기안전장치, 조속기원리, 균형무게추, 도시원리, 과학상식, 일상속과학, 엘리베이터구조, 비상정지장치
+
+■ 재생목록 추천
+일상도시원리
+
+■ 고정 댓글 초안
+📌 저장용 5줄 체크표
+1. 1가닥만 남아도 버티는 8배 강도의 강철 케이블
+2. 1.15배 과속 시 전원 없이 작동하는 기계식 조속기
+3. 강철 레일을 쐐기로 조여 1.4m 내 멈추는 비상 장치
+4. 정전 시 0.2초 만에 자동 작동하는 스프링 브레이크
+5. 을 80% 이상 흡수하는 최하층 유압 완충기 엘리베이터를 타며 추락 걱정을 해본 적이 있으신가요?
+
+■ 중간광고 넣기 좋은 시점
+02:34 , 05:18 , 08:03 , 10:24
+
+■ 영상 정보
+길이: 11분 48초 · 장면 28개 · 대본 4450자
+
+■ 쇼츠 → 본편 유입 체크
+· 설명란 자리: {MAIN_VIDEO_URL}
+☑ 쇼츠 설명란 맨 앞에 본편 URL 넣기 (자리: {MAIN_VIDEO_URL})
+☑ 유튜브 스튜디오 → 콘텐츠 → 쇼츠 → '관련 동영상' → 본편 선택
+☑ 쇼츠 고정댓글에 본편 링크 남기기
+☑ 본편 설명란에 쇼츠 기능은 자동 연결(같은 채널 업로드 시)
+
+· 쇼츠 설명란: 본편에서 이어집니다 / ▶ 아파트 15층 엘리베이터, 케이블이 끊어지면 정말 그대로 떨어질까? / ▶ 본편 전체 보기 {MAIN_VIDEO_URL} /  / #Shorts
+
