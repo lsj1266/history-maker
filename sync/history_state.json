@@ -2,25 +2,21 @@
   "schema": 1,
   "what": "히스토리메이커 실시간 상태 — 프로그램이 자동으로 씁니다 (로이가 바로 읽는 파일)",
   "version": "2.3.48",
-  "updatedAt": "2026-12-26 16:26:35",
-  "updatedAtIso": "2026-12-26T16:26:35+09:00",
+  "updatedAt": "2026-12-26 16:26:38",
+  "updatedAtIso": "2026-12-26T16:26:38+09:00",
   "device": "DESKTOP-JKR3KH6",
-  "status": "running",
-  "statusNote": "제작 중 — 🔁 쇼츠 재굽기 · auto261226-134930-740 (youtube_unlisted) · 원격 명령",
-  "currentTask": {
+  "status": "idle",
+  "statusNote": "쉬는 중 — 최신 버전 확인됨 (2026-12-26 16:26:21)",
+  "currentTask": null,
+  "lastTask": {
     "id": "2026-12-26-reshorts-moneycheck-ep3-v2348",
     "kind": "remote",
     "title": "🔁 쇼츠 재굽기 · auto261226-134930-740 (youtube_unlisted)",
-    "step": 0,
     "stepName": "원격 명령",
-    "message": "실행 중",
     "overall": 0.0,
-    "percent": 0.0,
-    "stepPct": 0.0,
-    "elapsed": 0,
-    "count": 1
+    "count": 1,
+    "endedAt": "2026-12-26 16:26:35"
   },
-  "lastTask": null,
   "updater": {
     "enabled": true,
     "version": "2.3.48",
@@ -37,11 +33,11 @@
   "openingClips": 1,
   "remote": {
     "lastCheck": "2026-12-26 16:26:35",
-    "lastResult": "running",
+    "lastResult": "failed",
     "lastId": "2026-12-26-reshorts-moneycheck-ep3-v2348",
     "lastTitle": "🔁 쇼츠 재굽기 · auto261226-134930-740 (youtube_unlisted)",
-    "current": "🔁 쇼츠 재굽기 · auto261226-134930-740 (youtube_unlisted)",
-    "lastMessage": "실행 중"
+    "current": "",
+    "lastMessage": "artifacts_missing — 작업 폴더에 검수보고.json 이 없어 장면 시각·대본을 읽지 못했습니다 (C:\\히스토리메이커_설치\\히스토리메이커\\영상\\머니체크TV\\2026-12-26_1349_대한민국 제21대 "
   },
   "stateUrl": "https://raw.githubusercontent.com/lsj1266/history-maker/cmd/sync/history_state.json"
 }
