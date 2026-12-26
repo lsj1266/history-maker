@@ -875,7 +875,11 @@ def _wrap(d, text, font, max_w, max_lines=2):
 
 def _fit_lines(d, text, max_w, size, max_lines=2, min_size=18, bold=True, max_h=None,
                pad_t=0.26, pad_b=0.30, gap=6):
-    """max_w·max_lines·max_h 에 드는 가장 큰 글꼴과 줄 목록."""
+    """max_w·max_lines·max_h 에 드는 가장 큰 글꼴과 줄 목록.
+
+    v2.3.47 — 최소 글씨에서도 안 들어가면 더 줄이고(16→12), 그래도 안 되면 줄을 통째로
+    버리지 않고 어절 경계까지만 보여 주며 마지막 줄에 … 를 붙인다.
+    """
     s = int(size)
     while s >= int(min_size):
         f = _font(s, bold)
@@ -892,10 +896,32 @@ def _fit_lines(d, text, max_w, size, max_lines=2, min_size=18, bold=True, max_h=
             if max_h is None or total <= max_h:
                 return f, lines
         s -= 2
+    for s2 in range(int(min_size) - 2, 11, -2):
+        f = _font(s2, bold)
+        if f is None:
+            break
+        lines = _wrap(d, text, f, max_w, max_lines=max_lines + 2)
+        if lines and len(lines) <= max_lines and all(d.textlength(ln, font=f) <= max_w + 0.5 for ln in lines):
+            ths = []
+            for ln in lines:
+                bb = d.textbbox((0, 0), ln, font=f)
+                ths.append((max(1, bb[3] - bb[1]), bb[1]))
+            pt, pb = int(round(s2 * pad_t)), int(round(s2 * pad_b))
+            total = sum(t + pt + pb for t, _ in ths) + gap * max(0, len(lines) - 1)
+            if max_h is None or total <= max_h:
+                return f, lines
     f = _font(min_size, bold)
     if f is None:
         return None, []
-    return f, _wrap(d, text, f, max_w, max_lines=max_lines)
+    lines = _wrap(d, text, f, max_w, max_lines=None)
+    if len(lines) > max_lines:
+        lines = lines[:max_lines]
+        last = lines[-1]
+        while last and d.textlength(last + "…", font=f) > max_w:
+            sp = last.rfind(" ")
+            last = last[:sp] if sp > 0 else last[:-1]
+        lines[-1] = (last.rstrip() + "…") if last else "…"
+    return f, lines
 
 
 # ------------------------------------------------------------------ 챕터 타이틀 카드 (16:9)

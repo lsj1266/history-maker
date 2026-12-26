@@ -109,7 +109,12 @@ def _starts_enum(text):
 
 
 def _text_pieces(text, k):
-    """문장 하나를 k 조각으로 — 쉼표·접속부사 경계 우선, 모자라면 글자 수 균등."""
+    """문장 하나를 k 조각으로 — 쉼표·접속부사 경계 우선, 모자라면 어절 경계로 균등.
+
+    v2.3.47 — 글자 수 중간 절단 금지. 예전에는 '특히 50대와 60대분들이 자주 범하' /
+    '는 식습관 실수 5가지가 있습니다.' 처럼 단어 중간(범하|는)에서 잘렸고, 그 조각이
+    쇼츠 자막으로 그대로 나왔다. 이제는 공백(어절) 경계에서만 나눈다.
+    """
     t = _clean(text)
     k = max(1, int(k))
     if k <= 1 or not t:
@@ -121,10 +126,35 @@ def _text_pieces(text, k):
         extra.extend(bits or [p])
     parts = extra if len(extra) >= k else parts
     if len(parts) < k:
-        n = len(t)
-        cuts = [t[int(round(i * n / float(k))):int(round((i + 1) * n / float(k)))].strip()
-                for i in range(k)]
-        return [c for c in cuts if c] or [t]
+        words = t.split()
+        n = len(words)
+        if n <= 1:
+            # 한 어절뿐이면 어절 경계가 없다 — 이 경우만 부득이 글자 수로 나눈다
+            n = len(t)
+            cuts = [t[int(round(i * n / float(k))):int(round((i + 1) * n / float(k)))].strip()
+                    for i in range(k)]
+            return [c for c in cuts if c] or [t]
+        kk = min(k, n)
+        pre = [0]
+        for w in words:
+            pre.append(pre[-1] + len(w))
+
+        def _pos(b):            # words[:b] 의 글자 수(사이 공백 b-1개 포함)
+            return pre[b] + max(0, b - 1)
+
+        total = _pos(n)
+        bounds = [0]
+        for i in range(1, kk):
+            lo = bounds[-1] + 1
+            hi = n - (kk - i)          # 남은 조각 수만큼 어절을 남긴다
+            if lo > hi:
+                break
+            target = total * i / float(kk)
+            best_b = min(range(lo, hi + 1), key=lambda b: (abs(_pos(b) - target), b))
+            bounds.append(best_b)
+        bounds.append(n)
+        out = [" ".join(words[bounds[i]:bounds[i + 1]]) for i in range(len(bounds) - 1)]
+        return [c for c in out if c] or [t]
     # 가장 짧은 이웃 둘을 합치며 k조각으로
     while len(parts) > k:
         best_i, best_len = 0, None

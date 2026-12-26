@@ -186,37 +186,83 @@ def _fit_lines(draw, text, font_path, size, max_w, max_lines, min_size=34):
     return font, _wrap(draw, text, font, max_w)[:max_lines]
 
 
+def _cut_sentences(texts, starts, ends):
+    """컷 텍스트 목록 → 문장 목록 [{start,end,text}].
+
+    v2.3.47 — 컷 경계에서 문장이 반 토막(예: '…자주 범하' / '는 식습관…') 나도
+    이어 붙여서 완결된 문장으로 되살린다 (쇼츠 대사가 단어 중간에서 끝나지 않게).
+    """
+    out, cur, cur_st, cur_en = [], "", None, None
+    for i, t in enumerate(texts or []):
+        t = re.sub(r"\s+", " ", str(t or "")).strip()
+        if not t:
+            continue
+        st = float(starts[i]) if i < len(starts or []) else 0.0
+        en = float(ends[i]) if i < len(ends or []) else st
+        buf = (cur + " " + t).strip() if cur else t
+        if cur_st is None:
+            cur_st = st
+        cur_en = en
+        parts = re.split(r"(?<=[.!?。？！])\s+", buf)
+        for sent in parts[:-1]:
+            sent = sent.strip()
+            if sent:
+                out.append({"start": cur_st, "end": cur_en, "text": sent})
+            cur_st = st
+        cur = parts[-1].strip()
+    if cur:
+        out.append({"start": cur_st if cur_st is not None else 0.0,
+                    "end": cur_en if cur_en is not None else 0.0, "text": cur})
+    return out
+
+
+def _trim_words(text, max_chars):
+    """최대 글자 수를 넘으면 단어 경계에서만 줄이고 … — 단어 중간 절단 금지."""
+    best = str(text or "").strip()
+    if len(best) <= max_chars:
+        return best
+    cut = best[:max_chars]
+    p = cut.rfind(" ")
+    if p > 0:
+        cut = cut[:p]
+    return cut.rstrip(" ,·") + "…"
+
+
 def pick_caption(scene_plan, scenes=None, start=0.0, dur=0.0, max_chars=58, xfade=None):
-    """쇼츠에 깔 '핵심 대사' 한 줄 — 잘라 낸 구간에서 가장 훅이 센 문장."""
+    """쇼츠에 깔 '핵심 대사' 한 줄 — 잘라 낸 구간에서 가장 훅이 센 문장.
+
+    v2.3.47 — 컷 조각이 아니라 이어 붙인 완결 문장에서 고른다(단어 중간에서 끝나지 않게).
+    """
     offs = scene_offsets(scene_plan, xfade=xfade)
+    durs = [max(0.0, float((sc or {}).get("duration") or 0.0)) for sc in (scene_plan or [])]
     texts = [str((sc or {}).get("text") or "") for sc in (scene_plan or [])]
     if not texts and scenes:
         texts = [str((sc or {}).get("text") or "") for sc in (scenes or [])]
         offs = [0.0] * len(texts)
+        durs = [0.0] * len(texts)
     if not texts:
         return ""
-    end = float(start or 0) + max(1.0, float(dur or 0))
-    pool = [(i, t) for i, t in enumerate(texts)
-            if not any(offs) or (offs[i] + 1.0 >= float(start or 0) and offs[i] < end)]
-    pool = pool or list(enumerate(texts))
+    xs = float(XFADE if xfade is None else xfade)
+    ends = [offs[i] + max(0.0, durs[i] - xs) if durs[i] else offs[i] for i in range(len(texts))]
+    sents = _cut_sentences(texts, offs, ends)
+    if not sents:
+        return ""
+    w_st = float(start or 0)
+    w_en = w_st + max(1.0, float(dur or 0))
+    pool = [s for s in sents if s["start"] < w_en and s["end"] > w_st]
+    if not any(offs) or not pool:
+        pool = sents
     best, best_score = "", -1.0
-    for i, t in pool:
-        for sent in re.split(r"(?<=[.!?。？！])\s+", t):
-            sent = sent.strip().strip('"\'“”‘’')
-            if len(sent) < 8 or len(sent) > max_chars + 20:
-                continue
-            sc = hook_score(sent)
-            if sc > best_score:
-                best, best_score = sent, sc
+    for s in pool:
+        sent = str(s.get("text") or "").strip().strip('"\'“”‘’')
+        if len(sent) < 8 or len(sent) > max_chars + 20:
+            continue
+        sc = hook_score(sent)
+        if sc > best_score:
+            best, best_score = sent, sc
     if not best:
-        best = (pool[0][1] if pool else "").strip()
-    best = best.strip()
-    if len(best) > max_chars:
-        cut = best[:max_chars]
-        if " " in cut:
-            cut = cut[:cut.rfind(" ")]
-        best = cut.rstrip(" ,·") + "…"
-    return best
+        best = str(pool[0].get("text") or "").strip()
+    return _trim_words(best.strip(), max_chars)
 
 
 def make_card_frame(path, title="", caption="", w=CARD_W, h=CARD_H, media=None,
@@ -308,9 +354,82 @@ def _v_bbox_h(draw, text, font):
     return max(1, bb[3] - bb[1]), bb[1]
 
 
+def _v_wrap_words(draw, text, font, max_w):
+    """어절(공백) 단위 줄바꿈 — 단어 중간에서 꿄지 않는다.
+
+    한 어절이 줄 폭보다 넓을 때만(한글에서는 거의 없음) 글자 단위로 나눈다.
+    """
+    words = str(text or "").split()
+    if not words:
+        return []
+    lines, cur = [], ""
+    for w in words:
+        trial = (cur + " " + w).strip() if cur else w
+        if draw.textlength(trial, font=font) <= max_w:
+            cur = trial
+            continue
+        if cur:
+            lines.append(cur)
+            cur = ""
+        if draw.textlength(w, font=font) <= max_w:
+            cur = w
+            continue
+        piece = ""
+        for ch in w:
+            if piece and draw.textlength(piece + ch, font=font) > max_w:
+                lines.append(piece)
+                piece = ch
+            else:
+                piece += ch
+        cur = piece
+    if cur:
+        lines.append(cur)
+    return lines
+
+
+def _v_ellipsis_lines(draw, text, font, max_w, max_lines):
+    """최후 수단 — 어절 경계까지만 보여 주고 마지막 줄 끝에 … 를 붙인다."""
+    words = str(text or "").split()
+    lines, cur, i = [], "", 0
+    while i < len(words) and len(lines) < max_lines:
+        w = words[i]
+        trial = (cur + " " + w).strip() if cur else w
+        if draw.textlength(trial, font=font) <= max_w:
+            cur = trial
+            i += 1
+            continue
+        if cur:
+            lines.append(cur)
+            cur = ""
+            continue
+        # 한 어절이 폭보다 넓을 때만 글자 단위
+        piece = ""
+        for ch in w:
+            if piece and draw.textlength(piece + ch, font=font) > max_w:
+                lines.append(piece)
+                piece = ch
+            else:
+                piece += ch
+        cur = piece
+        i += 1
+    if cur and len(lines) < max_lines:
+        lines.append(cur)
+    if i < len(words) and lines:
+        last = lines[-1]
+        while last and draw.textlength(last + "…", font=font) > max_w:
+            sp = last.rfind(" ")
+            last = last[:sp] if sp > 0 else last[:-1]
+        lines[-1] = (last.rstrip() + "…") if last else "…"
+    return lines
+
+
 def _fit_vertical_lines(draw, text, font_path, max_w, max_lines, sizes, gap,
                         pad_t, pad_b, max_h=None):
-    """세로 쇼츠 글자 맞춤 — 폭·줄 수·높이(max_h)에 드는 가장 큰 글씨를 고른다."""
+    """세로 쇼츠 글자 맞춤 — 폭·줄 수·높이(max_h)에 드는 가장 큰 글씨를 고른다.
+
+    v2.3.47 — 어절 단위 줄바꿈(단어 중간 절단 0) · 좌우로 넘치면 글씨 자동 축소 ·
+    아무리 줄여도 안 들어가면 어절 경계에서 … 로 줄인다(글자 중간 절단·줄 통째 버리기 금지).
+    """
     raw = str(text or "").strip()
     if not raw:
         return None, [], 0
@@ -320,8 +439,7 @@ def _fit_vertical_lines(draw, text, font_path, max_w, max_lines, sizes, gap,
         font = ImageFont.truetype(font_path, int(size))
         lines = []
         for ln in explicit:
-            for wln in _wrap(draw, ln, font, max_w):
-                lines.append(wln)
+            lines.extend(_v_wrap_words(draw, ln, font, max_w))
         if len(lines) > max_lines:
             continue
         if any(draw.textlength(ln, font=font) > max_w + 0.5 for ln in lines):
@@ -336,13 +454,22 @@ def _fit_vertical_lines(draw, text, font_path, max_w, max_lines, sizes, gap,
     if fallback is not None:
         if max_h is None or fallback[2] <= max_h:
             return fallback
-    font = ImageFont.truetype(font_path, int(min(sizes)))
+    msize = int(min(list(sizes)))
+    font = ImageFont.truetype(font_path, msize)
     lines = []
-    for ln in explicit:
-        lines.extend(_wrap(draw, ln, font, max_w))
-    lines = lines[:max_lines]
+    for k, ln in enumerate(explicit):
+        rest = " ".join(explicit[k:])
+        room = max_lines - len(lines)
+        if room <= 0:
+            break
+        got = _v_wrap_words(draw, rest, font, max_w)
+        if len(got) <= room:
+            lines.extend(got)
+            break
+        lines.extend(_v_ellipsis_lines(draw, rest, font, max_w, room))
+        break
     ths = [_v_bbox_h(draw, ln, font)[0] for ln in lines]
-    pt, pb = int(round(min(sizes) * pad_t)), int(round(min(sizes) * pad_b))
+    pt, pb = int(round(msize * pad_t)), int(round(msize * pad_b))
     total = sum(t + pt + pb for t in ths) + gap * max(0, len(lines) - 1)
     return font, lines, total
 
@@ -397,7 +524,8 @@ def make_health_frame(path, title="", subtitle="", badge="알고보면", w=VERT_
             "safe": zone, "badge": (0, 0, 0, 0), "title": (0, 0, 0, 0),
             "titleBoxes": [], "subtitle": (0, 0, 0, 0),
             "badgeText": str(badge or "알고보면"), "subtitleText": str(subtitle or ""),
-            "titleText": str(title or "")}
+            "titleText": str(title or ""),
+            "titleLines": [], "subtitleLines": [], "titleSize": 0, "subtitleSize": 0}
     if not fp:
         img.save(path, "PNG")
         return info
@@ -416,7 +544,9 @@ def make_health_frame(path, title="", subtitle="", badge="알고보면", w=VERT_
         t_max_h = max(24, t_bottom - t_top)
         tf, tlines, _tot = _fit_vertical_lines(
             draw, t_title, fp, max_w, int(title_lines),
-            sizes=range(VERT_TITLE_SIZE, 21, -2), gap=6, pad_t=0.30, pad_b=0.34, max_h=t_max_h)
+            sizes=range(VERT_TITLE_SIZE, 19, -2), gap=6, pad_t=0.30, pad_b=0.34, max_h=t_max_h)
+        info["titleLines"] = list(tlines or [])
+        info["titleSize"] = int(tf.size) if tf is not None else 0
         boxes, ty = [], t_top
         for ln in tlines:
             th, top = _v_bbox_h(draw, ln, tf)
@@ -447,8 +577,10 @@ def make_health_frame(path, title="", subtitle="", badge="알고보면", w=VERT_
         inner_w = max(60, max_w - 2 * pad_x - bar_w - bar_gap)
         sf, slines, _tot = _fit_vertical_lines(
             draw, t_sub, fp, inner_w, int(subtitle_lines),
-            sizes=range(VERT_SUB_SIZE, 19, -2), gap=gap, pad_t=0.28, pad_b=0.30,
+            sizes=range(VERT_SUB_SIZE, 15, -2), gap=gap, pad_t=0.28, pad_b=0.30,
             max_h=max(20, zone["subBottom"] - zone["subTop"]))
+        info["subtitleLines"] = list(slines or [])
+        info["subtitleSize"] = int(sf.size) if sf is not None else 0
         if sf is not None and slines:
             ths = [_v_bbox_h(draw, ln, sf) for ln in slines]
             pt, pb = int(round(sf.size * 0.28)), int(round(sf.size * 0.30))

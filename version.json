@@ -1,9 +1,9 @@
 {
-  "version": "2.3.46",
+  "version": "2.3.47",
   "released": "2026-12-26",
-  "notes": "v2.3.46 — 🛠 썸네일 우하단 재생시간 배지 안전 여백 + 비운동 주제 운동·헬스장 사진 차단 — ① 썸네일(1280×720) make_photo_thumbnail: REPLAY_SAFE_X=0.76 — 제목 글자(외곽선 stroke 포함 textbbox)의 오른쪽 경계를 0.76*W(973)로 제한, 넘치면 글자 크기 자동 축소·줄바꿈·… 처리 → 유튜브 앱 우하단 재생시간 배지 영역(x>=0.78W·y>=0.76H, 1000~1280·550~720)에 절대 들어가지 않음 · photo_title_rects·rects_hit_replay_badge 검증 헬퍼 · 샘플 2장(downloads/v2346_thumb_sample_1.png, _2.png) 겹침 0건 · ② 비운동 주제(is_exercise_topic=False: 영양제·식습관·금융·연금·절세) 사진 매칭: EXERCISE_OFFTOPIC_WORDS(pushup·dumbbell·gym·workout·fitness·exercise·barbell·deadlift·squat·yoga·running·athlete·bodybuilding·weightlifting·stretching·운동·헬스·덤벨·요가 등) has_exercise_keyword → _topic_penalty +3 제외 · queries_for_cut·video_queries_for_cut·resolve_photos·expand_cuts·_find_cut_photo 가 exercise_ok 를 받아 비운동 주제면 exercise·workout·fitness 접미사와 운동 폴백 검색어(프리셋 squat/gym·GENERIC fitness)를 GENERIC_INFO_PHOTO_QUERIES 로 대체, Pixabay 동영상 클립도 차단 · 운동 주제(exercise_ok=True)는 기존 허용 유지 · ③ 🧪 tests/test_v2346.py · 전체 테스트 통과",
-  "zip": "https://raw.githubusercontent.com/lsj1266/history-maker/dist/history-maker-2.3.46.zip",
-  "zipFallback": "https://github.com/lsj1266/history-maker/raw/refs/heads/dist/history-maker-2.3.46.zip",
-  "sha256": "ade9e5f9f6a9f281257fb11eeb76c6ddba403a398d08b4b25077b1d309f098fb",
-  "size": 1353125
+  "notes": "v2.3.47 — 🛠 쇼츠 자막 겹침·단어 중간 잘림 수리 — ① 쇼츠 배경에서 본편 하단 구워진 자막 제거: video.SHORTS_SRC_KEEP_TOP=0.80 — make_card_shorts 가 본편(1920×1080) 위 80%(864px)만 잘라 9:16 으로 채움(본편 2줄 자막 박스 상단 ≈0.81H~0.88H 위에서 절단 → 쇼츠 화면에 본편 자막 1픽셀도 없음) · 전체 화면 쇼츠(건강 make_health_frame·교양 make_essay_frame) 기본 적용 · 카드형은 frame['srcKeepTop'](스토리·인포그래픽 모드 — 서버 지정)만 자름 · 기본 크롭 make_shorts 도 keep_top 지원 · ② 쇼츠 자막 단어 중간 잘림 수리: multicut._text_pieces 가 글자 수로 균등 분할('…자주 범하'/'는 식습관…')하던 것을 어절(공백) 경계 분할로 변경 · shorts.pick_caption 이 컷 조각이 아니라 _cut_sentences 로 이어 붙인 완결 문장에서 고르고 길면 단어 경계에서만 … · make_health_frame 어절 단위 줄바꿈(_v_wrap_words)·글씨 자동 축소(34→16px)·최후 어절 경계 …(_v_ellipsis_lines, 줄 통째 버리기 금지)·subtitleLines/subtitleSize 기록 · essay._fit_lines 같은 방식 자동 축소·어절 … · ③ 샘플 downloads/v2347_shorts_sample.png · 🧪 tests/test_v2347.py · 전체 테스트 통과",
+  "zip": "https://raw.githubusercontent.com/lsj1266/history-maker/dist/history-maker-2.3.47.zip",
+  "zipFallback": "https://github.com/lsj1266/history-maker/raw/refs/heads/dist/history-maker-2.3.47.zip",
+  "sha256": "02550b38e851dbd04301e9d0235b60ef15a7d2ce508b344c67a82b1495e070db",
+  "size": 1362531
 }

@@ -1600,6 +1600,10 @@ def run_pipeline(job, plan_override=None, script_override=None):
                                 os.path.join(job.folder, "쇼츠_카드.png"),
                                 title=hook, caption=caption,
                                 badge="역사 다큐")
+                            # v2.3.47 — 본편 하단에 구워진 자막이 있는 모드(스토리·인포그래픽)는
+                            #   쇼츠 배경에서 본편 위 80%만 쓴다(쇼츠에 본편 자막 잡재가 보이지 않게)
+                            if subs_on or info_on:
+                                frame["srcKeepTop"] = video_mod.SHORTS_SRC_KEEP_TOP
                         card = shorts_mod.make_card(
                             os.path.join(job.folder, "쇼츠_끝카드.png"),
                             hook, line2="본편 전체 보기")

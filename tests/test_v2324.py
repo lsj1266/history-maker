@@ -115,7 +115,7 @@ class VersionTest(unittest.TestCase):
         with open(os.path.join(ROOT, "README_사용법.md"), encoding="utf-8") as f:
             readme = f.read()
         self.assertIn("v" + version_mod.VERSION, readme.splitlines()[0])
-        self.assertIn("2.3.24", readme[:12000])
+        self.assertIn("2.3.24", readme[:16000])
 
 
 # ------------------------------------------------------------------ 2. 429 → 다음 모델

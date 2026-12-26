@@ -1053,20 +1053,40 @@ def _dur(f, ffprobe):
     return round(probe_duration(f, ffprobe), 3)
 
 
+# v2.3.47 — 쇼츠 배경은 본편(1920×1080)의 위 80%만 쓴다.
+#   본편 하단에는 구워 넣은 자막 박스(633×… 2줄 박스 상단 ≈ y 0.81H~0.87H · 하단 ≈ 0.97H)가 있어서,
+#   전체 높이를 9:16으로 확대·크롭하면 쇼츠 맨 아래에 `…습관 실수 5가지가 있습니` 처럼 자막 잔재가 나왔다.
+#   상단 80%(864px)까지만 잘라 쓰면 자막 영역(>≈0.81H)이 쇼츠 화면에 단 1픽셀도 들어오지 않는다.
+SHORTS_SRC_KEEP_TOP = 0.80
+
+
+def _shorts_src_crop(keep_top=None):
+    """본편 위 keep_top 비율만큼만 쓰는 ffmpeg crop 접두 필터 (0.5~0.99 밖이면 안 잘름)."""
+    try:
+        k = float(keep_top or 0.0)
+    except Exception:
+        return ""
+    if not (0.5 <= k < 0.999):
+        return ""
+    return "crop=iw:trunc(ih*%.4f/2)*2:0:0," % k
+
+
 def make_shorts(video, out_path, ffmpeg, start=0.0, dur=29.0, card=None, card_sec=0.0,
-                ffprobe=None, fps=FPS):
+                ffprobe=None, fps=FPS, keep_top=None):
     """가로 본편의 한 대목을 9:16 세로 쇼츠로 자른다 (0원).
 
     card(세로 PNG)와 card_sec를 주면 끝에 '본편에서 이어집니다' 카드를 붙인다 (v2.2.5).
     카드 합치기가 실패하면 카드 없이 한 번 더 시도한다 (ffmpeg 빌드 차이 대비).
+    keep_top — 주면 본편 위 그 비율까지만 잘라 쓴다(v2.3.47 본편 하단 구워진 자막 제거).
     """
-    vf = ("crop=ih*9/16:ih:(iw-ih*9/16)/2:0,scale=1080:1920:flags=lanczos,"
+    vf = (_shorts_src_crop(keep_top) +
+          "crop=ih*9/16:ih:(iw-ih*9/16)/2:0,scale=1080:1920:flags=lanczos,"
           "setsar=1,format=yuv420p")
     banner = ffmpeg_banner(ffmpeg)
     if card and float(card_sec or 0) > 0.2 and os.path.isfile(card):
         try:
             return _shorts_with_card(video, out_path, ffmpeg, start, dur, card,
-                                     float(card_sec), fps=fps)
+                                     float(card_sec), fps=fps, keep_top=keep_top)
         except Exception as ex:
             # 카드 없이라도 쇼츠는 남긴다
             if os.path.isfile(out_path):
@@ -1086,31 +1106,42 @@ CARD_W, CARD_H = 1080, 1920
 
 
 def make_card_shorts(video, out_path, ffmpeg, start, dur, frame=None, end_card=None,
-                     end_sec=0.0, fps=FPS):
+                     end_sec=0.0, fps=FPS, keep_top=None):
     """v2.3.16 — 카드형 역사 쇼츠: 흐린 배경 위 흰 카드 + 가운데 실사 영상 + 아래 대사.
 
     frame 은 engine.shorts.make_card_frame() 이 돌려준 dict (path · media 상자).
     카드 합성이 실패하면(ffmpeg 빌드 차이 등) 기존 9:16 크롭 쇼츠로 안전하게 내려간다.
+
+    v2.3.47 — 본편 하단의 구워진 자막 영역을 잘라내고 쇼츠 배경을 만든다.
+      · full 프레임(건강·교양 쇼츠) → 기본 SHORTS_SRC_KEEP_TOP(위 80%)만 사용
+      · 카드형(frame["srcKeepTop"]) → 서버가 자막 있는 모드(스토리·인포그래픽)에서 값 지정
+      · keep_top 인자가 있으면 그 값이 우선
     """
     path = str((frame or {}).get("path") or "")
     if not path or not os.path.isfile(path):
         return make_shorts(video, out_path, ffmpeg, start, dur, card=end_card,
-                           card_sec=end_sec, fps=fps)
+                           card_sec=end_sec, fps=fps, keep_top=keep_top)
     full = bool((frame or {}).get("full"))
+    keep = keep_top
+    if keep is None:
+        keep = (frame or {}).get("srcKeepTop")
+    if keep is None and full:
+        keep = SHORTS_SRC_KEEP_TOP
+    pre = _shorts_src_crop(keep)
     if full:
         # v2.3.33 — 건강(알고보면) 세로 쇼츠: 실사 영상을 9:16 화면 전체에 꽉 채우고
         # 안전 구역 안에만 그린 투명 프레임(배지·제목·자막)을 그대로 덮는다.
         seg = (
-            "[0:v]scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d,setsar=1,"
+            "[0:v]%sscale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d,setsar=1,"
             "format=yuv420p[bg];"
             "[1:v]scale=%d:%d:flags=lanczos[fr];"
             "[bg][fr]overlay=0:0:format=auto,setsar=1,format=yuv420p[v0]"
-            % (CARD_W, CARD_H, CARD_W, CARD_H, CARD_W, CARD_H)
+            % (pre, CARD_W, CARD_H, CARD_W, CARD_H, CARD_W, CARD_H)
         )
     else:
         mx, my, mw, mh = [int(v) for v in (frame.get("media") or (92, 526, 896, 504))]
         seg = (
-            "[0:v]split=2[bgs][fgs];"
+            "[0:v]%ssplit=2[bgs][fgs];"
             "[bgs]scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d,"
             "boxblur=luma_radius=34:luma_power=2,eq=brightness=-0.22:saturation=0.72[bg];"
             "[fgs]scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d,setsar=1,"
@@ -1118,7 +1149,7 @@ def make_card_shorts(video, out_path, ffmpeg, start, dur, frame=None, end_card=N
             "[bg][fgs2]overlay=%d:%d:shortest=1[b1];"
             "[1:v]format=rgba[cd];"
             "[b1][cd]overlay=0:0:format=auto,setsar=1,format=yuv420p[v0]"
-            % (CARD_W, CARD_H, CARD_W, CARD_H, mw, mh, mw, mh, mx, my)
+            % (pre, CARD_W, CARD_H, CARD_W, CARD_H, mw, mh, mw, mh, mx, my)
         )
     with_end = bool(end_card) and os.path.isfile(str(end_card)) and float(end_sec or 0) > 0.2
     if with_end:
@@ -1156,12 +1187,14 @@ def make_card_shorts(video, out_path, ffmpeg, start, dur, frame=None, end_card=N
             except OSError:
                 pass
         return make_shorts(video, out_path, ffmpeg, start, dur, card=end_card,
-                           card_sec=end_sec, fps=fps)
+                           card_sec=end_sec, fps=fps, keep_top=keep)
 
 
-def _shorts_with_card(video, out_path, ffmpeg, start, dur, card, card_sec, fps=FPS):
+def _shorts_with_card(video, out_path, ffmpeg, start, dur, card, card_sec, fps=FPS,
+                      keep_top=None):
     """본편 대목 + 마지막 카드(무음)를 하나로 잇는다."""
-    vf0 = ("crop=ih*9/16:ih:(iw-ih*9/16)/2:0,scale=1080:1920:flags=lanczos,"
+    vf0 = (_shorts_src_crop(keep_top) +
+           "crop=ih*9/16:ih:(iw-ih*9/16)/2:0,scale=1080:1920:flags=lanczos,"
            "setsar=1,fps=%d,format=yuv420p" % fps)
     vf1 = "scale=1080:1920:flags=lanczos,setsar=1,fps=%d,format=yuv420p" % fps
     fc = (
