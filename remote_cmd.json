@@ -2,7 +2,7 @@
   "approved": true,
   "commands": [
     {
-      "id": "2026-12-26-pilot1-algobomyeon-curiosity-v2350",
+      "id": "2026-12-26-remake-pilot1-elevator-v2351",
       "kind": "auto_batch",
       "approved": true,
       "channel_id": "algobomyeon",
@@ -17,8 +17,8 @@
       "publishMode": "youtube_unlisted",
       "shorts": true,
       "upload": true,
-      "minVersion": "2.3.50",
-      "note": "v2.3.50 1호 파일럿 · 일상·도시 원리(curiosity · 신비한 건축사전 결) · 알고보면 TV · 숫자+질문 제목 · 실사 클립+켄번즈 · Typecast · 일부공개 업로드"
+      "minVersion": "2.3.51",
+      "note": "v2.3.51 고화질·썸네일 수리 후 1호 재제작 · 알고보면 TV 일상·도시 원리(curiosity) · 엘리베이터 편 · 9분 미드롤 · Typecast · youtube_unlisted · 기존 일부공개 Vb1A6HAA-R4 / 쇼츠 8DXu7Q_szsk 는 새 영상 검수 후 교체(삭제 안 함)"
     }
   ]
 }
