@@ -2,11 +2,11 @@
   "schema": 1,
   "what": "히스토리메이커 실시간 상태 — 프로그램이 자동으로 씁니다 (로이가 바로 읽는 파일)",
   "version": "2.3.51",
-  "updatedAt": "2026-12-27 01:03:48",
-  "updatedAtIso": "2026-12-27T01:03:48+09:00",
+  "updatedAt": "2026-12-27 01:13:51",
+  "updatedAtIso": "2026-12-27T01:13:51+09:00",
   "device": "DESKTOP-JKR3KH6",
   "status": "idle",
-  "statusNote": "쉬는 중 — 최신 버전 확인됨 (2026-12-27 01:03:07)",
+  "statusNote": "쉬는 중 — 최신 버전 확인됨 (2026-12-27 01:13:07)",
   "currentTask": null,
   "lastTask": {
     "id": "auto261226-211825-699",
@@ -20,7 +20,7 @@
   "updater": {
     "enabled": true,
     "version": "2.3.51",
-    "lastCheck": "2026-12-27 01:03:07",
+    "lastCheck": "2026-12-27 01:13:07",
     "lastResult": "uptodate",
     "latest": "2.3.51",
     "applied": "",
@@ -32,7 +32,7 @@
   "veoOpening": false,
   "openingClips": 1,
   "remote": {
-    "lastCheck": "2026-12-27 01:03:35",
+    "lastCheck": "2026-12-27 01:13:36",
     "lastResult": "ran",
     "lastId": "2026-12-26-remake-pilot1-elevator-v2351",
     "lastTitle": "[건강 도표] 아파트 15층 엘리베이터, 케이블이 끊어지면",
