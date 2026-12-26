@@ -2,23 +2,43 @@
   "approved": true,
   "commands": [
     {
-      "id": "2026-12-26-remake-moneycheck-ep3-v2346",
-      "kind": "auto_batch",
+      "id": "2026-12-26-reshorts-algobomyeon-ep4-v2348",
+      "kind": "reshorts_task",
       "approved": true,
+      "taskId": "auto261226-104835-684",
+      "videoId": "R6fTYCtQOqI",
+      "channel_id": "algobomyeon",
+      "channelId": "algobomyeon",
+      "publishMode": "youtube_unlisted",
+      "upload": true,
+      "minVersion": "2.3.48",
+      "note": "v2.3.48 쇼츠만 재굽기 · 알고보면 TV 4편(신장·혈관 식습관) · 본편 R6fTYCtQOqI 불변 · 옛 쇼츠 Idu21Auta5g 교체 대상 · 새 쇼츠 일부공개"
+    },
+    {
+      "id": "2026-12-26-reshorts-algobomyeon-ep5-v2348",
+      "kind": "reshorts_task",
+      "approved": true,
+      "taskId": "auto261225-171908-515",
+      "videoId": "n103J4ZkuWA",
+      "channel_id": "algobomyeon",
+      "channelId": "algobomyeon",
+      "publishMode": "youtube_unlisted",
+      "upload": true,
+      "minVersion": "2.3.48",
+      "note": "v2.3.48 쇼츠만 재굽기 · 알고보면 TV 5편(오메가3 vs 크릴오일) · 본편 n103J4ZkuWA 불변 · 옛 쇼츠 cN-WIPjjyMY 교체 대상 · 새 쇼츠 일부공개"
+    },
+    {
+      "id": "2026-12-26-reshorts-moneycheck-ep3-v2348",
+      "kind": "reshorts_task",
+      "approved": true,
+      "taskId": "auto261226-134930-740",
+      "videoId": "cpWM5NRCucU",
       "channel_id": "moneycheck",
       "channelId": "moneycheck",
-      "mode": "health",
-      "topic": "50~60대가 몰라서 매달 손해 보는 연금·건보료·생활비 실수 5가지 — 2026년 기준 (0초 손해 숫자 후킹 · 구어체 · 절세/절약 금액 비교 · 공감 멘트 · 고정댓글 5줄 체크표 + 질문 1줄)",
-      "title": "5060 연금·건보료 매달 손해 보는 실수 5가지 — 2026년 기준",
-      "minutes": 9,
-      "count": 1,
-      "voiceEngine": "typecast",
       "publishMode": "youtube_unlisted",
-      "shorts": true,
       "upload": true,
-      "oneShot": true,
-      "minVersion": "2.3.46",
-      "note": "v2.3.46 재제작 · 머니체크 TV 3편 · 연금·건보료·생활비 실수 5가지 · 우하단 재생시간 안전 여백 + 운동 사진 차단 + 머니체크 TV 배지 · 일부공개 업로드"
+      "minVersion": "2.3.48",
+      "note": "v2.3.48 쇼츠만 재굽기 · 머니체크 TV 3편(연금·건보료 실수) · 본편 cpWM5NRCucU 불변 · 옛 쇼츠 dem1x5j-y58 교체 대상 · 새 쇼츠 일부공개"
     }
   ]
 }
