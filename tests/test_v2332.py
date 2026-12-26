@@ -116,7 +116,7 @@ class VersionTest(unittest.TestCase):
         with open(os.path.join(ROOT, "README_사용법.md"), encoding="utf-8") as f:
             readme = f.read()
         self.assertIn("v" + version_mod.VERSION, readme.splitlines()[0])
-        head = readme[:9000]
+        head = readme[:12000]   # v2.3.48 README 상단 절이 길어져 9000→12000
         for w in ("2.3.32", "Typecast", "용식", "200,000", "페이스", "밝게", "upload: false"):
             self.assertIn(w, head, w)
 

@@ -39,7 +39,8 @@ MAX_BYTES = 256 * 1024        # 256KB 넘는 파일은 읽지 않는다
 SEEN_MAX = 200                # 기억할 명령 id 수
 MAX_BUSY_POLLS = 1440         # 작업 중이라 기다리는 최대 횟수 (15초 × 1440 = 6시간)
 # v2.3.42 — upload_task: 완성된 로컬 작업(taskId)을 지정 채널 YouTube 로 올리는 원격 업로드 명령
-KINDS = ("auto_batch", "clean_previews", "stop", "cancel", "upload_task")
+# v2.3.48 — reshorts_task: 기존 본편은 그대로 두고 쇼츠만 다시 굽고 단독 업로드
+KINDS = ("auto_batch", "clean_previews", "stop", "cancel", "upload_task", "reshorts_task")
 # v2.3.41 — 원격 1줄 지시 완주 경로: approved:true + 주제(또는 "auto") 한 줄만 보내면
 #   대분(8분 30초 4,400~5,000자 + 쇼츠) → TTS → 실사/클립 → 본편·쇼츠 MP4 → 제목·설명·고정댓글 체크표까지 자동 제작
 KIND_ALIASES = {"one": "auto_batch", "one_shot": "auto_batch", "oneshot": "auto_batch",
@@ -48,7 +49,12 @@ KIND_ALIASES = {"one": "auto_batch", "one_shot": "auto_batch", "oneshot": "auto_
                 # v2.3.42 — 원격 업로드 명령 별칭
                 "upload_task": "upload_task", "uploadtask": "upload_task", "upload-task": "upload_task",
                 "upload": "upload_task", "upload_video": "upload_task",
-                "youtube_upload": "upload_task", "task_upload": "upload_task"}
+                "youtube_upload": "upload_task", "task_upload": "upload_task",
+                # v2.3.48 — 쇼츠만 다시 굽기 원격 명령 별칭
+                "reshorts_task": "reshorts_task", "reshorts": "reshorts_task",
+                "reshorts-task": "reshorts_task", "reshoot_shorts": "reshorts_task",
+                "shorts_reshoot": "reshorts_task", "shorts_remake": "reshorts_task",
+                "reshoot": "reshorts_task"}
 AUTO_TOPICS = ("auto", "자동", "자동선택", "자동 선택", "알아서", "random", "*", "any", "아무거나", "랜덤")
 # 이 필드들이 하나도 없으면 '한 줄 지시'로 보고 알고보면 TV 8~9분 미드롤 기본값을 채운다
 _ONELINE_FIELDS = ("mode", "style", "modeKey", "minutes", "count", "publishMode", "action",
@@ -304,6 +310,8 @@ def normalize(raw):
         "upload": (raw.get("upload") is True),
         # v2.3.42 — 원격 업로드(upload_task): 완성된 로컬 작업(taskId = 제작이력 batch id)을 올린다
         "taskId": str(raw.get("taskId") or raw.get("task_id") or raw.get("batchId") or "").strip()[:80],
+        # v2.3.48 — reshorts_task: taskId 대신 본편 videoId 로도 대상을 찾는다
+        "videoId": str(raw.get("videoId") or raw.get("video_id") or "").strip()[:40],
         "publishMode": str(raw.get("publishMode") or raw.get("publish_mode") or "").strip().lower()[:30],
         "publishAt": str(raw.get("publishAt") or raw.get("publish_at") or "").strip()[:40],
         "force": (raw.get("force") is True),
@@ -441,6 +449,10 @@ def command_label(cmd):
         tid = str(cmd.get("taskId") or "").strip() or "taskId 없음"
         pm = str(cmd.get("publishMode") or "").strip() or "?"
         return "📤 원격 업로드 · %s (%s)" % (tid[:36], pm)
+    if str(cmd.get("kind") or "") == "reshorts_task":
+        tid = str(cmd.get("taskId") or cmd.get("videoId") or "").strip() or "대상 없음"
+        pm = str(cmd.get("publishMode") or "").strip() or "?"
+        return "🔁 쇼츠 재굽기 · %s (%s)" % (tid[:36], pm)
     topic = str(cmd.get("topic") or "").strip()
     n = clamp_count(cmd.get("count"))
     if cmd.get("oneShot"):

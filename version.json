@@ -1,9 +1,9 @@
 {
-  "version": "2.3.47",
+  "version": "2.3.48",
   "released": "2026-12-26",
-  "notes": "v2.3.47 — 🛠 쇼츠 자막 겹침·단어 중간 잘림 수리 — ① 쇼츠 배경에서 본편 하단 구워진 자막 제거: video.SHORTS_SRC_KEEP_TOP=0.80 — make_card_shorts 가 본편(1920×1080) 위 80%(864px)만 잘라 9:16 으로 채움(본편 2줄 자막 박스 상단 ≈0.81H~0.88H 위에서 절단 → 쇼츠 화면에 본편 자막 1픽셀도 없음) · 전체 화면 쇼츠(건강 make_health_frame·교양 make_essay_frame) 기본 적용 · 카드형은 frame['srcKeepTop'](스토리·인포그래픽 모드 — 서버 지정)만 자름 · 기본 크롭 make_shorts 도 keep_top 지원 · ② 쇼츠 자막 단어 중간 잘림 수리: multicut._text_pieces 가 글자 수로 균등 분할('…자주 범하'/'는 식습관…')하던 것을 어절(공백) 경계 분할로 변경 · shorts.pick_caption 이 컷 조각이 아니라 _cut_sentences 로 이어 붙인 완결 문장에서 고르고 길면 단어 경계에서만 … · make_health_frame 어절 단위 줄바꿈(_v_wrap_words)·글씨 자동 축소(34→16px)·최후 어절 경계 …(_v_ellipsis_lines, 줄 통째 버리기 금지)·subtitleLines/subtitleSize 기록 · essay._fit_lines 같은 방식 자동 축소·어절 … · ③ 샘플 downloads/v2347_shorts_sample.png · 🧪 tests/test_v2347.py · 전체 테스트 통과",
-  "zip": "https://raw.githubusercontent.com/lsj1266/history-maker/dist/history-maker-2.3.47.zip",
-  "zipFallback": "https://github.com/lsj1266/history-maker/raw/refs/heads/dist/history-maker-2.3.47.zip",
-  "sha256": "02550b38e851dbd04301e9d0235b60ef15a7d2ce508b344c67a82b1495e070db",
-  "size": 1362531
+  "notes": "v2.3.48 — 🔁 기존 편 쇼츠만 다시 굽기 + 단독 업로드 (원격 명령 reshorts_task) — ① engine/reshorts.py 신규 · kind \"reshorts_task\"(별칭 reshoots·reshoot_shorts·shorts_remake) · taskId(제작이력 batch) 또는 videoId(본편 영상 ID)로 대상 찾기 · publishMode(youtube_unlisted·youtube_schedule·public) · upload:true 안전 가드 · channelId 미지정이면 제작 당시 채널 → 활성 채널 · force:true 면 같은 taskId 재실행 · ② 본편은 건드리지 않는다 — 기존 본편.mp4·메타.json·검수보고.json 만 읽어 검수보고 script([장면: …]) + chapters(장면 시작 시각 t) + duration 으로 장면 계획을 되살려(build_scene_plan) v2.3.47 쇼츠 경로 그대로(shorts.pick_window → pick_caption 완결 문장 → make_health_frame → video.make_card_shorts 본편 위 80% 크롭) 쇼츠_예고편.mp4 만 새로 굽는다 · 기존 쇼츠는 쇼츠_예고편_구버전.mp4 로 백업 후 교체(임시 파일에 굽고 1080×1920 검증 후 교체, 실패 시 기존 보존) · ③ youtube_upload.upload_shorts 로 새 쇼츠만 단독 업로드(일부공개 default) — 제목 + \" #Shorts\" · auto.shorts_description(본편 링크·해시태그·#Shorts·AI 안내) · 채널별 OAuth 토큰 · ④ 기록: 원장 .remote_reshorts.json(배포 ZIP·업데이트 보호 목록 추가) · 제작이력 행엔 reshortsId·reshortsUrl·reshortsAt·reshortsPrivacy 만 덧붙이고 본편 videoId·기존 shortsId 는 불변 · ⑤ 미리보기: 새 쇼츠 프레임 8장 + 콘택트시트.jpg + 검수보고.json(kind 히스토리메이커 쇼츠 재굽기 보고 · reshoot·upload·frames) + 검수보고.md + 쇼츠_제목설명.txt 를 sync/history_previews/<폴더>_reshorts/ 에 push (원본 검수 폴더 불변) · ⑥ shorts.make_health_frame 자막 글씨 정렬 수정 — 짧은 줄에서 글씨가 칩 오른쪽 테두리 밖으로 3px 넘치던 것을 칩 안쪽 가운데 정렬로 · ⑦ 서버 _remote_reshorts_task + _remote_execute 배선 · 🧪 tests/test_v2348.py(43개 중 신규) · 전체 테스트 통과",
+  "zip": "https://raw.githubusercontent.com/lsj1266/history-maker/dist/history-maker-2.3.48.zip",
+  "zipFallback": "https://github.com/lsj1266/history-maker/raw/refs/heads/dist/history-maker-2.3.48.zip",
+  "sha256": "b1104d5fb928e0c698538efee0e0f030207daf85f12b67fc3db382c2c13ba82e",
+  "size": 1386837
 }

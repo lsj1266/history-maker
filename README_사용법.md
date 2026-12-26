@@ -1,8 +1,10 @@
-# 영상공장 v2.3.47 (히스토리메이커) — 역사 다큐 + 웹툰·실화 + 스틱맨 + 🌙 수면 낭독 + 📊 랭킹 차트 + 📋 인포그래픽 다큐 + 💪 알고보면 TV 스튜디오 + 📚 교양·철학 만화 정리 + 🛠 원리·공학 교대 쇼츠 + 🔥 헬마드 공식·다채널·수익화 + 📤 원격 업로드(upload_task) + 📺 채널 프로필 유튜브 연결
+# 영상공장 v2.3.48 (히스토리메이커) — 역사 다큐 + 웹툰·실화 + 스틱맨 + 🌙 수면 낭독 + 📊 랭킹 차트 + 📋 인포그래픽 다큐 + 💪 알고보면 TV 스튜디오 + 📚 교양·철학 만화 정리 + 🛠 원리·공학 교대 쇼츠 + 🔥 헬마드 공식·다채널·수익화 + 📤 원격 업로드(upload_task) + 📺 채널 프로필 유튜브 연결 + 🔁 쇼츠만 재굽기(reshorts_task)
 클릭 몇 번으로 **자료 수집 → 대본 → 시네마틱 그림 → 성우·BGM → 영상 조립 → 유튜브 제목·썸네일**까지
 만들어 주는 프로그램입니다. (로이창고와 별개로 도는 독립 프로그램 · 로이창고는 건드리지 않습니다)
 
 지원 모드: 역사 다큐 · 웹툰·실화 스토리 · 스틱맨(경제·심리·생활) · 🌙 수면 낭독 · 📊 랭킹 차트 · 🔭 우주·심해 미스터리 · 💼 기업·재벌·경제사 · 📋 인포그래픽 다큐 · 💪 건강창고 도표 · 📚 교양·철학 만화 정리
+
+v2.3.48 (2026-12-26) — 🔁 **쇼츠만 다시 굽기 + 단독 업로드 원격 명령(`reshorts_task`)** — 기존 본편(`본편.mp4`)·`메타.json`·`검수보고.json`은 그대로 두고, `검수보고.json`의 `script`·`chapters`로 장면 시각·대사를 되살려 v2.3.47 쇼츠 경로(`pick_window` → `pick_caption` → `make_health_frame` → `make_card_shorts`)로 `쇼츠_예고편.mp4`만 새로 굽는 원격 명령 · 기존 쇼츠는 `쇼츠_예고편_구버전.mp4` 백업 후 교체 · 새 쇼츠만 단독 업로드(일부공개·`#Shorts`·본편 링크·채널 OAuth) · 미리보기 프레임·검수보고를 `sync/history_previews/<폴더>_reshorts/`에 남김 ／ 「v2.3.48 자세히」
 
 v2.3.47 (2026-12-26) — 🛠 **쇼츠 자막 겹침·단어 중간 잘림 수리** — 쇼츠 배경은 본편 위 80%만 잘라 본편 하단 구운 자막 잔재 0(`…습관 실수 5가지가 있습니` 제거) · 쇼츠 대사는 컷 조각이 아니라 이어 붙인 완결 문장 · 어절(공백) 경계 줄바꿈·자동 축소로 `…자주 / 범하` 같은 단어 중간 절단 0 ／ 「v2.3.47 자세히」
 
@@ -1193,6 +1195,28 @@ v2.3.27 (2026-12-18) — **🎙️ Gemini 성우(유료) 정상 동작 · 🖼�
 · 🖼 **이전 스타일 기본값** — 본편 실사 컷은 밝은 전체 실사 사진 + 작은 좌상단 채널명 배지 + 작은 우상단 번호 칩 + 하단 자막 박스(1~2줄)만. 우상단 워터마크 문구·가운데 노란 키워드는 찍지 않습니다(`PHOTO_TEXT_DEFAULT=False` 유지). 썸네일은 `make_photo_thumbnail` — 밝은 전체 실사 사진 위 좌상단 채널 배지 + 안전 여백(좌우·상하 5.5%) 안의 1~2줄 제목만, 분할 검은 반쪽·반쪽 스틱맨·경계 잘림 없음.
 · ✅ v2.3.44 유지 — 하드 컷(`XFADE_CUT=0`), `TOPIC_KO_EN` 대사↔사진 매칭, `fullHD` 고해상도·선명화, `used_media.json` 편 간 사진 중복 방지.
 · 🧪 `tests/test_v2345.py` — 비운동 3주제 `stick_compare` 0개·운동 상투어 0건, 운동 2주제 기존 자세 도표·루틴 허용, 머니체크 채널명 0건 검증, 새 스타일 기본값.
+
+## v2.3.48 자세히 — 🔁 기존 편 쇼츠만 다시 굽기 + 단독 업로드 (`reshorts_task`)
+
+성재님 2026-12-26 — "쇼츠만 빠르게 다시 만들어 교체·공개 (추천)". 본편은 다시 만들지 않고, 이미 올라간 편의 **쇼츠만** v2.3.47 품질로 다시 구워 교체·업로드하는 최소 기능입니다.
+
+```json
+{"approved": true, "commands": [{
+  "id": "2026-12-26-reshorts-ep4-unlisted", "kind": "reshorts_task", "approved": true,
+  "taskId": "auto261226-104835-684", "publishMode": "youtube_unlisted",
+  "upload": true, "channelId": "algobomyeon", "minVersion": "2.3.48"}]}
+```
+· 🔁 **원격 명령 `kind: "reshorts_task"` (`engine/reshorts.py` 신규 · 별칭 `reshorts`·`reshoot_shorts`·`shorts_remake`)**
+  - 대상: `taskId`(제작이력 `batch` id) 또는 `videoId`(본편 영상 ID). 제작이력(`제작이력.json` · 채널별 `제작이력_<id>.json`)에서 찾습니다.
+  - `publishMode`: `youtube_unlisted`(일부공개) · `youtube_schedule`(예약 — `publishAt` 필요) · `public`. `upload: true` 를 **명시해야만** 올립니다(안전 가드). `channelId` 미지정이면 제작 당시 채널 → 활성 채널. `force: true` 면 같은 taskId 도 다시 굽습니다.
+  - 🎬 **본편은 건드리지 않는다** — `본편.mp4` 재렌더·재업로드·공개상태 변경 없음. 폴더의 기존 `본편.mp4`·`메타.json`·`검수보고.json` 만 읽습니다.
+  - 📐 **장면 계획 되살리기** — `검수보고.json` 의 `script`(장면별 `[장면: …]` 대본) + `chapters`(장면 시작 시각 `t`) + `duration` 으로 장면 길이·대사를 복원(`build_scene_plan`) → 서버의 쇼츠 생성과 같은 v2.3.47 경로: `shorts.pick_window` → `shorts.pick_caption`(완결 문장) → `shorts.make_health_frame`(어절 줄바꿈·자동 축소) → `video.make_card_shorts`(본편 위 80% 크롭 = 본편 하단 자막 잔재 0, 끝 `본편에서 이어보기` 카드 4초).
+  - 💾 **백업 후 교체** — 기존 `쇼츠_예고편.mp4` → `쇼츠_예고편_구버전.mp4`(이미 있으면 시각 붙임) 로 옮기고 새 파일로 교체. 임시 파일에 굽고 1080×1920·길이 확인을 통과했을 때만 교체하므로 실패하면 기존 쇼츠가 그대로 남습니다.
+  - 📤 **쇼츠 단독 업로드** — `youtube_upload.upload_shorts` 로 새 쇼츠 1개만 올립니다. 제목·설명·태그는 기존 쇼츠 업로드와 같은 규칙(`auto.upload_payload` → 제목 + ` #Shorts` · `auto.shorts_description` → "본편에서 이어집니다 · ▶ 본편 전체 보기 <본편 링크> · 해시태그 · #Shorts · AI 안내") · 지정 채널 OAuth 토큰.
+  - 🗂 **기록** — 원장 `.remote_reshorts.json`(배포 ZIP·업데이트 보호 목록에 추가) · 제작이력 행에는 `reshortsId`·`reshortsUrl`·`reshortsAt`·`reshortsPrivacy` 만 **덧붙이고** 본편 `videoId`·기존 `shortsId` 는 건드리지 않습니다 · 채널 `upload_history` 에 새 쇼츠 기록.
+  - 🖼 **미리보기** — 새 쇼츠에서 프레임 8장 + `콘택트시트.jpg` 를 뽑아 `검수보고.json`(kind "히스토리메이커 쇼츠 재굽기 보고" · `reshoot` 에 시작·길이·대사·제목 줄·백업·이전 쇼츠 URL, `upload` 에 새 URL·상태) · `검수보고.md` · `쇼츠_제목설명.txt` 와 함께 `sync/history_previews/<폴더>_reshorts/` 로 올립니다(원본 본편 검수 폴더는 그대로). 폴더에도 `쇼츠재굽기.json` · `검수/쇼츠재굽기_미리보기/` 를 남깁니다.
+  - 🔒 **가드** — `upload:false` → `upload_not_allowed` · 검수보고 없음 → `artifacts_missing` · script/chapters 없음 → `reshoot_data_missing`(대신 재제작을 임의로 하지 않음) · 건강(알고보면·머니체크) 외 모드 → `unsupported_mode` · 채널 토큰 없음/만료/불일치 → `oauth_missing`/`oauth_expired`/`oauth_channel_mismatch` · 이미 재구운 taskId → `already_reshooted`(건너뜀).
+· 🧪 `tests/test_v2348.py` — 파싱·별칭·가드, 검수보고 → 장면 계획·완결 문장 대사, 실제 ffmpeg 로 다시 굽기(1080×1920·백업·본편 자막 잔재 0픽셀·실패 시 기존 보존), mock 업로드 성공·중복·force·OAuth, 미리보기 보고·push, poll_once·서버 배선.
 
 ## v2.3.47 자세히 — 🛠 쇼츠 자막 겹침·단어 중간 잘림 수리
 

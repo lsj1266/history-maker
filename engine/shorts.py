@@ -597,9 +597,12 @@ def make_health_frame(path, title="", subtitle="", badge="알고보면", w=VERT_
             draw.rounded_rectangle([bx0 + 12, by0 + 12, bx0 + 12 + bar_w, by1 - 12],
                                    radius=4, fill=VERT_DOT)
             cy = by0
+            # v2.3.48 — 글씨를 실제 칩 안쪽(좌측 바·여백 제외) 안에서 가운데 맞춤 —
+            #   inner_w 기준 정렬은 짧은 줄에서 글씨가 칩 오른쪽 테두리 밖으로 몇 px 넘쳤다
             for ln, (th, top) in zip(slines, ths):
                 lw = draw.textlength(ln, font=sf)
-                lx = bx0 + bar_w + bar_gap + pad_x + (inner_w - lw) / 2.0
+                _room = bw - (bar_w + bar_gap + 2 * pad_x) - lw
+                lx = bx0 + bar_w + bar_gap + pad_x + max(0.0, _room / 2.0)
                 draw.text((lx, cy + pt - top), ln, font=sf, fill=VERT_INK_DARK)
                 cy += th + pt + pb + gap
             info["subtitle"] = box

@@ -62,6 +62,7 @@ PROTECTED_FILES = {
     ".remote_seen.json",
     ".remote_state.json",
     ".remote_uploads.json",
+    ".remote_reshorts.json",    # v2.3.48 쇼츠 재굽기 원장(이 PC 전용)
     "used_media.json",          # v2.3.44 편 간 실사 사진 중복 방지 기록(이 PC 전용)
     ".share_done.json",
     ".history_topics",
