@@ -2,4 +2,4 @@
 
 - GitHub 릴리스 자산 업로드가 막힌 환경에서, 자동 업데이트가 받아 갈 ZIP을 바이트 그대로 보관합니다.
 - version.json 의 "zip" 주소가 이 브랜치의 파일을 가리킵니다 (sha256 일치 필수).
-- 파일: history-maker-2.3.43.zip (v2.3.43, 2026-12-25)  ·  history-maker-2.3.42.zip (v2.3.42, 2026-12-25)  ·  history-maker-2.3.41.zip (v2.3.41, 2026-12-24)  ·  history-maker-2.3.36.zip (v2.3.36, 2026-12-23)
+- 파일: history-maker-2.3.51.zip (v2.3.51, 2026-12-26)  ·  history-maker-2.3.50.zip (v2.3.50, 2026-12-26)  ·  history-maker-2.3.43.zip (v2.3.43, 2026-12-25)  ·  history-maker-2.3.42.zip (v2.3.42, 2026-12-25)  ·  history-maker-2.3.41.zip (v2.3.41, 2026-12-24)
