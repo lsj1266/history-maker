@@ -2,7 +2,7 @@
   "approved": true,
   "commands": [
     {
-      "id": "2026-12-27-remake-pilot1-elevator-v2354",
+      "id": "2026-12-27-remake-pilot1-elevator-v2354-r2",
       "kind": "auto_batch",
       "approved": true,
       "channel_id": "algobomyeon",
@@ -27,7 +27,7 @@
       "shorts": true,
       "upload": true,
       "minVersion": "2.3.54",
-      "note": "v2.3.54 — 실패 원인 상태 보고(lastError·lastLogTail) + Typecast 순차 호출(workers=1·0.4초) + 핵심 원리·단면·훅·장면 전환 28컷 Nano Banana 3(explainImageEngine=nano3 · paidExplainCount=28 · 최대 30장 하드 캡) 설명 그림 + Yongsik 성우 · 일부공개 · 기존 공개 QXDhX68nU1M / 일부공개 GSgwOKhzxxE 등은 삭제·공개 변경 안 함"
+      "note": "v2.3.54 r2 — Typecast 키 재저장(진짜 TYPECAST_API_KEY) 후 재제작 · 성우 Yongsik + 핵심 원리·단면·훅·장면 전환 28컷 Nano Banana 3 설명 그림(explainImageEngine=nano3) · 일부공개 · 기존 영상 QXDhX68nU1M / GSgwOKhzxxE 등 삭제·공개 변경 없음"
     }
   ]
 }
