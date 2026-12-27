@@ -4,3 +4,4 @@
 - version.json 의 "zip" 주소가 이 브랜치의 파일을 가리킵니다 (sha256 일치 필수).
 - 파일: history-maker-2.3.53.zip (v2.3.53, 2026-12-27)  ·  history-maker-2.3.52.zip (v2.3.52, 2026-12-27)  ·  history-maker-2.3.51.zip (v2.3.51, 2026-12-26)  ·  history-maker-2.3.50.zip (v2.3.50, 2026-12-26)  ·  history-maker-2.3.43.zip (v2.3.43, 2026-12-25)  ·  history-maker-2.3.42.zip (v2.3.42, 2026-12-25)  ·  history-maker-2.3.41.zip (v2.3.41, 2026-12-24)
 - 파일: history-maker-2.3.54.zip (v2.3.54 · 실패 원인 상태 보고 + Typecast 순차 호출 + 유료 Nano Banana 3 설명 그림, 2026-12-27)
+- 파일: history-maker-2.3.55.zip (v2.3.55 · Typecast 키 형식 점검 + 검수보고 paidAiCount 수정, 2026-12-27)
