@@ -1,0 +1,111 @@
+■ 추천 제목 — 메인 + 대체 3개 (CTR 테스트용)
+1. 아파트 15층 엘리베이터, 케이블이 끊어지면 정말 그대로 떨어질까?
+2. 15층 아파트 엘리베이터, 끊어지면 정말 추락할까
+3. 8가닥 강철 로프와 1.5m 비상 정지 쐐기의 원리
+4. 추락 시 점프하면 산다? 승강기 비상 제동의 진실
+
+■ 썸네일 카피 A
+15층 엘리베이터 정말 떨어질까
+■ 썸네일 카피 B
+8가닥 강철 로프 1m 내로 멈춘다
+· 왼쪽 위 서브 태그: 9분 만에 끝내는 승강기 원리
+· 왼쪽 아래 박스: 아파트 엘리베이터의 안전 구조
+· 두 장 모두 저장됨 (썸네일.png · 썸네일_B.png) — 유튜브 스튜디오 '테스트 및 비교'에 쓰세요
+
+■ 설명란
+알고보면 TV에서 전해드리는 아파트 엘리베이터 추락 예방 원리 이야기입니다. 15층 높이에서 케이블이 모조리 끊어지더라도 8가닥 특수 강철 로프와 기계식 비상 정지 장치가 작동해 1.5m 이내에서 멈춰 섭니다. 본 영상의 수치는 공개 자료 및 표준 기준을 바탕으로 한 예시 가정일 수 있습니다. 일상 속 숨은 도시 원리가 흥미로우셨다면 구독과 댓글로 의견을 나눠주세요.
+
+※ '알고보면 TV'의 일상·도시 원리 영상은 공개 자료·표준 기준을 바탕으로 재구성한 참고·교양 콘텐츠이며, 수치는 예시 가정일 수 있습니다. 실제 시설·장비의 동작과 안전 기준은 공식 설명서·기관 안내를 따르세요.
+
+[안내] '알고보면 TV'의 실사 사진·영상은 무료 스톡(Pixabay 등)이며, 핵심 원리 설명용 단면·작동 그림 일부와 내레이션 목소리는 무료 AI로 만들었습니다.
+
+■ 기준 안내
+※ 이 영상의 수치는 공개 자료·표준 기준을 바탕으로 한 예시 가정이며, 실제 시설·장비·현장 조건에 따라 달라질 수 있습니다.
+
+[안내] '알고보면 TV'의 실사 사진·영상은 무료 스톡(Pixabay 등)이며, 목소리는 AI로 만들었습니다.
+
+⏱ 타임스탬프
+00:00 15층 높이 — 아파트 15층 엘리베이터,
+00:23 수평으로 솟은 45m 쇠창살 속 떨어지는 공
+00:47 8가닥 강철 한 가닥만 남아도 전체 무게 지
+01:06 하나가 끊어져도 남은 강철 줄이 튼튼히 지탱
+01:24 만약 8가닥이 동시에 모조리 잘리는 상황이라
+01:47 A 단계: 카가 급강하하며 회전수가 폭증합니
+02:09 B 단계: 천장의 조속기가 원심력으로 물리
+02:31 전기가 꺼져도 순수 기계식 쐐기가 작동합니다
+02:49 C 단계: 레일을 문 쐐기가 1m 안에서 멈
+03:08 1.5m 이내 비상 정지 장치가 레일을 물어
+03:27 강철 쐐기가 쇠기둥을 파고들며 제동 멈춤 발
+03:49 여기서 잠깐, 엘리베이터에는 반대쪽 무게가
+04:12 사람이 적게 타면 줄 끊길 때 위로 솟구칩니
+04:32 주의할 점 · 흔한 오해
+04:49 시속 50km 떨어질 때 점프는 의미가 없죠
+05:04 바닥에 닿기 직전 최후의 보루 유압 완충기
+05:20 2단계 감쇄 유압 피스톤과 대형 스프링의 유
+05:34 수직 좁은 통로 자체도 유체 압력을 만듭니다
+05:52 운행 중 멈추면 문을 강제로 열지 마세요
+06:14 실천 체크리스트 · 핵심 숫자
+06:37 매월 실시하는 정기 안전점검의 승인 마크
+06:56 자주 묻는 질문 Q&A
+07:18 승강기 카 틈새로 외부 공기가 계속 통합니다
+07:42 전기가 끊기면 자동 착층 장치가 가동합니다
+08:00 결국 아파트 승강기는 툭 떨어질 수 없습니다
+08:17 우리가 매일 타고 내리는 일상 속의 과학
+08:35 그렇다면 지하철 터널은 폭우 때 왜 안 잠길
+08:51 24시간 배수 펌프가 움직이는 지하 수로 원
+09:06 주의할 점 · 흔한 오해
+09:35 실천 체크리스트 · 핵심 숫자
+
+📚 참고 근거자료 / 키워드
+· 승강기 정기 안전점검 기준
+· 우리역사넷(국사편찬위원회) · 1970년대 도시 빈민층의 애환-난장이가 쏘아올린 작은 공 — https://contents.history.go.kr/id/hm_164_0050
+· 우리역사넷(국사편찬위원회) · 5) 도시인의 주거지역과 생태적 특성 — https://contents.history.go.kr/id/nh_001_0020_0030_0050
+· 우리역사넷(국사편찬위원회) · (1) 중간층의 서민 주거지역 — https://contents.history.go.kr/id/nh_001_0020_0030_0050_0010
+· 키워드: 아파트, 15층, 엘리베이터, 케이블이, 끊어지면, 정말, 그대로, 떨어질까?, 수평으로, 솟은, 45m, 쇠창살
+
+🖼 실사 사진 출처 (합법 무료 스톡)
+· AI 생성 설명 그림 (무료 AI · 0원)
+· Manhattan Bridge, New York City, Brooklyn, Manhattan, East River, suspension bri · suhailsuri · Pixabay License · Pixabay
+· 동영상: woman, wake-up, morning, bed, smile, cute, bedroom, stretch, · ghasoub · Pixabay License · Pixabay
+· venice, senior, elderly, woman, walking, cane, alone, solitude, street, canal, b · 16208275 · Pixabay License · Pixabay
+· water pipe, old, rusted, tube, pipeline, ailing, ephemeral, expired, decay, tran · Alexas_Fotos · Pixabay License · Pixabay
+· 동영상: train, railway, bridge, crossing, aerial-view, drone, water, · xat-ch · Pixabay License · Pixabay
+· abandoned, interior, staircase, door, broken-glass, decay, derelict, ruin, negle · Tama66 · Pixabay License · Pixabay
+· armchair, abandoned, derelict, graffiti, interior, ruin, decay, dust, debris, vi · Tama66 · Pixabay License · Pixabay
+· auditorium, theater, concert-hall, interior, architecture, seat, stage, balcony, · 12019 · Pixabay License · Pixabay
+· ferris wheel, fair, amusement ride, nature, entertainment, fun, trip, amusement · Sekau67 · Pixabay License · Pixabay
+· abandoned, factory, warehouse, industrial, interior, ruin, derelict, decay, graf · Tama66 · Pixabay License · Pixabay
+· flower, macro, water, beautiful flowers, nature, daisy, flower wallpaper, color, · kieutruongphoto · Pixabay License · Pixabay
+
+
+#엘리베이터 #도시원리 #알고보면TV #승강기구조
+
+■ 검색 태그(유튜브 태그칸에 붙여넣기)
+엘리베이터, 승강기원리, 비상정지장치, 조속기, 강철로프, 도시공학, 안전점검, 균형추, 유압완충기, 알고보면TV
+
+■ 재생목록 추천
+도시 원리 탐구
+
+■ 고정 댓글 초안
+📌 저장용 5줄 체크표
+1. 8가닥 강철 로프의 분산 지탱 구조
+2. 115% 속도 초과 시 작동하는 조속기
+3. 전기가 없어도 작동하는 기계식 쐐기
+4. 카 무게의 140%를 잡아주는 균형추
+5. 을 90% 이상 흡수하는 유압 완충기 엘리베이터를 타면서 이러한 비상 제동 구조를 생각해 보신 적이 있으신가요?
+
+■ 중간광고 넣기 좋은 시점
+02:14 , 04:32 , 06:53 , 08:51
+
+■ 영상 정보
+길이: 10분 05초 · 장면 30개 · 대본 4433자
+
+■ 쇼츠 → 본편 유입 체크
+· 설명란 자리: {MAIN_VIDEO_URL}
+☑ 쇼츠 설명란 맨 앞에 본편 URL 넣기 (자리: {MAIN_VIDEO_URL})
+☑ 유튜브 스튜디오 → 콘텐츠 → 쇼츠 → '관련 동영상' → 본편 선택
+☑ 쇼츠 고정댓글에 본편 링크 남기기
+☑ 본편 설명란에 쇼츠 기능은 자동 연결(같은 채널 업로드 시)
+
+· 쇼츠 설명란: 본편에서 이어집니다 / ▶ 아파트 15층 엘리베이터, 케이블이 끊어지면 정말 그대로 떨어질까? / ▶ 본편 전체 보기 {MAIN_VIDEO_URL} /  / #Shorts
+
