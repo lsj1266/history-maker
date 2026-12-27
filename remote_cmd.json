@@ -2,32 +2,18 @@
   "approved": true,
   "commands": [
     {
-      "id": "2026-12-27-remake-pilot1-elevator-v2356",
-      "kind": "auto_batch",
+      "id": "2026-12-27-reassemble-pilot1-elevator-v2358",
+      "kind": "reassemble",
       "approved": true,
-      "channel_id": "algobomyeon",
       "channelId": "algobomyeon",
-      "mode": "health",
-      "preset": "curiosity",
-      "topic": "아파트 15층 엘리베이터, 케이블이 끊어지면 정말 그대로 떨어질까?",
-      "title": "아파트 15층 엘리베이터, 케이블이 끊어지면 정말 그대로 떨어질까?",
-      "minutes": 9,
-      "count": 1,
-      "voiceEngine": "typecast",
-      "typecastVoiceName": "Yongsik",
-      "typecastVoiceId": "tc_5feb2085cca1a479e73bac37",
-      "typecastModel": "ssfm-v30",
-      "typecastTempo": 0.9,
-      "typecastEmotion": "smart",
-      "explainImageEngine": "nano3",
-      "paidExplainCount": 28,
-      "rate": "+0%",
-      "pitch": "+0Hz",
+      "channel_id": "algobomyeon",
+      "folder": "2026-12-27_1911_아파트 15층 엘리베이터, 케이블이 끊어지면 정말 그대로 떨어질까",
       "publishMode": "youtube_unlisted",
-      "shorts": true,
       "upload": true,
-      "minVersion": "2.3.56",
-      "note": "v2.3.56 수리본 재제작 — 백지·단색 컷 자동 차단 + 대본 딴 주제 혼입 차단 + curiosity/moneycheck/health 포맷 분리 · 성우 Yongsik(typecast) + 핵심 원리 28컷 Nano Banana 3 설명 그림(explainImageEngine=nano3, paidExplainCount=28) · youtube_unlisted · upload · 기존 공개 영상 QXDhX68nU1M / 쇼츠 wdqM_mYcXhQ · 일부공개 zR2Jts0HWko 는 절대 건드리지 않음"
+      "noStockFallback": true,
+      "comment": true,
+      "minVersion": "2.3.58",
+      "note": "v2.3.58 무료 스톡 0% 재조립 — 기존 폴더의 AI 설명 그림 28장(Nano Banana 3 · 새 호출 0회) + Typecast 음성(새 호출 0회) + 대본 재사용 → AI 그림 + 핵심 문구 카드 + 켄번즈로 새 본편·쇼츠·썸네일·검수보고 → youtube_unlisted 업로드 · 기존 공개(QXDhX68nU1M · wdqM_mYcXhQ)/일부공개(zR2Jts0HWko) 무접촉 · 추가 0원"
     }
   ]
 }
