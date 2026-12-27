@@ -8,3 +8,4 @@
 - 파일: history-maker-2.3.56.zip (v2.3.56 · 백지·단색 컷 자동 차단 + 대본 딴 주제 혼입 차단 + curiosity/moneycheck/health 포맷 완전 분리, 2026-12-27)
 - 파일: history-maker-2.3.57.zip (v2.3.57 · 수익화 완전체 14종 기능 탑재 + 0원 자체 AI 눈 검수, 2026-12-27)
 - 파일: history-maker-2.3.58.zip (v2.3.58 · 무료 스톡 0% 재조립 — noStockFallback + 원격 reassemble, 2026-12-27)
+- 파일: history-maker-2.3.59.zip (v2.3.59 · 검수 패키지 새로 만들기 repack — 옛 판 프레임 재사용 차단, 2026-12-27)
