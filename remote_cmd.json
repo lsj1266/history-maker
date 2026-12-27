@@ -2,12 +2,34 @@
   "approved": true,
   "commands": [
     {
-      "id": "2026-12-27-repack-pilot1-elevator-v2359",
-      "kind": "repack",
+      "id": "2026-12-28-algobomyeon-fence-v2359",
+      "kind": "auto_batch",
       "approved": true,
-      "folder": "2026-12-27_1911_아파트 15층 엘리베이터, 케이블이 끊어지면 정말 그대로 떨어질까",
+      "channel_id": "algobomyeon",
+      "channelId": "algobomyeon",
+      "mode": "health",
+      "preset": "curiosity",
+      "topic": "높이 3m 공사장 철판 가림막, 태풍이 불면 왜 종이처럼 안 쓰러질까?",
+      "title": "높이 3m 공사장 철판 가림막, 태풍이 불면 왜 종이처럼 안 쓰러질까?",
+      "minutes": 9,
+      "count": 1,
+      "voiceEngine": "typecast",
+      "typecastVoiceName": "Yongsik",
+      "typecastVoiceId": "tc_5feb2085cca1a479e73bac37",
+      "typecastModel": "ssfm-v30",
+      "typecastTempo": 0.9,
+      "typecastEmotion": "smart",
+      "explainImageEngine": "nano3",
+      "paidExplainCount": 28,
+      "noStockFallback": true,
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "publishMode": "youtube_unlisted",
+      "shorts": true,
+      "upload": true,
+      "oneShot": true,
       "minVersion": "2.3.59",
-      "note": "v2.3.59 검수 패키지 새로 만들기 — 재렌더·재업로드 없이 본편.mp4(jbKm7mB7OqM · 업로드 유지)에서 검수 프레임·콘택트시트를 새로 뽑고 자체 AI 눈 검수를 다시 돌려 검수보고를 새로 배달 · 옛 판(스톡 시절) 검수/패키지·콘택트시트는 검수/이전_<시각>/ 로 보관(삭제 아님) · 추가 0원 · 유료 AI·TTS 호출 0회 · 기존 영상 무접촉"
+      "note": "새벽 교대 자동 제작(월·알고보면 TV) — 주간 벤치마킹 1순위(A→B→C 원리 해부: 버팀대→방진망→살수 장치) · 무료 스톡 0%(noStockFallback=true) · Nano Banana 3 28컷 · Typecast Yongsik · youtube_unlisted · upload · minVersion 2.3.59"
     }
   ]
 }
