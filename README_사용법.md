@@ -1215,7 +1215,7 @@ v2.3.27 (2026-12-18) — **🎙️ Gemini 성우(유료) 정상 동작 · 🖼�
 · ⚙️ **기본값 ON · 격리** — `health.expand_cuts` 는 `curiosity` 프리셋이고 실제 설정 dict 가 있을 때만 동작합니다(설정에 `curiosityAiExplain` 이 없으면 ON, `false`면 끔). `머니체크 TV`(금융·건강 `squat`)와 다른 모드는 AI 설명 그림을 부르지 않으며, 기존 공개 영상·`roichanggo` 도 건드리지 않습니다.
 · 🚫 **실사 오매칭 보강(`curiosity.MISMATCH_WORDS`)** — v2.3.51 파일럿에 섞인 고양이·키보드 든 사람을 막기 위해 `cat·kitten·dog·pet·keyboard·typing·laptop·computer·gamer·gaming·mouse·headphones·monitor` 및 한글 낱말을 후보 감점 3(제외)에 추가했습니다. 검색어가 직접 부른 낱말은 허용합니다.
 · 🎙 **1편 성우톤 고정(`engine/typecast_tts.py` · `engine/speech.py`)** — 「아침에 벌떡 일어나면 40~70대는 위험합니다」(`lfRfBEGmkd8`, 12-22 제작 `work/ep2_tc/tts_gen.py`)의 실제 값 **Typecast · Yongsik(`tc_5feb2085cca1a479e73bac37`) · ssfm-v30 · kor · tempo 0.9 · emotion_type `smart` prompt(previous_text/next_text) · volume 100 · pitch 0** 을 기본값으로 고정했습니다. 캐시 키에도 tempo·emotion 을 넣어 예전(tempo 1·prompt 없음) 음성과 구분합니다.
-  - **429 지수 백오프** — HTTP 429·5xx·빈 응답은 다른 성우(Gemini)로 바로 바꾸지 않고 **8 → 16 → 32 → 64 → 128 → 180 → 180초**(최대 7회, Retry-After 존중 · 3스레드 공용 게이트)로 같은 성우를 계속 재시도합니다. 401/402/403 또는 429 본문이 월 한도·크레딧 소진이면 **복구 불가 경고를 남기고 중단**하며 Gemini 로 조용히 바꾸지 않습니다.
+  - **429 지수 백오프** — HTTP 429·5xx·빈 응답은 다른 성우(Gemini)로 바로 바꾸지 않고 **8 → 16 → 32 → 64 → 128 → 180초**(최초 요청 포함 최대 7회 시도, Retry-After 존중 · 3스레드 공용 게이트)로 같은 성우를 계속 재시도합니다. 그래도 실패하면 30초 뒤 남은 문단을 같은 성우로 한 번 더 시도합니다. 401/402/403 또는 429 본문이 월 한도·크레딧 소진이면 **복구 불가 경고를 남기고 중단**하며 Gemini 로 조용히 바꾸지 않습니다.
   - 원격 명령에 `typecastVoiceId`·`typecastModel`·`typecastTempo`·`typecastEmotion` 을 실어 보내면 서버가 설정에 반영합니다.
 · 🧪 `tests/test_v2352.py` — 선별 10~15컷·상한·스타일/글자 금지 프롬프트·무료 엔진 폴백 순서·기본 ON/끔·머니체크 격리·실패 시 실사 유지·켄번즈 카메라·고양이/키보드 차단 · 1편 성우톤 기본값·429 지수 백오프·복구 불가 중단(다른 성우 폴백 0)·원격 성우 필드.
 
