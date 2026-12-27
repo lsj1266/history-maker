@@ -403,10 +403,12 @@ def _budget(minutes, scene_sec=12):
 SUPPORTED_MINUTES = (5, 15, 30, 60)
 
 
-def _norm_minutes(v, mode=""):
+def _norm_minutes(v, mode="", preset=""):
     """v2.3.23 — 분량 검사. 수면 낭독은 기본 30분, 60분까지 허용한다.
 
     v2.3.39 — 알고보면 TV(health) 본편 기본은 8~9분(중간광고): 8·8.5·9 → 9, 5는 기존 5~6분 선택.
+    v2.3.60 — 일상·도시 원리(curiosity · 알고보면 TV)는 5~6분(300~360초 · 24~28장면) 기본 고정:
+      AI 설명 그림 28장이 장면마다 1:1 — 11분에 늘어뜨려 '같은 사진만 반복'되던 문제 차단.
     """
     try:
         m = int(v or 0)
@@ -416,6 +418,9 @@ def _norm_minutes(v, mode=""):
         # v2.3.28 — 인포그래픽 다큐는 5·15·30분. 60분을 고르면 30분으로 내린다.
         return 30 if m >= 30 else (15 if m >= 15 else 5)
     if story_mod.is_health(mode):
+        # v2.3.60 — 알고보면 TV 일상·도시 원리: 요청이 무엇이든 5~6분 프로필(5)로 묶는다
+        if curiosity_mod.is_curiosity_preset(preset):
+            return int(pace_mod.CURIOSITY_MINUTES)
         # v2.3.39 — 8~9분(중간광고) 기본 · 5는 5~6분 선택 · 15·30은 기존 호흡
         if m <= 0:
             return int(pace_mod.MIDROLL_MINUTES)
@@ -466,13 +471,16 @@ def _infographic_budget(minutes):
     return n, max(40, min(160, int(round(float(chars) / n))))
 
 
-def _health_budget(minutes):
+def _health_budget(minutes, preset=""):
     """v2.3.29 — 건강창고 도표 분량: 한 장면 약 18초 호흡.
 
     v2.3.32 — 5분(기본)이면 페이스 기본값 '5~7분 풀 대본 2,000~2,400자'로 잡는다
     (2,200자 → 24장면 · 장면당 약 92자). 15·30분은 기존 호흡 그대로.
     v2.3.39 — 8~9분(중간광고) 본편이면 28장면 · 장면당 약 164자 = 약 4,600자.
+    v2.3.60 — 일상·도시 원리(curiosity)는 5~6분 · 26장면 · 장면당 92자(2,400자) — AI 설명 그림 28장과 1:1.
     """
+    if curiosity_mod.is_curiosity_preset(preset):
+        return pace_mod.curiosity_budget(minutes)
     if pace_mod.is_midroll_minutes(minutes):
         return pace_mod.midroll_budget()
     if int(minutes or 5) <= 5:
@@ -891,9 +899,16 @@ def run_pipeline(job, plan_override=None, script_override=None):
                 job.log("인포그래픽 다큐 분량: 약 %d분 · 장면 %d개 · 장면당 약 %d자 (노란 핵심라벨·요약카드가 머물 20초 호흡)"
                         % (job.minutes, n_scenes, per))
             elif story_mod.is_health(mode):
-                n_scenes, per = _health_budget(job.minutes)
-                job.log("건강창고 도표 분량: 약 %d분 · 장면 %d개 · 장면당 약 %d자 (실사 컷 + 스틱맨·도표 교차)"
-                        % (job.minutes, n_scenes, per))
+                n_scenes, per = _health_budget(job.minutes, preset)
+                if _curio:
+                    _cs0 = pace_mod.curiosity_spec()
+                    job.log("알고보면 TV(일상·도시 원리) 분량: %s · 약 %d~%d초 · 목표 %s자 · 장면 %d개 · 장면당 약 %d자 (AI 설명 그림 %d장과 1:1)"
+                            % (_cs0["profile"], _cs0["minSec"], _cs0["maxSec"],
+                               format(_cs0["chars"], ","), n_scenes, per,
+                               int(curiosity_mod.paid_explain_count(s) or curiosity_mod.AI_EXPLAIN_TARGET)))
+                else:
+                    job.log("건강창고 도표 분량: 약 %d분 · 장면 %d개 · 장면당 약 %d자 (실사 컷 + 스틱맨·도표 교차)"
+                            % (job.minutes, n_scenes, per))
             elif story_mod.is_essay(mode):
                 n_scenes, per = _essay_budget(job.minutes)
                 job.log("교양 만화 분량: 약 %.1f분 · 장면 %d개 · 장면당 약 %d자 (7~9챕터 관점 비교 · 밝은 웹툰 일러스트)"
@@ -967,6 +982,14 @@ def run_pipeline(job, plan_override=None, script_override=None):
                 job.log("Typecast 예상 사용: 이번 편 약 %s자 (월 %s자 상한의 %.1f%%)"
                         % (format(_ms["chars"], ","), format(typecast_mod.MONTHLY_CAP, ","),
                            _ms["chars"] * 100.0 / float(typecast_mod.MONTHLY_CAP)))
+            elif _curio:
+                # v2.3.60 — 일상·도시 원리: 5~6분(300~360초) · 약 2,400자 · 장면 26개 · AI 그림 28장 1:1
+                _cs = pace_mod.curiosity_spec()
+                per = max(25, min(per_cap, int(round(float(_cs["chars"]) / max(1, len(plan["scenes"]))))))
+                job.log("알고보면 TV(일상·도시 원리) 페이스: %s · 목표 %s자(%s~%s자 · 약 %d~%d초) · 장면 %d개 · 장면당 약 %d자"
+                        % (_cs["profile"], format(_cs["chars"], ","), format(_cs["charsMin"], ","),
+                           format(_cs["charsMax"], ","), _cs["minSec"], _cs["maxSec"],
+                           len(plan["scenes"]), per))
             elif story_mod.is_health(mode) and int(job.minutes or 5) <= 5:
                 # v2.3.32 — 건강창고 기본 페이스: 본편 2,000~2,400자(5~7분) 풀 대본
                 _pl, _ph = pace_mod.main_chars_range(s)
@@ -1001,7 +1024,7 @@ def run_pipeline(job, plan_override=None, script_override=None):
                 scenes,
                 _essay_effective_minutes(job.minutes) if story_mod.is_essay(mode) else job.minutes,
                 len(plan["scenes"]),
-                check_chars=not story_mod.is_stickman(mode), mode=mode)
+                check_chars=not story_mod.is_stickman(mode), mode=mode, preset=preset)
             job.log(script_mod.health_text(health))
             if health.get("over"):
                 secs = int(round(float(health.get("seconds") or 0)))
@@ -1640,6 +1663,8 @@ def run_pipeline(job, plan_override=None, script_override=None):
                 _blocked.append("한 편 같은 사진 중복 %d건" % int(qgate.get("mediaDuplicateCount") or 0))
             if int(qgate.get("crossEpisodeReuseCount") or 0) > 0:
                 _blocked.append("이전 편 실사 스톡 재사용 %d건" % int(qgate.get("crossEpisodeReuseCount") or 0))
+            if qgate.get("sourceImageBlocked"):
+                _blocked.append("원본 그림 반복 — " + " · ".join(qgate.get("sourceImageReasons") or [])[:140])
             if _blocked:
                 raise RuntimeError("[자동 문지기] 업로드 차단 — " + " · ".join(_blocked)
                                    + " (검수보고를 보고 판단해 주세요)")
@@ -1863,6 +1888,24 @@ def run_pipeline(job, plan_override=None, script_override=None):
                     _qmsg = "[자체 검수] 주의 — " + ", ".join(
                         str(x) for x in (_qa.get("issues") or [])[:3] or ["확인 필요"])
                     qgate["warnings"] = list(qgate.get("warnings") or []) + [_qmsg]
+                    # v2.3.60 — 심각한 주제 오매칭(딴 주제 그림)이면 자동 업로드를 승인하지 않는다
+                    _qblk = ""
+                    try:
+                        _qblk = str(vision_qa_mod.selfqa_block_reason(_qa) or "")
+                    except Exception:
+                        _qblk = ""
+                    if _qblk:
+                        qgate["ok"] = False
+                        qgate["selfQaBlocked"] = True
+                        qgate["selfQaBlockReason"] = _qblk
+                        _qmsg2 = "[자체 검수] 업로드 차단 — " + _qblk
+                        qgate["warnings"] = list(qgate.get("warnings") or []) + [_qmsg2]
+                        job.log(_qmsg2)
+                        try:
+                            _hb_failure(_qblk, job.logs,
+                                        task={"id": job.id, "title": job.input or plan.get("title") or ""})
+                        except Exception:
+                            pass
             except Exception as ex:
                 job.log("자체 AI 눈 검수를 건너뜁니다: %s" % str(ex)[:100])
         # 유튜브에 올릴 최종 설명란(챕터·출처·해시태그 포함)을 그대로 결과에 담는다
@@ -1962,6 +2005,15 @@ def run_pipeline(job, plan_override=None, script_override=None):
             "selfQaIssues": list((qgate.get("selfQa") or {}).get("issues") or []),
             "selfQaSummary": str((qgate.get("selfQa") or {}).get("summary") or ""),
             "selfQa": qgate.get("selfQa") or {},
+            # v2.3.60 — 심각한 주제 오매칭이면 자동 업로드 차단 사유를 결과에 남긴다
+            "selfQaBlocked": bool(qgate.get("selfQaBlocked")),
+            "selfQaBlockReason": str(qgate.get("selfQaBlockReason") or ""),
+            "uploadBlocked": str(qgate.get("selfQaBlockReason") or ""),
+            # v2.3.60 — 밑에 깔린 실제 원본 그림 기준 반복 지표
+            "uniqueSourceImageCount": int(qgate.get("uniqueSourceImageCount") or 0),
+            "repeatedSourceImageCount": int(qgate.get("repeatedSourceImageCount") or 0),
+            "maxConsecutiveSameSource": int(qgate.get("maxConsecutiveSameSource") or 0),
+            "sourceImageBlocked": bool(qgate.get("sourceImageBlocked")),
             "whisperSync": job.result.get("whisperSync") or {},
         }
         # v2.3.15 — 품질 기록 파일(검수보고 백필·재전송 때도 읽는다)
@@ -1977,7 +2029,11 @@ def run_pipeline(job, plan_override=None, script_override=None):
                                              "blankVideoFrameCount", "blankVideoTimes",
                                              "mediaDuplicateCount", "crossEpisodeReuseCount",
                                              "similarMediaCount", "mediaDuplicateExamples",
-                                             "mediaReuseExamples", "mediaChecked")},
+                                             "mediaReuseExamples", "mediaChecked",
+                                             "uniqueSourceImageCount", "repeatedSourceImageCount",
+                                             "maxConsecutiveSameSource", "sourceImageCutCount",
+                                             "sourceImageSceneCount", "sourceSceneCoverage",
+                                             "sourceImageBlocked", "sourceImageReasons")},
                 "qualityGate": qgate,
                 "paidAiCount": int(job.result.get("paidAiCount") or 0),
                 "paidAiUsd": round(float(job.result.get("paidAiUsd") or 0.0), 4),
@@ -2058,6 +2114,7 @@ def run_batch(batch):
         pass
     _ch_arg = "" if _ch_id in ("", channels_mod.ALGOBOMYEON["id"]) else _ch_id
     yt_ready = False
+    _blocked_notes = []          # v2.3.60 — 자체 검수 주제 오매칭으로 자동 업로드를 건너뛴 편의 사유
     try:
         if action != "local":
             yt_ready = _yt_connected(mode, _ch_id or None)
@@ -2146,6 +2203,13 @@ def run_batch(batch):
                 # v2.3.37 — 독립 원리·공학 쇼츠는 영상 하나만 · upload:false 기본값(내 PC에만 저장)
                 up = {"status": "skipped", "reason": "원리·공학 독립 쇼츠 — upload:false 기본값 (내 PC에만 저장)"}
                 batch.log("원리·공학 독립 쇼츠 — upload:false 기본값이라 업로드하지 않고 내 PC에만 저장합니다")
+            elif str(job.result.get("uploadBlocked") or ""):
+                # v2.3.60 — 자체 AI 눈 검수가 주제 오매칭을 잡으면 저절로 승인하지 않고 업로드를 건너뛴다
+                _blk_msg = str(job.result.get("uploadBlocked") or "")
+                up = {"status": "skipped", "code": "self_qa_blocked",
+                      "reason": "자체 검수 차단 — " + _blk_msg}
+                _blocked_notes.append(_blk_msg)
+                batch.log("⚠ 자체 검수 주제 오매칭으로 자동 업로드를 건너뜁니다 — " + _blk_msg)
             elif action == "local":
                 up = {"status": "skipped", "reason": "내 PC에만 저장"}
             elif not yt_ready:
@@ -2230,6 +2294,14 @@ def run_batch(batch):
             else:
                 batch.status = "error"
                 batch.message = "제작에 실패했습니다"
+            if _blocked_notes:
+                batch.message += " · 자체 검수 차단 %d편" % len(_blocked_notes)
+                # clear_failure 뒤에도 상태 파일 lastError 에 차단 사유가 남게
+                try:
+                    _hb_failure(" · ".join(_blocked_notes)[:300],
+                                task={"id": batch.id, "title": batch.message})
+                except Exception:
+                    pass
             batch.log(batch.message)
     except Exception as ex:
         batch.status = "error"
@@ -2506,7 +2578,9 @@ def start_auto_batch(b):
     _ch_id = str(_ch.get("id") or "") if _ch else channels_mod.active_id(s)
     _ch_arg = "" if _ch_id in ("", channels_mod.ALGOBOMYEON["id"]) else _ch_id
     # v2.3.23 — 분량: 수면 낭독은 기본 30분(60분까지), 나머지는 5·15·30분
-    minutes = _norm_minutes(b.get("minutes"), mode)
+    # v2.3.60 — 일상·도시 원리(curiosity)는 요청과 무관하게 5~6분(300~360초 · 24~28장면) 프로필
+    _req_min = b.get("minutes")
+    minutes = _norm_minutes(_req_min, mode, preset)
     # v2.3.12 — 원격 명령·화면에서 오프닝 움직이는 영상·컷 수를 바로 제어 (생략 시 저장된 설정)
     veo_on, veo_clips = _veo_override(s, b)
     # v2.3.14 — 0원 고정·성우 엔진도 이번 실행에 바로 반영
@@ -2821,7 +2895,16 @@ def start_auto_batch(b):
                                           (" · 쇼츠 " + sh[:16].replace("T", " ")) if sh else ""))
         batch.log("  자동 업로드 안전 기본값: upload:false (내 PC에만 저장이 기본 · 예약 발행을 고른 편만 업로드)")
     if story_mod.is_health(mode):
-        if pace_mod.is_midroll_minutes(minutes):
+        if _curio_b:
+            # v2.3.60 — 일상·도시 원리 5~6분 고정 (AI 설명 그림 28장 1:1 · 11분 반복 차단)
+            _cs_b = pace_mod.curiosity_spec()
+            batch.log("알고보면 TV(일상·도시 원리) 페이스: %s · %s~%s초 · 목표 %s자(%s~%s자) · 장면 %d개 · AI 설명 그림 28장 1:1"
+                      % (_cs_b["profile"], _cs_b["minSec"], _cs_b["maxSec"],
+                         format(_cs_b["chars"], ","), format(_cs_b["charsMin"], ","),
+                         format(_cs_b["charsMax"], ","), _cs_b["scenes"]))
+            if _req_min is not None and str(_req_min).strip() not in ("", "5"):
+                batch.log("  요청 분량 %s분 → 5~6분 프로필로 맞춰 실행합니다 (같은 AI 그림 반복 차단)" % _req_min)
+        elif pace_mod.is_midroll_minutes(minutes):
             _ms = pace_mod.midroll_spec()
             batch.log("알고보면 TV 대본 페이스: 본편 8~9분(중간광고 기본) %s~%s자 (목표 %s자 · 약 %d초 · 1편당 Typecast 약 %s자)"
                       % (format(_ms["charsMin"], ","), format(_ms["charsMax"], ","),
@@ -3002,6 +3085,16 @@ def _remote_upload_task(cmd):
         return yt_mod._bearer(mode, channel=ch_arg or None)
 
     def _upload_fn(result, action, publish_at, log, token, mode, comment):
+        # v2.3.60 — 자체 검수 주제 오매칭(자동 업로드 차단)으로 막힌 편은 upload_task 로도 저절로 올리지 않는다
+        #   (명령에 ignoreSelfQa:true 를 따로 주면 사람의 명시 승인으로 보고 진행)
+        _blk = str((result or {}).get("uploadBlocked") or "")
+        if _blk and (cmd or {}).get("ignoreSelfQa") is not True:
+            try:
+                log("자체 검수 차단 편이라 업로드를 건너뜁니다: " + _blk)
+            except Exception:
+                pass
+            return {"status": "skipped", "code": "self_qa_blocked",
+                    "reason": "자체 검수 차단 — " + _blk}
         _up = auto_mod.upload_episode(result, action, publish_at, log=log, token=token,
                                       comment=comment, mode=mode)
         try:
@@ -3403,6 +3496,10 @@ def _manual_upload(job, action, publish_at, mode=None):
         _chj = str((job.base or {}).get("channelId") or job.result.get("channelId") or "")
         _chj_arg = "" if _chj in ("", channels_mod.ALGOBOMYEON["id"]) else _chj
         _mus = util.load_settings()
+        # v2.3.60 — 자체 검수 주제 오매칭으로 자동 차단된 편이다 — 사람이 버튼으로 올리는 경우에는 경고만 남기고 진행
+        if str(job.result.get("uploadBlocked") or ""):
+            job.log("⚠ 자체 검수 주제 오매칭이 잡힌 편입니다 (사람이 직접 올리는 경우에만 진행): "
+                    + str(job.result.get("uploadBlocked") or "")[:160])
         up = _call_upload_episode(job.result, action, publish_at, log=job.log, mode=mode,
                                   token=_yt_token(mode, _chj_arg or None),
                                   comment=bool(_mus.get("autoComment", True)),
@@ -3564,6 +3661,44 @@ def _quality_gate(job, scene_images, narration):
                         % int(dm.get("checked") or 0))
         except Exception as ex:
             job.log("미디어 중복·재사용 점검을 건너뜁니다: %s" % str(ex)[:100])
+        # v2.3.60 — 밑에 깔린 '실제 원본 그림'(AI 설명 그림·실사 파일 해시) 반복 가드
+        #   렌더된 컷 PNG·글자 카드가 아니라 원본 그림 기준 — 같은 AI 그림이 여러 장면·연속 컷에 돌면 차단.
+        try:
+            _jb = getattr(job, "base", None) or {}
+            _preset_q = str(_jb.get("storyPreset") or "").strip()
+            _curio_q = curiosity_mod.is_curiosity_preset(_preset_q)
+            _ns_q = _jb.get(NO_STOCK_SETTING)
+            if _ns_q is None:
+                _ns_q = ((getattr(job, "result", None) or {}).get("healthCuts") or {}).get("noStock")
+            if _ns_q is None:
+                try:
+                    _ns_q = (util.load_settings() or {}).get(NO_STOCK_SETTING)
+                except Exception:
+                    _ns_q = False
+            _scn = len({int(c.get("scene")) for c in (scene_images or [])
+                        if isinstance(c, dict) and c.get("scene") is not None})
+            _sr = quality_guard_mod.source_image_report(scene_images, scene_count=_scn,
+                                                        no_stock=bool(_ns_q), curiosity=_curio_q)
+            q["uniqueSourceImageCount"] = int(_sr.get("uniqueSourceImageCount") or 0)
+            q["repeatedSourceImageCount"] = int(_sr.get("repeatedSourceImageCount") or 0)
+            q["maxConsecutiveSameSource"] = int(_sr.get("maxConsecutiveSameSource") or 0)
+            q["sourceImageCutCount"] = int(_sr.get("sourceImageCutCount") or 0)
+            q["sourceImageSceneCount"] = int(_sr.get("sourceImageSceneCount") or 0)
+            q["sceneCount"] = int(_sr.get("sceneCount") or _scn)
+            q["sourceSceneCoverage"] = float(_sr.get("sourceSceneCoverage") or 0.0)
+            q["sourceImageBlocked"] = bool(_sr.get("blocked"))
+            q["sourceImageReasons"] = list(_sr.get("reasons") or [])
+            q["sourceImageRepeats"] = list(_sr.get("repeats") or [])
+            if _sr.get("blocked"):
+                q["ok"] = False
+                msg = ("[자동 문지기] 원본 그림 반복 — " + " · ".join(_sr.get("reasons") or [])
+                       + " — 업로드를 중단합니다")
+                q["warnings"].append(msg)
+                job.log(msg)
+            else:
+                job.log("원본 그림 반복 가드 통과: " + str(_sr.get("line") or ""))
+        except Exception as ex:
+            job.log("원본 그림 반복 점검을 건너뜁니다: %s" % str(ex)[:100])
     return q
 
 
@@ -5182,7 +5317,8 @@ class Handler(BaseHTTPRequestHandler):
                 veo_clips = b.get("openingClips", s.get("openingClips"))
                 vc = b.get("voiceEngine") or s.get("voiceEngine", "free")
                 mode = story_mod.normalize_mode(b.get("mode") or s.get("mode"))
-                minutes = _norm_minutes(b.get("minutes"), mode)
+                _est_preset = b.get("preset") or b.get("storyPreset") or s.get("storyPreset") or ""
+                minutes = _norm_minutes(b.get("minutes"), mode, _est_preset)
                 try:
                     sc = int(b.get("sceneSec") or s.get("sceneSec", 12))
                 except Exception:
@@ -5431,6 +5567,9 @@ class Handler(BaseHTTPRequestHandler):
                         _m_preset = story_mod.normalize_preset(_m_lock.get("preset"), _mode_in)
                 except Exception:
                     pass
+                # v2.3.60 — 수동 제작도 일상·도시 원리(curiosity)는 5~6분 프로필(300~360초 · 24~28장면)
+                if curiosity_mod.is_curiosity_preset(_m_preset):
+                    job.minutes = int(pace_mod.CURIOSITY_MINUTES)
                 job.base = {"shorts": bool(b.get("shorts", True)), "sceneSec": sc,
                             "keywords": b.get("keywords") or [], "ref": ref,
                             "veoOpening": veo_on, "openingClips": veo_clips,

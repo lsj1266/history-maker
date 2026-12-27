@@ -1409,6 +1409,40 @@ def generate_hf_image(prompt, path, token, seed=None, log=None, should_stop=None
     return None
 
 
+# ================================================================== v2.3.60 — AI 설명 그림 주제 앵커
+# 성재님 2026-12-28 — 공사장 철판 가림막(rKXzPlhUKFo) AI 설명 그림이 지하철·지하 매설물·철골 건물로 샜다.
+# 모든 AI 설명 그림 프롬프트 맨 앞에 'VIDEO SUBJECT' 를 못 박고, 주제와 무관한 시설을 네거티브로 막는다.
+
+def anchor_subject_prompt(prompt="", topic=""):
+    """v2.3.60 — AI 설명 그림 프롬프트에 영상 주제 앵커가 없으면 맨 앞에 못 박는다 (이미 있으면 그대로)."""
+    p = str(prompt or "")
+    tp = str(topic or "").strip()
+    if not tp or "VIDEO SUBJECT" in p:
+        return p
+    try:
+        from . import curiosity as cu_mod
+        subj = cu_mod.subject_phrase(tp)
+        anchor = cu_mod.subject_anchor_en(subj)
+    except Exception:
+        return p
+    if not subj:
+        return p
+    head = "VIDEO SUBJECT (must be the main object in this image): '%s'" % subj
+    if anchor:
+        head += " — " + anchor
+    return (head + ". " + p)[:1400]
+
+
+def drift_negative(topic="", base=None):
+    """v2.3.60 — 주제에 없는 지하철·지하 배관·고층 철골 건물을 네거티브로 막는다."""
+    b = str(base or "")
+    try:
+        from . import curiosity as cu_mod
+        return cu_mod.ai_negative_for(topic)
+    except Exception:
+        return b
+
+
 def generate_explain_image(prompt, path, settings=None, log=None, should_stop=None,
                            seed=0, negative=""):
     """v2.3.52 — 핵심 원리 AI 설명 그림 1장 (0원 전용 · 실패하면 조용히 넘김).

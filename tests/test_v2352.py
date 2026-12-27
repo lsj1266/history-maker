@@ -178,7 +178,10 @@ class SelectionPromptTest(unittest.TestCase):
             self.assertIn("cutaway", p.lower())
             for ban in ("no letters", "no words", "no labels", "no numbers", "no captions"):
                 self.assertIn(ban, p)
-            self.assertIsNone(re.search(r"[가-힣]", p), "프롬프트에는 한글이 들어가면 안 된다")
+            # v2.3.60 — 맨 앞 VIDEO SUBJECT 의 따옴표 안 '정확한 주제(한글)'만 허용, 나머지 묘사는 영문
+            _noko = re.sub(r"'[^']*'", "", p)
+            self.assertIsNone(re.search(r"[가-힣]", _noko), "주제 앵커 밖에는 한글이 들어가면 안 된다")
+            self.assertIn("VIDEO SUBJECT", p)
             self.assertLessEqual(len(p), 1400)
         self.assertIn("counterweight", p1.lower())
         self.assertIn("guide rails", p1.lower())
@@ -187,7 +190,7 @@ class SelectionPromptTest(unittest.TestCase):
         self.assertIn("braided steel hoist ropes", p3.lower())
         self.assertIn("force arrows", p3.lower())
         # 같은 주제 안 스타일 꼬리는 똑같고, 재시도 variant 만 구도가 달라진다
-        self.assertTrue(p1.endswith(cu.AI_EXPLAIN_STYLE_TAIL))
+        self.assertIn(cu.AI_EXPLAIN_STYLE_TAIL, p1)
         v1 = cu.ai_prompt_for_cut(E1, topic=TITLE, index=1, variant=1)
         self.assertNotEqual(v1, p1)
         self.assertIn(cu.AI_EXPLAIN_STYLE_TAIL, v1)
@@ -403,7 +406,8 @@ class ExpandAiCutsTest(unittest.TestCase):
         for call in fake.calls:
             self.assertIn("no letters", call["prompt"])
             self.assertIn("16:9", call["prompt"])
-            self.assertIsNone(re.search(r"[가-힣]", call["prompt"]))
+            # v2.3.60 — VIDEO SUBJECT 따옴표 안 '정확한 주제(한글)'만 허용
+            self.assertIsNone(re.search(r"[가-힣]", re.sub(r"'[^']*'", "", call["prompt"])))
             self.assertIn("text", call["negative"])
         self.assertTrue(any("AI 생성 설명 그림" in str(x) for x in (info.get("credits") or [])))
         self.assertIn("aiExplain", (board.get("cuts") or {}))

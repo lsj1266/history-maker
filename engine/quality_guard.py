@@ -366,3 +366,146 @@ def first15_report(scene_plan=None, scenes=None, records=None, window_sec=FIRST1
             "text": text_blob[:180],
             "line": ("첫 15초 게이트 ✓ — 질문·반전 훅·대표 컷 모두 있음" if ok else
                      "⚠ [첫 15초 게이트] " + " · ".join(issues))}
+
+
+# ================================================================== v2.3.60 — '밑에 깔린 실제 원본 그림' 반복 가드
+# 성재님 2026-12-27 `"같은사진만반복돼"` (엘리베이터 1호 11:00 · 217컷 = AI 설명 그림 28장 + 카드 189컷).
+#   전에는 uniqueImageCount 가 **렌더된 컷 PNG**(cut_001_01.png … 카드마다 다른 글자)를 세어 217장 고유로 통과했다.
+#   정작 밑에 깔린 원본 그림(AI 설명 그림·실사 사진 파일)은 28장뿐이었고 11분에 늘어뜨려 ~23.5초마다 1장 꼴이었다.
+# → 렌더 결과(path)가 아니라 **원본 그림 파일의 해시/이름(photo_path)** 으로 다시 센다.
+#   글자 카드·도표(원본 사진 없음)는 원본 그림 수에서 뺀다.
+SOURCE_PATH_KEYS = ("photo_path", "ai_path", "source_path", "src_path")
+
+
+def _source_image_key(rec):
+    """컷 기록 1개 → 밑에 깔린 실제 원본 그림 열쇠("sha1:…" 또는 "name:파일명"). 카드·도표면 ""."""
+    if not isinstance(rec, dict):
+        return ""
+    kind = str(rec.get("kind") or "")
+    is_photo = bool(rec.get("photo")) or kind == "photo" or bool(rec.get("ai_explain"))
+    if not is_photo:
+        return ""
+    p = ""
+    for k in SOURCE_PATH_KEYS:
+        v = str(rec.get(k) or "").strip()
+        if v:
+            p = v
+            break
+    if not p:
+        # 원본 경로가 없으면 자산 id·url 로, 그것도 없으면 사람이 준 경로가 'cut_' 렌더물이 아닐 때만
+        url = _norm_url(rec.get("photo_url") or rec.get("asset_url") or rec.get("url"))
+        aid = str(rec.get("photo_asset_id") or rec.get("ai_asset_id") or rec.get("asset_id") or "").strip()
+        if rec.get("ai_explain") and aid:
+            return "id:" + aid
+        if url:
+            return "url:" + url
+        if aid and not aid.startswith("ai_"):
+            return "id:" + aid
+        p = str(rec.get("path") or "").strip()
+        if p and os.path.basename(p).lower().startswith(("cut_", "scene_")):
+            return ""                      # 렌더된 컷 PNG 는 원본이 아니다
+    if not p:
+        return ""
+    if os.path.isfile(p):
+        h = _file_hash(p)
+        if h:
+            return "sha1:" + h[:12]
+    base = os.path.basename(p).lower()
+    return ("name:" + base) if base else ""
+
+
+def source_image_report(records, scene_count=None, no_stock=False, curiosity=None):
+    """컷 목록 → '밑에 깔린 실제 원본 그림' 기준 반복·커버리지 점검 (v2.3.60).
+
+    · uniqueSourceImageCount   : 서로 다른 원본 그림(파일 해시/이름) 수
+    · repeatedSourceImageCount : 이미 쓴 원본 그림을 다시 쓴 컷 수 (사진 컷 - 고유 그림)
+    · maxConsecutiveSameSource : 사진 컷(카드·도표는 건너뛰고)을 순서대로 이었을 때 같은 원본이 연달아 나온 최대 길이
+    · sourceImageSceneCount    : 원본 그림이 하나라도 있는 장면 수 · sourceSceneCoverage = 그 비율
+    차단(blocked):
+      ① maxConsecutiveSameSource > 2  — 같은 원본 그림이 연속 3컷 이상
+      ② no_stock(무료 스톡 0%) 이고 curiosity(일상·도시 원리: 장면 <= 그림 수 1:1) 일 때
+         · uniqueSourceImageCount < sceneCount * 0.8  (그림이 장면 수에 못 미침)
+         · sourceSceneCoverage < 0.8                  (그림이 없는 장면이 20% 넘음)
+    """
+    rows = [r for r in (records or []) if isinstance(r, dict)]
+    # 컷 번호가 있으면 그 순서로 (원래 목록도 컷 순서지만 시험·정렬 안전)
+    try:
+        if any(int(r.get("cut_no") or 0) for r in rows):
+            rows = sorted(rows, key=lambda r: int(r.get("cut_no") or 0))
+    except Exception:
+        pass
+    keys = []                              # (cut_no, scene, key)
+    for i, r in enumerate(rows):
+        k = _source_image_key(r)
+        if not k:
+            continue
+        cno = int(r.get("cut_no") or (i + 1)) if str(r.get("cut_no") or "").isdigit() else (i + 1)
+        sc = r.get("scene")
+        keys.append((cno, sc, k))
+    uniq = []
+    seen = {}
+    repeats = []
+    for cno, sc, k in keys:
+        if k in seen:
+            repeats.append({"cut": int(cno), "first": int(seen[k]),
+                            "scene": (int(sc) + 1) if isinstance(sc, int) else sc})
+        else:
+            seen[k] = cno
+            uniq.append(k)
+    max_run = 0
+    run_key, run_len = None, 0
+    for _cno, _sc, k in keys:
+        if k == run_key:
+            run_len += 1
+        else:
+            run_key, run_len = k, 1
+        if run_len > max_run:
+            max_run = run_len
+    if scene_count is None:
+        scs = set()
+        for r in rows:
+            sc = r.get("scene")
+            if sc is not None:
+                try:
+                    scs.add(int(sc))
+                except Exception:
+                    pass
+        scene_count = len(scs)
+    scene_count = int(scene_count or 0)
+    src_scenes = set()
+    for _cno, sc, _k in keys:
+        if isinstance(sc, (int, float)) or (isinstance(sc, str) and str(sc).isdigit()):
+            src_scenes.add(int(sc))
+    unique_n = len(uniq)
+    cut_n = len(keys)
+    coverage = round(len(src_scenes) / float(scene_count), 3) if scene_count > 0 else 0.0
+    ratio = round(unique_n / float(scene_count), 3) if scene_count > 0 else 0.0
+    reasons = []
+    if max_run > 2:
+        reasons.append("같은 원본 그림이 연속 %d컷 반복 (허용 2컷)" % max_run)
+    if no_stock and curiosity is not False and scene_count > 0:
+        if unique_n < scene_count * 0.8:
+            reasons.append("원본 그림 %d장 < 장면 %d×80%% (%.1f장 필요)"
+                           % (unique_n, scene_count, scene_count * 0.8))
+        if coverage < 0.8:
+            reasons.append("원본 그림이 없는 장면 %d/%d (그림 있는 장면 %.0f%%)"
+                           % (scene_count - len(src_scenes), scene_count, coverage * 100.0))
+    out = {
+        "uniqueSourceImageCount": int(unique_n),
+        "repeatedSourceImageCount": int(max(0, cut_n - unique_n)),
+        "maxConsecutiveSameSource": int(max_run),
+        "sourceImageCutCount": int(cut_n),
+        "sourceImageSceneCount": int(len(src_scenes)),
+        "sceneCount": int(scene_count),
+        "sourceSceneCoverage": float(coverage),
+        "sourceImageRatio": float(ratio),
+        "noStock": bool(no_stock),
+        "blocked": bool(reasons),
+        "reasons": reasons,
+        "repeats": repeats[:20],
+    }
+    out["line"] = ("원본 그림 %d장(사진 컷 %d · 재사용 %d컷 · 최대 연속 %d · 그림 있는 장면 %d/%d%s)"
+                   % (unique_n, cut_n, out["repeatedSourceImageCount"], max_run,
+                      len(src_scenes), scene_count,
+                      (" · 차단: " + " · ".join(reasons)) if reasons else ""))
+    return out

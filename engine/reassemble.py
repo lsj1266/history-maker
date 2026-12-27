@@ -509,6 +509,11 @@ def run(cmd, settings=None, base=None, pipeline_fn=None, upload_fn=None, log=Non
 
     result = dict(getattr(job, "result", {}) or {})
     result["folder"] = result.get("folder") or folder
+    # v2.3.60 — 자체 검수 주제 오매칭으로 차단된 편은 자동으로 올리지 않는다
+    _blk = str(result.get("uploadBlocked") or "")
+    if _blk and cmd.get("ignoreSelfQa") is not True:
+        _log("자체 검수 주제 오매칭으로 자동 업로드를 건너뜁니다 — " + _blk)
+        return _fail("self_qa_blocked", "self_qa_blocked — " + _blk, key)
     if upload_fn is None:
         return _fail("no_uploader", "no_uploader — 업로더가 연결되지 않았습니다", key)
     _prog("재조립 본편 유튜브 업로드 시작 (%s): %s"
@@ -670,12 +675,24 @@ def repack(cmd, settings=None, base=None, log=None, share_mod_=None, qa_fn=None)
               "checked": 0, "source": "error", "images": []}
     _log("자체 AI 눈 검수(다시): " + ("합격" if qa.get("pass") else
                                      "주의 — " + ", ".join(str(x) for x in (qa.get("issues") or [])[:3])))
+    # v2.3.60 — 심각한 주제 오매칭이면 검수보고에 차단 사유를 박고 경고 로그를 남긴다
+    _qblk = ""
+    try:
+        from . import vision_qa as vision_qa_mod
+        _qblk = str(vision_qa_mod.selfqa_block_reason(qa) or "")
+    except Exception:
+        _qblk = ""
+    if _qblk:
+        _log("[자체 검수] 업로드 차단 — " + _qblk)
     # ③ 검수보고 다시 만들기 + 배달
     result = dict(old)
     result["selfQa"] = qa
     result["selfQaPass"] = bool(qa.get("pass"))
     result["selfQaIssues"] = list(qa.get("issues") or [])
     result["selfQaSummary"] = str(qa.get("summary") or "")
+    result["selfQaBlocked"] = bool(_qblk)
+    result["selfQaBlockReason"] = _qblk
+    result["uploadBlocked"] = _qblk
     upload = dict(old.get("upload") or {})
     if old.get("shortsUrl") and not upload.get("shorts"):
         upload["shorts"] = {"url": old.get("shortsUrl")}

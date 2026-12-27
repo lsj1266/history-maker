@@ -2660,7 +2660,7 @@ def ensure_dialogue(g, plan, scenes, facts, chars_per_scene, log=print, should_s
     return scenes
 
 
-def script_health(scenes, minutes=5, n_scenes=None, check_chars=True, mode=""):
+def script_health(scenes, minutes=5, n_scenes=None, check_chars=True, mode="", preset=""):
 
     """대본이 '완성된 요청 분량'인지 점검한다 (v2.3.3 렌더 전 관문 · v2.3.11 상한 추가).
 
@@ -2678,8 +2678,20 @@ def script_health(scenes, minutes=5, n_scenes=None, check_chars=True, mode=""):
     mins = float(minutes or 5)
     want = int(n_scenes or max(8, round(mins * 60 / 12.0)))
     min_scenes = max(3, int(math.floor(want * 0.8)))
-    midroll = bool(story_mod.is_health(mode) and pace_mod.is_midroll_minutes(minutes))
-    if midroll:
+    # v2.3.60 — 일상·도시 원리(curiosity)는 5~6분(300~360초 · 2,200~2,630자 · Typecast 용식 초당 7.3자)
+    curio = False
+    try:
+        curio = bool(story_mod.is_health(mode) and curiosity_mod.is_curiosity_preset(preset))
+    except Exception:
+        curio = False
+    midroll = bool(story_mod.is_health(mode) and pace_mod.is_midroll_minutes(minutes) and not curio)
+    if curio:
+        spec = pace_mod.curiosity_spec()
+        target = int(spec["chars"])
+        min_chars = int(spec["charsMin"])
+        max_chars = int(spec["charsMax"])
+        seconds = pace_mod.curiosity_seconds(total)
+    elif midroll:
         spec = pace_mod.midroll_spec()
         target = int(spec["chars"])
         min_chars = pace_mod.midroll_chars_for_sec(spec["minSec"])     # 480초 = 4,320자

@@ -4634,10 +4634,25 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
                           "engine": curiosity_mod.PAID_EXPLAIN_MODEL_LABEL,
                           "model": curiosity_mod.PAID_EXPLAIN_MODEL,
                           "requested": len(_reuse_ai_files)})
+        # v2.3.60 — 같은 원본 AI 그림 파일을 두 컷·여러 장면에 재사용하지 않는다 (해시·경로 기준)
+        _seen_ai_src = set()
         for _idx in sorted(_reuse_ai_files.keys()):
             _row = ai_rows.get(int(_idx))
             if not _row:
                 continue
+            _src_p = os.path.abspath(str(_reuse_ai_files[_idx] or ""))
+            _src_key = ""
+            try:
+                from . import quality_guard as _qg_src
+                _src_key = _qg_src._source_image_key({"photo": True, "ai_explain": True,
+                                                      "photo_path": _src_p, "kind": "photo"})
+            except Exception:
+                _src_key = _src_p
+            if _src_key and _src_key in _seen_ai_src:
+                ai_report["skippedRepeat"] = int(ai_report.get("skippedRepeat") or 0) + 1
+                continue
+            if _src_key:
+                _seen_ai_src.add(_src_key)
             _attach_ai_image(_row["spec"], int(_idx), _reuse_ai_files[_idx], _ai_eng_lbl,
                              True, _ai_usd_one, _ai_won_one, prompt="", seconds=None)
             ai_report["generated"] += 1
@@ -4721,13 +4736,19 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
                     spec = row["spec"]
                     slv = spec["slide"]
                     idx = int(pick.get("index"))
+                    # v2.3.60 — 프롬프트 맨 앞에 영상 주제(VIDEO SUBJECT)를 못 박는다 (딴 주제 그림 차단)
                     prompt = _cu.ai_prompt_for_cut(spec.get("text") or "", topic=topic_txt,
                                                      index=idx, variant=0)
+                    try:
+                        if _img_mod is not None and hasattr(_img_mod, "anchor_subject_prompt"):
+                            prompt = _img_mod.anchor_subject_prompt(prompt, topic_txt)
+                    except Exception:
+                        pass
                     dest = os.path.join(ai_dir, "ai_cut_%03d.jpg" % (idx + 1))
                     try:
                         res = gen(prompt, dest, settings=settings or {}, log=log,
                                   should_stop=should_stop, seed=101 + idx * 29,
-                                  negative=_cu.AI_EXPLAIN_NEGATIVE)
+                                  negative=_cu.ai_negative_for(topic_txt))
                     except Exception as ex:
                         res = {"ok": False, "error": str(ex)[:160]}
                     ok_ai = bool((res or {}).get("ok", bool((res or {}).get("path")))) \
@@ -5168,6 +5189,27 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
                 % (blank_fixed, len(blank_unfixed)))
         except Exception:
             pass
+    # v2.3.60 — 렌더된 컷 PNG·카드가 아니라 '밑에 깔린 실제 원본 그림(해시/파일명)' 기준 반복 가드
+    src_image = {"uniqueSourceImageCount": 0, "repeatedSourceImageCount": 0,
+                 "maxConsecutiveSameSource": 0, "sourceImageCutCount": 0,
+                 "sourceImageSceneCount": 0, "sceneCount": len(scene_plan),
+                 "sourceSceneCoverage": 0.0, "sourceImageRatio": 0.0,
+                 "noStock": bool(no_stock), "blocked": False, "reasons": [], "repeats": [],
+                 "line": ""}
+    try:
+        if _qg is not None and hasattr(_qg, "source_image_report"):
+            src_image = _qg.source_image_report(cut_images, scene_count=len(scene_plan),
+                                                no_stock=bool(no_stock),
+                                                curiosity=(curio is not None))
+            log("원본 그림 반복 가드: " + str(src_image.get("line") or ""))
+            if src_image.get("blocked"):
+                log("⚠ [원본 그림 반복] " + " · ".join(src_image.get("reasons") or [])
+                    + " — 검수보고에 경고·업로드 차단으로 남김")
+    except Exception as ex:
+        try:
+            log("원본 그림 반복 점검을 건너뜁니다: %s" % str(ex)[:100])
+        except Exception:
+            pass
     info = {"scenes": len(scene_plan), "cuts": rep["cuts"], "maxSeg": rep["maxSeg"],
             "avgSeg": rep["avgSeg"], "maxShot": rep["maxShot"], "dupes": rep["dupes"],
             "photos": n_photo, "diagrams": n_diagram, "videos": n_video, "credits": credits,
@@ -5186,13 +5228,21 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
             "blankFixed": int(blank_fixed), "blankUnfixed": blank_unfixed,
             "blankFrameCount": len(blank_unfixed),
             "noStock": bool(no_stock), "aiReused": int(ai_report.get("reused") or 0),
+            "uniqueSourceImageCount": int(src_image.get("uniqueSourceImageCount") or 0),
+            "repeatedSourceImageCount": int(src_image.get("repeatedSourceImageCount") or 0),
+            "maxConsecutiveSameSource": int(src_image.get("maxConsecutiveSameSource") or 0),
+            "sourceImageBlocked": bool(src_image.get("blocked")),
+            "sourceImage": src_image,
             "aiExplain": ai_report}
     board["cuts"] = {"count": len(cut_plan), "maxSeg": rep["maxSeg"], "avgSeg": rep["avgSeg"],
                      "photos": n_photo, "diagrams": n_diagram, "videos": n_video,
                      "uniqueAssets": unique_assets, "totalCuts": len(cut_plan),
                      "reusedAssets": reused_assets, "subtitleMatchRate": subtitle_match_rate,
                      "videoRatio": video_ratio, "lowMatchScenes": low_match,
-                     "noStock": bool(no_stock), "aiExplain": ai_report}
+                     "noStock": bool(no_stock), "aiExplain": ai_report,
+                     "uniqueSourceImageCount": int(src_image.get("uniqueSourceImageCount") or 0),
+                     "repeatedSourceImageCount": int(src_image.get("repeatedSourceImageCount") or 0),
+                     "maxConsecutiveSameSource": int(src_image.get("maxConsecutiveSameSource") or 0)}
     try:
         from .util import write_json
         write_json(os.path.join(folder, "도표.json"), board)

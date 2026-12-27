@@ -658,6 +658,20 @@ def build_report(result=None, folder=None, upload=None, logs=None, settings=None
                                     result.get("mediaDuplicateCount") or 0),
         "crossEpisodeReuseCount": int(((qfile.get("qualityGate") or {}).get("crossEpisodeReuseCount")) or
                                        result.get("crossEpisodeReuseCount") or 0),
+        # v2.3.60 — 밑에 깔린 '실제 원본 그림'(해시/파일명) 기준 반복 지표 (렌더된 카드 PNG 아님)
+        "uniqueSourceImageCount": int(((qfile.get("qualityGate") or {}).get("uniqueSourceImageCount")) or
+                                      result.get("uniqueSourceImageCount") or 0),
+        "repeatedSourceImageCount": int(((qfile.get("qualityGate") or {}).get("repeatedSourceImageCount")) or
+                                        result.get("repeatedSourceImageCount") or 0),
+        "maxConsecutiveSameSource": int(((qfile.get("qualityGate") or {}).get("maxConsecutiveSameSource")) or
+                                        result.get("maxConsecutiveSameSource") or 0),
+        "sourceImageSceneCount": int(((qfile.get("qualityGate") or {}).get("sourceImageSceneCount")) or
+                                      result.get("sourceImageSceneCount") or 0),
+        "sourceSceneCoverage": float(((qfile.get("qualityGate") or {}).get("sourceSceneCoverage")) or
+                                     result.get("sourceSceneCoverage") or 0.0),
+        "sourceImageBlocked": bool(((qfile.get("qualityGate") or {}).get("sourceImageBlocked")) or
+                                   result.get("sourceImageBlocked") or False),
+        "sourceImageReasons": list(((qfile.get("qualityGate") or {}).get("sourceImageReasons")) or []),
         "qualityGate": qfile.get("qualityGate") if isinstance(qfile.get("qualityGate"), dict) else None,
         # v2.3.57 — ④ 첫 15초 게이트 · ⑤ A/B 후보 3세트 · ③ 쇼츠 유입 · ⑪ 재생목록 · ⑩ 전개 구조
         "first15Gate": (result.get("first15Gate") or
@@ -671,6 +685,12 @@ def build_report(result=None, folder=None, upload=None, logs=None, settings=None
         "selfQaIssues": _sq_issues,
         "selfQaSummary": _sq_summary,
         "selfQa": _selfqa,
+        # v2.3.60 — 심각한 주제 오매칭으로 자동 업로드를 막은 사유
+        "selfQaBlocked": bool(result.get("selfQaBlocked") or
+                              ((qfile.get("qualityGate") or {}).get("selfQaBlocked")) or False),
+        "selfQaBlockReason": str(result.get("selfQaBlockReason") or
+                                 ((qfile.get("qualityGate") or {}).get("selfQaBlockReason")) or ""),
+        "uploadBlocked": str(result.get("uploadBlocked") or ""),
         "hashtags": result.get("hashtags") or meta.get("hashtags") or [],
         "chapters": result.get("chapters") or meta.get("chapters") or [],
         "upload": {k: up.get(k) for k in ("status", "action", "videoId", "url", "privacy",
@@ -714,6 +734,13 @@ def build_report(result=None, folder=None, upload=None, logs=None, settings=None
         rep["warnings"] = (["[자체 검수] 주의 — " + ", ".join(
             str(x) for x in (rep.get("selfQaIssues") or [])[:3] or ["확인 필요"])]
             + list(rep.get("warnings") or []))[:30]
+    # v2.3.60 — 자체 검수 주제 오매칭으로 자동 업로드 차단된 사유 / 원본 그림 반복 차단
+    if rep.get("selfQaBlocked") or rep.get("uploadBlocked"):
+        _why = str(rep.get("selfQaBlockReason") or rep.get("uploadBlocked") or "주제 오매칭")
+        rep["warnings"] = (["[자체 검수] 업로드 차단 — " + _why] + list(rep.get("warnings") or []))[:30]
+    if rep.get("sourceImageBlocked"):
+        _sr = "[자동 문지기] 원본 그림 반복 — " + " · ".join(rep.get("sourceImageReasons") or [])
+        rep["warnings"] = ([_sr] + list(rep.get("warnings") or []))[:30]
     return rep
 
 
@@ -785,6 +812,11 @@ def report_markdown(rep):
         r.get("totalSceneCount", r.get("scenes", 0)), r.get("uniqueImageCount", 0),
         r.get("duplicateImageCount", 0), r.get("actualVoiceEngine", "-"),
         r.get("renderModeLabel") or r.get("renderMode") or "-"))
+    if r.get("uniqueSourceImageCount") or r.get("repeatedSourceImageCount") or r.get("maxConsecutiveSameSource"):
+        L.append("- 원본 그림(밑그림): %s장 고유 · 재사용 %s컷 · 최대 연속 %s · 그림 있는 장면 %s/%s%s" % (
+            r.get("uniqueSourceImageCount", 0), r.get("repeatedSourceImageCount", 0),
+            r.get("maxConsecutiveSameSource", 0), r.get("sourceImageSceneCount", 0),
+            r.get("scenes", 0), " · ⚠ 반복 차단" if r.get("sourceImageBlocked") else ""))
     up = r.get("upload") or {}
     if r.get("youtubeUrl"):
         L.append("- 유튜브: %s (%s%s)" % (r["youtubeUrl"], up.get("privacy") or "",

@@ -347,7 +347,8 @@ class ExpandCutsNoStockTest(unittest.TestCase):
         if ai_files:
             os.makedirs(ai_dir, exist_ok=True)
             for cno in ai_files:
-                _solid(os.path.join(ai_dir, "ai_cut_%03d.jpg" % cno), 1280, 720, 120)
+                # v2.3.60 — 원본 그림 해시 기준 반복 가드: 파일마다 다른 그림(다른 밝기)으로 만든다
+                _solid(os.path.join(ai_dir, "ai_cut_%03d.jpg" % cno), 1280, 720, 120 + (int(cno) % 20) * 3)
         kw2 = dict(log=lambda *_: None, videos=True, max_seg=5.3, min_seg=3.0, xfade=0.0,
                    should_stop=lambda: False, fmt="curiosity", no_stock=True)
         kw2.update(kw)
@@ -795,8 +796,9 @@ class ReassembleE2ETest(unittest.TestCase):
         util.write_json(os.path.join(folder, "작업상태.json"), {
             "title": "2026-12-27_1911_" + TITLE, "input": TITLE, "minutes": 9,
             "sources": ["https://example.com/a"], "scenes": scenes})
-        for cno in (1, 3):
-            _solid(os.path.join(folder, "ai_explain", "ai_cut_%03d.jpg" % cno), 1280, 720, 135)
+        # v2.3.60 — 장면 4개에 AI 그림 1장씩(1:1) · 파일마다 다른 그림(원본 그림 반복 가드 통과)
+        for cno in (1, 2, 3, 4):
+            _solid(os.path.join(folder, "ai_explain", "ai_cut_%03d.jpg" % cno), 1280, 720, 135 + cno * 5)
 
         counters = {"synth": 0, "paid": 0, "search": 0, "video": 0}
 
@@ -918,16 +920,18 @@ class ReassembleE2ETest(unittest.TestCase):
         self.assertEqual(int(r.get("crossEpisodeReuseCount") or 0), 0)
         self.assertEqual(int(r.get("blankFrameCount") or 0), 0)
         self.assertEqual(int(r.get("mediaDuplicateCount") or 0), 0)
-        self.assertEqual(int(r.get("healthCuts", {}).get("aiReused") or 0), 2)
+        self.assertEqual(int(r.get("healthCuts", {}).get("aiReused") or 0), 4)
         self.assertEqual(r.get("actualVoiceEngine"), "typecast")
         self.assertTrue(r.get("qualityGate", {}).get("ok", True))
         self.assertEqual(state["up_result"].get("video"), "본편.mp4")
         self.assertEqual(state["up_result"].get("shorts"), "쇼츠_예고편.mp4")
         self.assertEqual(state["up_result"].get("thumbnail"), "썸네일.png")
-        # 사용한 컷 이미지 — AI 컷 2개 + 나머지 카드 · 실사 스톡 0컷
+        # 사용한 컷 이미지 — AI 컷 4개(장면마다 1:1) · 실사 스톡 0컷 · 원본 그림 반복 0
         doc = util.read_json(os.path.join(folder, "도표.json"), {})
         self.assertTrue((doc.get("cuts") or {}).get("noStock"))
-        self.assertEqual(int((doc.get("cuts") or {}).get("photos") or 0), 2)
+        self.assertEqual(int((doc.get("cuts") or {}).get("photos") or 0), 4)
+        self.assertEqual(int(r.get("maxConsecutiveSameSource") or 0), 1)
+        self.assertEqual(int(r.get("repeatedSourceImageCount") or 0), 0)
         self.assertEqual(int((doc.get("cuts") or {}).get("videos") or 0), 0)
 
 

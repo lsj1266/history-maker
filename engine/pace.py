@@ -155,6 +155,59 @@ def check_chars(text, kind="main", settings=None):
     return {"ok": lo <= chars <= hi, "chars": chars, "min": lo, "max": hi, "kind": kind}
 
 
+# ================================================================ v2.3.60 — 알고보면 TV(curiosity) 5~6분 기본
+# 성재님 2026-12-27 `"같은사진만반복돼"` (엘리베이터 1호 11:00 · 217컷 = AI 설명 그림 28장 + 핵심 문구 카드 189컷):
+#   AI 설명 그림 28장을 11분에 늘어뜨려 ~23.5초마다 1장 → 같은 그림·같은 카드만 도는 것처럼 보였다.
+#   → 일상·도시 원리(curiosity) 기본을 5~6분(300~360초 · 24~28장면 · 약 2,400자)으로 묶어
+#      AI 설명 그림 28장이 장면마다 1:1(장면 약 12~13초 · 그림 간격 약 12초)로 들어가게 한다.
+#   · 실측: Typecast 용식 4,721자→653초(10:53) · 4,904자→660초(11:00) = 초당 약 7.3자
+#   · 330초 × 7.3자 = 약 2,409자 → 목표 2,400자 (300초=2,190자 ~ 360초=2,628자)
+CURIOSITY_MINUTES = 5              # 화면 5분 버튼 값 · 5~6분 프로필
+CURIOSITY_TARGET_SEC = 330         # 5분 30초 (허용 300~360초)
+CURIOSITY_MIN_SEC = 300
+CURIOSITY_MAX_SEC = 360
+CURIOSITY_SCENES_MIN = 24
+CURIOSITY_SCENES_TARGET = 26
+CURIOSITY_SCENES_MAX = 28
+CURIOSITY_CHARS_PER_SEC = 7.3      # Typecast 용식 실측 (초당 약 7.3자)
+CURIOSITY_CHARS_TARGET = 2400      # 330초 × 7.3자/초 ≈ 2,409자
+CURIOSITY_CHARS_MIN = 2200         # 300초 × 7.3 ≈ 2,190자
+CURIOSITY_CHARS_MAX = 2630         # 360초 × 7.3 ≈ 2,628자
+CURIOSITY_SCENE_SEC = 12.7         # 330초 ÷ 26장면
+CURIOSITY_PROFILE_LABEL = "5~6분 (일상·도시 원리 기본 · AI 그림 28장 1:1)"
+
+
+def curiosity_spec():
+    """v2.3.60 — 알고보면 TV(일상·도시 원리) 5~6분 프로필 한 묶음."""
+    return {"minutes": CURIOSITY_MINUTES, "profile": "5~6분", "label": CURIOSITY_PROFILE_LABEL,
+            "targetSec": CURIOSITY_TARGET_SEC, "minSec": CURIOSITY_MIN_SEC, "maxSec": CURIOSITY_MAX_SEC,
+            "scenes": CURIOSITY_SCENES_TARGET, "scenesMin": CURIOSITY_SCENES_MIN,
+            "scenesMax": CURIOSITY_SCENES_MAX,
+            "chars": CURIOSITY_CHARS_TARGET, "charsMin": CURIOSITY_CHARS_MIN,
+            "charsMax": CURIOSITY_CHARS_MAX, "charsPerSec": CURIOSITY_CHARS_PER_SEC,
+            "sceneSec": CURIOSITY_SCENE_SEC}
+
+
+def curiosity_budget(minutes=None, settings=None):
+    """v2.3.60 — 일상·도시 원리 5~6분 예산 → (장면 수 26, 장면당 글자 수 92).
+
+    장면 26개 × 92자 = 2,392자 → Typecast 용식(초당 7.3자) 약 328초 = 5분 28초.
+    장면 26개 ≈ AI 설명 그림 28장 → 장면마다 1장(1:1) · 그림 간격 약 12초.
+    """
+    n = int(CURIOSITY_SCENES_TARGET)
+    per = max(40, min(160, int(round(float(CURIOSITY_CHARS_TARGET) / n))))
+    return n, per
+
+
+def curiosity_seconds(chars):
+    """v2.3.60 — 대본 글자수 → 예상 낭독 길이(초) · Typecast 용식 실측 초당 7.3자."""
+    try:
+        c = float(chars or 0)
+    except Exception:
+        c = 0.0
+    return round(c / float(CURIOSITY_CHARS_PER_SEC), 1)
+
+
 def is_midroll_minutes(minutes):
     """v2.3.39 — minutes 가 8~9분(중간광고) 본편 프로필인가 (8 · 8.5 · 9)."""
     try:

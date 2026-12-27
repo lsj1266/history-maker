@@ -32,6 +32,32 @@ _BAD_PATTERNS = {
     "overlap": ("겹", "겹침", "잘림", "잘렸", "깨짐", "깨진", "overlap", "clipped", "cut off", "broken"),
     "blank": ("백지", "빈 화면", "빈 그림", "흰색", "blank", "empty"),
 }
+# v2.3.60 — 심각한 '주제 오매칭'(딴 주제 그림)만 골라 자동 업로드를 막는다.
+#   글자 잘림 같은 사소한 지적은 경고만 남기고 업로드를 막지 않는다.
+SERIOUS_MISMATCH_WORDS = (
+    "오매칭", "불일치", "무관", "다른 주제", "딴 주제", "주제와", "주제에 맞지", "주제와 맞지",
+    "어울리지", "안 맞", "안어울", "mismatch", "unrelated", "off-topic", "off topic", "wrong subject",
+    "wrong image", "different topic",
+)
+
+
+def is_serious_mismatch(qa=None):
+    """v2.3.60 — 자체 AI 눈 검수 결과가 '주제와 무관한 딴 그림' 같은 심각한 오매칭인가."""
+    q = qa if isinstance(qa, dict) else {}
+    if q.get("pass", True):
+        return False
+    blob = " ".join([str(x or "") for x in (q.get("issues") or [])] + [str(q.get("summary") or "")]).lower()
+    return any(w.lower() in blob for w in SERIOUS_MISMATCH_WORDS)
+
+
+def selfqa_block_reason(qa=None):
+    """v2.3.60 — 자동 업로드를 승인하면 안 되는 심각한 오매칭이면 한 줄 사유, 아니면 ''."""
+    if not is_serious_mismatch(qa):
+        return ""
+    q = qa if isinstance(qa, dict) else {}
+    items = [str(x).strip() for x in (q.get("issues") or []) if str(x).strip()]
+    msg = " · ".join(items[:2]) or str(q.get("summary") or "주제와 무관한 그림")
+    return "자체 검수 주제 오매칭 — " + msg[:220]
 
 
 def enabled(settings=None):
@@ -132,8 +158,10 @@ def build_prompt(title="", topic="", texts=None, labels=None):
     return (
         "너는 유튜브 영상 업로드 전 최종 검수자다. 첨부한 이미지는 이 영상의 썸네일과 대표 장면이다.\n"
         "[제목] %s\n[대표 대사] %s\n[이미지] %s\n"
-        "① 주제·대사와 전혀 안 맞는 오매칭 사진(침대·기상, 고양이·강아지, 배수·하수, 시골 풍경·오두막, "
-        "음식, 병원 등)이 있는지 보라.\n"
+        "① 주제·대사와 전혀 안 맞는 오매칭 사진(지하철·지하 매설물, 다른 시설·다른 구조물, 침대·기상, "
+        "고양이·강아지, 배수·하수, 시골 풍경·오두막, 음식, 병원 등)이 있는지 보라.\n"
+        "   영상의 주제(제목)가 아닌 다른 시설(예: 공사장 가림막 영상에 지하철·지하 배관·철골 건물)이 "
+        "메인 그림으로 크게 보이면 반드시 pass=false 로 표시한다.\n"
         "② 글자가 서로 겹치거나 잘렸는지, 백지·깨진 그림이 있는지 보라.\n"
         "반드시 JSON 하나만 출력한다: {\"pass\": true 또는 false, \"issues\": [\"항목\", ...], "
         "\"summary\": \"한 줄 요약\"}. 문제가 없을 때만 pass=true 로 한다."

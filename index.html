@@ -984,6 +984,11 @@ async function setMode(m){
     S.minutes = 9;
     document.querySelectorAll('#seg button').forEach(x=>x.classList.toggle('on', x.dataset.v==='9'));
   }
+  // v2.3.60 — 일상·도시 원리(curiosity)는 5~6분 기본 (AI 설명 그림 28장 1:1 · 같은 그림 반복 차단)
+  if(m==='health' && currentPreset()==='curiosity' && S.minutes >= 8){
+    S.minutes = 5;
+    document.querySelectorAll('#seg button').forEach(x=>x.classList.toggle('on', x.dataset.v==='5'));
+  }
   if(m!=='health' && S.minutes === 9){
     S.minutes = 5;
     document.querySelectorAll('#seg button').forEach(x=>x.classList.toggle('on', x.dataset.v==='5'));

@@ -312,9 +312,18 @@ def plan_prompt(facts, keyword, minutes, n_scenes, extra_rules=""):
     n = max(4, int(n_scenes or 5))
     mid = _midroll_block(keyword) if pace_mod.is_midroll_minutes(minutes) else ""
     tail = ("\n\n" + str(extra_rules).strip()) if extra_rules else ""
+    if pace_mod.is_midroll_minutes(minutes):
+        len_line = "약 %s분 → slides 는 정확히 %d개, 각 slide 가 한 장면(약 18초 호흡)이다." % (minutes, n)
+    else:
+        # v2.3.60 — 기본 5~6분(300~360초 · 24~28장면) — AI 설명 그림 28장이 장면마다 1:1
+        _cs = pace_mod.curiosity_spec()
+        len_line = ("%s 대본(약 %d~%d초 · %s~%s자) → slides 는 정확히 %d개, 각 slide 가 한 장면"
+                    "(약 12~13초 호흡 · AI 설명 그림 28장과 1:1)이다."
+                    % (_cs["profile"], _cs["minSec"], _cs["maxSec"],
+                       format(_cs["charsMin"], ","), format(_cs["charsMax"], ","), n))
     return script_rules(minutes, topic=keyword) + """
 [임무] 아래 자료로 유튜브 '일상·도시 원리' 영상의 설계도를 만든다. 주제는 **%s** 하나다.
-[영상 길이] 약 %s분 → slides 는 정확히 %d개, 각 slide 가 한 장면(약 18초 호흡)이다.
+[영상 길이] %s
 [자료]
 %s
 
@@ -339,7 +348,7 @@ def plan_prompt(facts, keyword, minutes, n_scenes, extra_rules=""):
 - **음식·영양제·캡슐·약·병원·의사·운동·헬스장·피트니스 사진은 절대 검색어에 넣지 않는다.**
 - 수치는 [자료]에 있는 값·널리 알려진 공개 기준만 쓴다. 없으면 "대략", "가정하면"이라고 밝히고 지어낸 정확한 숫자를 단정하지 않는다.
 - 모든 글자는 위 글자 수 안의 한국어. 영어·이모지·마크다운 금지.%s""" % (
-        keyword, minutes, n, facts, n, mid + tail)
+        keyword, len_line, facts, n, mid + tail)
 
 
 # ------------------------------------------------------------------ 기본 실사 템플릿 (설계도 실패·빈칸)
@@ -1403,6 +1412,23 @@ AI_VISUAL_TERMS = (
     ("철근", "steel rebar embedded in concrete, cutaway view"),
     ("기둥", "a steel and concrete column cutaway"),
     ("창문", "a window frame and glass layers cutaway"),
+    # v2.3.60 — 공사장 철판 가림막(rKXzPlhUKFo) 같은 바람·버팀 주제: 딴 시설로 새지 않게 주제 낱말을 직접 묘사
+    ("가림막", "a temporary steel construction hoarding fence made of flat metal panels standing on vertical posts"),
+    ("철판", "a flat steel hoarding panel sheet with folded edges"),
+    ("강판", "a thin flat steel panel sheet"),
+    ("판넬", "interlocking flat steel fence panels"),
+    ("버팀대", "a diagonal steel brace propping the back of the fence"),
+    ("버팀 파이프", "a diagonal steel brace pipe propped against the back of the hoarding fence"),
+    ("버팀", "a diagonal steel brace propping the back of the fence"),
+    ("대각선", "a diagonal steel angle brace"),
+    ("앵커", "ground anchor bolts fixing the fence post base to the pavement"),
+    ("지지대", "vertical steel support posts behind the hoarding fence panels"),
+    ("삼각", "a triangular brace frame behind the fence"),
+    ("방진망", "a fine dust screen mesh attached to the construction fence"),
+    ("살수", "a water spray nozzle spraying mist along the construction fence"),
+    ("태풍", "strong storm wind streaks pushing against the tall hoarding fence"),
+    ("강풍", "strong wind lines hitting the tall fence"),
+    ("바람", "wind-flow arrows pressing against the fence surface"),
 )
 _AI_FLOW_WORDS = ("힘", "하중", "무게", "분산", "당김", "밀", "흐름", "방향", "압력",
                   "전기", "열", "공기", "위로", "아래로", "순환", "이동", "배출", "물")
@@ -1523,21 +1549,170 @@ def ai_visual_terms(text="", limit=4):
     return out
 
 
+# ================================================================== v2.3.60 — 주제 앵커·딴주제 차단
+# 성재님 2026-12-28 — rKXzPlhUKFo(높이 3m 공사장 철판 가림막) AI 설명 그림 28장 중 일부가
+#   '지하 매설물·지하철·철골 건물 구조' 로 딴 주제 그림을 그렸다(selfQaPass=false).
+#   원인: ai_prompt_for_cut 이 대사에서 낱말(지하·강철·파이프·아파트·바람)을 주워
+#   "underground tunnel" · "steel beams" · "wind city" · "apartment building" 을 시켰고,
+#   16장은 주제 없이 "the everyday urban mechanism described in the scene" 만 남겨 AI 가 아무 시설이나 그렸다.
+# → 모든 AI 설명 그림 프롬프트 맨 앞에 **그 영상의 정확한 주제(제목 앞머리)** 를 못 박고,
+#   주제에 없는 다른 시설(지하철·지하 배관·철골 건물·파이프라인·고층 빌딩)은 금지한다.
+SUBJECT_KO_EN = (
+    ("가림막", "a temporary steel construction hoarding fence made of flat metal panels on posts"),
+    ("공사장", "a construction site"),
+    ("철판", "a flat steel plate panel"),
+    ("판넬", "flat metal fence panels"),
+    ("울타리", "a fence"),
+    ("엘리베이터", "an elevator car in a building shaft"),
+    ("승강기", "an elevator car in a building shaft"),
+    ("에스컬레이터", "an escalator mechanism"),
+    ("변기", "a toilet bowl"),
+    ("수도꼭지", "a water tap"),
+    ("배수구", "a floor drain"),
+    ("하수구", "a street drain grate"),
+    ("맨홀", "a manhole cover"),
+    ("현수교", "a suspension bridge"),
+    ("교량", "a bridge"),
+    ("터널", "a road tunnel"),
+    ("지하철", "a subway train"),
+    ("아파트", "an apartment building"),
+    ("아스팔트", "an asphalt road surface"),
+    ("도로", "a road"),
+    ("신호등", "a traffic light"),
+    ("가로등", "a street lamp"),
+    ("전봇대", "a utility pole"),
+    ("송전탑", "a power transmission tower"),
+    ("우산", "an umbrella"),
+    ("자전거", "a bicycle"),
+    ("주차장", "a parking garage"),
+    ("자동문", "an automatic sliding door"),
+    ("계단", "a staircase"),
+    ("냉장고", "a refrigerator"),
+    ("에어컨", "an air conditioner"),
+    ("보일러", "a boiler"),
+    ("정수기", "a water purifier"),
+    ("세탁기", "a washing machine"),
+    ("비계", "construction scaffolding"),
+    ("크레인", "a construction crane"),
+    ("방음벽", "a roadside noise barrier wall"),
+    ("가드레일", "a road guardrail"),
+    ("중앙분리대", "a road median barrier"),
+    ("소화전", "a fire hydrant"),
+    ("스프링클러", "a fire sprinkler head"),
+    ("쓰레기통", "a trash bin"),
+    ("횡단보도", "a pedestrian crossing"),
+    ("등대", "a lighthouse"),
+    ("댐", "a dam"),
+    ("공항", "an airport runway"),
+    ("기차", "a train"),
+    ("철도", "railway tracks"),
+)
+# 딴 주제 그림으로 새는 영문 묘사 → 이 주제(제목)에 그 낱말이 있을 때만 허용한다.
+# (대사에 스쳐 나온 '아파트 10층' · '강철' · '파이프' 같은 말로 지하철·철골·파이프라인을 그리지 않게)
+_DRIFT_EN_KO = (
+    ("subway", ("지하철",)),
+    ("tunnel", ("터널", "지하")),
+    ("underground", ("지하",)),
+    ("pipeline", ("배관", "상수도", "하수", "수도", "파이프")),
+    ("steel pipe", ("배관", "상수도", "하수", "수도", "파이프")),
+    ("steel beam", ("철골", "강철", "기둥")),
+    ("steel structure", ("철골", "강철", "기둥")),
+    ("column", ("철골", "강철", "기둥")),
+    ("high rise", ("고층", "빌딩", "마천루")),
+    ("skyscraper", ("고층", "빌딩", "마천루")),
+    ("apartment building", ("아파트",)),
+    ("wind city", ()),                      # 뜻 없는 낱말조합 — 언제나 금지
+    ("sewer", ("하수",)),
+    ("water treatment", ("정수장", "하수처리")),
+    ("reservoir", ("저수지", "댐")),
+    ("underground parking", ("지하주차장",)),
+)
+
+
+def subject_phrase(topic=""):
+    """v2.3.60 — 영상 제목·주제 → 정확한 주제 한 덩이 (제목 앞머리 · 쉼표/의문문 앞).
+
+    예: '높이 3m 공사장 철판 가림막, 태풍이 불면 왜 종이처럼 안 쓰러질까?' → '높이 3m 공사장 철판 가림막'
+    """
+    t = re.sub(r"\s+", " ", str(topic or "")).strip()
+    if not t:
+        return ""
+    head = re.split(r"[,，?？]|\s(?:왜|어떻게|정말|과연|무슨|얼마나)\s", t)[0].strip()
+    if len(head) < 2:
+        head = t
+    return head[:48].strip(" ,.:;·-")
+
+
+def subject_anchor_en(subject=""):
+    """v2.3.60 — 주제 한 덩이 → 영문 묘사 (아는 낱말만 · 없으면 '')."""
+    s = str(subject or "")
+    out = []
+    for ko, en in SUBJECT_KO_EN:
+        if ko and ko in s and en not in out:
+            out.append(en)
+            if len(out) >= 3:
+                break
+    for ko, en in AI_VISUAL_TERMS:
+        if len(out) >= 3:
+            break
+        if ko and ko in s and en not in out:
+            out.append(en)
+    return ", ".join(out)
+
+
+def drift_terms_allowed(phrase="", subject=""):
+    """v2.3.60 — 이 영문 묘사가 주제(제목)에 맞나. 딴 시설(지하철·배관·철골…)은 주제에 있을 때만."""
+    low = str(phrase or "").lower()
+    subj = str(subject or "")
+    for key, kos in _DRIFT_EN_KO:
+        if key in low:
+            if not kos:
+                return False
+            if not any(k in subj for k in kos):
+                return False
+    return True
+
+
+def ai_negative_for(topic=""):
+    """v2.3.60 — 주제에 없는 딴 시설(지하철·지하 배관·고층 철골 건물)을 네거티브로 막는다."""
+    subj = subject_phrase(topic)
+    extra = []
+    for kos, en in ((("지하철", "지하", "터널"),
+                     "subway, subway tunnel, underground tunnel, underground utility pipes"),
+                    (("배관", "상수도", "하수", "수도", "파이프"), "pipeline, plumbing pipes, sewer"),
+                    (("고층", "빌딩", "마천루", "철골", "아파트"),
+                     "high-rise steel building frame, skyscraper")):
+        if not any(k in subj for k in kos):
+            extra.append(en)
+    if not extra:
+        return AI_EXPLAIN_NEGATIVE
+    return AI_EXPLAIN_NEGATIVE + ", " + ", ".join(extra) + ", unrelated facility, off-topic objects"
+
+
 def ai_prompt_for_cut(text="", topic="", index=0, variant=0):
-    """핵심 원리 컷 1개의 AI 그림 프롬프트 — 깔끔한 단면·작동, 글자 없는 16:9."""
+    """v2.3.60 — 핵심 원리 컷 1개의 AI 그림 프롬프트 — 깔끔한 단면·작동, 글자 없는 16:9.
+
+    맨 앞에 **영상 주제(Video subject)** 를 못 박고, 주제에 없는 딴 시설 묘사는 버린다.
+    """
     t = str(text or "")
     tp = str(topic or "")
-    bits = ai_visual_terms(t, limit=4)
+    subj = subject_phrase(tp)
+    anchor = subject_anchor_en(subj)
+    bits = [b for b in ai_visual_terms(t, limit=4) if drift_terms_allowed(b, subj)]
     if not bits:
-        bits = ai_visual_terms(tp, limit=3)
+        bits = [b for b in ai_visual_terms(tp, limit=3) if drift_terms_allowed(b, subj)]
     if not bits:
-        qs = topic_queries(t + " " + tp, limit=2)
-        if qs:
-            bits = ["a cutaway view of " + q for q in qs if q]
+        qs = topic_queries(t + " " + tp, limit=3)
+        bits = ["a cutaway view of " + q for q in qs if q and drift_terms_allowed(q, subj)]
     if not bits:
-        bits = ["a clear cutaway view of the everyday urban mechanism described in the scene"]
+        if anchor:
+            bits = ["a clear cutaway of " + anchor.split(",")[0].strip()]
+        elif subj:
+            bits = ["a clear cutaway view of the video subject"]
+        else:
+            bits = ["a clear cutaway view of the everyday urban mechanism described in the scene"]
     # 장면이 주제와 어떻게 이어지는지 한 조각 더 — 같은 편 안 스타일·맥락 유지
-    t_bits = ai_visual_terms(tp, limit=1)
+    t_bits = [b for b in ai_visual_terms(tp, limit=1) if drift_terms_allowed(b, subj)]
     if t_bits and t_bits[0] not in bits:
         bits = bits[:3] + t_bits
     scene = "; ".join(bits)
@@ -1545,8 +1720,16 @@ def ai_prompt_for_cut(text="", topic="", index=0, variant=0):
     if any(w in t for w in _AI_FLOW_WORDS):
         flow = ", simple colored directional arrows showing the force or flow, no labels"
     v = int(variant or 0) % len(AI_ANGLE_VARIANTS)
-    prompt = (AI_EXPLAIN_STYLE_PREFIX + scene + flow + ", " + AI_EXPLAIN_STYLE_TAIL
-              + AI_ANGLE_VARIANTS[v])
+    subject_block = ""
+    if subj:
+        subject_block = "VIDEO SUBJECT (must be the main object in this image): '%s'" % subj
+        if anchor:
+            subject_block += " — " + anchor
+        subject_block += ". "
+    rule = (" Stay strictly on this video subject; show only this subject and the scene's own mechanism — "
+            "no other facility, no other structure, no other place.")
+    prompt = (AI_EXPLAIN_STYLE_PREFIX + subject_block + "Scene: " + scene + flow + ", "
+              + AI_EXPLAIN_STYLE_TAIL + AI_ANGLE_VARIANTS[v] + rule)
     prompt = re.sub(r"\s+", " ", prompt).strip()
     return prompt[:1400]
 
@@ -1721,6 +1904,9 @@ def select_paid_explain_cuts(cuts, count=None):
     for r in rows:
         firsts.setdefault(r["scene"], r)
     cap_tr = max(2, int(round(want * 0.4)))
+    # v2.3.60 — 장면 수 <= 그림 수(5~6분 24~28장면 · 28장)면 장면마다 첫 컷 1장씩 먼저 깔아 1:1 로 맞춘다
+    if 0 < len(firsts) <= want:
+        cap_tr = len(firsts)
     for r in sorted(firsts.values(), key=lambda x: x["index"])[1:]:
         if len(chosen) >= cap_tr + 1:
             break

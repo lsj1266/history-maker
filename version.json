@@ -1,9 +1,9 @@
 {
-  "version": "2.3.59",
-  "released": "2026-12-27",
-  "notes": "v2.3.59 — 📦 검수 패키지 새로 만들기(repack): ① reassemble 전에 옛 판 검수 산출물(검수/패키지·루트 콘택트시트·자체검수시트·검수보고)을 검수/이전_<시각>/ 로 보관(삭제 아님 · share._reuse_frames 옛 프레임 재사용 차단) ② 원격 kind: \"repack\"(reassemble.repack · 서버 _remote_repack_task) — 재렌더·재업로드 없이 본편.mp4 에서 검수 프레임·콘택트시트를 새로 뽑고 자체 AI 눈 검수(무료 Gemini)를 새 이미지로 다시 돌려 검수보고를 다시 배달(추가 0원 · 업로드 없음 · 기존 영상 무접촉) ③ 프레임 추출 실패 시 frames_failed 로 중단(검수보고 미변경) ④ remote_cmd repack 별칭 · tests/test_v2359.py",
-  "zip": "https://raw.githubusercontent.com/lsj1266/history-maker/dist/history-maker-2.3.59.zip",
-  "zipFallback": "https://github.com/lsj1266/history-maker/raw/refs/heads/dist/history-maker-2.3.59.zip",
-  "sha256": "44c01e9b13fed1693bd7d36bc01b810740a1dcf88d061a467e781f776aa48fdd",
-  "size": 1625781
+  "version": "2.3.60",
+  "released": "2026-12-28",
+  "notes": "v2.3.60 — 🛠 5~6분 기본 · 원본 그림 반복 0 · AI 그림 주제 앵커(오매칭 차단): ① curiosity(알고보면 TV 일상·도시 원리) 기본을 5~6분(300~360초 · 24~28장면 · 약 2,400자)으로 묶어 AI 설명 그림 28장이 장면마다 1:1(~12초 간격) — 같은 그림·카드 반복(같은사진만반복돼) 차단(_norm_minutes·_health_budget·script_health·plan_prompt·select_paid_explain_cuts 1:1·index.html) ② engine/quality_guard.py source_image_report — 렌더된 카드 PNG 가 아니라 밑에 깔린 실제 원본 그림(해시/파일명) 기준 uniqueSourceImageCount·repeatedSourceImageCount·maxConsecutiveSameSource 를 검수보고.json·제작품질.json 에 기록 · 연속 3컷 반복 또는 noStockFallback 인데 고유 그림 < 장면×80%/그림 있는 장면 < 80% 면 업로드 차단 ③ AI 설명 그림 프롬프트 맨 앞 VIDEO SUBJECT(정확한 주제) 앵커 + 딴 시설(지하철·배관·철골) 금지·네거티브(curiosity.subject_phrase·subject_anchor_en·drift_terms_allowed·ai_negative_for·images.anchor_subject_prompt) ④ selfQaPass=false 중 심각한 주제 오매칭이면 자동 업로드를 승인하지 않고 warnings·lastError·상태에 사유 기록(또는 업로드 건너뛰기 · upload_task 는 ignoreSelfQa:true) ⑤ expand_cuts 같은 원본 AI 파일 재사용 차단(skippedRepeat) ⑥ tests/test_v2360.py · 추가 유료 API 0원",
+  "zip": "https://raw.githubusercontent.com/lsj1266/history-maker/dist/history-maker-2.3.60.zip",
+  "zipFallback": "https://github.com/lsj1266/history-maker/raw/refs/heads/dist/history-maker-2.3.60.zip",
+  "sha256": "b93dd04c92603c5c19bc6c4b2f357e8565c92856d5738f1ca760aac013b249f5",
+  "size": 1649610
 }
