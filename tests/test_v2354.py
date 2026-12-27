@@ -778,7 +778,7 @@ class RemoteCommandTest(unittest.TestCase):
         self.assertTrue(req.get("upload"))
         self.assertEqual(req.get("action"), "unlisted")
         self.assertTrue(rc.version_ok("2.3.54"))
-        self.assertFalse(rc.version_ok("2.3.55"))
+        self.assertFalse(rc.version_ok("2.3.99"))
 
 
 if __name__ == "__main__":

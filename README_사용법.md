@@ -1,8 +1,10 @@
-# 영상공장 v2.3.54 (히스토리메이커) — 역사 다큐 + 웹툰·실화 + 스틱맨 + 🌙 수면 낭독 + 📊 랭킹 차트 + 📋 인포그래픽 다큐 + 💪 알고보면 TV 스튜디오 + 📚 교양·철학 만화 정리 + 🛠 원리·공학 교대 쇼츠 + 🔥 헬마드 공식·다채널·수익화 + 📤 원격 업로드(upload_task) + 📺 채널 프로필 유튜브 연결 + 🔁 쇼츠만 재굽기(reshorts_task) + 🏙 일상·도시 원리(curiosity · 신비한 건축사전 결) + 🛠 화질·썸네일 매칭 수리(1080p 고화질·주제 일치 썸네일) + 🏙 핵심 원리 AI 설명 그림(단면도·작동)
+# 영상공장 v2.3.55 (히스토리메이커) — 역사 다큐 + 웹툰·실화 + 스틱맨 + 🌙 수면 낭독 + 📊 랭킹 차트 + 📋 인포그래픽 다큐 + 💪 알고보면 TV 스튜디오 + 📚 교양·철학 만화 정리 + 🛠 원리·공학 교대 쇼츠 + 🔥 헬마드 공식·다채널·수익화 + 📤 원격 업로드(upload_task) + 📺 채널 프로필 유튜브 연결 + 🔁 쇼츠만 재굽기(reshorts_task) + 🏙 일상·도시 원리(curiosity · 신비한 건축사전 결) + 🛠 화질·썸네일 매칭 수리(1080p 고화질·주제 일치 썸네일) + 🏙 핵심 원리 AI 설명 그림(단면도·작동)
 클릭 몇 번으로 **자료 수집 → 대본 → 시네마틱 그림 → 성우·BGM → 영상 조립 → 유튜브 제목·썸네일**까지
 만들어 주는 프로그램입니다. (로이창고와 별개로 도는 독립 프로그램 · 로이창고는 건드리지 않습니다)
 
 지원 모드: 역사 다큐 · 웹툰·실화 스토리 · 스틱맨(경제·심리·생활) · 🌙 수면 낭독 · 📊 랭킹 차트 · 🔭 우주·심해 미스터리 · 💼 기업·재벌·경제사 · 📋 인포그래픽 다큐 · 💪 건강창고 도표 · 📚 교양·철학 만화 정리
+
+v2.3.55 (2026-12-27) — 🛠 **Typecast API 키 형식 점검(비ASCII 글자·‘…’ 가린 키 차단)** — 15:46 집 PC v2.3.54 재제작이 `Typecast 연결 실패: ordinal not in range(256)` 로 성우 단계에서 멈춤(저장된 키에 한글·‘…’ 같은 비ASCII 글자가 섞임) · 키 저장 시 400 + 안내 · 시작 전 400 · 성우 시작 전 안내 로그+중단 · 상태 보고 `typecastKeyValid` · `typecast.status.keyValid/keyProblem` ／ 「v2.3.55 자세히」
 
 v2.3.54 (2026-12-27) — 🛠 **실패 원인 상태 보고(lastError·lastLogTail) + Typecast 순차 호출(workers=1 · 0.4초 간격) + 🎨 핵심 설명 그림 유료 Nano Banana 3(알고보면 TV 25~30장 · 머니체크 TV 15~20장 · health 모드 옵션 명시 시 · 최대 30장 하드 캡 · 썸네일 대표 1장 · `paidAiCount`·`paidAiUsd`·`paidAiWon`)** — 13:02 엘리베이터 재제작이 `성우·BGM 생성 60.0%`에서 멈췄는데 상태 파일에 사유가 없어 원격에서 원인을 볼 수 없었다 · `sync/history_state.json` 에 `lastError`(≤300자) · `lastLogTail`(제작로그 마지막 15줄) 기록(키·토큰 마스킹) · Typecast Lite 429 폭주 방지 · 429 `rate limit exceeded` 를 월 한도로 오인하던 분류 수정 · 잔여 크레딧 확인 429·5xx 한두 번 재시도 ／ 「v2.3.54 자세히」
 
@@ -1207,6 +1209,24 @@ v2.3.27 (2026-12-18) — **🎙️ Gemini 성우(유료) 정상 동작 · 🖼�
 · 🖼 **이전 스타일 기본값** — 본편 실사 컷은 밝은 전체 실사 사진 + 작은 좌상단 채널명 배지 + 작은 우상단 번호 칩 + 하단 자막 박스(1~2줄)만. 우상단 워터마크 문구·가운데 노란 키워드는 찍지 않습니다(`PHOTO_TEXT_DEFAULT=False` 유지). 썸네일은 `make_photo_thumbnail` — 밝은 전체 실사 사진 위 좌상단 채널 배지 + 안전 여백(좌우·상하 5.5%) 안의 1~2줄 제목만, 분할 검은 반쪽·반쪽 스틱맨·경계 잘림 없음.
 · ✅ v2.3.44 유지 — 하드 컷(`XFADE_CUT=0`), `TOPIC_KO_EN` 대사↔사진 매칭, `fullHD` 고해상도·선명화, `used_media.json` 편 간 사진 중복 방지.
 · 🧪 `tests/test_v2345.py` — 비운동 3주제 `stick_compare` 0개·운동 상투어 0건, 운동 2주제 기존 자세 도표·루틴 허용, 머니체크 채널명 0건 검증, 새 스타일 기본값.
+
+## v2.3.55 자세히 — 🛠 Typecast API 키 형식 점검(비ASCII 글자·‘…’ 가린 키 차단)
+
+성재님 2026-12-27 — 집 PC `v2.3.54` 엘리베이터 1호 재제작(`15:42:53` 시작 → `15:46:39` **성우·BGM 생성 60.0%** 중단)의 `lastError`·`lastLogTail` 을 새 상태 보고로 회수: **`Typecast 오류: Typecast 연결 실패: ordinal not in range(256)`**.
+
+· 🐞 **원인** — 집 PC에 저장된 `typecastKey` 값에 **latin-1(HTTP 헤더)로 보낼 수 없는 글자**가 섞여 있었다. `X-API-KEY` 헤더를 인코딩할 때 `UnicodeEncodeError: … ordinal not in range(256)` 가 나고, 그 짧은 메시지만 남았다. 같은 코드에 `key="가나다…"` · `key="tc_abc…def"` 를 넣어 같은 문구를 재현했다(가린 키의 `‘…’` 나 한글이 섞인 경우). 키가 그 상태면 13:02(v2.3.53) 실패도 같은 원인이었을 가능성이 크다.
+· 🛠 **수정 (`engine/typecast_tts.py`)**
+  - `key_problem(key|settings)` — 키 값은 담지 않고 **어떤 종류의 글자가 몇 개**인지만 돌려준다: 비ASCII(한글·‘…’·전각문자) → `"Typecast API 키에 한글·‘…’ 같은 비ASCII 글자가 N개 섞여 있습니다 — 「Typecast 키 지우기」 후 실제 키만 그대로 다시 붙여넣어 주세요"`. 허용 문자(`A-Za-z0-9_.-`) 밖이어도 안내. `key_looks_valid(settings)`.
+  - `subscription()` · `synthesize()` · `_post_chunk()` — 나쁜 키는 요청 전에 위 안내로 즉시 실패(재시도 7회·30초 대기 없음 · `UnicodeError` 도 fatal).
+  - `status()` 에 `keyValid` · `keyProblem` 추가.
+· 🛡 **저장·시작 가드 (`서버.py` · `engine/speech.py`)**
+  - `/api/settings` — `typecastKey` 에 비ASCII 글자가 섞이면 **저장하지 않고 400 + 안내**(화면 토스트에 이유가 뜬다).
+  - `start_auto_batch` — Typecast 를 골랐고 키에 문제가 있으면 **시작 전 400** (10분 대본 작업을 낭비하지 않는다).
+  - `build_narration` — 성우 시작 전에 `⚠ Typecast API 키에 문제가 있습니다 — …` 로그 후 중단(다른 성우로 폴백 금지 유지).
+  - 상태 보고(`_hb_snapshot` · `heartbeat.build_state`) — **`typecastKeyValid`** 추가 → 키를 다시 저장한 뒤 `history_state.json` 만으로 정상 여부를 확인.
+· 🩹 **검수보고 `paidAiCount` 0 수정** — v2.3.54 첫 실행(r2, 17:09 검수보고)에서 `aiExplain.paidGenerated=28` 은 28인데 맨 위 `paidAiCount`·`paidAiUsd`·`paidAiWon` 이 0으로 적혔다. 결과 dict 를 나중에 새로 만들 때(meta 단계) 세 값이 빠져 제작품질.json 에 0 이 들어갔고, 검수보고가 그 0 을 골랐기 때문. → 결과 dict 에 세 값을 다시 싣고, 검수보고는 결과·제작품질.json·aiExplain 세 곳 중 가장 큰 값을 쓴다.
+· 🧪 `tests/test_v2355.py` — 키 점검(비ASCII·‘…’·정상), 저장 400·시작 400, 구독·합성 즉시 실패, 상태 보고 `typecastKeyValid`, 검수보고 `paidAiCount` 회귀, 전체 테스트 통과.
+· 🔒 다른 기능(유료 Nano Banana 3 설명 그림 · Typecast 순차 호출 · 기존 영상 · UI · `roichanggo`)은 그대로.
 
 ## v2.3.54 자세히 — 🛠 실패 원인 상태 보고(lastError·lastLogTail) + Typecast 순차 호출(429 폭주 방지) + 🎨 핵심 25~30장 Nano Banana 3 설명 그림
 

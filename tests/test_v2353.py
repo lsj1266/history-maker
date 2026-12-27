@@ -385,7 +385,7 @@ class RemoteCommandTest(unittest.TestCase):
         self.assertTrue(req.get("upload"))
         self.assertEqual(req.get("action"), "unlisted")
         self.assertTrue(rc.version_ok("2.3.53"))
-        self.assertFalse(rc.version_ok("2.3.55"))   # v2.3.54 뒤 버전은 아직 실행하지 않는다
+        self.assertFalse(rc.version_ok("2.3.99"))   # 현재 버전보다 높으면 실행하지 않는다
 
 
 if __name__ == "__main__":

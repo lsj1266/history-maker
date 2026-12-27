@@ -1,9 +1,9 @@
 {
-  "version": "2.3.54",
+  "version": "2.3.55",
   "released": "2026-12-27",
-  "notes": "v2.3.54 — 🛠 실패 원인 상태 보고 + Typecast 순차 호출(429 폭주 방지) + 🎨 핵심 설명 그림 유료 AI(Nano Banana 3) — sync/history_state.json 에 lastError(최대 300자)·lastLogTail(제작로그 마지막 15줄) 기록(키·토큰 마스킹 · 배치 실패/종료 경로) · engine/speech.py Typecast 동시 요청 3→1(순차 호출 + 0.4초 간격 · 429 지수 백오프·Gemini 무단 폴백 금지 유지) · 429 'rate limit exceeded'(일시)를 월 한도로 오인하던 분류 수정 · 잔여 크레딧 조회 429·5xx 재시도 · health 모드(알고보면 TV curiosity 25~30컷 · 머니체크 TV 15~20컷) 옵션 명시 시 explainImageEngine=nano3 · paidExplainCount(기본 28 · 1~30 · 최대 30장 하드 캡 · 장당 $0.0504 ≈ 71원 · 유료 Gemini 키) · 대본 핵심 원리·단면·훅·장면 전환 컷 · 썸네일은 그중 주제 맞는 대표 1장(훅/단면) 우선 · 검수보고 paidAiCount·paidAiUsd·paidAiWon · 미지정 시 무료 0원 유지 · 원격 명령 explainImageEngine·paidExplainCount · 기존 영상·UI·roichanggo 불변 · tests/test_v2354.py 추가 · 전체 테스트 통과",
-  "zip": "https://raw.githubusercontent.com/lsj1266/history-maker/dist/history-maker-2.3.54.zip",
-  "zipFallback": "https://github.com/lsj1266/history-maker/raw/refs/heads/dist/history-maker-2.3.54.zip",
-  "sha256": "7fa26d2d48584bcd5376834086fcd687b84dd134ee89a36c0d6acf9c60ad5c10",
-  "size": 1501916
+  "notes": "v2.3.55 — 🛠 Typecast API 키 형식 점검(비ASCII 글자·‘…’ 가린 키 차단) — 15:46 집 PC v2.3.54 재제작이 'Typecast 연결 실패: ordinal not in range(256)'로 성우 단계에서 멈춤(저장된 키에 한글·‘…’ 같은 비ASCII 글자) · typecast_tts.key_problem()/key_looks_valid() (키 값은 담지 않음 · ASCII 형식 점검) · 저장(/api/settings) 시 400 + 안내 · start_auto_batch 시작 전 400 · build_narration 시작 전 안내 로그+중단 · subscription/synthesize/_post_chunk 즉시 fatal(재시도 없음) · 상태 보고 typecastKeyValid · typecast.status.keyValid/keyProblem · v2.3.54 기능(lastError·lastLogTail · Typecast workers=1+0.4초 간격 · 유료 Nano Banana 3 설명 그림 health 옵션) 그대로 · 검수보고 paidAiCount 0 수정(결과 dict·제작품질·aiExplain 중 최대값) · tests/test_v2355.py 추가 · 전체 테스트 통과",
+  "zip": "https://raw.githubusercontent.com/lsj1266/history-maker/dist/history-maker-2.3.55.zip",
+  "zipFallback": "https://github.com/lsj1266/history-maker/raw/refs/heads/dist/history-maker-2.3.55.zip",
+  "sha256": "4b280ddd29ceec63d02dce51235b7be737186e64fffdb53fac096f182bae2265",
+  "size": 1508648
 }

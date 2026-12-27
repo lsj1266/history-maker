@@ -58,6 +58,10 @@ TARGET_LUFS = -13.0            # -13 ~ -12 LUFS
 LUFS_MIN = -13.0
 LUFS_MAX = -12.0
 UA = "HistoryMaker/2.3.32 (typecast-tts; python-urllib)"
+# v2.3.55 — API 키 점검: HTTP 헤더(X-API-KEY)는 latin-1 로만 보낼 수 있다.
+#   한글·'…'·전각문자·줄바꿈이 섞이면 UnicodeEncodeError('ordinal not in range(256)') 로 죽는다
+#   (2026-12-27 집 PC 실제 오류 — 저장된 키에 비ASCII 글자가 섞여 있었다).
+KEY_ASCII_RE = re.compile(r"^[A-Za-z0-9_.\-]+$")
 
 # 음량 정규화 필터 — 방송 기준 -13 LUFS + 리미터(피크 -1dB)
 LUFS_AF = "loudnorm=I=-13:TP=-1.0:LRA=7,alimiter=limit=0.95"
@@ -90,6 +94,41 @@ def has_key(settings=None):
 
 def available(settings=None):
     return has_key(settings)
+
+
+def key_problem(key_or_settings=None):
+    """v2.3.55 — Typecast API 키 점검. 문제가 있으면 안내 문구, 없으면 "" (키 값은 절대 담지 않는다).
+
+    전달: 설정 dict 또는 키 문자열. 값이 아니라 '어떤 종류의 글자가 몇 개'만 말한다.
+    """
+    try:
+        if isinstance(key_or_settings, dict):
+            k = api_key(key_or_settings)
+        elif key_or_settings is None:
+            k = api_key(None)
+        else:
+            k = str(key_or_settings).strip()
+    except Exception:
+        k = ""
+    if not k:
+        return "Typecast API 키가 없습니다."
+    bad = [ch for ch in k if ord(ch) > 126 or ord(ch) < 33]
+    if bad:
+        kinds = []
+        if any(ord(c) > 126 for c in bad):
+            kinds.append("한글·‘…’ 같은 비ASCII 글자")
+        if any(ord(c) < 33 for c in bad):
+            kinds.append("공백·줄바꿈")
+        return ("Typecast API 키에 %s가 %d개 섞여 있습니다 — 「Typecast 키 지우기」 후 실제 키만 그대로 다시 붙여넣어 주세요 "
+                "(가린 키 ‘…’ 가 들어가면 이 오류가 납니다)." % ("·".join(kinds), len(bad)))
+    if not KEY_ASCII_RE.match(k):
+        return "Typecast API 키에 쓸 수 없는 글자가 있습니다 — 실제 키만 다시 붙여넣어 주세요."
+    return ""
+
+
+def key_looks_valid(settings=None):
+    """v2.3.55 — 키가 있고 형식이 정상(ASCII · 충분한 길이)인가."""
+    return bool(api_key(settings)) and not key_problem(settings)
 
 
 def voice_id(settings=None):
@@ -188,6 +227,9 @@ def subscription(key=None, settings=None, timeout=15, opener=None):
     k = k or ""
     if not k:
         return {"ok": False, "error": "Typecast API 키가 없습니다. 설정 ③에 키를 넣어 주세요."}
+    _prob = key_problem(k)
+    if _prob:
+        return {"ok": False, "error": _prob}
     req = urllib.request.Request(SUBSCRIPTION_URL, headers={
         "X-API-KEY": k, "Accept": "application/json", "User-Agent": UA})
     # v2.3.54 — 잔여 크레딧 확인이 429·5xx 로 잠깐 막히면(일시) 한두 번 더 물어본다
@@ -408,6 +450,9 @@ def _post_chunk(text, key, voice, model_name, timeout=120, opener=None,
             return raw
         except TypecastError:
             raise
+        except UnicodeError:
+            raise TypecastError(key_problem(key) or "Typecast API 키에 ASCII가 아닌 글자가 섞여 있습니다",
+                                fatal=True, retryable=False)
         except urllib.error.HTTPError as ex:
             code = int(getattr(ex, "code", 0) or 0)
             txt = _err_body(ex)
@@ -471,6 +516,9 @@ def synthesize(text, path, settings=None, voice=None, model_name=None, ffmpeg=No
     key = api_key(s)
     if not key:
         raise RuntimeError("Typecast API 키가 없습니다. 설정 ③에 키를 넣어 주세요.")
+    _prob = key_problem(key)
+    if _prob:
+        raise TypecastError(_prob, fatal=True)
     vid = str(voice or voice_id(s))
     mdl = model_name if model_name in MODELS else model(s)
     tp = tempo(s)
@@ -534,6 +582,7 @@ def status(settings=None, credit=None):
     """화면·상태 보고용 — 키 유무·보이스·모델·마지막 잔여 크레딧."""
     s = settings if isinstance(settings, dict) else {}
     out = {"available": available(s), "keyMasked": util.mask_key(api_key(s)) if api_key(s) else "",
+           "keyValid": key_looks_valid(s), "keyProblem": key_problem(s) if api_key(s) else "",
            "voiceId": voice_id(s), "voiceName": voice_name(s), "model": model(s),
            "tempo": tempo(s), "emotion": emotion(s),
            "cap": MONTHLY_CAP, "buffer": CREDIT_BUFFER, "lufs": target_lufs(),

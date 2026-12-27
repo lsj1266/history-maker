@@ -1769,6 +1769,10 @@ def run_pipeline(job, plan_override=None, script_override=None):
             "similarImageCount": int(qgate.get("similarImageCount") or 0),
             "similarImageScenes": qgate.get("similarImageScenes") or [],
             "qualityGate": qgate,
+            # v2.3.54 — 유료 AI 설명 그림(Nano Banana 3) 장수·금액 — 결과 dict 를 새로 만들 때도 그대로 싣는다
+            "paidAiCount": int(job.result.get("paidAiCount") or 0),
+            "paidAiUsd": round(float(job.result.get("paidAiUsd") or 0.0), 4),
+            "paidAiWon": int(job.result.get("paidAiWon") or 0),
             "whisperSync": job.result.get("whisperSync") or {},
         }
         # v2.3.15 — 품질 기록 파일(검수보고 백필·재전송 때도 읽는다)
@@ -2337,6 +2341,11 @@ def start_auto_batch(b):
     # v2.3.53 — Typecast 를 골랐는데 API 키가 없으면 Gemini(Charon)로 몰래 내리지 않고 시작 전에 멈춘다
     if str(s.get("voiceEngine") or "").strip().lower() == "typecast" and not typecast_mod.available(s):
         return 400, {"error": speech_mod.typecast_key_missing_message(s)}
+    # v2.3.55 — 키에 한글·‘…’ 등 비ASCII 글자가 섞이면(HTTP 헤더에서 ordinal not in range(256)) 시작 전에 멈춘다
+    if str(s.get("voiceEngine") or "").strip().lower() == "typecast" and typecast_mod.available(s):
+        _kp = typecast_mod.key_problem(s)
+        if _kp:
+            return 400, {"error": _kp}
     # v2.3.54 — 유료 AI 설명 그림(Nano Banana 3)을 고르면 유료 Gemini 키가 있어야 한다
     if _paid_explain and not str(s.get("paidGeminiKey") or "").strip():
         return 400, {"error": "핵심 원리 유료 AI 설명 그림(Nano Banana 3)을 쓰려면 유료 Gemini 키가 필요합니다. (⚙ 설정 ①)"}
@@ -3760,6 +3769,8 @@ def _hb_snapshot():
         # v2.3.53 — 성우 엔진 진단(키 값 없이 이름·개수만): 집 PC에 Typecast API 키가 저장돼 있는지
         #   원격 상태 보고(history_state.json)만으로 확인한다. 키가 없으면 Typecast 대신 Gemini로 조용히 넘어가지 않는다.
         "hasTypecastKey": typecast_mod.available(s),
+        # v2.3.55 — 저장된 키가 ASCII 형식으로 정상인지 (비ASCII 글자가 섞이면 False)
+        "typecastKeyValid": bool(typecast_mod.available(s) and not typecast_mod.key_problem(s)),
         "voiceEngine": str(s.get("voiceEngine") or "free"),
         "voiceResolved": speech_mod.resolve_engine(s),
         "keySummary": _key_summary(s),
@@ -4274,6 +4285,11 @@ class Handler(BaseHTTPRequestHandler):
                                        s, _TC_CREDIT.get("last") if sub.get("ok") else None)})
             if p == "/api/settings":
                 s = util.load_settings()
+                # v2.3.55 — Typecast API 키에 한글·‘…’ 등 비ASCII 글자가 섞이면 저장하지 않고 이유를 알린다
+                if "typecastKey" in b and str(b.get("typecastKey") or "").strip():
+                    _kp = typecast_mod.key_problem(str(b.get("typecastKey") or "").strip())
+                    if _kp:
+                        return self._json({"ok": False, "error": _kp}, 400)
                 if "mode" in b:
                     s["mode"] = story_mod.normalize_mode(b.get("mode"))
                 if "storyPreset" in b:

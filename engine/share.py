@@ -589,15 +589,13 @@ def build_report(result=None, folder=None, upload=None, logs=None, settings=None
         except Exception:
             return 0.0 if fl else 0
 
-    paid_count = _num0(result.get("paidAiCount") if result.get("paidAiCount") is not None else
-                       (qfile.get("paidAiCount") if qfile.get("paidAiCount") is not None
-                        else ai_expl.get("paidGenerated")))
-    paid_usd = _num0(result.get("paidAiUsd") if result.get("paidAiUsd") is not None else
-                     (qfile.get("paidAiUsd") if qfile.get("paidAiUsd") is not None
-                      else ai_expl.get("paidUsd")), fl=True)
-    paid_won = _num0(result.get("paidAiWon") if result.get("paidAiWon") is not None else
-                     (qfile.get("paidAiWon") if qfile.get("paidAiWon") is not None
-                      else ai_expl.get("paidWon")))
+    # 세 곳(결과 · 제작품질.json · aiExplain) 중 가장 큰 값을 쓴다 — 한 곳이 0 으로 비어도 값이 살아나게
+    paid_count = max(_num0(result.get("paidAiCount")), _num0(qfile.get("paidAiCount")),
+                     _num0(ai_expl.get("paidGenerated")))
+    paid_usd = max(_num0(result.get("paidAiUsd"), fl=True), _num0(qfile.get("paidAiUsd"), fl=True),
+                   _num0(ai_expl.get("paidUsd"), fl=True))
+    paid_won = max(_num0(result.get("paidAiWon")), _num0(qfile.get("paidAiWon")),
+                   _num0(ai_expl.get("paidWon")))
     render_mode = str(result.get("renderMode") or qfile.get("renderMode") or "").strip()
     render_label = str(result.get("renderModeLabel") or qfile.get("renderModeLabel") or
                        ({"kenburns": "고급 렌더(떨림 없는 켄번즈 줌·크로스디졸브)",

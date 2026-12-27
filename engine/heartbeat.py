@@ -204,6 +204,15 @@ def last_failure():
                 "taskId": _FAILURE["taskId"], "taskTitle": _FAILURE["taskTitle"]}
 
 
+def _typecast_key_valid(settings=None):
+    """v2.3.55 — Typecast 키가 ASCII 형식으로 정상인지 (한글·‘…’ 등이 섞이면 False)."""
+    try:
+        from . import typecast_tts as _tc
+        return bool(_tc.key_looks_valid(settings or {}))
+    except Exception:
+        return False
+
+
 def _clips(v):
     """오프닝 컷 수 — 3컷이면 3, 그 밖의 값은 1컷(가장 싼 쪽). remote_cmd.clamp_opening_clips 와 같은 규칙."""
     try:
@@ -344,6 +353,9 @@ def build_state(snapshot=None, settings=None, status=None, updater=None, now=Non
         # v2.3.53 — 성우 진단(키 값은 절대 담지 않는다): 집 PC에 Typecast API 키가 있는지 원격으로 확인
         "hasTypecastKey": (bool(snap.get("hasTypecastKey")) if snap.get("hasTypecastKey") is not None
                            else bool(str(s.get("typecastKey") or os.environ.get("TYPECAST_API_KEY") or "").strip())),
+        # v2.3.55 — 키 형식(ASCII · 길이)이 정상인가 · 비ASCII 글자가 있으면 False (키 값은 담지 않는다)
+        "typecastKeyValid": (bool(snap.get("typecastKeyValid")) if snap.get("typecastKeyValid") is not None
+                             else _typecast_key_valid(s)),
         "voiceEngine": str(snap.get("voiceEngine") or s.get("voiceEngine") or ""),
         "voiceResolved": str(snap.get("voiceResolved") or ""),
         "keySummary": str(snap.get("keySummary") or "")[:120],

@@ -700,6 +700,11 @@ def build_narration(scenes, workdir, settings, log=print, progress=None, should_
             msg = typecast_key_missing_message(settings or {})
             log("⚠ Typecast 성우로 설정됐지만 API 키가 없습니다 — " + msg)
             raise RuntimeError(msg)
+        _kp = typecast_tts.key_problem(settings or {})
+        if _kp:
+            # v2.3.55 — 키에 한글·‘…’ 같은 비ASCII 글자가 섞이면 헤더에서 'ordinal not in range(256)' 로 죽는다
+            log("⚠ Typecast API 키에 문제가 있습니다 — " + _kp)
+            raise RuntimeError(_kp)
         log("성우 엔진: Typecast (%s %s · %s · tempo %.2f · %s prompt · %.1f LUFS + 리미터 · 20만 자 상한 가드)"
             % (typecast_tts.voice_name(settings or {}), tc_voice, tc_model, tc_tempo,
                tc_emotion, tc_lufs))
