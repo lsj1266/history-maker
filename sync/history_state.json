@@ -2,11 +2,11 @@
   "schema": 1,
   "what": "히스토리메이커 실시간 상태 — 프로그램이 자동으로 씁니다 (로이가 바로 읽는 파일)",
   "version": "2.3.59",
-  "updatedAt": "2026-12-27 23:31:57",
-  "updatedAtIso": "2026-12-27T23:31:57+09:00",
+  "updatedAt": "2026-12-27 23:42:00",
+  "updatedAtIso": "2026-12-27T23:42:00+09:00",
   "device": "DESKTOP-JKR3KH6",
   "status": "idle",
-  "statusNote": "쉬는 중 — 최신 버전 확인됨 (2026-12-27 23:27:35)",
+  "statusNote": "쉬는 중 — 최신 버전 확인됨 (2026-12-27 23:37:35)",
   "currentTask": null,
   "lastTask": {
     "id": "2026-12-27-repack-pilot1-elevator-v2359",
@@ -20,7 +20,7 @@
   "updater": {
     "enabled": true,
     "version": "2.3.59",
-    "lastCheck": "2026-12-27 23:27:35",
+    "lastCheck": "2026-12-27 23:37:35",
     "lastResult": "uptodate",
     "latest": "2.3.59",
     "applied": "",
@@ -37,7 +37,7 @@
   "voiceResolved": "typecast",
   "keySummary": "무료 Gemini 5개 · 유료 Gemini · Typecast · Pixabay · Hugging Face",
   "remote": {
-    "lastCheck": "2026-12-27 23:31:50",
+    "lastCheck": "2026-12-27 23:41:52",
     "lastResult": "ran",
     "lastId": "2026-12-27-repack-pilot1-elevator-v2359",
     "lastTitle": "📦 검수 패키지 새로 만들기 · 2026-12-27_1911_아파트 15층 엘리베이터, 케이블이 ",
