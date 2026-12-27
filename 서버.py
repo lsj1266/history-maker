@@ -1460,6 +1460,10 @@ def run_pipeline(job, plan_override=None, script_override=None):
                     scene_images, scene_plan = cut_images, cut_plan
                     job.result["healthCuts"] = cut_info
                     job.result["healthPhotoCredits"] = list(cut_info.get("credits") or [])
+                    # v2.3.54 — 유료 AI 설명 그림(Nano Banana 3) 장수·금액을 검수보고에 남긴다
+                    job.result["paidAiCount"] = int(cut_info.get("paidAiCount") or 0)
+                    job.result["paidAiUsd"] = round(float(cut_info.get("paidAiUsd") or 0.0), 4)
+                    job.result["paidAiWon"] = int(cut_info.get("paidAiWon") or 0)
                     job.log("건강창고 다중 컷: " + health_mod.cut_summary(cut_info))
                     # v2.3.44 — 이번 편에 쓴 실사 사진·영상을 기록 → 다음 편은 다른 사진을 뽑는다
                     try:
@@ -1560,22 +1564,36 @@ def run_pipeline(job, plan_override=None, script_override=None):
                                      "tags": str(c.get("tags") or c.get("photo_tags") or ""),
                                      "text": str(c.get("text") or ""),
                                      "scene": int(c.get("scene") or 0),
-                                     "cut_no": int(c.get("cut_no") or 0)})
+                                     "cut_no": int(c.get("cut_no") or 0),
+                                     "ai_explain": bool(c.get("ai_explain")),
+                                     "ai_engine": str(c.get("ai_engine") or ""),
+                                     "ai_paid": bool(c.get("ai_paid")),
+                                     "ai_prompt": str(c.get("ai_prompt") or "")})
                 if _raw:
                     from engine import pixabay as _pb_mod
                     _bright = [r for r in _raw if (_pb_mod.image_luma(r["path"]) or 0) >= 90]
                     cand_thumb = _bright or _raw
                     _t = ""
+                    if any(r.get("ai_explain") for r in _raw):
+                        # v2.3.54 — 핵심 원리 AI 설명 그림(유료 Nano Banana 3)이 있으면
+                        #   그중 가장 주제와 잘 맞는 대표 1장(훅/단면)을 썸네일 배경으로 우선 사용 (알고보면 TV · 머니체크 TV)
+                        try:
+                            _t = curiosity_mod.pick_ai_explain_thumbnail(
+                                _raw, title=str(plan.get("title") or ""),
+                                topic=str(topic_text or job.input or ""), log=job.log)
+                        except Exception as ex:
+                            job.log("AI 설명 그림 썸네일 배경을 고르지 못해 실사 경로로: %s" % str(ex)[:80])
                     if curiosity_mod.is_curiosity_preset(preset):
                         # v2.3.51 — 제목·주제 핵심어(엘리베이터 → elevator)와 직접 맞는 앞쪽 고해상도 컷 최우선
                         #   · 시골·자연 풍경 태그(오두막·헛간·초원·농장·수도꼭지) 배경은 제외
                         #   · 밝기 90 필터로 주제 컷이 빠지지 않게 전체 _raw 후보를 넘긴다
-                        try:
-                            _t = curiosity_mod.pick_thumbnail_photo(
-                                _raw, title=str(plan.get("title") or ""),
-                                topic=str(topic_text or job.input or ""), log=job.log)
-                        except Exception as ex:
-                            job.log("일상·도시 원리 썸네일 배경을 고르지 못해 기본 방식으로: %s" % str(ex)[:80])
+                        if not _t:
+                            try:
+                                _t = curiosity_mod.pick_thumbnail_photo(
+                                    _raw, title=str(plan.get("title") or ""),
+                                    topic=str(topic_text or job.input or ""), log=job.log)
+                            except Exception as ex:
+                                job.log("일상·도시 원리 썸네일 배경을 고르지 못해 기본 방식으로: %s" % str(ex)[:80])
                     if not _t:
                         _t = _pick_thumb_source(cand_thumb, None, settings=s, log=job.log)
                     if _t:
@@ -1763,6 +1781,10 @@ def run_pipeline(job, plan_override=None, script_override=None):
                                              "actualVoiceEngine", "renderMode", "renderModeLabel",
                                              "ok", "warnings")},
                 "qualityGate": qgate,
+                "paidAiCount": int(job.result.get("paidAiCount") or 0),
+                "paidAiUsd": round(float(job.result.get("paidAiUsd") or 0.0), 4),
+                "paidAiWon": int(job.result.get("paidAiWon") or 0),
+                "aiExplain": (job.result.get("healthCuts") or {}).get("aiExplain") or {},
                 "whisperSync": job.result.get("whisperSync") or {},
                 "upscale": job.stats.get("upscale") or {},
                 "imageStats": {k: job.stats.get(k) for k in
@@ -1793,6 +1815,8 @@ def run_pipeline(job, plan_override=None, script_override=None):
         job.message = str(ex)[:300]
         job.log("오류: " + str(ex)[:400])
         traceback.print_exc()
+        # v2.3.54 — 실패 사유(≤300자)와 제작로그 마지막 15줄을 상태 보고에 남긴다(키·토큰 가림)
+        _hb_failure(job.error, job.logs, task={"id": job.id, "title": job.input})
         # v2.3.6 — 실패해도 왜 멈췄는지 폴더에 남긴다(사진만 보고 원인을 모르는 일 방지)
         try:
             if job.folder:
@@ -1828,6 +1852,11 @@ def run_batch(batch):
     slots = (batch.plan or {}).get("slots") or []
     mode = story_mod.normalize_mode((batch.base or {}).get("mode"))
     _ch_id = str((batch.base or {}).get("channelId") or "")
+    # v2.3.54 — 새 배치를 시작하면 지난 실패 기록은 비운다 (이번 실패만 남긴다)
+    try:
+        heartbeat_mod.clear_failure()
+    except Exception:
+        pass
     _ch_arg = "" if _ch_id in ("", channels_mod.ALGOBOMYEON["id"]) else _ch_id
     yt_ready = False
     try:
@@ -1901,6 +1930,9 @@ def run_batch(batch):
                 ep["status"] = "error"
                 ep["error"] = job.error or job.message or "알 수 없는 오류"
                 batch.log("%d편 실패: %s" % (i + 1, ep["error"][:200]))
+                # v2.3.54 — 배치 실패 원인·제작로그 마지막 15줄을 상태 보고에 남긴다
+                _hb_failure(ep["error"], job.logs,
+                            task={"id": job.id, "title": ep.get("title") or ep.get("topic") or ""})
                 # 실패한 주제는 기억해 두었다가 다음 주제 추천에서 뺀다
                 try:
                     topics_mod.remember_topics([ep["topic"], ep.get("title") or ""], "failed")
@@ -1974,6 +2006,11 @@ def run_batch(batch):
             if ok == len(batch.episodes):
                 batch.status = "done"
                 batch.message = "자동 제작 완료 — %d편" % ok
+                # v2.3.54 — 이번 배치가 전부 성공했으면 지난 실패 기록을 비운다
+                try:
+                    heartbeat_mod.clear_failure()
+                except Exception:
+                    pass
             elif ok:
                 batch.status = "partial"
                 batch.message = "%d편 성공 · %d편 실패" % (ok, err)
@@ -1987,6 +2024,8 @@ def run_batch(batch):
         batch.message = str(ex)[:300]
         batch.log("오류: " + str(ex)[:400])
         traceback.print_exc()
+        # v2.3.54 — 배치가 통째로 멈춘 원인과 로그 마지막 15줄을 상태 보고에 남긴다
+        _hb_failure(batch.error, batch.logs, task={"id": batch.id, "title": batch.message})
     finally:
         with LOCK:
             if RUNNING.get("id") == batch.id:
@@ -2111,6 +2150,40 @@ def _apply_typecast_voice(settings, req=None):
     return s
 
 
+def _apply_paid_explain(settings, req=None, mode="", preset=""):
+    """v2.3.54 — 핵심 원리 유료 AI 설명 그림(Nano Banana 3) 옵션 — health 모드(알고보면 TV · 머니체크 TV).
+
+    explainImageEngine="nano3" · paidExplainCount(기본 28 · 1~30 · 최대 30장 하드 캡).
+    · 원격 명령/설정에 명시됐을 때만 켜진다 — 미지정이면 꺼짐(0장 · 무료 유지 · 과금 없음).
+    · 알고보면 TV(curiosity) 25~30컷 · 머니체크 TV 15~20컷 처럼 채널별 장수를 그대로 받는다.
+    · health 가 아닌 모드는 옵션을 받지 않는다.
+    """
+    s = settings if isinstance(settings, dict) else {}
+    b = req if isinstance(req, dict) else {}
+    if not story_mod.is_health(mode):
+        return ""
+    eng = ""
+    if b.get("explainImageEngine") is not None:
+        eng = curiosity_mod.paid_explain_engine(
+            {curiosity_mod.PAID_EXPLAIN_SETTING: b.get("explainImageEngine")})
+        s[curiosity_mod.PAID_EXPLAIN_SETTING] = eng
+    else:
+        eng = curiosity_mod.paid_explain_engine(s)
+    if eng:
+        if b.get("paidExplainCount") is not None:
+            try:
+                n = int(float(str(b.get("paidExplainCount")).strip()))
+            except Exception:
+                n = curiosity_mod.PAID_EXPLAIN_TARGET
+            n = max(1, min(curiosity_mod.PAID_EXPLAIN_MAX, n))
+        else:
+            n = curiosity_mod.paid_explain_count(s) or curiosity_mod.PAID_EXPLAIN_TARGET
+        s[curiosity_mod.PAID_EXPLAIN_COUNT_SETTING] = n
+    else:
+        s[curiosity_mod.PAID_EXPLAIN_COUNT_SETTING] = 0
+    return eng
+
+
 def _free_override(settings, req=None):
     """v2.3.14 — 0원 고정(원격 freeOnly · paidImage=false · 화면 프리셋).
 
@@ -2233,6 +2306,8 @@ def start_auto_batch(b):
         except Exception:
             s["sentencePause"] = speech_mod.NORMAL_PAUSE
     _apply_typecast_voice(s, b)
+    # v2.3.54 — 핵심 원리 유료 AI 설명 그림(Nano Banana 3 · health+curiosity 전용 · 최대 30장)
+    _paid_explain = _apply_paid_explain(s, b, mode, preset)
     if b.get("voiceEngine") is not None or str(b.get("geminiVoice") or "").strip():
         _apply_voice_choice(s, _voice_override(s, b), b.get("geminiVoice"))
     if b.get("imageLook"):                      # v2.3.16 — 화풍(cinematic | editorial)
@@ -2262,6 +2337,9 @@ def start_auto_batch(b):
     # v2.3.53 — Typecast 를 골랐는데 API 키가 없으면 Gemini(Charon)로 몰래 내리지 않고 시작 전에 멈춘다
     if str(s.get("voiceEngine") or "").strip().lower() == "typecast" and not typecast_mod.available(s):
         return 400, {"error": speech_mod.typecast_key_missing_message(s)}
+    # v2.3.54 — 유료 AI 설명 그림(Nano Banana 3)을 고르면 유료 Gemini 키가 있어야 한다
+    if _paid_explain and not str(s.get("paidGeminiKey") or "").strip():
+        return 400, {"error": "핵심 원리 유료 AI 설명 그림(Nano Banana 3)을 쓰려면 유료 Gemini 키가 필요합니다. (⚙ 설정 ①)"}
     if veo_on and not story_mod.is_zero_cost(mode) and not s.get("paidGeminiKey"):
         return 400, {"error": "오프닝 영상을 쓰려면 유료 Gemini 키가 필요합니다."}
     try:
@@ -2470,6 +2548,11 @@ def start_auto_batch(b):
             batch.log("  전용 실사 풀: 고해상도 동영상 클립 목표 %d%%(최대 %d%%) · 켄번즈 사진 · 컷 최대 %.1f초 · 금지어 필터(건강·운동·음식·영양제·캡슐·병원)"
                       % (int(round(curiosity_mod.VIDEO_TARGET_RATIO * 100)),
                          int(round(curiosity_mod.VIDEO_MAX_RATIO * 100)), curiosity_mod.MAX_SEG))
+        if _paid_explain:
+            _pn = curiosity_mod.paid_explain_count(s)
+            batch.log("핵심 원리 유료 AI 설명 그림: Nano Banana 3 (gemini-nano-banana-3 · 유료 Gemini 키) %d컷 (하드 캡 30장) · 장당 $%.4f ≈ 71원 · 예상 약 %s원"
+                      % (_pn, curiosity_mod.PAID_EXPLAIN_PER_USD,
+                         format(curiosity_mod.paid_explain_won(_pn), ",")))
         try:
             batch.log("황금 3축 " + axes_mod.rotation_line(s, channel=_ch_arg))
         except Exception:
@@ -2505,10 +2588,18 @@ def start_auto_batch(b):
             elif story_mod.is_stickman(mode):
                 batch.log("0원 모드: 스틱맨 — AI 그림 0% · 직접 그린 2분할 카드")
             elif _curio_b:
-                batch.log("0원 모드: 일상·도시 원리 — 핵심 원리 10~15컷 무료 AI 설명 그림(단면·작동) + 나머지 합법 무료 실사(동영상 클립+켄번즈 사진) · 워터마크 '%s'"
-                          % _channel_display_name(s, _ch))
+                if _paid_explain:
+                    batch.log("일상·도시 원리 — 핵심 원리·단면·훅·장면 전환 %d컷을 유료 AI 설명 그림(Nano Banana 3 · gemini-nano-banana-3)으로 + 나머지 합법 무료 실사(동영상 클립+켄번즈 사진) · 워터마크 '%s'"
+                              % (curiosity_mod.paid_explain_count(s), _channel_display_name(s, _ch)))
+                else:
+                    batch.log("0원 모드: 일상·도시 원리 — 핵심 원리 10~15컷 무료 AI 설명 그림(단면·작동) + 나머지 합법 무료 실사(동영상 클립+켄번즈 사진) · 워터마크 '%s'"
+                              % _channel_display_name(s, _ch))
             elif story_mod.is_health(mode):
-                batch.log("0원 모드: 건강창고 — 합법 무료 실사 사진 + 코드 도표(스틱맨·차트·체크리스트) · AI 그림 0% · 워터마크 '건강창고'")
+                if _paid_explain:
+                    batch.log("건강·도시 원리 — 핵심 원리·단면·훅·장면 전환 %d컷을 유료 AI 설명 그림(Nano Banana 3 · gemini-nano-banana-3)으로 + 나머지 합법 무료 실사 사진 + 코드 도표 · 워터마크 '%s'"
+                              % (curiosity_mod.paid_explain_count(s), _channel_display_name(s, _ch)))
+                else:
+                    batch.log("0원 모드: 건강창고 — 합법 무료 실사 사진 + 코드 도표(스틱맨·차트·체크리스트) · AI 그림 0% · 워터마크 '건강창고'")
             elif story_mod.is_essay(mode):
                 batch.log("0원 모드: 교양·철학 만화 정리 — 로컬 일러스트 우선 + 무료 명화·판화·실사(밝은 웹툰 톤 ESSAY_GRADE) · AI 그림 0% · 챕터 카드·미니멀 자막")
             else:
@@ -3681,6 +3772,21 @@ def _hb_event(reason=""):
     """명령·작업이 시작/끝난 순간 — 다음 상태 보고를 곧바로 하게 깨우기만 한다(통신 없음·즉시 반환)."""
     try:
         heartbeat_mod.record_event(reason)
+    except Exception:
+        pass
+
+
+def _hb_failure(error="", logs=None, task=None):
+    """v2.3.54 — 작업·배치 실패 원인(≤300자)과 제작로그 마지막 15줄을 상태 보고에 싣는다.
+
+    · 키·토큰은 heartbeat.mask_secrets 가 가린다 · 통신 없음 · 실패해도 제작을 막지 않는다.
+    """
+    try:
+        try:
+            s = util.load_settings()
+        except Exception:
+            s = {}
+        heartbeat_mod.record_failure(error=error, logs=logs, task=task, settings=s)
     except Exception:
         pass
 

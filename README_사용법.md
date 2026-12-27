@@ -1,8 +1,10 @@
-# 영상공장 v2.3.53 (히스토리메이커) — 역사 다큐 + 웹툰·실화 + 스틱맨 + 🌙 수면 낭독 + 📊 랭킹 차트 + 📋 인포그래픽 다큐 + 💪 알고보면 TV 스튜디오 + 📚 교양·철학 만화 정리 + 🛠 원리·공학 교대 쇼츠 + 🔥 헬마드 공식·다채널·수익화 + 📤 원격 업로드(upload_task) + 📺 채널 프로필 유튜브 연결 + 🔁 쇼츠만 재굽기(reshorts_task) + 🏙 일상·도시 원리(curiosity · 신비한 건축사전 결) + 🛠 화질·썸네일 매칭 수리(1080p 고화질·주제 일치 썸네일) + 🏙 핵심 원리 AI 설명 그림(단면도·작동)
+# 영상공장 v2.3.54 (히스토리메이커) — 역사 다큐 + 웹툰·실화 + 스틱맨 + 🌙 수면 낭독 + 📊 랭킹 차트 + 📋 인포그래픽 다큐 + 💪 알고보면 TV 스튜디오 + 📚 교양·철학 만화 정리 + 🛠 원리·공학 교대 쇼츠 + 🔥 헬마드 공식·다채널·수익화 + 📤 원격 업로드(upload_task) + 📺 채널 프로필 유튜브 연결 + 🔁 쇼츠만 재굽기(reshorts_task) + 🏙 일상·도시 원리(curiosity · 신비한 건축사전 결) + 🛠 화질·썸네일 매칭 수리(1080p 고화질·주제 일치 썸네일) + 🏙 핵심 원리 AI 설명 그림(단면도·작동)
 클릭 몇 번으로 **자료 수집 → 대본 → 시네마틱 그림 → 성우·BGM → 영상 조립 → 유튜브 제목·썸네일**까지
 만들어 주는 프로그램입니다. (로이창고와 별개로 도는 독립 프로그램 · 로이창고는 건드리지 않습니다)
 
 지원 모드: 역사 다큐 · 웹툰·실화 스토리 · 스틱맨(경제·심리·생활) · 🌙 수면 낭독 · 📊 랭킹 차트 · 🔭 우주·심해 미스터리 · 💼 기업·재벌·경제사 · 📋 인포그래픽 다큐 · 💪 건강창고 도표 · 📚 교양·철학 만화 정리
+
+v2.3.54 (2026-12-27) — 🛠 **실패 원인 상태 보고(lastError·lastLogTail) + Typecast 순차 호출(workers=1 · 0.4초 간격) + 🎨 핵심 설명 그림 유료 Nano Banana 3(알고보면 TV 25~30장 · 머니체크 TV 15~20장 · health 모드 옵션 명시 시 · 최대 30장 하드 캡 · 썸네일 대표 1장 · `paidAiCount`·`paidAiUsd`·`paidAiWon`)** — 13:02 엘리베이터 재제작이 `성우·BGM 생성 60.0%`에서 멈췄는데 상태 파일에 사유가 없어 원격에서 원인을 볼 수 없었다 · `sync/history_state.json` 에 `lastError`(≤300자) · `lastLogTail`(제작로그 마지막 15줄) 기록(키·토큰 마스킹) · Typecast Lite 429 폭주 방지 · 429 `rate limit exceeded` 를 월 한도로 오인하던 분류 수정 · 잔여 크레딧 확인 429·5xx 한두 번 재시도 ／ 「v2.3.54 자세히」
 
 v2.3.53 (2026-12-27) — 🛠 **성우 Typecast Yongsik 고정 수리** — `voiceEngine=typecast`인데 Typecast API 키가 없으면 `resolve_engine` 이 아무 로그 없이 Gemini(Charon)로 내리던 버그 수정 · 키가 없으면 안내 로그 남기고 중단(다른 성우로 폴백 금지) · `start_auto_batch` 시작 전 키 확인·안내 · 상태 보고에 `hasTypecastKey`·`voiceResolved` 추가 ／ 「v2.3.53 자세히」
 
@@ -1205,6 +1207,31 @@ v2.3.27 (2026-12-18) — **🎙️ Gemini 성우(유료) 정상 동작 · 🖼�
 · 🖼 **이전 스타일 기본값** — 본편 실사 컷은 밝은 전체 실사 사진 + 작은 좌상단 채널명 배지 + 작은 우상단 번호 칩 + 하단 자막 박스(1~2줄)만. 우상단 워터마크 문구·가운데 노란 키워드는 찍지 않습니다(`PHOTO_TEXT_DEFAULT=False` 유지). 썸네일은 `make_photo_thumbnail` — 밝은 전체 실사 사진 위 좌상단 채널 배지 + 안전 여백(좌우·상하 5.5%) 안의 1~2줄 제목만, 분할 검은 반쪽·반쪽 스틱맨·경계 잘림 없음.
 · ✅ v2.3.44 유지 — 하드 컷(`XFADE_CUT=0`), `TOPIC_KO_EN` 대사↔사진 매칭, `fullHD` 고해상도·선명화, `used_media.json` 편 간 사진 중복 방지.
 · 🧪 `tests/test_v2345.py` — 비운동 3주제 `stick_compare` 0개·운동 상투어 0건, 운동 2주제 기존 자세 도표·루틴 허용, 머니체크 채널명 0건 검증, 새 스타일 기본값.
+
+## v2.3.54 자세히 — 🛠 실패 원인 상태 보고(lastError·lastLogTail) + Typecast 순차 호출(429 폭주 방지) + 🎨 핵심 25~30장 Nano Banana 3 설명 그림
+
+성재님 2026-12-27 — 집 PC `영상공장 v2.3.53` 엘리베이터 1호 재제작(`auto261227-124950-227`)이 `12:49:50` 시작 → `13:02:25` **`성우·BGM 생성 60.0%`**에서 멈추고 `idle` 로 돌아갔는데, 새 미리보기 폴더도 없고 `sync/history_state.json` 에도 `hasTypecastKey: true` · `voiceResolved: "typecast"` 만 있어 **실패 사유를 원격에서 볼 수 없었다**.
+
+· 🩺 **실패 원인을 상태 파일에 싣는다** — `engine/heartbeat.py` 의 `record_failure(error, logs, task, settings)` · `clear_failure()` · `mask_secrets()` 를 추가하고 서버(`서버.py`)의 **단편 파이프라인 예외(`run_pipeline`) · 배치 편 실패 · 배치 전체 예외(`run_batch`)** 에서 호출합니다.
+  - `sync/history_state.json` 에 **`lastError`**(최대 300자) · **`lastLogTail`**(제작로그 마지막 **15줄**, 한 줄 최대 300자)을 싣습니다. 배치를 새로 시작하거나 전부 성공하면 지난 실패 기록은 비웁니다.
+  - **키·토큰 마스킹** — 설정의 `typecastKey`·`geminiKeys`·`paidGeminiKey`·`pixabayKey`·`pexelsKey`·`unsplashKey`·`hfToken`·`elevenKey`·`githubToken` 값과 `Bearer …` · `X-API-KEY: …` · `api_key=…` · `token=…` · `?key=…` · `AIza…` · `ghp_…` · `sk-…` · `ya29.…` · JWT · 32자 이상 16진수 토큰은 **앞 6자…뒤 4자**만 남기고 가립니다(값은 어디에도 담지 않음).
+  - `remote` 상태에도 `lastError` 를 포함합니다(원격 명령이 시작 전에 거부된 이유까지 보임). 16KB 상한을 넘으면 `lastLogTail` 을 6줄·140자로 줄이고, 그래도 넘으면 비웁니다.
+· 🎙 **Typecast 동시 요청 3 → 1(순차)** — `engine/speech.py` 의 `run_engine()` 은 Typecast 문단을 **하나씩(`workers = 1`)** 순서대로 부르고 요청 사이 **0.4초**(`TYPECAST_REQUEST_GAP`) 쉽니다. 한 문단이 재시도 끝에 실패하면 더 찌르지 않고 멈춥니다(성공한 문단은 캐시라 30초 뒤 재시도 때 남은 것만 부릅니다). Gemini(3개)·기타(4개) 병렬은 그대로입니다.
+  - **429 지수 백오프(8→…→180초 · 최대 7회)·같은 성우 유지·Gemini 무단 폴백 금지는 그대로.**
+  - 429 본문 분류 수정(`typecast_tts._is_quota_error`) — `rate limit exceeded` 같은 **일시 429** 가 `limit exceeded` 라는 글자 때문에 월 한도(fatal)로 오인되어 백오프 없이 멈추던 문제를 고쳤습니다. 월 한도·크레딧 소진(`monthly`·`credit`·`quota`·`usage limit`·`plan limit` 등)은 여전히 복구 불가로 즉시 중단합니다.
+  - 잔여 크레딧 조회(`typecast_tts.subscription`)가 429·5xx 로 막히면 1.5초 → 3초 뒤 한두 번 더 물어봅니다(성우 시작 전에 편 전체가 멈추지 않게).
+· 🎨 **핵심 25~30장 유료 AI 설명 그림 — Nano Banana 3 (`explainImageEngine` · `paidExplainCount`)** — 성재님 선택 카드 확정 *"핵심 25~30장 AI 그림 · 편당 약 1,800~2,100원 (추천 · 가성비 최고)"*.
+  - **`mode=health` (알고보면 TV 일상·도시 원리 · 머니체크 TV) 에서 옵션을 명시했을 때만** — `explainImageEngine="nano3"` 이면 `paidExplainCount`(기본 28 · 1~30) 만큼 **대본 핵심 원리·단면·훅(첫 컷)·장면 전환 컷**을 `gemini-nano-banana-3`(`IMAGE_MODELS["nano3"]` · `engine/media.generate_image`)로 직접 그립니다. 집 PC에 이미 저장된 **유료 Gemini 키(`paidGeminiKey`)** 만 사용 — 새 API 키 없음. **미지정이면 꺼짐(0장 · 무료 유지 · 과금 없음)**, health 가 아닌 모드는 받지 않습니다.
+  - **머니체크 TV 도 명시 시 그대로 동작** — 성재님 15:14 확정: `channel_id: moneycheck` 에서 `explainImageEngine: "nano3"` · `paidExplainCount: 15~20`(예: 18) 을 보내면 그 장수 그대로 Nano Banana 3 + Yongsik 성우로 제작합니다(하한 1 · 상한 30 하드 캡). 기본값은 무료 0원.
+  - **비용** — 장당 `$0.0504` ≈ `71원` · 28컷 ≈ `$1.41` ≈ `1,976원` · 18컷 ≈ `$0.91` ≈ `1,278원` · **한 편 최대 30장 하드 캡**(30 × $0.0504 ≈ $1.51 ≈ 2,117원 · `curiosity.PAID_EXPLAIN_MAX = 30`, `remote_cmd.clamp_paid_explain_count` 1~30, 30 이상은 30으로).
+  - **선별(`curiosity.select_paid_explain_cuts`)** — ① 첫 컷(훅) ② 장면 전환(장면마다 첫 컷 · 상한의 40%) ③ 핵심 원리·단면 점수 높은 컷(한 장면 최대 4컷) ④ 남은 자리는 점수 순(최대 6컷). 실패한 컷은 주제 맞는 실사를 그대로 유지(제작 멈춤 없음).
+  - **썸네일** — 이 25~30장(머니체크는 15~20장) 중 **가장 주제와 잘 맞는 대표 1장(훅/단면)**을 썸네일 배경으로 우선 사용(`curiosity.pick_ai_explain_thumbnail` · 유료 Nano Banana 3 컷 우선 · 첫 컷 가점 · 알고보면 TV · 머니체크 TV 모두) → 크레인·초원 같은 엉뚱한 썸네일 방지. 해당 컷이 없으면 기존 v2.3.51 실사 매칭 경로 그대로.
+  - **검수보고** — `검수보고.json` 에 **`paidAiCount` · `paidAiUsd` · `paidAiWon`** + `aiExplain`(컷 목록 · 엔진 · 금액) 기록(`제작품질.json`에도 저장). `제작품질.json` · `검수보고` 백필 경로 모두 반영.
+  - **기본값 무료 · 유료 키 가드** — `explainImageEngine` 을 명시하지 않으면 0장(무료 0원 · 기존과 동일). nano3 를 골랐는데 유료 Gemini 키가 없으면 `start_auto_batch` 가 400 으로 막습니다. 무료 핵심 AI 그림(10~15컷)은 기존대로 `curiosity` 프리셋에서만.
+  - **원격 명령** — `explainImageEngine: "nano3"` · `paidExplainCount: 28`(머니체크는 15~20) 을 `remote_cmd` 가 그대로 실어 보냅니다(`/api/auto/start` · 설정의 같은 이름 키도 동일).
+  - 기본값은 꺼짐(0장) — 다른 편·채널의 동작·비용은 바뀌지 않습니다.
+· 🧪 `tests/test_v2354.py` — 기존 테스트 전체 통과 · `lastError` 300자·`lastLogTail` 15줄·마스킹(설정 키·헤더·URL·토큰 모양) · 실패→상태 파일 반영/성공·새 배치 시 비움 · Typecast 동시성 1·요청 간격 0.3~0.5초 · 429 `rate limit exceeded` 일시 분류 · 구독 조회 재시도 · 유료 Nano Banana 3 25~30컷(머니체크 15~20컷) 선별/하드 캡 30/썸네일 대표 1장/검수보고 `paidAiCount`·`paidAiUsd`·`paidAiWon`/머니체크 기본 무료·명시 시 유료/원격 명령 필드.
+· 🔒 UI · 기존 영상(`QXDhX68nU1M`, `GSgwOKhzxxE` 등) · `roichanggo` 는 건드리지 않았습니다.
 
 ## v2.3.53 자세히 — 🛠 성우 Typecast Yongsik 고정 수리 (건강창고·일상·도시 원리가 조용히 Gemini Charon으로 내려가던 버그)
 

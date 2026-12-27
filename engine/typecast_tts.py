@@ -190,16 +190,28 @@ def subscription(key=None, settings=None, timeout=15, opener=None):
         return {"ok": False, "error": "Typecast API 키가 없습니다. 설정 ③에 키를 넣어 주세요."}
     req = urllib.request.Request(SUBSCRIPTION_URL, headers={
         "X-API-KEY": k, "Accept": "application/json", "User-Agent": UA})
-    try:
-        raw = _open(req, timeout=timeout, opener=opener)
-        if isinstance(raw, bytes):
-            raw = raw.decode("utf-8", "replace")
-        d = json.loads(raw or "{}")
-    except urllib.error.HTTPError as ex:
-        return {"ok": False, "error": "Typecast 연결 실패: " + _err_text(ex)}
-    except Exception as ex:
-        return {"ok": False, "error": "Typecast 연결 실패: " + _err_text(ex)}
-    out = parse_subscription(d)
+    # v2.3.54 — 잔여 크레딧 확인이 429·5xx 로 잠깐 막히면(일시) 한두 번 더 물어본다
+    #   (여기서 그냥 실패하면 성우 시작 전에 편 전체가 멈춘다 · 1.5초 → 3초)
+    d = None
+    for attempt in range(3):
+        try:
+            raw = _open(req, timeout=timeout, opener=opener)
+            if isinstance(raw, bytes):
+                raw = raw.decode("utf-8", "replace")
+            d = json.loads(raw or "{}")
+            break
+        except urllib.error.HTTPError as ex:
+            code = int(getattr(ex, "code", 0) or 0)
+            if code in (429, 500, 502, 503, 504) and attempt < 2:
+                time.sleep(min(4.0, 1.5 * (2 ** attempt)))
+                continue
+            return {"ok": False, "error": "Typecast 연결 실패: " + _err_text(ex)}
+        except Exception as ex:
+            if attempt < 2:
+                time.sleep(min(4.0, 1.5 * (2 ** attempt)))
+                continue
+            return {"ok": False, "error": "Typecast 연결 실패: " + _err_text(ex)}
+    out = parse_subscription(d if isinstance(d, dict) else {})
     out["checkedAt"] = time.strftime("%Y-%m-%d %H:%M:%S")
     return out
 
@@ -326,7 +338,13 @@ def _retry_after(ex):
 
 
 def _is_quota_error(body=""):
+    """429 본문이 '월 한도·크레딧 소진'(복구 불가)인지 — 단순 'rate limit exceeded'(일시)는 빼고 본다.
+
+    v2.3.54 — Typecast 문서의 429 는 'Rate limit exceeded'(일시). 예전에는 'limit exceeded' 가
+      걸려 429 가 곧바로 fatal 이 되었고, 그 뒤 백오프 재시도를 하지 못했다.
+    """
     low = str(body or "").lower()
+    low = re.sub(r"(?:rate[\s_-]?limit|too many requests|throttl\w*)", " ", low)
     return any(w in low for w in ("credit", "quota", "limit exceeded", "monthly", "plan limit",
                                   "usage limit", "billing", "insufficient"))
 

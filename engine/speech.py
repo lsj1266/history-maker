@@ -37,6 +37,8 @@ GEMINI_DOC_PAUSE = 0.30
 GEMINI_PAUSE_MAX = 0.50
 GEMINI_UNIT_CHARS = 170
 GEMINI_UNIT_SENTENCES = 3
+# v2.3.54 — Typecast 는 문단을 하나씩(workers=1) 순서대로 부르고 요청 사이 이만큼 쉰다(0.3~0.5초)
+TYPECAST_REQUEST_GAP = 0.4
 
 
 def gemini_units(text, limit=GEMINI_UNIT_CHARS, max_sentences=GEMINI_UNIT_SENTENCES):
@@ -817,11 +819,22 @@ def build_narration(scenes, workdir, settings, log=print, progress=None, should_
                              "성우 녹음 %d/%d" % (done[0], len(todo)))
 
         if todo:
-            # Gemini 무료 키는 분당 한도가 있다 — 4개를 한꿈에 던지지 않는다
-            # Typecast Lite 는 동시 요청 5개까지 — 3개씩 안전하게
-            workers = 3 if eng in ("gemini", "typecast") else 4
-            with ThreadPoolExecutor(max_workers=workers) as ex:
-                list(ex.map(work, todo))
+            if eng == "typecast":
+                # v2.3.54 — Typecast Lite 429 폭주 방지: 문단을 하나씩(workers=1) 순서대로,
+                #   요청 사이 0.4초 간격으로 부른다. 429 백오프·같은 성우 유지 원칙은 그대로.
+                for _i, u in enumerate(todo):
+                    if should_stop and should_stop():
+                        break
+                    work(u)
+                    if errors:
+                        break            # 한 문단이 재시도 끝에 실패하면 더 찌르지 않는다
+                    if _i < len(todo) - 1:
+                        time.sleep(TYPECAST_REQUEST_GAP)
+            else:
+                # Gemini 무료 키는 분당 한도가 있다 — 4개를 한꿈에 던지지 않는다
+                workers = 3 if eng == "gemini" else 4
+                with ThreadPoolExecutor(max_workers=workers) as ex:
+                    list(ex.map(work, todo))
         if errors:
             raise errors[0]
         return jobs

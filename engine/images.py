@@ -1474,6 +1474,51 @@ def generate_explain_image(prompt, path, settings=None, log=None, should_stop=No
     return _out(False, error="; ".join(tried[-2:])[:240])
 
 
+def generate_paid_explain_image(prompt, path, settings=None, log=None, should_stop=None,
+                                seed=0, negative=""):
+    """v2.3.54 — 핵심 원리 AI 설명 그림 1장을 **Nano Banana 3(유료)** 로 그린다.
+
+    · model = gemini-nano-banana-3 (IMAGE_MODELS["nano3"] · 장당 $0.0504 ≈ 71원)
+    · 집 PC에 이미 저장된 유료 Gemini 키(paidGeminiKey)만 쓴다 — 새 키 없음.
+    · 실패하면 {"ok": False} → 부르는 쪽이 주제 맞는 실사 컷을 그대로 유지(제작은 멈추지 않음).
+    반환: {ok, path, engine, engineKey:"nano3", seconds, cost(원), usd, error}
+    """
+    started = time.time()
+    s = settings if isinstance(settings, dict) else {}
+    log = log or (lambda *_: None)
+    per = IMAGE_MODELS.get("nano3", {}).get("per_image_usd", 0.0504)
+    out = {"ok": False, "path": "", "engine": "", "engineKey": "nano3",
+           "seconds": 0.0, "cost": 0, "usd": 0.0, "error": ""}
+    if should_stop and should_stop():
+        out["error"] = "stopped"
+        return out
+    key = str(s.get("paidGeminiKey") or "").strip()
+    if not key:
+        out["error"] = "유료 Gemini API 키가 없습니다"
+        return out
+    model = IMAGE_MODELS.get("nano3", {}).get("model") or "gemini-nano-banana-3"
+    try:
+        media.generate_image(str(prompt or ""), path, key, model=model, aspect="16:9", log=log)
+    except Exception as ex:
+        out["error"] = str(ex)[:200]
+        out["seconds"] = round(time.time() - started, 1)
+        return out
+    if not os.path.isfile(path) or os.path.getsize(path) < 1000:
+        out["error"] = "그림 파일이 비어 있습니다"
+        out["seconds"] = round(time.time() - started, 1)
+        return out
+    try:
+        from . import cost as _cost
+        won_val = int(_cost.won(per))
+    except Exception:
+        won_val = int(round(per * 1400))
+    out.update({"ok": True, "path": path,
+                "engine": "Nano Banana 3 (gemini-nano-banana-3)",
+                "engineKey": "nano3", "seconds": round(time.time() - started, 1),
+                "cost": won_val, "usd": float(per), "error": ""})
+    return out
+
+
 def _hf_images(scenes, img_dir, token, log=print, progress=None, should_stop=None,
                indices=None, span=(0, 100), mode="", preset="", ledger=None):
     """장면마다 Hugging Face 무료 고화질 웹툰 그림 → {전체 인덱스: record}.

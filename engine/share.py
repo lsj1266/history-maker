@@ -393,7 +393,9 @@ def _settings_snapshot(settings):
     s = settings or {}
     keep = ("mode", "storyPreset", "imageEngine", "imageFallback", "veoOpening", "openingClips",
             "voiceEngine", "voice", "rate", "pitch", "bgmVolume", "sceneSec", "storySubs",
-            "autoComment", "hfMotion", "hfPreferred")
+            "autoComment", "hfMotion", "hfPreferred",
+            "explainImageEngine", "paidExplainCount", "typecastVoiceId", "typecastModel",
+            "typecastTempo", "typecastEmotion")
     snap = {k: s.get(k) for k in keep if k in s}
     snap["hf"] = bool(s.get("hfToken"))
     snap["paidImage"] = bool(s.get("paidGeminiKey"))
@@ -575,6 +577,27 @@ def build_report(result=None, folder=None, upload=None, logs=None, settings=None
         ve = str((settings or {}).get("voiceEngine") or "").strip().lower()
         actual_voice = {"gemini": "gemini", "elevenlabs": "elevenlabs", "free": "edge-tts",
                         "edge": "edge-tts"}.get(ve, ve or "unknown")
+    # v2.3.54 — 유료 AI 설명 그림(Nano Banana 3) 장수·금액 (검수보고 paidAiCount · paidAiUsd · paidAiWon)
+    _hc = result.get("healthCuts") if isinstance(result.get("healthCuts"), dict) else {}
+    ai_expl = _hc.get("aiExplain") if isinstance(_hc.get("aiExplain"), dict) else {}
+    if not ai_expl and isinstance(qfile.get("aiExplain"), dict):
+        ai_expl = qfile.get("aiExplain") or {}
+
+    def _num0(v, fl=False):
+        try:
+            return float(v or 0) if fl else int(float(v or 0))
+        except Exception:
+            return 0.0 if fl else 0
+
+    paid_count = _num0(result.get("paidAiCount") if result.get("paidAiCount") is not None else
+                       (qfile.get("paidAiCount") if qfile.get("paidAiCount") is not None
+                        else ai_expl.get("paidGenerated")))
+    paid_usd = _num0(result.get("paidAiUsd") if result.get("paidAiUsd") is not None else
+                     (qfile.get("paidAiUsd") if qfile.get("paidAiUsd") is not None
+                      else ai_expl.get("paidUsd")), fl=True)
+    paid_won = _num0(result.get("paidAiWon") if result.get("paidAiWon") is not None else
+                     (qfile.get("paidAiWon") if qfile.get("paidAiWon") is not None
+                      else ai_expl.get("paidWon")))
     render_mode = str(result.get("renderMode") or qfile.get("renderMode") or "").strip()
     render_label = str(result.get("renderModeLabel") or qfile.get("renderModeLabel") or
                        ({"kenburns": "고급 렌더(떨림 없는 켄번즈 줌·크로스디졸브)",
@@ -616,6 +639,11 @@ def build_report(result=None, folder=None, upload=None, logs=None, settings=None
         "actualVoiceEngine": actual_voice,
         "renderMode": render_mode,
         "renderModeLabel": render_label,
+        # v2.3.54 — 핵심 원리 유료 AI 설명 그림(Nano Banana 3 · health+curiosity 전용)
+        "paidAiCount": int(paid_count),
+        "paidAiUsd": round(float(paid_usd), 4),
+        "paidAiWon": int(paid_won),
+        "aiExplain": ai_expl,
         "qualityGate": qfile.get("qualityGate") if isinstance(qfile.get("qualityGate"), dict) else None,
         "hashtags": result.get("hashtags") or meta.get("hashtags") or [],
         "chapters": result.get("chapters") or meta.get("chapters") or [],

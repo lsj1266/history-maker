@@ -61,11 +61,17 @@ _ONELINE_FIELDS = ("mode", "style", "modeKey", "minutes", "count", "publishMode"
                    "upload", "paceSchedule", "sceneSec", "shorts", "startDate", "intervalDays",
                    "hour", "imageEngine", "voiceEngine", "freeOnly", "paidImage", "lowCost",
                    "rate", "pitch", "preset", "category", "source", "format", "seedKey",
-                   "typecastVoiceId", "typecastModel", "typecastTempo", "typecastEmotion")
+                   "typecastVoiceId", "typecastModel", "typecastTempo", "typecastEmotion",
+                   "explainImageEngine", "paidExplainCount")
 ONELINE_MINUTES = 9          # 8~9분(중간광고 · 8분 30초 목표 · 4,400~5,000자)
 ONELINE_MODE = "health"      # 알고보면 TV
 # v2.3.20 — 원격 명령에서 그림 엔진 고르기 (유료 nano3/flash · 무료 free/hf/photo)
 IMAGE_ENGINES = ("free", "photo", "hf", "nano3", "flash", "local_graphic")
+# v2.3.54 — 핵심 원리 유료 AI 설명 그림(Nano Banana 3) — health+curiosity 전용 · 25~30컷 · 하드 캡 30
+EXPLAIN_ENGINES = ("nano3", "free")
+PAID_EXPLAIN_MIN = 25
+PAID_EXPLAIN_MAX = 30
+PAID_EXPLAIN_TARGET = 28
 UA = "HistoryMaker-Remote/2.3.12 (python-urllib)"
 
 # publishMode → 기존 자동 모드 action
@@ -210,6 +216,31 @@ def clamp_voice_engine(v):
     return key if key in ("gemini", "free", "edge", "elevenlabs", "typecast", "auto") else "auto"
 
 
+def clamp_explain_engine(v):
+    """v2.3.54 — 핵심 원리 설명 그림 엔진. nano3(유료 Nano Banana 3) | free(무료) | ''(생략)."""
+    key = str(v or "").strip().lower()
+    if key in ("nano3", "nano", "nano-banana-3", "nano_banana_3", "nanobanana3",
+               "gemini-nano-banana-3", "paid"):
+        return "nano3"
+    if key in ("free", "off", "none", "0", "false", "무료"):
+        return "free"
+    return ""
+
+
+def clamp_paid_explain_count(v):
+    """v2.3.54 — 유료 AI 설명 그림 장수 (1~30 · 하드 캡 30). 없거나 틀리면 None.
+
+    · 알고보면 TV(curiosity) 25~30컷 · 머니체크 TV 15~20컷 처럼 채널마다 다르게 보낼 수 있게 하한은 1.
+    """
+    if v is None or str(v).strip() == "":
+        return None
+    try:
+        n = int(float(str(v).strip()))
+    except Exception:
+        return None
+    return max(1, min(PAID_EXPLAIN_MAX, n))
+
+
 def clamp_tempo(v):
     """v2.3.52 — Typecast 말 빠르기(0.5~2.0). 없거나 틀리면 None(PC 설정 유지)."""
     if v is None or str(v).strip() == "":
@@ -312,6 +343,11 @@ def normalize(raw):
         "typecastModel": str(raw.get("typecastModel") or "").strip()[:20],
         "typecastTempo": clamp_tempo(raw.get("typecastTempo")),
         "typecastEmotion": str(raw.get("typecastEmotion") or "").strip()[:24],
+        # v2.3.54 — 핵심 원리 유료 AI 설명 그림 (health+curiosity 전용 · Nano Banana 3 · 최대 30장)
+        "explainImageEngine": (clamp_explain_engine(raw.get("explainImageEngine") or raw.get("paidExplainEngine"))
+                               if raw.get("explainImageEngine") is not None or raw.get("paidExplainEngine") is not None
+                               else None),
+        "paidExplainCount": clamp_paid_explain_count(raw.get("paidExplainCount")),
         "freeOnly": (bool(raw.get("freeOnly")) if raw.get("freeOnly") is not None else None),
         "paidImage": (bool(raw.get("paidImage")) if raw.get("paidImage") is not None else None),
         # v2.3.12 — 이 버전보다 낮은 PC는 실행하지 않고 기다린다 ("2.3.12") 
@@ -436,6 +472,14 @@ def build_request(cmd):
         req["typecastTempo"] = clamp_tempo(cmd.get("typecastTempo"))
     if str(cmd.get("typecastEmotion") or "").strip():
         req["typecastEmotion"] = str(cmd.get("typecastEmotion")).strip()[:24]
+    # v2.3.54 — 핵심 원리 유료 AI 설명 그림 (explainImageEngine · paidExplainCount)
+    if cmd.get("explainImageEngine") is not None:
+        _ee = clamp_explain_engine(cmd.get("explainImageEngine"))
+        req["explainImageEngine"] = "nano3" if _ee == "nano3" else ("free" if _ee == "free" else "")
+    if cmd.get("paidExplainCount") is not None:
+        _pc = clamp_paid_explain_count(cmd.get("paidExplainCount"))
+        if _pc is not None:
+            req["paidExplainCount"] = _pc
     if cmd.get("freeOnly") is not None:
         req["freeOnly"] = bool(cmd.get("freeOnly"))
     if cmd.get("paidImage") is not None:

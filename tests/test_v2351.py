@@ -249,7 +249,7 @@ class ThumbnailMatchTest(unittest.TestCase):
     def test_server_uses_curiosity_picker_with_guards(self):
         srv = _read("서버.py")
         i = srv.index("건강창고 썸네일은 글자·배지가 구워 넣은 컷")
-        block = srv[i:i + 2600]
+        block = srv[i:i + 4000]   # v2.3.54 — AI 설명 그림 썸네일 우선 블록이 앞에 추가됨
         self.assertIn("curiosity_mod.is_curiosity_preset(preset)", block)
         self.assertIn("curiosity_mod.pick_thumbnail_photo(", block)
         import re as _re

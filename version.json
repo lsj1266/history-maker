@@ -1,9 +1,9 @@
 {
-  "version": "2.3.53",
+  "version": "2.3.54",
   "released": "2026-12-27",
-  "notes": "v2.3.53 — 🛠 성우 Typecast Yongsik 고정 수리 — voiceEngine=typecast 인데 Typecast API 키가 없으면 resolve_engine 이 아무 로그 없이 Gemini(Charon)로 조용히 내려보내던 버그 수정 · 키가 없으면 안내 로그를 남기고 중단(다른 성우로 폴백 금지) · start_auto_batch 시작 전 키 확인 + 안내 문구 400 · 상태 보고 history_state.json 에 hasTypecastKey·voiceEngine·voiceResolved·keySummary(이름만·키 값 없음) 추가 · health/curiosity 에서도 Typecast Yongsik(tc_5feb2085cca1a479e73bac37 · ssfm-v30 · kor · tempo 0.9 · emotion smart · 앞뒤 300자 문맥) 실제 호출 · 429 지수 백오프(8→…→180초·최대 7회) 유지 · AI 설명 그림 12컷·crf16 화질·썸네일·머니체크 TV·기존 공개 영상 불변 · tests/test_v2353.py 추가 · 전체 테스트 통과",
-  "zip": "https://raw.githubusercontent.com/lsj1266/history-maker/dist/history-maker-2.3.53.zip",
-  "zipFallback": "https://github.com/lsj1266/history-maker/raw/refs/heads/dist/history-maker-2.3.53.zip",
-  "sha256": "4f45eb160d8f5ffa4dc80a0752c4d99d2e23faea9ff95ab44ffeafecea02ebbd",
-  "size": 1479013
+  "notes": "v2.3.54 — 🛠 실패 원인 상태 보고 + Typecast 순차 호출(429 폭주 방지) + 🎨 핵심 설명 그림 유료 AI(Nano Banana 3) — sync/history_state.json 에 lastError(최대 300자)·lastLogTail(제작로그 마지막 15줄) 기록(키·토큰 마스킹 · 배치 실패/종료 경로) · engine/speech.py Typecast 동시 요청 3→1(순차 호출 + 0.4초 간격 · 429 지수 백오프·Gemini 무단 폴백 금지 유지) · 429 'rate limit exceeded'(일시)를 월 한도로 오인하던 분류 수정 · 잔여 크레딧 조회 429·5xx 재시도 · health 모드(알고보면 TV curiosity 25~30컷 · 머니체크 TV 15~20컷) 옵션 명시 시 explainImageEngine=nano3 · paidExplainCount(기본 28 · 1~30 · 최대 30장 하드 캡 · 장당 $0.0504 ≈ 71원 · 유료 Gemini 키) · 대본 핵심 원리·단면·훅·장면 전환 컷 · 썸네일은 그중 주제 맞는 대표 1장(훅/단면) 우선 · 검수보고 paidAiCount·paidAiUsd·paidAiWon · 미지정 시 무료 0원 유지 · 원격 명령 explainImageEngine·paidExplainCount · 기존 영상·UI·roichanggo 불변 · tests/test_v2354.py 추가 · 전체 테스트 통과",
+  "zip": "https://raw.githubusercontent.com/lsj1266/history-maker/dist/history-maker-2.3.54.zip",
+  "zipFallback": "https://github.com/lsj1266/history-maker/raw/refs/heads/dist/history-maker-2.3.54.zip",
+  "sha256": "7fa26d2d48584bcd5376834086fcd687b84dd134ee89a36c0d6acf9c60ad5c10",
+  "size": 1501916
 }

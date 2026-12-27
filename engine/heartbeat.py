@@ -25,9 +25,14 @@
   · 토큰이 없거나 상태 보고를 끄면(설정 stateReport) 조용히 아무것도 하지 않는다
 
 v2.3.16 — updater 에 version·applied·appliedAt 을 함께 싣고, 재기동 뒤 한 줄 설명도 실제 버전에 맞춘다.
+
+v2.3.54 — 실패 원인(lastError · 최대 300자)과 제작로그 마지막 15줄(lastLogTail)을 상태 파일에 싣는다.
+  2026-12-27 13:02 엘리베이터 재제작이 '성우·BGM 생성 60%'에서 멈췄는데 상태 파일에 사유가 없어
+  원격에서 원인을 볼 수 없었다. 키·토큰은 가리고(앞 6자…뒤 4자) 담는다.
 """
 import json
 import os
+import re
 import socket
 import threading
 import time
@@ -44,6 +49,33 @@ START_DELAY = 15              # 프로그램을 켠 뒤 첫 보고까지 (초)
 MIN_GAP = 60                  # 두 보고 사이 최소 간격 (초)
 MAX_BYTES = 16 * 1024         # 올릴 파일 상한 (넘으면 긴 문장을 줄인다)
 WHAT = "히스토리메이커 실시간 상태 — 프로그램이 자동으로 씁니다 (로이가 바로 읽는 파일)"
+
+# v2.3.54 — 실패 사유·제작로그 마지막 줄 (키·토큰은 가린다)
+MAX_ERROR_CHARS = 300         # lastError 최대 글자
+LOG_TAIL_LINES = 15           # lastLogTail 줄 수
+MAX_TAIL_LINE_CHARS = 300     # 한 줄 최대 글자
+
+_SECRET_SETTING_KEYS = ("typecastKey", "paidGeminiKey", "pixabayKey", "pexelsKey",
+                        "unsplashKey", "hfToken", "elevenKey", "githubToken")
+_SECRET_SETTING_LISTS = ("geminiKeys",)
+_SECRET_PATTERNS = (
+    # Authorization: Bearer xxx
+    (2, re.compile(r"(?i)\b(bearer)\s+([A-Za-z0-9._~+/=\-]{8,})")),
+    # X-API-KEY: xxx · api_key=xxx · token=xxx · password=xxx (머리글 이름만 남기고 값은 가린다)
+    (2, re.compile(r"(?i)((?:x-api-key|api[_-]?key|apikey|authorization|access[_-]?token|"
+                   r"refresh[_-]?token|client[_-]?secret|secret|token|password)"
+                   r"[\"']?\s*[:=]\s*[\"']?)([A-Za-z0-9._~+/=\-]{8,})")),
+    # 주소의 ?key=xxx · &token=xxx
+    (2, re.compile(r"(?i)([?&](?:key|api_key|access_token|token)=)([^&\s\"']+)")),
+    # 키 모양 그대로 (Google · GitHub · OpenAI · OAuth · JWT)
+    (1, re.compile(r"\b(AIza[0-9A-Za-z_\-]{16,}|gh[pousr]_[A-Za-z0-9]{16,}|"
+                   r"github_pat_[A-Za-z0-9_]{16,}|sk-[A-Za-z0-9_\-]{12,}|"
+                   r"ya29\.[A-Za-z0-9_\-.]{12,}|"
+                   r"eyJ[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{4,})\b")),
+    # 32자 이상 되는 긴 16진수 토큰
+    (1, re.compile(r"\b([0-9a-fA-F]{32,})\b")),
+)
+_FAILURE = {"at": "", "error": "", "logTail": [], "taskId": "", "taskTitle": ""}
 
 _LOCK = threading.Lock()
 _WAKE = threading.Event()
@@ -99,6 +131,77 @@ def device_name():
     with _LOCK:
         _DEVICE["name"] = name
     return name
+
+
+def mask_secrets(text="", settings=None):
+    """v2.3.54 — 오류·로그 원문에 키·토큰이 섞여도 상태 파일에는 가려서 담는다 (앞 6자…뒤 4자)."""
+    out = str(text if text is not None else "")
+    if not out:
+        return out
+    try:
+        secs = []
+        if isinstance(settings, dict):
+            for k in _SECRET_SETTING_KEYS:
+                v = str(settings.get(k) or "").strip()
+                if v:
+                    secs.append(v)
+            for k in _SECRET_SETTING_LISTS:
+                for v in (settings.get(k) or []):
+                    v = str(v or "").strip()
+                    if v:
+                        secs.append(v)
+        for v in sorted(set(secs), key=len, reverse=True):
+            if len(v) >= 8 and v in out:
+                out = out.replace(v, util.mask_key(v))
+        for ngroups, rx in _SECRET_PATTERNS:
+            if ngroups == 2:
+                out = rx.sub(lambda m: m.group(0)[:m.start(2) - m.start(0)] + util.mask_key(m.group(2)), out)
+            else:
+                out = rx.sub(lambda m: util.mask_key(m.group(1)), out)
+    except Exception:
+        return out
+    return out
+
+
+def record_failure(error="", logs=None, task=None, settings=None, when=None):
+    """v2.3.54 — 작업 실패 순간의 오류(≤300자)와 제작로그 마지막 15줄을 상태 보고에 남긴다.
+
+    · 키·토큰은 가리고 담는다 · 통신은 하지 않는다(하트비트만 깨운다).
+    · 배치·단편 파이프라인이 예외로 멈췄을 때 서버가 부른다.
+    """
+    try:
+        s = settings if isinstance(settings, dict) else {}
+        err = mask_secrets(str(error or "").strip(), s)[:MAX_ERROR_CHARS]
+        if isinstance(logs, str):
+            raw_lines = str(logs).splitlines()
+        else:
+            raw_lines = list(logs or [])
+        tail = []
+        for ln in raw_lines[-LOG_TAIL_LINES:]:
+            tail.append(mask_secrets(str(ln).rstrip(), s)[:MAX_TAIL_LINE_CHARS])
+        t = task if isinstance(task, dict) else {}
+        with _LOCK:
+            _FAILURE.update({"at": _now(when), "error": err, "logTail": tail,
+                             "taskId": str(t.get("id") or "")[:80],
+                             "taskTitle": str(t.get("title") or "")[:120]})
+            _LAST["reason"] = "실패"
+    except Exception:
+        return
+    _WAKE.set()
+
+
+def clear_failure():
+    """v2.3.54 — 새 작업이 시작되거나 성공적으로 끝나면 지난 실패 기록을 비운다."""
+    with _LOCK:
+        _FAILURE.update({"at": "", "error": "", "logTail": [], "taskId": "", "taskTitle": ""})
+
+
+def last_failure():
+    """v2.3.54 — 마지막 실패 기록 사본(테스트·진단용)."""
+    with _LOCK:
+        return {"at": _FAILURE["at"], "error": _FAILURE["error"],
+                "logTail": list(_FAILURE["logTail"]),
+                "taskId": _FAILURE["taskId"], "taskTitle": _FAILURE["taskTitle"]}
 
 
 def _clips(v):
@@ -215,6 +318,14 @@ def build_state(snapshot=None, settings=None, status=None, updater=None, now=Non
         st = "running" if task else "idle"
     remote = snap.get("remote") if isinstance(snap.get("remote"), dict) else {}
     cfg = github_cfg(s)
+    fail = last_failure()
+    last_error = snap.get("lastError") if snap.get("lastError") is not None else fail["error"]
+    tail = snap.get("lastLogTail") if snap.get("lastLogTail") is not None else fail["logTail"]
+    if isinstance(tail, str):
+        tail = tail.splitlines()
+    last_error = mask_secrets(str(last_error or "").strip(), s)[:MAX_ERROR_CHARS]
+    log_tail = [mask_secrets(str(x or "").rstrip(), s)[:MAX_TAIL_LINE_CHARS]
+                for x in list(tail or [])[-LOG_TAIL_LINES:]]
     state = {
         "schema": SCHEMA,
         "what": WHAT,
@@ -236,8 +347,12 @@ def build_state(snapshot=None, settings=None, status=None, updater=None, now=Non
         "voiceEngine": str(snap.get("voiceEngine") or s.get("voiceEngine") or ""),
         "voiceResolved": str(snap.get("voiceResolved") or ""),
         "keySummary": str(snap.get("keySummary") or "")[:120],
-        "remote": {k: str(remote.get(k) or "")[:120] for k in
-                   ("lastCheck", "lastResult", "lastId", "lastTitle", "current", "lastMessage")},
+        "remote": {k: mask_secrets(str(remote.get(k) or ""), s)[:120] for k in
+                   ("lastCheck", "lastResult", "lastId", "lastTitle", "current", "lastMessage",
+                    "lastError")},
+        # v2.3.54 — 마지막 실패 사유·제작로그 마지막 15줄 (키·토큰은 가림) — 원격에서 원인을 바로 본다
+        "lastError": last_error,
+        "lastLogTail": log_tail,
         "stateUrl": state_url(cfg["repo"], cfg["branch"]),
     }
     return state
@@ -251,7 +366,13 @@ def payload_bytes(state):
         task = slim.get("currentTask")
         if isinstance(task, dict):
             slim["currentTask"] = {k: (str(v)[:80] if isinstance(v, str) else v) for k, v in task.items()}
+        tail = slim.get("lastLogTail")
+        if isinstance(tail, list) and tail:
+            slim["lastLogTail"] = [str(x)[:140] for x in tail[-6:]]
         data = json.dumps(slim, ensure_ascii=False, indent=2).encode("utf-8")
+        if len(data) > MAX_BYTES:
+            slim["lastLogTail"] = []
+            data = json.dumps(slim, ensure_ascii=False, indent=2).encode("utf-8")
     return data
 
 
@@ -339,6 +460,7 @@ def _reset_for_tests():
         _LAST.update({"at": "", "ok": False, "commit": "", "skipped": "", "error": "", "reason": "", "bytes": 0})
         _TRACK["task"] = None
         _TRACK["at"] = ""
+        _FAILURE.update({"at": "", "error": "", "logTail": [], "taskId": "", "taskTitle": ""})
     _WAKE.clear()
 
 

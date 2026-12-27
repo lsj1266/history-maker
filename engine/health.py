@@ -4178,7 +4178,8 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
                 settings=None, log=print, progress=None, watermark=DEFAULT_CHANNEL_NAME,
                 searcher=None, max_seg=None, min_seg=None, videos=True,
                 video_searcher=None, video_downloader=None, skip_ids=None, skip_urls=None,
-                xfade=None, photo_text=None, should_stop=None, ai_generator=None):
+                xfade=None, photo_text=None, should_stop=None, ai_generator=None,
+                paid_ai_generator=None):
     """v2.3.30 — 건강창고: 긴 장면을 대본 문장 경계로 3~5초 컷으로 나누고
     컷마다 다른 실사 사진/스틱맨·도표 변형을 배정한다.
 
@@ -4401,9 +4402,17 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
                     spec["kind"] = "diagram"
             first_cut_done = first_cut_done or (i == 0 and j == 0)
     # v2.3.52 — 일상·도시 원리(curiosity)만: 핵심 원리 10~15컷을 무료 AI 단면·작동 그림으로 바꾼다.
+    #   v2.3.54 — explainImageEngine="nano3" 이면 25~30컷(하드 캡 30)을 Nano Banana 3(유료 Gemini 키)로 그린다.
     #   실패한 컷은 방금 고른 주제 맞는 실사를 그대로 유지한다(영상이 절대 멈추지 않음).
-    ai_report = {"enabled": False, "selected": 0, "generated": 0, "failed": 0, "cuts": []}
-    if curio is not None and curio.ai_explain_enabled(settings):
+    ai_report = {"enabled": False, "selected": 0, "generated": 0, "failed": 0, "cuts": [],
+                 "paid": False, "engineKey": "", "engine": "", "model": "", "requested": 0,
+                 "paidGenerated": 0, "paidFailed": 0, "paidUsd": 0.0, "paidWon": 0}
+    # v2.3.54 — 유료 설명 그림은 health 모드(알고보면 TV curiosity · 머니체크 TV squat)에서 명시 시 동작.
+    #   무료 핵심 AI 그림(10~15컷)은 기존대로 curiosity 프리셋에서만.
+    _cu = curio if curio is not None else curiosity_mod
+    paid_engine = curiosity_mod.paid_explain_engine(settings)
+    free_ai_on = bool(curio is not None and curio.ai_explain_enabled(settings))
+    if paid_engine or free_ai_on:
         ai_report["enabled"] = True
         ai_cands, ai_by_idx = [], {}
         for i, specs in enumerate(plan_specs):
@@ -4418,14 +4427,26 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
                        "spec": spec, "scene_no": i + 1, "part": j + 1}
                 ai_cands.append(row)
                 ai_by_idx[idx] = row
-        picks = curio.select_ai_cuts(ai_cands)
+        if paid_engine:
+            # v2.3.54 — 유료 Nano Banana 3: 대본 핵심 원리·단면·훅·장면 전환 25~30컷 (하드 캡 30)
+            paid_n = _cu.paid_explain_count(settings)
+            picks = _cu.select_paid_explain_cuts(ai_cands, paid_n)
+            ai_report.update({"paid": True, "engineKey": paid_engine,
+                              "engine": _cu.PAID_EXPLAIN_MODEL_LABEL,
+                              "model": _cu.PAID_EXPLAIN_MODEL, "requested": paid_n})
+        else:
+            picks = curio.select_ai_cuts(ai_cands)
         ai_report["selected"] = len(picks)
         if picks:
             try:
                 from . import images as _img_mod
             except Exception:
                 _img_mod = None
-            gen = ai_generator or (getattr(_img_mod, "generate_explain_image", None) if _img_mod else None)
+            if paid_engine:
+                gen = paid_ai_generator or (getattr(_img_mod, "generate_paid_explain_image", None)
+                                            if _img_mod else None)
+            else:
+                gen = ai_generator or (getattr(_img_mod, "generate_explain_image", None) if _img_mod else None)
             if gen is not None:
                 ai_dir = ensure_dir(os.path.join(folder, "ai_explain"))
                 topic_txt = str(board.get("title") or "")
@@ -4438,26 +4459,35 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
                     spec = row["spec"]
                     slv = spec["slide"]
                     idx = int(pick.get("index"))
-                    prompt = curio.ai_prompt_for_cut(spec.get("text") or "", topic=topic_txt,
+                    prompt = _cu.ai_prompt_for_cut(spec.get("text") or "", topic=topic_txt,
                                                      index=idx, variant=0)
                     dest = os.path.join(ai_dir, "ai_cut_%03d.jpg" % (idx + 1))
                     try:
                         res = gen(prompt, dest, settings=settings or {}, log=log,
                                   should_stop=should_stop, seed=101 + idx * 29,
-                                  negative=curio.AI_EXPLAIN_NEGATIVE)
+                                  negative=_cu.AI_EXPLAIN_NEGATIVE)
                     except Exception as ex:
                         res = {"ok": False, "error": str(ex)[:160]}
                     ok_ai = bool((res or {}).get("ok", bool((res or {}).get("path")))) \
                         and os.path.isfile(dest)
                     if not ok_ai:
                         ai_report["failed"] += 1
+                        if paid_engine:
+                            ai_report["paidFailed"] += 1
                         try:
                             log("핵심 원리 AI 설명 그림 컷 %d 실패 — 주제 맞는 실사를 유지합니다 (%s)"
                                 % (idx + 1, str((res or {}).get("error") or "")[:70]))
                         except Exception:
                             pass
                         continue
-                    eng = str((res or {}).get("engine") or "무료 AI")
+                    eng = str((res or {}).get("engine") or ("Nano Banana 3 (gemini-nano-banana-3)" if paid_engine else "무료 AI"))
+                    _ai_usd = float((res or {}).get("usd") or 0.0)
+                    _ai_won = int((res or {}).get("cost") or 0)
+                    if paid_engine:
+                        if _ai_usd <= 0:
+                            _ai_usd = float(_cu.PAID_EXPLAIN_PER_USD)
+                        if _ai_won <= 0:
+                            _ai_won = int(round(_ai_usd * 1400))
                     slv["photo"] = dest
                     slv["photo_url"] = ""
                     slv["photo_title"] = "핵심 원리 AI 설명 그림"
@@ -4477,22 +4507,41 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
                     slv["ai_engine"] = eng
                     slv["ai_prompt"] = prompt
                     slv["ai_seconds"] = (res or {}).get("seconds")
-                    slv["ai_cost"] = 0
-                    slv["_ai_camera"] = curio.ai_camera_for(idx)
+                    slv["ai_cost"] = _ai_won
+                    slv["ai_usd"] = _ai_usd
+                    slv["ai_paid"] = bool(paid_engine)
+                    slv["_ai_camera"] = _cu.ai_camera_for(idx)
                     ai_report["generated"] += 1
-                    ai_report["cuts"].append({"cut": idx + 1, "scene": row["scene_no"],
-                                              "engine": eng,
-                                              "seconds": (res or {}).get("seconds"),
-                                              "text": str(spec.get("text") or "")[:70]})
+                    _cut_row = {"cut": idx + 1, "scene": row["scene_no"], "engine": eng,
+                                "seconds": (res or {}).get("seconds"),
+                                "text": str(spec.get("text") or "")[:70]}
+                    if paid_engine:
+                        ai_report["paidGenerated"] += 1
+                        ai_report["paidUsd"] = round(float(ai_report.get("paidUsd") or 0.0) + _ai_usd, 4)
+                        ai_report["paidWon"] = int(ai_report.get("paidWon") or 0) + _ai_won
+                        _cut_row.update({"paidUsd": _ai_usd, "paidWon": _ai_won})
+                    ai_report["cuts"].append(_cut_row)
                     try:
-                        log("핵심 원리 AI 설명 그림 %d/%d — 컷 %d · %s · %.1fs · 0원"
-                            % (p_rank + 1, len(picks), idx + 1, eng,
-                               float((res or {}).get("seconds") or 0.0)))
+                        if paid_engine:
+                            log("핵심 원리 AI 설명 그림 %d/%d — 컷 %d · %s · %.1fs · $%.4f (약 %s원)"
+                                % (p_rank + 1, len(picks), idx + 1, eng,
+                                   float((res or {}).get("seconds") or 0.0), _ai_usd,
+                                   format(_ai_won, ",")))
+                        else:
+                            log("핵심 원리 AI 설명 그림 %d/%d — 컷 %d · %s · %.1fs · 0원"
+                                % (p_rank + 1, len(picks), idx + 1, eng,
+                                   float((res or {}).get("seconds") or 0.0)))
                     except Exception:
                         pass
         try:
-            log("핵심 원리 AI 설명 그림: %d컷 선별 · %d컷 생성 · 실패 %d컷 (나머지 실사 · 무료 0원)"
-                % (ai_report["selected"], ai_report["generated"], ai_report["failed"]))
+            if paid_engine:
+                log("핵심 원리 AI 설명 그림: %d컷 선별 · %d컷 생성 · 실패 %d컷 · 유료 %s %d장 ($%.4f ≈ %s원 · 최대 30장 하드 캡)"
+                    % (ai_report["selected"], ai_report["generated"], ai_report["failed"],
+                       curiosity_mod.PAID_EXPLAIN_MODEL_LABEL, ai_report["paidGenerated"],
+                       float(ai_report["paidUsd"]), format(int(ai_report["paidWon"]), ",")))
+            else:
+                log("핵심 원리 AI 설명 그림: %d컷 선별 · %d컷 생성 · 실패 %d컷 (나머지 실사 · 무료 0원)"
+                    % (ai_report["selected"], ai_report["generated"], ai_report["failed"]))
         except Exception:
             pass
     # v2.3.39 — 동작 문장은 즉시 영상 클립 · 나머지 정기 혼합으로 전체 약 30%(25~35%)까지
@@ -4691,7 +4740,10 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
                 if is_ai:
                     rec.update({"asset_kind": "ai_explain", "photo_asset_id": "",
                                 "ai_explain": True, "ai_engine": str(slv.get("ai_engine") or ""),
-                                "ai_seconds": slv.get("ai_seconds"), "ai_cost": 0,
+                                "ai_seconds": slv.get("ai_seconds"),
+                                "ai_cost": int(slv.get("ai_cost") or 0),
+                                "ai_paid": bool(slv.get("ai_paid")),
+                                "ai_usd": float(slv.get("ai_usd") or 0.0),
                                 "ai_prompt": str(slv.get("ai_prompt") or ""),
                                 "match_ok": True, "relevance": 1.0})
             else:
@@ -4818,6 +4870,9 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
             "lowMatchScenes": low_match, "lowMatchCount": len(low_match),
             "rescuedCuts": int(n_rescued), "videoRatio": video_ratio,
             "videoTarget": int(video_target), "motionVideoCuts": motion_video_cuts,
+            "paidAiCount": int(ai_report.get("paidGenerated") or 0),
+            "paidAiUsd": round(float(ai_report.get("paidUsd") or 0.0), 4),
+            "paidAiWon": int(ai_report.get("paidWon") or 0),
             "aiExplain": ai_report}
     board["cuts"] = {"count": len(cut_plan), "maxSeg": rep["maxSeg"], "avgSeg": rep["avgSeg"],
                      "photos": n_photo, "diagrams": n_diagram, "videos": n_video,

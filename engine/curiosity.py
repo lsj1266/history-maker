@@ -1544,6 +1544,210 @@ def ai_prompt_for_cut(text="", topic="", index=0, variant=0):
     return prompt[:1400]
 
 
+# ================================================================== v2.3.54 — 유료 Nano Banana 3 핵심 설명 그림
+# 성재님 2026-12-27 — 선택 카드 확정: "핵심 25~30장 AI 그림 · 편당 약 1,800~2,100원 (추천 · 가성비 최고)"
+# · mode=health · preset=curiosity (알고보면 TV 일상·도시 원리) 에서만 · 기본은 꺼짐(0장)
+# · explainImageEngine="nano3" 이면 paidExplainCount(기본 28 · 25~30) 만큼 대본 핵심 원리·단면·훅·장면 전환 컷을
+#   gemini-nano-banana-3 (장당 $0.0504 ≈ 71원 · 집 PC의 유료 Gemini 키) 로 직접 그린다.
+# · 한 편 최대 30장 하드 캡 (30 × $0.0504 ≈ $1.51 ≈ 2,117원) — 비용 폭주 방지.
+PAID_EXPLAIN_SETTING = "explainImageEngine"
+PAID_EXPLAIN_COUNT_SETTING = "paidExplainCount"
+PAID_EXPLAIN_ENGINE = "nano3"
+PAID_EXPLAIN_MODEL = "gemini-nano-banana-3"
+PAID_EXPLAIN_MODEL_LABEL = "Nano Banana 3"
+PAID_EXPLAIN_MIN = 25
+PAID_EXPLAIN_TARGET = 28
+PAID_EXPLAIN_MAX = 30           # 하드 캡 — 한 편 최대 30장
+PAID_EXPLAIN_PER_USD = 0.0504   # 장당 (IMAGE_MODELS["nano3"]["per_image_usd"])
+_PAID_EXPLAIN_ALIASES = ("nano3", "nano", "nano-banana-3", "nano_banana_3", "nanobanana3",
+                         "nanobanana", "banana3", "gemini-nano-banana-3", "paid", "paid_nano3")
+
+
+def paid_explain_engine(settings=None):
+    """v2.3.54 — explainImageEngine 이 nano3 면 "nano3", 아니면 "" (기본 꺼짐 · 0원)."""
+    if not isinstance(settings, dict):
+        return ""
+    v = str(settings.get(PAID_EXPLAIN_SETTING) or "").strip().lower()
+    if not v:
+        return ""
+    if v in _PAID_EXPLAIN_ALIASES:
+        return PAID_EXPLAIN_ENGINE
+    return ""
+
+
+def paid_explain_count(settings=None):
+    """v2.3.54 — 유료 AI 설명 그림 장수 (기본 28 · 1~30 하드 캡). nano3 가 아니면 0."""
+    if paid_explain_engine(settings) != PAID_EXPLAIN_ENGINE:
+        return 0
+    s = settings if isinstance(settings, dict) else {}
+    raw = s.get(PAID_EXPLAIN_COUNT_SETTING)
+    if raw is None or str(raw).strip() == "":
+        return PAID_EXPLAIN_TARGET
+    try:
+        n = int(float(str(raw).strip()))
+    except Exception:
+        n = PAID_EXPLAIN_TARGET
+    return max(1, min(PAID_EXPLAIN_MAX, n))
+
+
+def paid_explain_won(count=None):
+    """v2.3.54 — 유료 설명 그림 예상 금액(원) — 장당 $0.0504 · 환율 1,400원."""
+    try:
+        n = int(count if count is not None else PAID_EXPLAIN_TARGET)
+    except Exception:
+        n = PAID_EXPLAIN_TARGET
+    usd = PAID_EXPLAIN_PER_USD * max(0, n)
+    try:
+        from . import cost as _cost
+        return int(_cost.won(usd))
+    except Exception:
+        return int(round(usd * 1400))
+
+
+def select_paid_explain_cuts(cuts, count=None):
+    """v2.3.54 — 유료 Nano Banana 3 설명 그림 25~30컷 선별 (하드 캡 30).
+
+    우선순위: ① 첫 컷(훅) ② 장면 전환(장면마다 첫 컷, 상한의 40%까지)
+              ③ 핵심 원리·단면 점수 높은 컷(한 장면 최대 4컷) ④ 남은 자리는 점수 순(최대 6컷).
+    반환: [{"index": i, "score": s, "text": "..."}] — index 순.
+    """
+    try:
+        want = int(count) if count is not None else PAID_EXPLAIN_TARGET
+    except Exception:
+        want = PAID_EXPLAIN_TARGET
+    want = max(1, min(PAID_EXPLAIN_MAX, want))
+    rows = []
+    for pos, c in enumerate(list(cuts or [])):
+        if isinstance(c, dict):
+            text = str(c.get("text") or "")
+            raw_idx = c.get("index", c.get("cut_no", c.get("seg", pos)))
+            scene = c.get("scene", pos)
+            part = c.get("part", 1)
+        else:
+            text = str(c or "")
+            raw_idx = pos
+            scene = pos
+            part = 1
+        try:
+            idx = int(raw_idx)
+        except Exception:
+            idx = pos
+        try:
+            scn = int(scene)
+        except Exception:
+            scn = pos
+        try:
+            prt = int(part)
+        except Exception:
+            prt = 1
+        rows.append({"index": idx, "pos": pos, "score": ai_cut_score(text), "text": text,
+                     "scene": scn, "part": prt, "_clean": _clean(text, 140)})
+    if not rows:
+        return []
+    rows.sort(key=lambda r: r["index"])
+    chosen, have = [], set()
+
+    def _take(r):
+        if r["pos"] in have or len(chosen) >= want:
+            return False
+        chosen.append(r)
+        have.add(r["pos"])
+        return True
+
+    # ① 첫 컷 = 훅
+    _take(rows[0])
+    # ② 장면 전환 — 장면마다 첫 컷 (최대 want 의 40% 까지)
+    firsts = {}
+    for r in rows:
+        firsts.setdefault(r["scene"], r)
+    cap_tr = max(2, int(round(want * 0.4)))
+    for r in sorted(firsts.values(), key=lambda x: x["index"])[1:]:
+        if len(chosen) >= cap_tr + 1:
+            break
+        _take(r)
+    # ③ 핵심 원리·단면 점수 순 (한 장면 최대 4컷)
+    for r in sorted(rows, key=lambda x: (-x["score"], x["index"])):
+        if len(chosen) >= want:
+            break
+        if r["score"] <= 0:
+            continue
+        if sum(1 for c in chosen if c["scene"] == r["scene"]) >= 4:
+            continue
+        _take(r)
+    # ④ 부족하면 점수 순으로 채운다 (한 장면 최대 6컷)
+    if len(chosen) < want:
+        for r in sorted(rows, key=lambda x: (-x["score"], x["index"])):
+            if len(chosen) >= want:
+                break
+            if r["pos"] in have:
+                continue
+            if sum(1 for c in chosen if c["scene"] == r["scene"]) >= 6:
+                continue
+            _take(r)
+    chosen.sort(key=lambda r: r["index"])
+    return [{"index": r["index"], "score": r["score"], "text": r["_clean"]} for r in chosen[:want]]
+
+
+def pick_ai_explain_thumbnail(records, title="", topic="", log=None):
+    """v2.3.54 — 유료 AI 설명 그림(25~30컷) 중 썸네일 배경 1장 — 훅(첫 컷)·단면 우선.
+
+    후보는 rec["ai_explain"] == True 이고 파일이 있는 기록. 제목·주제 낱말이 들어간 컷,
+    첫 컷(훅 · cut_no 1 / scene 0), 핵심 원리 점수가 높은 컷, 유료(nano3) 컷, 밝고 가로로 큰 그림 순.
+    없으면 "" — 부르는 쪽이 기존 실사 썸네일 경로로 내려간다.
+    """
+    t_all = (str(title or "") + " " + str(topic or "")).strip()
+    kws = []
+    for ko, _en in AI_VISUAL_TERMS:
+        if ko and ko in t_all and ko not in kws:
+            kws.append(ko)
+    for w in re.findall(r"[가-힣]{2,}", t_all):
+        if w not in kws and len(w) <= 8:
+            kws.append(w)
+    kws = kws[:8]
+    best = None
+    for i, rec in enumerate(list(records or [])):
+        rec = rec if isinstance(rec, dict) else {}
+        if not rec.get("ai_explain"):
+            continue
+        path = str(rec.get("path") or rec.get("photo_path") or "")
+        if not path or not os.path.isfile(path):
+            continue
+        text = str(rec.get("text") or "")
+        hay = " ".join(str(rec.get(k) or "") for k in ("title", "query", "tags", "ai_prompt")).lower()
+        hits = [k for k in kws if (k in text) or (k.lower() in hay)]
+        score = 2.0 * min(4, len(hits))
+        score += min(3.0, ai_cut_score(text) * 0.35)
+        try:
+            cut_no = int(rec.get("cut_no") or 0)
+        except Exception:
+            cut_no = 0
+        try:
+            scene = int(rec.get("scene") or 0)
+        except Exception:
+            scene = 0
+        if cut_no == 1 or (scene == 0 and i == 0):
+            score += 1.5                      # 훅 컷 우선
+        score -= min(1.5, 0.08 * max(0, cut_no - 1))
+        if rec.get("ai_paid") or str(rec.get("ai_engine") or "").lower().startswith("nano"):
+            score += 0.8                      # 유료 Nano Banana 3 설명 그림 우선
+        w, h, luma = _thumb_info(path)
+        if w:
+            score *= 1.4 if w > h else 0.6
+            if luma and luma < 55:
+                score -= 1.2
+            elif luma >= 110:
+                score += 0.3
+        if best is None or score > best[0]:
+            best = (score, path, rec, hits)
+    if best is None:
+        return ""
+    if log:
+        log("썸네일 배경: 핵심 원리 AI 설명 그림 중 주제 맞는 대표 1장(훅/단면) — %s (컷 %s · 핵심어 %s)"
+            % (os.path.basename(best[1]), best[2].get("cut_no") or "?",
+               ", ".join(best[3][:3]) or "-"))
+    return best[1]
+
+
 def ai_camera_for(index=0):
     """AI 설명 그림 컷의 부드러운 켄번즈 카메라 — 정지 화면처럼 보이지 않게 돌아가며 준다."""
     try:
