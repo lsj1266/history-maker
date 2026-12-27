@@ -1312,13 +1312,22 @@ def download_photo(url, dest, timeout=25):
         raise RuntimeError("resolution too small")
     if im.mode != "RGB":
         im = im.convert("RGB")
+    # v2.3.56 — 백지·단색 사진은 받지 않는다(자동 문지기): 후보를 버리고 다음 사진을 본다
+    try:
+        from . import quality_guard as _qg
+        if _qg.is_blank_pil(im):
+            raise RuntimeError("blank image")
+    except RuntimeError:
+        raise
+    except Exception:
+        pass
     ensure_dir(os.path.dirname(os.path.abspath(dest)))
     im.save(dest, "JPEG", quality=92)
     return dest
 
 
 def resolve_photos(board, folder, settings=None, log=print, progress=None, searcher=None,
-                   skip_ids=None, skip_urls=None):
+                   skip_ids=None, skip_urls=None, fmt=""):
     """실사 배경 컷(hook·big_number·photo)에 합법 무료 사진을 자동 매칭한다.
 
     · 이미 photo 로컬 파일이 있으면 그대로 둔다(시험·미리보기).
@@ -1332,6 +1341,13 @@ def resolve_photos(board, folder, settings=None, log=print, progress=None, searc
     preset = normalize_preset(board.get("preset") or "")
     # v2.3.50 — 일상·도시 원리: 전용 검색어 풀·금지어 필터·밝기 기준
     curio = curiosity_mod if curiosity_mod.is_curiosity_preset(preset) else None
+    # v2.3.56 — 포맷 격리(moneycheck 전용 풀)
+    try:
+        from . import formats as _fmts
+        if not fmt and board.get("preset"):
+            fmt = _fmts.detect("health", preset, "", "", "", str(board.get("title") or ""))
+    except Exception:
+        pass
     # v2.3.46 — 비운동 주제면 운동·헬스장·피트니스 사진·검색어를 차단한다
     exercise_ok = is_exercise_topic(str(board.get("title") or ""), preset=board.get("preset") or "")
     pdir = ensure_dir(os.path.join(folder, "photos"))
@@ -1379,7 +1395,7 @@ def resolve_photos(board, folder, settings=None, log=print, progress=None, searc
                     q = (base_q + " " + bw).strip()
                     if q not in qs:
                         qs.append(q)
-            preset_pool, generic_pool = _fallback_photo_queries(preset, exercise_ok)
+            preset_pool, generic_pool = _fallback_photo_queries(preset, exercise_ok, fmt)
             for q in ([sl.get("query")] + preset_pool + generic_pool):
                 q = str(q or "").strip()
                 if not q or q in qs:
@@ -2530,10 +2546,12 @@ def normalize_slide(raw, i=0, keyword="", preset=""):
         out["title"] = _s(raw.get("title") or raw.get("headline") or "정리", 24)
         out["items"] = clean
     if t in PHOTO_TYPES:
-        # v2.3.33 — 화면 문구에 '의자 스쿼트'·'물 마시기' 같은 핵심 동작이 있으면
-        #   AI 가 준 일반 검색어 대신 그 동작 전용 검색어를 쓴다.
+        # v2.3.56 — 🚦 포맷 격리: health 전용 동작 검색어(ACTION_QUERIES: 침대·기상·운동…)는
+        #   curiosity(일상·도시 원리) 슬라이드에 절대 덮어쓰지 않는다.
+        #   (r2 사고: hook 문구의 "매일" → 'healthy morning routine senior' → 침대·기상 클립)
+        _curio = curiosity_mod.is_curiosity_preset(preset)
         ko_txt = " ".join(str(out.get(k) or "") for k in ("big", "number", "title", "label", "sub"))
-        aq = action_queries(ko_txt)
+        aq = [] if _curio else action_queries(ko_txt)
         if aq:
             orig = str(out.get("query") or "").strip()
             # 이미 구체적인 운동 검색어가 있으면 일반 동작 검색어(스쿼트·플랭크·스트레칭)는 덮지 않는다
@@ -2543,7 +2561,8 @@ def normalize_slide(raw, i=0, keyword="", preset=""):
         # v2.3.39 — 'senior·person·home·room' 같은 범용 검색어만 있으면 구체 핵심어로 바꾼다
         q_now = str(out.get("query") or "").strip()
         if q_now and _query_is_generic_only(q_now) and not aq:
-            up = concrete_keywords(ko_txt)
+            up = (curiosity_mod.concrete_keywords(ko_txt) if _curio
+                  else concrete_keywords(ko_txt))
             if up:
                 out["query"] = " ".join(up[:2])
                 out["_queries"] = [out["query"]] + list(out.get("_queries") or [])
@@ -3456,11 +3475,28 @@ def _draw_photo_text(d, sl, box, th, photo=True):
 
 
 def _draw_photo(im, d, sl, box, th):
-    """실사 배경 컷 — 사진이 있으면 사진 위 3단 글씨, 없으면 어두운 그라데이션 보드."""
+    """실사 배경 컷 — 사진이 있으면 사진 위 3단 글씨, 없으면 글자 카드.
+
+    v2.3.56 — 사진이 없는 photo 슬라이드가 **빈 카드(흰 백지)**로만 남지 않게
+      대사에서 뽑은 큰 숫자·제목을 카드 안에 그린다(백지 사고 2차 방어).
+    """
     if sl.get("_photo"):
         _draw_photo_text(d, sl, box, th, photo=True)
         return
     _card(d, (box[0] + 40, box[1], box[2] - 40, box[3]), th, radius=30)
+    big = str(sl.get("big") or sl.get("number") or "").strip()
+    title = str(sl.get("title") or sl.get("label") or "").strip()
+    if big or title:
+        cx = (box[0] + box[2]) // 2
+        if big:
+            f_b, _ = _fit(big, (box[2] - box[0]) * 0.7, 150, True, 56)
+            _draw(d, (cx, box[1] + 180), big, f_b, th["accent"], bold=True, anchor="mm")
+        if title:
+            f_t, lines = _fit_lines(d, title, (box[2] - box[0]) * 0.8, 52, max_lines=2, min_size=30)
+            yy = box[1] + 340
+            for ln in lines:
+                _draw(d, (cx, yy), ln, f_t, th["text"], bold=True, anchor="mm")
+                yy += 66
     _draw_photo_text(d, sl, box, th, photo=False)
 
 
@@ -3616,7 +3652,7 @@ def render_overlay_still(slide, idx, total, path, w=W, h=H, fallback=False,
 
 def build_stills(board, n_scenes, folder, log=print, progress=None, watermark=DEFAULT_CHANNEL_NAME,
                  settings=None, searcher=None, photos=True, skip_ids=None, skip_urls=None,
-                 photo_text=None):
+                 photo_text=None, fmt=""):
     """장면 수만큼 건강 도표/실사 컷(1920×1080)을 만든다 → image plan 과 같은 모양의 기록 목록.
 
     photos=True 면 실사 배경 컷(hook·big_number·photo)에 합법 무료 스톡 사진을 먼저 매칭한다.
@@ -3627,7 +3663,7 @@ def build_stills(board, n_scenes, folder, log=print, progress=None, watermark=DE
     if photos:
         try:
             res = resolve_photos(board, folder, settings=settings, log=log, searcher=searcher,
-                                 skip_ids=skip_ids, skip_urls=skip_urls)
+                                 skip_ids=skip_ids, skip_urls=skip_urls, fmt=fmt)
             board["photoStats"] = {k: res.get(k) for k in ("resolved", "total")}
         except Exception as ex:
             log("실사 사진 매칭을 건너뜁니다 — 코드 도표로 계속: %s" % str(ex)[:120])
@@ -3675,10 +3711,21 @@ def sentence_terms(text, limit=3):
     return out
 
 
-def _fallback_photo_queries(preset, exercise_ok):
-    """v2.3.46 — 폴백 검색어 풀: 비운동 주제면 운동·헬스장 검색어를 빼고 정보성 검색어를 쓴다."""
+def _fallback_photo_queries(preset, exercise_ok, fmt=""):
+    """v2.3.46 — 폴백 검색어 풀: 비운동 주제면 운동·헬스장 검색어를 빼고 정보성 검색어를 쓴다.
+
+    v2.3.56 — 🚦 포맷 격리: moneycheck(머니체크 TV)는 자기 전용 풀만 쓰고,
+      health 의 GENERIC_INFO_PHOTO_QUERIES(야채·영양제·약·병원·의사)를 절대 쓰지 않는다.
+    """
     if curiosity_mod.is_curiosity_preset(preset):
         return list(curiosity_mod.PHOTO_POOL[:4]), list(curiosity_mod.PHOTO_POOL[4:])  # v2.3.50
+    try:
+        from . import formats as _fmts
+        if _fmts.is_moneycheck(fmt):
+            return (list(_fmts.MONEY_PHOTO_POOL[:4]),
+                    list(_fmts.MONEY_PHOTO_POOL[4:]))       # v2.3.56 머니체크 전용 풀
+    except Exception:
+        pass
     preset_pool = list(PRESET_PHOTO_QUERIES.get(normalize_preset(preset)) or [])
     if exercise_ok is False:
         preset_pool = [q for q in preset_pool if not _query_looks_exercise(q)]
@@ -3686,7 +3733,7 @@ def _fallback_photo_queries(preset, exercise_ok):
     return preset_pool, list(GENERIC_PHOTO_QUERIES)
 
 
-def queries_for_cut(text, base=None, preset="", strict_action=False, exercise_ok=None):
+def queries_for_cut(text, base=None, preset="", strict_action=False, exercise_ok=None, fmt=""):
     """컷 하나에 쓸 검색어 후보 — 핵심 동작 전용 검색어 → 대사 핵심 어휘 → 문장 키워드 → 프리셋 → 일반 풀.
 
     v2.3.33 — '의자 스쿼트'·'허벅지'·'물 마시기'·'산책' 같은 핵심 동작·소재가 있으면
@@ -3698,12 +3745,20 @@ def queries_for_cut(text, base=None, preset="", strict_action=False, exercise_ok
     운동 문장(동작 검색어·운동 용어·움직임 단어)에만 exercise 문구를 붙인다.
     v2.3.46 — exercise_ok=False(비운동 주제)면 exercise·workout·fitness 접미사와 운동 폴백
       검색어(프리셋 squat/gym·GENERIC fitness)를 붙이지 않는다(운동·헬스장 사진 차단).
+    v2.3.56 — moneycheck(머니체크 TV)는 전용 금융 검색어·풀만 쓴다(health 운동·침대 검색어 0건).
     """
     out = []
     ex_topic_ok = True if exercise_ok is None else bool(exercise_ok)
     if curiosity_mod.is_curiosity_preset(preset):
         # v2.3.50 — 일상·도시 원리: 전용 검색어 풀 + 금지어 필터 (건강·운동·음식 검색어를 붙이지 않는다)
         return curiosity_mod.queries_for_cut(text, base=base, strict_action=strict_action)
+    try:
+        from . import formats as _fmts
+        if _fmts.is_moneycheck(fmt):
+            _mb = [q for q in (base or []) if not _fmts.is_health_only_query(q)]
+            return _fmts.money_queries_for_cut(text, _mb)       # v2.3.56 머니체크 전용
+    except Exception:
+        pass
 
     def add(q):
         q = re.sub(r"\s+", " ", str(q or "")).strip()
@@ -3746,7 +3801,7 @@ def queries_for_cut(text, base=None, preset="", strict_action=False, exercise_ok
         add(terms[0] + (" fitness" if ex_term else " photo"))
     for q in (base or []):
         add(q)
-    preset_pool, generic_pool = _fallback_photo_queries(preset, exercise_ok)
+    preset_pool, generic_pool = _fallback_photo_queries(preset, exercise_ok, fmt)
     for q in preset_pool:
         add(q)
     for q in generic_pool:
@@ -3756,16 +3811,24 @@ def queries_for_cut(text, base=None, preset="", strict_action=False, exercise_ok
     return out
 
 
-def video_queries_for_cut(text, base=None, preset="", exercise_ok=None):
+def video_queries_for_cut(text, base=None, preset="", exercise_ok=None, fmt=""):
     """v2.3.35 — 자막 구간과 같은 주제의 Pixabay 영상 클립 검색어(밝은 톤 수식어 제외).
 
     자막의 핵심 동작·사물(예: 의자 스쿼트·물 마시기·혈압·산책)을 그대로 쿼리로 쓴다.
     'senior'가 붙은 쿼리는 뺀 형태도 함께 넣어 짧은 클립 풀을 넓힌다.
     v2.3.46 — exercise_ok=False(비운동 주제)면 운동 검색어를 뺀다.
     v2.3.50 — 일상·도시 원리 프리셋이면 전용 클립 검색어 풀(curiosity.video_queries_for_cut)로 간다.
+    v2.3.56 — moneycheck 는 전용 금융 클립 검색어만 쓴다.
     """
     if curiosity_mod.is_curiosity_preset(preset):
         return curiosity_mod.video_queries_for_cut(text, base=base)
+    try:
+        from . import formats as _fmts
+        if _fmts.is_moneycheck(fmt):
+            _mb = [q for q in (base or []) if not _fmts.is_health_only_query(q)]
+            return _fmts.money_video_queries_for_cut(text, _mb)
+    except Exception:
+        pass
     out = []
 
     def add(q):
@@ -3795,7 +3858,7 @@ def video_queries_for_cut(text, base=None, preset="", exercise_ok=None):
             return out      # 자막 주제 전용 검색어가 있으면 일반 풀은 쓰지 않는다(엉뚱한 클립 방지)
     for q in (base or []):
         add(q)
-    preset_pool, generic_pool = _fallback_photo_queries(preset, exercise_ok)
+    preset_pool, generic_pool = _fallback_photo_queries(preset, exercise_ok, fmt)
     for q in preset_pool:
         add(q)
     for q in generic_pool:
@@ -3831,6 +3894,14 @@ def _sentence_photo_slide(sl, text, preset="", exercise_ok=None):
             "sub": _s(sl.get("title") or sl.get("label") or "", 40),
             "query": qs[0] if qs else "", "_queries": qs,
             "theme": sl.get("theme") or "dark", "_variant": 1}
+
+
+def _blank_break_slide(text, theme="", big=""):
+    """v2.3.56 — 사진을 못 구한 photo 컷이 빈 카드(백지)가 되지 않게 글자 카드로 바꾼다."""
+    t = re.sub(r"\s+", " ", str(text or "")).strip()
+    return {"type": "hook", "big": _sentence_big(t, big or "?"),
+            "title": _sentence_title(t, ""), "sub": "",
+            "theme": theme or "ivory"}
 
 
 def variant_slide(sl, part, total=1, text="", preset="", exercise_ok=None):
@@ -4179,12 +4250,13 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
                 searcher=None, max_seg=None, min_seg=None, videos=True,
                 video_searcher=None, video_downloader=None, skip_ids=None, skip_urls=None,
                 xfade=None, photo_text=None, should_stop=None, ai_generator=None,
-                paid_ai_generator=None):
+                paid_ai_generator=None, fmt=""):
     """v2.3.30 — 건강창고: 긴 장면을 대본 문장 경계로 3~5초 컷으로 나누고
     컷마다 다른 실사 사진/스틱맨·도표 변형을 배정한다.
 
     v2.3.31 — Pixabay 실사 사진 + 실사 동영상 클립 혼합: 장면마다 두 번째 실사 컷 하나를
     실사 동영상 클립으로 바꾼다(동영상은 16:9 크롭 · 글자는 투명 오버레이로 위에 얹는다).
+    v2.3.56 — 백지·단색 컷 자동 문지기(렌더 전 AI·실사 검증 + 렌더 후 컷 검증/교체) · 포맷 격리(fmt).
 
     반환: (cut_images, cut_plan, info) — scene_images/scene_plan 과 같은 모양의 새 목록.
     """
@@ -4201,6 +4273,13 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
     scene_images = list(scene_images or [])
     nar_all = list(narration_scenes or [])
     preset = normalize_preset(board.get("preset") or "")
+    # v2.3.56 — 포맷 격리: curiosity / moneycheck / health (보드만으로도 판별)
+    try:
+        from . import formats as _fmts
+        if not fmt:
+            fmt = _fmts.detect("health", preset, "", "", "", str(board.get("title") or ""))
+    except Exception:
+        fmt = ""
     # v2.3.50 — 일상·도시 원리: 전용 검색어 풀·금지어·동영상 비율·빠른 컷 호흡
     curio = curiosity_mod if curiosity_mod.is_curiosity_preset(preset) else None
     if curio is not None and max_seg > curio.MAX_SEG:
@@ -4251,7 +4330,8 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
             elabel = multicut.enum_label(text) if enum_labels else ""
             if elabel and elabel in enum_labels:
                 # v2.3.33 — 첫째·둘째·셋째 항목마다 별도 장면(컷) + 항목 전용 사진
-                qe = queries_for_cut(text, [], preset, strict_action=True, exercise_ok=exercise_ok)
+                qe = queries_for_cut(text, [], preset, strict_action=True, exercise_ok=exercise_ok,
+                                     fmt=fmt)
                 sp_slide = {"type": "photo", "big": elabel,
                             "title": _sentence_title(text, ""), "sub": "",
                             "query": qe[0] if qe else "", "_queries": qe,
@@ -4326,7 +4406,7 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
                 # v2.3.44 — 기존 사진이 이 컷 대사와 정말 맞나? 안 맞으면 대사 문장으로 다시 찾는다
                 _qcut = queries_for_cut(spec["text"],
                                         list(slv.get("_queries") or []) + [slv.get("query") or ""],
-                                        preset, exercise_ok=exercise_ok)
+                                        preset, exercise_ok=exercise_ok, fmt=fmt)
                 _mq0 = _qcut[0] if _qcut else ""
                 _rc_fn = curio.subtitle_relevance if curio is not None else _subtitle_relevance
                 _rel_cut = (_rc_fn(_mq0, {"tags": slv.get("photo_tags") or "",
@@ -4350,13 +4430,21 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
             else:
                 qs = queries_for_cut(spec["text"],
                                      list(slv.get("_queries") or []) + [slv.get("query") or ""],
-                                     preset, exercise_ok=exercise_ok)
+                                     preset, exercise_ok=exercise_ok, fmt=fmt)
                 if not exercise_ok and curio is None:
                     qs = [q for q in qs if not _query_looks_exercise(q)]
             match_q = qs[0] if qs else ""
             is_first = (not first_cut_done) and i == 0 and j == 0
-            _aux = (curio.aux_queries(spec["text"], limit=3) if curio is not None
-                    else aux_queries(spec["text"], limit=3))
+            if curio is not None:
+                _aux = curio.aux_queries(spec["text"], limit=3)
+            elif str(fmt or "") == "moneycheck":
+                try:
+                    from . import formats as _fmts2
+                    _aux = _fmts2.money_topic_queries(spec["text"], limit=3)
+                except Exception:
+                    _aux = []
+            else:
+                _aux = aux_queries(spec["text"], limit=3)
             if not exercise_ok:
                 _aux = [q for q in _aux if not _query_looks_exercise(q)]
             rec = _find_cut_photo(qs, cache, used_urls, pdir, "%03d_%02d" % (i + 1, j + 1), s, searcher,
@@ -4396,6 +4484,12 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
                 if had_photo:
                     pass                       # v2.3.44 — 다시 찾지 못하면 기존 사진을 그대로 쓴다
                 elif base.get("type") in PHOTO_TYPES:
+                    # v2.3.56 — 🚨 백지 사고 원인: 사진 없이 photo 타입을 그대로 두면
+                    #   `draw_slide` → `_draw_photo` 가 **빈 카드(흰 백지)**만 그렸다.
+                    #   → 대사 숫자·제목을 넣은 글자 카드로 바꿔 백지가 나올 수 없게 한다.
+                    spec["slide"] = _blank_break_slide(
+                        spec["text"], slv.get("theme") or base.get("theme"),
+                        slv.get("big") or base.get("big") or base.get("number") or "")
                     spec["kind"] = "diagram"
                 else:
                     spec["slide"] = variant_slide(base or slv, max(2, j), len(specs), spec["text"], preset)
@@ -4470,6 +4564,19 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
                         res = {"ok": False, "error": str(ex)[:160]}
                     ok_ai = bool((res or {}).get("ok", bool((res or {}).get("path")))) \
                         and os.path.isfile(dest)
+                    if ok_ai:
+                        # v2.3.56 — AI 그림 픽셀 검증: 백지·단색이면 불량 처리(주제 맞는 실사 유지)
+                        try:
+                            from . import quality_guard as _qg
+                            if _qg.is_blank_image(dest):
+                                ok_ai = False
+                                if isinstance(res, dict):
+                                    res = dict(res, error="blank image") if isinstance(res.get("error"), str) \
+                                        else dict(res or {}, error="blank image")
+                                else:
+                                    res = {"ok": False, "error": "blank image"}
+                        except Exception:
+                            pass
                     if not ok_ai:
                         ai_report["failed"] += 1
                         if paid_engine:
@@ -4565,6 +4672,13 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
     n_photo = n_diagram = 0
     cut_no = 0
     photo_seq = -1
+    # v2.3.56 — 렌더 후 컷 백지·단색 검증(문지기)
+    try:
+        from . import quality_guard as _qg
+    except Exception:
+        _qg = None
+    blank_fixed = 0
+    blank_unfixed = []
     for i, specs in enumerate(plan_specs):
         segs = [sp["seg"] for sp in specs]
         items = multicut.items_for_scene(scene_plan[i], segs, xfade=xf)
@@ -4590,6 +4704,22 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
                         render_still(safe, cut_no, total_cuts, out_path, fallback=True, watermark=watermark)
                     except Exception:
                         continue
+                # v2.3.56 — 렌더된 컷 픽셀 검증: 백지·단색이면 글자 카드로 다시 그려 백지를 없앤다
+                if _qg is not None and os.path.isfile(out_path):
+                    try:
+                        if _qg.is_blank_image(out_path):
+                            _safe2 = _blank_break_slide(spec["text"], slv.get("theme") or "ivory",
+                                                        slv.get("big") or slv.get("number") or "")
+                            render_still(_safe2, cut_no, total_cuts, out_path, fallback=True,
+                                         watermark=watermark)
+                            if _qg.is_blank_image(out_path):
+                                blank_unfixed.append({"cut": cut_no, "scene": i + 1,
+                                                      "text": str(spec["text"] or "")[:60]})
+                            else:
+                                blank_fixed += 1
+                                log("백지·단색 컷 %d 감지 → 글자 카드로 교체(업로드 차단 방지)" % cut_no)
+                    except Exception:
+                        pass
             is_photo = bool(spec["kind"] == "photo" and slv.get("photo") and os.path.isfile(str(slv.get("photo"))))
             is_ai = bool(is_photo and slv.get("ai_explain"))
             if is_photo and not is_ai:
@@ -4620,7 +4750,7 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
                         if not vq:
                             vq = video_queries_for_cut(spec["text"],
                                                        list(slv.get("_queries") or []) + [slv.get("query") or ""],
-                                                       preset, exercise_ok=exercise_ok)
+                                                       preset, exercise_ok=exercise_ok, fmt=fmt)
                         if not exercise_ok:
                             vq = [q for q in vq if not _query_looks_exercise(q)]
                     before_urls = set(used_videos)
@@ -4858,6 +4988,12 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
                    float(row["relevance"] or 0.0)))
     except Exception:
         pass
+    if blank_fixed or blank_unfixed:
+        try:
+            log("백지·단색 컷 문지기: 글자 카드로 교체 %d컷 · 남은 백지 %d컷"
+                % (blank_fixed, len(blank_unfixed)))
+        except Exception:
+            pass
     info = {"scenes": len(scene_plan), "cuts": rep["cuts"], "maxSeg": rep["maxSeg"],
             "avgSeg": rep["avgSeg"], "maxShot": rep["maxShot"], "dupes": rep["dupes"],
             "photos": n_photo, "diagrams": n_diagram, "videos": n_video, "credits": credits,
@@ -4873,6 +5009,8 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
             "paidAiCount": int(ai_report.get("paidGenerated") or 0),
             "paidAiUsd": round(float(ai_report.get("paidUsd") or 0.0), 4),
             "paidAiWon": int(ai_report.get("paidWon") or 0),
+            "blankFixed": int(blank_fixed), "blankUnfixed": blank_unfixed,
+            "blankFrameCount": len(blank_unfixed),
             "aiExplain": ai_report}
     board["cuts"] = {"count": len(cut_plan), "maxSeg": rep["maxSeg"], "avgSeg": rep["avgSeg"],
                      "photos": n_photo, "diagrams": n_diagram, "videos": n_video,

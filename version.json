@@ -1,9 +1,9 @@
 {
-  "version": "2.3.55",
+  "version": "2.3.56",
   "released": "2026-12-27",
-  "notes": "v2.3.55 — 🛠 Typecast API 키 형식 점검(비ASCII 글자·‘…’ 가린 키 차단) — 15:46 집 PC v2.3.54 재제작이 'Typecast 연결 실패: ordinal not in range(256)'로 성우 단계에서 멈춤(저장된 키에 한글·‘…’ 같은 비ASCII 글자) · typecast_tts.key_problem()/key_looks_valid() (키 값은 담지 않음 · ASCII 형식 점검) · 저장(/api/settings) 시 400 + 안내 · start_auto_batch 시작 전 400 · build_narration 시작 전 안내 로그+중단 · subscription/synthesize/_post_chunk 즉시 fatal(재시도 없음) · 상태 보고 typecastKeyValid · typecast.status.keyValid/keyProblem · v2.3.54 기능(lastError·lastLogTail · Typecast workers=1+0.4초 간격 · 유료 Nano Banana 3 설명 그림 health 옵션) 그대로 · 검수보고 paidAiCount 0 수정(결과 dict·제작품질·aiExplain 중 최대값) · tests/test_v2355.py 추가 · 전체 테스트 통과",
-  "zip": "https://raw.githubusercontent.com/lsj1266/history-maker/dist/history-maker-2.3.55.zip",
-  "zipFallback": "https://github.com/lsj1266/history-maker/raw/refs/heads/dist/history-maker-2.3.55.zip",
-  "sha256": "4b280ddd29ceec63d02dce51235b7be737186e64fffdb53fac096f182bae2265",
-  "size": 1508648
+  "notes": "v2.3.56 — 🧹 백지·단색 컷 자동 차단(렌더 전·후) + 대본 딴 주제 혼입 차단 + curiosity/moneycheck/health 포맷 완전 분리 — r2(zR2Jts0HWko) 07·08/192 흰 백지: 사진 못 구한 photo 컷 폴백이 빈 카드만 그리던 버그 수리(_blank_break_slide·_draw_photo 글자 카드) · 04/192 침대 사진: normalize_slide 가 curiosity 에도 health action_queries(매일→healthy morning routine senior) 덮어쓴 누수 차단 · 대본 「지하철 터널·폭우·배수·상수도관」: curiosity 프롬프트 '다음 편 예고' 예시 제거 + FOREIGN_TOPIC_WORDS·guard_topic_scenes 로 딴 주제 문장/장면 제거 · engine/quality_guard.py: blank_report·is_blank_image·blank_cuts·video_blank_samples(본편 12프레임)·media_dedupe_report(한 편 중복·이전 편 used_media 재사용) · AI 설명 그림 백지=불량 처리(재호출 없음·추가 청구 0) · 렌더 후 blankFrameCount>0·중복·재사용>0 이면 [자동 문지기] 업로드 차단+lastError · engine/formats.py: curiosity·moneycheck·health 검색어·폴백·프롬프트 격리(MONEY_PHOTO_POOL·MONEY_VIDEO_POOL·is_health_only_query) · 검수보고 blankFrameCount·mediaDuplicateCount·crossEpisodeReuseCount 추가 · tests/test_v2356.py · 전체 테스트 통과",
+  "zip": "https://raw.githubusercontent.com/lsj1266/history-maker/dist/history-maker-2.3.56.zip",
+  "zipFallback": "https://github.com/lsj1266/history-maker/raw/refs/heads/dist/history-maker-2.3.56.zip",
+  "sha256": "6e10ed27898bf8ceef342c35407651469ab6ee73094155c0e5e5760f1de2dbd1",
+  "size": 1533533
 }

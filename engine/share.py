@@ -642,6 +642,14 @@ def build_report(result=None, folder=None, upload=None, logs=None, settings=None
         "paidAiUsd": round(float(paid_usd), 4),
         "paidAiWon": int(paid_won),
         "aiExplain": ai_expl,
+        # v2.3.56 — 자동 문지기(백지·단색 컷 · 중복 · 이전 편 재사용) 결과
+        "blankFrameCount": int(((qfile.get("qualityGate") or {}).get("blankFrameCount")) or
+                               result.get("blankFrameCount") or 0),
+        "blankFrameCuts": ((qfile.get("qualityGate") or {}).get("blankFrameCuts")) or [],
+        "mediaDuplicateCount": int(((qfile.get("qualityGate") or {}).get("mediaDuplicateCount")) or
+                                    result.get("mediaDuplicateCount") or 0),
+        "crossEpisodeReuseCount": int(((qfile.get("qualityGate") or {}).get("crossEpisodeReuseCount")) or
+                                       result.get("crossEpisodeReuseCount") or 0),
         "qualityGate": qfile.get("qualityGate") if isinstance(qfile.get("qualityGate"), dict) else None,
         "hashtags": result.get("hashtags") or meta.get("hashtags") or [],
         "chapters": result.get("chapters") or meta.get("chapters") or [],

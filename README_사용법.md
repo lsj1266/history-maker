@@ -1,8 +1,10 @@
-# 영상공장 v2.3.55 (히스토리메이커) — 역사 다큐 + 웹툰·실화 + 스틱맨 + 🌙 수면 낭독 + 📊 랭킹 차트 + 📋 인포그래픽 다큐 + 💪 알고보면 TV 스튜디오 + 📚 교양·철학 만화 정리 + 🛠 원리·공학 교대 쇼츠 + 🔥 헬마드 공식·다채널·수익화 + 📤 원격 업로드(upload_task) + 📺 채널 프로필 유튜브 연결 + 🔁 쇼츠만 재굽기(reshorts_task) + 🏙 일상·도시 원리(curiosity · 신비한 건축사전 결) + 🛠 화질·썸네일 매칭 수리(1080p 고화질·주제 일치 썸네일) + 🏙 핵심 원리 AI 설명 그림(단면도·작동)
+# 영상공장 v2.3.56 (히스토리메이커) — 역사 다큐 + 웹툰·실화 + 스틱맨 + 🌙 수면 낭독 + 📊 랭킹 차트 + 📋 인포그래픽 다큐 + 💪 알고보면 TV 스튜디오 + 📚 교양·철학 만화 정리 + 🛠 원리·공학 교대 쇼츠 + 🔥 헬마드 공식·다채널·수익화 + 📤 원격 업로드(upload_task) + 📺 채널 프로필 유튜브 연결 + 🔁 쇼츠만 재굽기(reshorts_task) + 🏙 일상·도시 원리(curiosity · 신비한 건축사전 결) + 🛠 화질·썸네일 매칭 수리(1080p 고화질·주제 일치 썸네일) + 🏙 핵심 원리 AI 설명 그림(단면도·작동)
 클릭 몇 번으로 **자료 수집 → 대본 → 시네마틱 그림 → 성우·BGM → 영상 조립 → 유튜브 제목·썸네일**까지
 만들어 주는 프로그램입니다. (로이창고와 별개로 도는 독립 프로그램 · 로이창고는 건드리지 않습니다)
 
 지원 모드: 역사 다큐 · 웹툰·실화 스토리 · 스틱맨(경제·심리·생활) · 🌙 수면 낭독 · 📊 랭킹 차트 · 🔭 우주·심해 미스터리 · 💼 기업·재벌·경제사 · 📋 인포그래픽 다큐 · 💪 건강창고 도표 · 📚 교양·철학 만화 정리
+
+v2.3.56 (2026-12-27) — 🧹 **백지·단색 컷 자동 차단 + 대본 딴 주제 혼입 차단 + curiosity/moneycheck/health 포맷 완전 분리** — `zR2Jts0HWko`(r2) 07·08/192 흰 백지 · 04/192 침대 사진 · 대본 「지하철 터널·폭우·배수」 혼입의 원인을 모두 고치고 `engine/quality_guard.py`(픽셀 검증·중복·재사용 문지기) · `engine/formats.py`(포맷 분리) · `FOREIGN_TOPIC_WORDS`(딴 주제 가드) 추가 · 렌더 전후 백지 0 검사 · 한 편 중복 0 · 이전 편 스톡 ID 재사용 0 차단 · 업로드 게이트 · 유료 API 재호출 없음
 
 v2.3.55 (2026-12-27) — 🛠 **Typecast API 키 형식 점검(비ASCII 글자·‘…’ 가린 키 차단)** — 15:46 집 PC v2.3.54 재제작이 `Typecast 연결 실패: ordinal not in range(256)` 로 성우 단계에서 멈춤(저장된 키에 한글·‘…’ 같은 비ASCII 글자가 섞임) · 키 저장 시 400 + 안내 · 시작 전 400 · 성우 시작 전 안내 로그+중단 · 상태 보고 `typecastKeyValid` · `typecast.status.keyValid/keyProblem` ／ 「v2.3.55 자세히」
 
@@ -1209,6 +1211,37 @@ v2.3.27 (2026-12-18) — **🎙️ Gemini 성우(유료) 정상 동작 · 🖼�
 · 🖼 **이전 스타일 기본값** — 본편 실사 컷은 밝은 전체 실사 사진 + 작은 좌상단 채널명 배지 + 작은 우상단 번호 칩 + 하단 자막 박스(1~2줄)만. 우상단 워터마크 문구·가운데 노란 키워드는 찍지 않습니다(`PHOTO_TEXT_DEFAULT=False` 유지). 썸네일은 `make_photo_thumbnail` — 밝은 전체 실사 사진 위 좌상단 채널 배지 + 안전 여백(좌우·상하 5.5%) 안의 1~2줄 제목만, 분할 검은 반쪽·반쪽 스틱맨·경계 잘림 없음.
 · ✅ v2.3.44 유지 — 하드 컷(`XFADE_CUT=0`), `TOPIC_KO_EN` 대사↔사진 매칭, `fullHD` 고해상도·선명화, `used_media.json` 편 간 사진 중복 방지.
 · 🧪 `tests/test_v2345.py` — 비운동 3주제 `stick_compare` 0개·운동 상투어 0건, 운동 2주제 기존 자세 도표·루틴 허용, 머니체크 채널명 0건 검증, 새 스타일 기본값.
+
+## v2.3.56 자세히 — 🧹 백지·단색 컷 자동 차단 + 대본 딴 주제 혼입 차단 + curiosity/moneycheck/health 포맷 완전 분리
+
+성재님 2026-12-27 — 집 PC v2.3.54 r2(`zR2Jts0HWko` · Nano Banana 3 28컷 · $1.4112 ≈ 1,988원) 모바일 캡처 2장을 보내며 `"왜이러지?돈들여서하는데"`.
+`07/192`·`08/192` 흰 백지, `04/192` 침대에서 기지개 켜는 여성 사진, 대본 39·75·93·101·105행 「지하철 터널·폭우·배수 펌프·상수도관 수압」 혼입 3건 모두 코드 결함으로 특정해 고쳤습니다.
+
+· 🧾 **원인 ①: 07·08 흰 백지 — AI 그림 실패가 아니라 '사진 못 구한 컷' 폴백 버그**
+  - `engine/health.py` `expand_cuts` 에서 컷별 실사 검색(`_find_cut_photo`)이 192컷 중 20컷에서 None → `spec["kind"]="diagram"` 만 바꾸고 `spec["slide"]` 는 photo 타입(사진 없음) 그대로 둠.
+  - `draw_slide` → `_draw_photo` 가 `_card(...)` 빈 카드만 그려 ivory 테마에서 **글자 없는 흰 라운드 카드**가 됐다(재현 렌더가 스크린샷 07/192 와 동일).
+  - 수리 — `_blank_break_slide(...)` 로 대사 숫자·제목을 넣은 글자 카드(hook)로 교체 + `_draw_photo` 는 사진이 없으면 큰 숫자·제목을 카드에 그린다(2차 방어).
+· 🛏 **원인 ②: 04/192 침대·기상 사진 — health 전용 동작 검색어가 curiosity 로 새던 누수**
+  - `normalize_slide` 의 `if t in PHOTO_TYPES:` 블록이 preset 과 무관하게 health `action_queries(ko_txt)` 를 실행 — hook 문구의 "매일" → `healthy morning routine senior`, "침대/기상" → `morning wake up bed senior`.
+  - 그 query 가 scene 1 모든 추가 컷의 base 검색어가 되어 `동영상: woman, wake-up, morning, bed…`(ghasoub) · `venice, senior, elderly, woman, walking…` 이 실제로 들어갔다.
+  - 수리 — curiosity 프리셋에서는 `action_queries` 를 쓰지 않는다(범용 검색어 보정도 `curiosity.concrete_keywords` 로).
+· 🚇 **원인 ③: 대본 「지하철 터널·폭우·배수·상수도관」 혼입 — curiosity 프롬프트가 '다음 편 예고'를 시킨 탓**
+  - `engine/curiosity.py` `CURIOSITY_RULES` 의 "마지막 2장면은 … 다음 편의 일상 소재를 예고한다" · 예시 `"그럼 지하철 터널은 왜 잠기지 않을까요?"`, `plan_prompt` 의 "→ 다음 편 질문" · query 예시 `subway tunnel lights`/`water treatment tank`, `engine/script.py` 의 "다음 편의 일상 소재 예고 질문으로 닫는다" 를 AI 가 그대로 따라 27·28번 장면을 통째로 만들고 6·18번 장면 끝에도 끼워 넣음.
+  - 수리 — 프롬프트에서 '다음 편 예고' 지시·예시를 없애고 "이 영상의 주제는 제목 하나뿐" 를 명시 + **프로그램 가드** `curiosity.FOREIGN_TOPIC_WORDS` · `foreign_sentences()` · `guard_topic_scenes()` 로 딴 주제 문장은 지우고 통째로 딴 주제인 장면은 `scenes`·`plan.scenes`·`board.slides` 에서 함께 제거(서버 파이프라인 대본 직후·심화 재작성 뒤 2회).
+  - 대본이 짧아질 때는 딴 주제 대신 원 주제 심화(얼짜 챕터 보강 · `deepen_curiosity_scenes`)로 채운다.
+· 🧹 **`engine/quality_guard.py` — 자동 문지기 (렌더 전·후)**
+  - `blank_report(im)` · `is_blank_image(path)` · `blank_cuts(records)` — 내부 영역(가운데 70%×44%)의 표준편차 극저(단색)·순백/순흑 비율 98.5% 이상 → 백지 판정.
+  - 렌더 전: `download_photo` 가 백지 사진을 거부 · AI 설명 그림(무료·유료 Nano Banana 3)이 백지면 불량 처리해 주제 맞는 실사 유지(재호출 없음 · 유료 추가 청구 0) · 유료 키가 없으면 실패 처리.
+  - 렌더 후: `expand_cuts` 가 컷마다 픽셀 검증 → 백지면 글자 카드로 다시 그림(`blankFixed`) · 남으면 `blankFrameCount`.
+  - 최종: `video_blank_samples(video_path, ffmpeg, n=12)` 로 **본편.mp4 에서 12프레임 샘플링** → `blankFrameCount > 0` 이면 서버가 `[자동 문지기] 업로드 차단 — …` 예외 → 업로드 안 함 + `lastError` 보고.
+  - 한 편 중복 0: `media_dedupe_report(records, used_keys)` — 자산 ID·정규화 URL·파일 sha1 중복 + 이전 편에서 쓴 실사 스톡 `used_media.json` 키(`id:`·`url:`) 재사용 → 차단(`mediaDuplicateCount`·`crossEpisodeReuseCount`). AI 설명 그림(`asset_kind=ai_explain`)은 스톡이 아니라 제외.
+  - 검수보고(`share.build_report`)에 `blankFrameCount` · `blankFrameCuts` · `mediaDuplicateCount` · `crossEpisodeReuseCount` 를 싣는다(검수보고.json 에서 바로 확인).
+· 🧩 **`engine/formats.py` — curiosity(알고보면 TV) / moneycheck(머니체크 TV) / health(옛 건강) 완전 분리**
+  - `detect(mode, preset, axis, channel_id, channel_name, title)` — 세 포맷을 판별하고, `expand_cuts`·`build_stills`·`resolve_photos`·`queries_for_cut`·`video_queries_for_cut`·`_fallback_photo_queries` 에 `fmt=` 로 전달.
+  - moneycheck 전용 풀 `MONEY_PHOTO_POOL`·`MONEY_VIDEO_POOL`·`MONEY_KO_EN` (연금·세금·지원금·건강보험·공과금…) — health 의 `GENERIC_INFO_PHOTO_QUERIES`(야채·영양제·약·병원·의사) 를 절대 쓰지 않는다.
+  - `is_health_only_query()` 로 `senior`·`vitamin`·`bed`·`wake up`·`exercise` 같은 health 전용 검색어를 curiosity·moneycheck 에서 차단.
+· 🧪 `tests/test_v2356.py` — 백지·단색 판정, r2 백지 재현(사진 0건이어도 백지 0), 백지 AI 그림 불량 처리(유료 재호출 0), 딴 주제 문장·장면 가드, 프롬프트 금지어, 포맷 분리(침대 검색어 차단·moneycheck 전용 풀), 중복·이전 편 재사용, 서버 품질 게이트.
+· 🔒 기존 영상(`zR2Jts0HWko`)은 삭제·수정하지 않음 · 유료 API 재제작 명령은 푸시하지 않음 · 기존 기능·UI·`roichanggo` 그대로.
 
 ## v2.3.55 자세히 — 🛠 Typecast API 키 형식 점검(비ASCII 글자·‘…’ 가린 키 차단)
 

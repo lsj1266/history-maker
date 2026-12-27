@@ -129,6 +129,8 @@ from engine import how_it_works as how_mod    # noqa: E402  v2.3.36 원리·공�
 from engine import channels as channels_mod    # noqa: E402  v2.3.41 다채널 프로필(알고보면 TV·머니체크 TV·추가)
 from engine import helmand as helmand_mod      # noqa: E402  v2.3.41 헬마드 공식 + 참여형 대본 엔진
 from engine import curiosity as curiosity_mod  # noqa: E402  v2.3.50 🏙️ 일상·도시 원리 전용 프리셋
+from engine import formats as formats_mod      # noqa: E402  v2.3.56 🧩 포맷 분리(curiosity·moneycheck·health)
+from engine import quality_guard as quality_guard_mod  # noqa: E402  v2.3.56 🧹 백지·단색 컷·중복·재사용 문지기
 from engine import monetization as mon_mod     # noqa: E402  v2.3.41 수익화 6기능(CTR·중간광고·쇼츠·슬롯·안전·게이지)
 from engine import story as story_mod          # noqa: E402
 from engine import subtitle as sub_mod        # noqa: E402
@@ -720,6 +722,11 @@ def run_pipeline(job, plan_override=None, script_override=None):
             "subs", s.get("storySubs", True)))
         # v2.3.50 — 🏙️ 일상·도시 원리 프리셋이면 전용 공식·점검·얼짜 장면을 쓴다 (머니체크 TV 불변)
         _curio = bool(story_mod.is_health(mode) and curiosity_mod.is_curiosity_preset(preset))
+        # v2.3.56 — 🧩 포맷 완전 분리: curiosity | moneycheck | health (검색어·폴백·보강 프롬프트 격리)
+        try:
+            _fmt = formats_mod.detect(mode, preset, _axis, _ch_id, _ch_name, job.input or "")
+        except Exception:
+            _fmt = ""
         job.log("제작 모드: %s%s" % (story_mod.MODE_LABEL[mode],
                                   (" · " + story_mod.preset_label(preset, mode)) if story_mod.has_presets(mode) else ""))
         if _curio:
@@ -932,6 +939,13 @@ def run_pipeline(job, plan_override=None, script_override=None):
                 should_stop=job.stop.is_set, extra_rules=extra_rules,
                 mode=mode, preset=preset, folder=job.folder, axis=_axis, channel=_ch_name)
             _check_stop(job)
+            # v2.3.56 — 🚦 주제 일관성 가드(curiosity): 딴 주제 문장·장면 제거 — 원 주제 하나만
+            if _curio:
+                try:
+                    _grep = curiosity_mod.guard_topic_scenes(scenes, topic_text, plan=plan, log=job.log)
+                    job.result["topicGuard"] = _grep
+                except Exception as ex:
+                    job.log("주제 일관성 가드를 건너뜁니다: %s" % str(ex)[:120])
             chars = sum(len(x["text"]) for x in scenes)
             job.log("대본 완성: %d장면 · %d자" % (len(scenes), chars))
             job.log(script_mod.report_text(script_mod.narration_report(scenes)))
@@ -1011,6 +1025,12 @@ def run_pipeline(job, plan_override=None, script_override=None):
                         job.result["depthText"] = health_mod.depth_text(_drep)
                 except Exception as ex:
                     job.log("심화 품질 점검을 건너뜁니다: %s" % str(ex)[:120])
+                if _curio:
+                    try:
+                        _grep2 = curiosity_mod.guard_topic_scenes(scenes, topic_text, plan=plan, log=job.log)
+                        job.result["topicGuard2"] = _grep2
+                    except Exception as ex:
+                        job.log("주제 일관성 재점검을 건너뜁니다: %s" % str(ex)[:100])
             # v2.3.41 — 헬마드 공식(권위후킹·숫자단계·금액비교·공감·원리·구어체) 점검 + 8분 30초 중간광고 길이 가드
             if story_mod.is_health(mode):
                 try:
@@ -1113,7 +1133,13 @@ def run_pipeline(job, plan_override=None, script_override=None):
             scene_images = health_mod.build_stills(
                 plan.get("board") or {}, len(scenes), job.folder, log=job.log,
                 progress=_progress(job, 3, 0, 100), watermark=health_wm, settings=s,
-                skip_ids=um_skip_ids, skip_urls=um_skip_urls, photo_text=health_photo_text)
+                skip_ids=um_skip_ids, skip_urls=um_skip_urls, photo_text=health_photo_text, fmt=_fmt)
+            # v2.3.56 — 이전 편에서 이미 쓴 실사 스톡 ID·URL 스냅샷(remember 전) — 문지기 재사용 검사용
+            try:
+                job.stats["umUsedKeys"] = set("id:" + str(x) for x in um_skip_ids) | \
+                    set("url:" + str(x) for x in um_skip_urls)
+            except Exception:
+                pass
             try:
                 job.result["healthPhotoCredits"] = health_mod.photo_credits(plan.get("board") or {})
             except Exception:
@@ -1455,7 +1481,7 @@ def run_pipeline(job, plan_override=None, script_override=None):
                     scene_images, job.folder, gap=gap, settings=s, watermark=health_wm,
                     log=job.log, skip_ids=um_skip_ids, skip_urls=um_skip_urls,
                     xfade=xfade_v, photo_text=health_photo_text,
-                    should_stop=job.stop.is_set)
+                    should_stop=job.stop.is_set, fmt=_fmt)
                 if cut_images and len(cut_plan) == len(cut_images):
                     scene_images, scene_plan = cut_images, cut_plan
                     job.result["healthCuts"] = cut_info
@@ -1519,6 +1545,38 @@ def run_pipeline(job, plan_override=None, script_override=None):
         _check_stop(job)
         # v2.3.15 — 제작 완료 직전 자동 품질 게이트(고유 그림·중복 경고·실제 성우·렌더 방식)
         qgate = _quality_gate(job, scene_images, narration)
+        # v2.3.56 — 🧹 렌더 후 최종 샘플 검사: 본편.mp4 에서 12프레임을 뽑아 백지·단색이 있으면 업로드 중단
+        if story_mod.is_health(mode):
+            try:
+                _bs = quality_guard_mod.video_blank_samples(
+                    video_path, ffmpeg=(narration or {}).get("ffmpeg"), n=12,
+                    duration=(vinfo.get("duration") or narration.get("duration") or 0), log=job.log)
+                qgate["blankVideoSamples"] = int(_bs.get("checked") or 0)
+                qgate["blankVideoFrameCount"] = int(_bs.get("count") or 0)
+                qgate["blankVideoTimes"] = _bs.get("times") or []
+                if qgate["blankVideoFrameCount"] > 0:
+                    qgate["ok"] = False
+                    qgate["blankFrameCount"] = int(qgate.get("blankFrameCount") or 0) + qgate["blankVideoFrameCount"]
+                    _bmsg = ("[자동 문지기] 렌더 후 최종 샘플 %d프레임 중 백지·단색 %d프레임 (%s초) — 업로드를 중단합니다"
+                             % (qgate["blankVideoSamples"], qgate["blankVideoFrameCount"],
+                                ", ".join(str(x) for x in qgate["blankVideoTimes"][:8])))
+                    qgate["warnings"].append(_bmsg)
+                    job.log(_bmsg)
+                else:
+                    job.log("렌더 후 최종 샘플 검사 통과: %d프레임 백지·단색 0"
+                            % qgate["blankVideoSamples"])
+            except Exception as ex:
+                job.log("렌더 후 샘플 검사를 건너뜁니다: %s" % str(ex)[:100])
+            _blocked = []
+            if int(qgate.get("blankFrameCount") or 0) > 0:
+                _blocked.append("백지·단색 컷 %d개" % int(qgate.get("blankFrameCount") or 0))
+            if int(qgate.get("mediaDuplicateCount") or 0) > 0:
+                _blocked.append("한 편 같은 사진 중복 %d건" % int(qgate.get("mediaDuplicateCount") or 0))
+            if int(qgate.get("crossEpisodeReuseCount") or 0) > 0:
+                _blocked.append("이전 편 실사 스톡 재사용 %d건" % int(qgate.get("crossEpisodeReuseCount") or 0))
+            if _blocked:
+                raise RuntimeError("[자동 문지기] 업로드 차단 — " + " · ".join(_blocked)
+                                   + " (검수보고를 보고 판단해 주세요)")
 
         # 6) 유튜브 메타 (제목 3안·썸네일·설명·재생목록·고정댓글) + 유입용 세로 쇼츠
         job.set_step(5, 97, "유튜브 제목·썸네일 만드는 중…")
@@ -1773,6 +1831,10 @@ def run_pipeline(job, plan_override=None, script_override=None):
             "paidAiCount": int(job.result.get("paidAiCount") or 0),
             "paidAiUsd": round(float(job.result.get("paidAiUsd") or 0.0), 4),
             "paidAiWon": int(job.result.get("paidAiWon") or 0),
+            # v2.3.56 — 자동 문지기 결과(백지·단색 컷 0 · 한 편 중복 0 · 이전 편 재사용 0)
+            "blankFrameCount": int(qgate.get("blankFrameCount") or 0),
+            "mediaDuplicateCount": int(qgate.get("mediaDuplicateCount") or 0),
+            "crossEpisodeReuseCount": int(qgate.get("crossEpisodeReuseCount") or 0),
             "whisperSync": job.result.get("whisperSync") or {},
         }
         # v2.3.15 — 품질 기록 파일(검수보고 백필·재전송 때도 읽는다)
@@ -1783,7 +1845,12 @@ def run_pipeline(job, plan_override=None, script_override=None):
                                              "duplicateImageCount", "duplicateImageScenes",
                                              "similarImageCount", "similarImageScenes",
                                              "actualVoiceEngine", "renderMode", "renderModeLabel",
-                                             "ok", "warnings")},
+                                             "ok", "warnings",
+                                             "blankFrameCount", "blankFrameCuts", "blankVideoSamples",
+                                             "blankVideoFrameCount", "blankVideoTimes",
+                                             "mediaDuplicateCount", "crossEpisodeReuseCount",
+                                             "similarMediaCount", "mediaDuplicateExamples",
+                                             "mediaReuseExamples", "mediaChecked")},
                 "qualityGate": qgate,
                 "paidAiCount": int(job.result.get("paidAiCount") or 0),
                 "paidAiUsd": round(float(job.result.get("paidAiUsd") or 0.0), 4),
@@ -2970,6 +3037,54 @@ def _quality_gate(job, scene_images, narration):
             job.log("[품질 게이트 경고] 렌더 방식 기록을 찾지 못했습니다")
     except Exception:
         pass
+    # v2.3.56 — 🧹 자동 문지기: ① 백지·단색 컷 ② 한 편 내 중복 사진 ③ 이전 편 실사 스톡 ID 재사용
+    if story_mod.is_health(qmode):
+        try:
+            bc = quality_guard_mod.blank_cuts(scene_images)
+            q["blankFrameCount"] = int(bc.get("count") or 0)
+            q["blankFrameCuts"] = bc.get("cuts") or []
+            if q["blankFrameCount"] > 0:
+                q["ok"] = False
+                msg = ("[자동 문지기] 백지·단색 컷 %d개 감지 (컷 %s) — 업로드를 중단합니다"
+                       % (q["blankFrameCount"],
+                          ", ".join(str(x.get("cut")) for x in (bc.get("cuts") or [])[:8]) or "?"))
+                q["warnings"].append(msg)
+                job.log(msg)
+        except Exception as ex:
+            q["blankFrameCount"] = int(q.get("blankFrameCount") or 0)
+            job.log("백지·단색 컷 점검을 건너뜁니다: %s" % str(ex)[:100])
+        try:
+            _uk = None
+            try:
+                _uk = (getattr(job, "stats", {}) or {}).get("umUsedKeys")
+            except Exception:
+                _uk = None
+            dm = quality_guard_mod.media_dedupe_report(scene_images, used_keys=_uk)
+            q["mediaDuplicateCount"] = int(dm.get("dupCount") or 0)
+            q["crossEpisodeReuseCount"] = int(dm.get("reuseCount") or 0)
+            q["similarMediaCount"] = int(dm.get("similarCount") or 0)
+            q["mediaDuplicateExamples"] = dm.get("duplicates") or []
+            q["mediaReuseExamples"] = dm.get("reused") or []
+            q["mediaChecked"] = int(dm.get("checked") or 0)
+            if q["mediaDuplicateCount"] > 0:
+                q["ok"] = False
+                msg = ("[자동 문지기] 한 편 안 같은 사진 중복 %d건 (컷 %s) — 업로드를 중단합니다"
+                       % (q["mediaDuplicateCount"],
+                          ", ".join(str(x.get("cut")) for x in (dm.get("duplicates") or [])[:8]) or "?"))
+                q["warnings"].append(msg)
+                job.log(msg)
+            if q["crossEpisodeReuseCount"] > 0:
+                q["ok"] = False
+                msg = ("[자동 문지기] 이전 편에서 이미 쓴 실사 스톡 %d건 재사용 (컷 %s) — 업로드를 중단합니다"
+                       % (q["crossEpisodeReuseCount"],
+                          ", ".join(str(x.get("cut")) for x in (dm.get("reused") or [])[:8]) or "?"))
+                q["warnings"].append(msg)
+                job.log(msg)
+            if q["mediaDuplicateCount"] == 0 and q["crossEpisodeReuseCount"] == 0:
+                job.log("자동 문지기 통과: 백지 0컷 · 한 편 중복 0건 · 이전 편 재사용 0건 (검사 %d컷)"
+                        % int(dm.get("checked") or 0))
+        except Exception as ex:
+            job.log("미디어 중복·재사용 점검을 건너뜁니다: %s" % str(ex)[:100])
     return q
 
 

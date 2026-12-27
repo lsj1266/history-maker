@@ -1793,8 +1793,9 @@ def write_scenes(g: Gemini, plan, facts, minutes, chars_per_scene, log=print, pr
         if _curio:
             # v2.3.50 — 🏙️ 일상·도시 원리: 전 장면 실사 컷 해설 내레이션 (숫자+질문 제목 · A→B→C 추리)
             _hint = curiosity_mod.narration_hint(minutes, topic=_topic)
-            last_cl = ("\n- [마지막 묶음 — 넉넉한 진짜 마무리] 마지막 장면은 오늘의 구조를 한 줄로 정리하고, "
-                       "\"그럼 다음엔 어디가 궁금할까요?\"처럼 다음 편의 일상 소재(물·도로·건물·시설) 예고 질문으로 닫는다. "
+            # v2.3.56 — 마지막 묶음도 딴 주제 예고 금지(원 주제 하나만) — r2 '지하철 터널 폭우' 혼입 영양 차단
+            last_cl = ("\n- [마지막 묶음 — 마무리] 마지막 장면은 오늘의 구조를 한 줄로 정리한다. "
+                       "이 영상의 주제는 제목 하나뿐 — 다른 시설·다른 주제를 예고하거나 다른 주제 질문을 끼워 넣지 않는다. "
                        "인사말·로고·자기소개 없이 0초부터 일상 장면+숫자+반전 질문으로 후킹한다. 억지 '구독과 좋아요'는 쓰지 않는다."
                        ) if ci == len(chunks) - 1 else ""
             return head + budget + f"""

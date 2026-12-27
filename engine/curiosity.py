@@ -244,7 +244,13 @@ CURIOSITY_RULES = """당신은 한국 유튜브 '일상·도시 원리' 채널(�
   → 비상정지장치가 가이드 레일을 단단히 조여 1~2m 안에 선다(C 구조 덕분).
 - 장면마다 숫자·거리·시간·무게·압력·개수 중 하나를 박는다. 앞 장면의 질문은 반드시 뒤 장면에서 회수한다.
 - 40~60% 지점에 통념 반전 한 번: "다들 ~인 줄 알지만 사실은 ~" — 반전은 과장 없이 한 번만.
-- 마지막 2장면은 오늘의 구조를 한 줄로 정리하고, 다음 편의 일상 소재(물·도로·건물·시설)를 예고한다.
+- 마지막 1장면은 오늘의 구조를 한 줄로 정리한다. **이 영상의 주제는 [제목] 하나뿐** — 다른 시설·다른 주제를 장면으로 설명하거나 예고하지 않는다.
+
+[주제 일관성 — 최우선 금지]
+- 영상 내내 **이 주제(제목에 적힌 그 시설·물건·구조)** 하나만 다룬다.
+- 다른 주제(예: 다른 시설·다른 구조물)의 원리·수치·질문을 한 문장에라도 끌고 오지 않는다.
+  "그럼 ○○은 왜 ~할까요?"처럼 다른 편 예고 질문을 중간에 끼워 넣지 않는다.
+- 「다음 편 예고」는 쓰지 않는다. 마지막 문장도 오늘 구조의 여운 한 줄로만 닫는다.
 
 [톤 — 금지]
 - 교과서 설명체·뉴스 낭독체 금지: "~에 따르면", "~로 알려져 있다", "따라서", "즉", "또한", "지금부터", "살펴보겠습니다".
@@ -261,7 +267,7 @@ CURIOSITY_RULES = """당신은 한국 유튜브 '일상·도시 원리' 채널(�
 [분량·마무리]
 - 영상은 1인 내레이터가 처음부터 끝까지 이어서 설명한다. 큰따옴표 대사(인물끼리 대화)는 넣지 않는다.
 - "시청해 주셔서 감사합니다", "구독과 좋아요 부탁드립니다", "다음 영상에서 만나요" 같은 마무리 인사를 절대 쓰지 않는다.
-- 마지막 문장은 여운·다음 편 질문(예: "그럼 지하철 터널은 왜 잠기지 않을까요?")으로 닫는다.
+- 마지막 문장은 오늘 다룬 원리를 다시 짚는 여운 한 문장으로 닫는다. 다른 시설·다른 주제를 예고 질문으로 끌고 오지 않는다.
 - 모든 문장은 완결한다. 단어·문장 중간에서 자르지 않는다.
 """
 
@@ -280,7 +286,7 @@ def script_rules(minutes=None, topic=""):
 
 
 def narration_hint(minutes=None, topic=""):
-    out = ("- 화면은 전부 실사 사진·동영상 클립이다(도표·스틱맨 없음). 지금 장면의 실사 소재(하수관·엘리베이터·도로·케이블…)를 그대로 말로 풀어 준다.\n"
+    out = ("- 화면은 전부 실사 사진·동영상 클립이다(도표·스틱맨 없음). 지금 장면의 실사 소재(이 주제의 구체 사물·장소)를 그대로 말로 풀어 준다.\n"
            "- 숫자는 장면마다 하나씩: 거리·시간·무게·층수·개수. 다음 장면으로 넘어갈 때 '그래서 이게 왜 버티냐면요'처럼 원인을 이어 붙인다.\n"
            "- 'A가 벌어지면 → B가 막히고 → C 구조 덕분에 버틴다' 3단 추리를 한 장면에 한 칸씩 든다.\n"
            "- 교과서체·건강/설교 톤('~하세요', '~드세요', '권장합니다')은 금지. 옆집 아저씨 구어체.\n"
@@ -325,9 +331,10 @@ def plan_prompt(facts, keyword, minutes, n_scenes, extra_rules=""):
 }
 - slides 는 정확히 %d개. **모든 slide 는 실사 컷**이다 — type 은 hook(1개) · big_number(2~3개) · photo(나머지)만 쓴다.
   bar·line·checklist·timeline·summary·stick_compare 같은 도표 슬라이드는 쓰지 않는다.
-- 장면 순서 = 도입(일상 장면+숫자+반전 질문) → 통념 반전 → A가 벌어지면 → B가 막히고 → C 구조 덕분에 버틴다 → 핵심 숫자 정리 → 다음 편 질문.
+- 장면 순서 = 도입(일상 장면+숫자+반전 질문) → 통념 반전 → A가 벌어지면 → B가 막히고 → C 구조 덕분에 버틴다 → 핵심 숫자 정리 → 오늘의 구조 한 줄 정리.
+- **모든 slide 는 이 주제(제목) 하나에 대한 것**이다 — 다른 시설·다른 주제(예: 다른 구조물·다른 설비·다른 편 예고 질문)를 slide 로 만들지 않는다. 「다음 편 질문」 slide 를 만들지 않는다.
 - 각 slide 의 title·sub 에 그 장면의 구체 사물·장소·동작을 넣는다(예: '강철 케이블 8가닥', '조속기·비상정지장치', '완충기'). 그래야 실사 검색이 그 장면과 1:1로 맞는다.
-- query 는 반드시 영어 2~5단어, 그 장면에 실제로 보이는 사물·장소로 쓴다 (예: "elevator shaft cables", "steel wire rope pulley", "underground sewer pipe", "road salt truck winter", "subway tunnel lights", "water treatment tank").
+- query 는 반드시 영어 2~5단어, **그 주제의 사물·장소**로 쓴다 (예: "steel wire rope pulley", "elevator shaft cables", "machine room motor gears", "emergency brake guide rail", "hydraulic buffer piston").
   'people'·'person'·'life'·'city' 같은 범용 단어만 쓰지 않는다.
 - **음식·영양제·캡슐·약·병원·의사·운동·헬스장·피트니스 사진은 절대 검색어에 넣지 않는다.**
 - 수치는 [자료]에 있는 값·널리 알려진 공개 기준만 쓴다. 없으면 "대략", "가정하면"이라고 밝히고 지어낸 정확한 숫자를 단정하지 않는다.
@@ -355,7 +362,7 @@ def templates(keyword=""):
          "query": "asphalt road surface"},
         {"type": "photo", "big": "Q&A", "title": "자주 묻는 질문 Q&A", "sub": "가장 많이 묻는 질문 세 가지",
          "query": "street manhole cover"},
-        {"type": "photo", "big": "다음", "title": "그럼 다음 도시의 구조는?", "sub": "다음 편 예고 질문",
+        {"type": "photo", "big": "정리", "title": "오늘의 구조 한 줄 정리", "sub": "핵심만 다시 짚기",
          "query": "city street aerial"},
     ]
 
@@ -1755,3 +1762,113 @@ def ai_camera_for(index=0):
     except Exception:
         i = 0
     return AI_EXPLAIN_CAMERAS[i % len(AI_EXPLAIN_CAMERAS)]
+
+
+# ================================================================== v2.3.56 — 주제 일관성 가드
+# 성재님 2026-12-27 — r2 대본에 「지하철 터널·폭우·배수 펌프·상수도관 수압」 이 끼어들었다.
+#   프롬프트의 '다음 편 예고' 예시를 AI 가 그대로 따라 장면을 만들었고, 글자수 보강도
+#   원 주제와 무관한 주제를 붙이면 안 된다 → 대본·설계도에 **딴 주제 문장/장면**을 자동으로 걷어낸다.
+FOREIGN_TOPIC_WORDS = (
+    "지하철", "터널", "폭우", "배수관", "배수펌프", "배수 펌프", "배수", "상수도", "수도관", "수압",
+    "물탱크", "하수구", "하수도", "하수처리", "하수", "맨홀", "변기", "물티슈", "염화칼슘", "제설",
+    "현수교", "교각", "전봇대", "송전탑", "신호등", "가로등", "에스컬레이터", "지하주차장", "주차장",
+    "쓰레기", "소각장", "매립지", "정수장", "우수관", "집수구", "중수도", "방음벽", "풍력", "발전소",
+    "냉각탑", "에어컨", "보일러", "단열", "결로", "제습", "승강기", "엘리베이터",
+)
+_SENT_SPLIT = re.compile(r"(?<=[.!?。…])\s+")
+
+
+def topic_sentences(text=""):
+    """대본 덩어리 → 문장 목록."""
+    t = re.sub(r"\s+", " ", str(text or "")).strip()
+    if not t:
+        return []
+    return [s.strip() for s in _SENT_SPLIT.split(t) if s.strip()]
+
+
+def foreign_topic_words(topic=""):
+    """지금 주제(제목)에 없는 다른 주제 낱말 목록."""
+    t = str(topic or "")
+    out = []
+    for w in FOREIGN_TOPIC_WORDS:
+        if w in t:
+            continue
+        # 같은 것을 부르는 다른 말(엘리베이터=승강기)은 이 주제의 말로 본다
+        if w in ("엘리베이터", "승강기") and ("엘리베이터" in t or "승강기" in t):
+            continue
+        out.append(w)
+    return out
+
+
+def foreign_topic_hits(text="", topic=""):
+    """문장이 지금 주제와 무관한 다른 주제 낱말을 품었나 → 걸린 낱말 목록."""
+    t = str(text or "")
+    if not t:
+        return []
+    return [w for w in foreign_topic_words(topic) if w in t]
+
+
+def foreign_sentences(scenes=None, topic=""):
+    """scenes([{"text": ...}]) → 딴 주제 문장 목록 [{scene, sentence, word, text}]."""
+    out = []
+    for i, sc in enumerate(scenes or []):
+        tx = str((sc or {}).get("text") if isinstance(sc, dict) else sc or "")
+        for k, s in enumerate(topic_sentences(tx)):
+            hits = foreign_topic_hits(s, topic)
+            if hits:
+                out.append({"scene": i + 1, "sentence": k + 1, "word": hits[0], "text": s[:120]})
+    return out
+
+
+def foreign_slides(slides=None, topic=""):
+    """설계도 슬라이드 중 제목·검색어가 다른 주제인 것 → [{index, word, text}]."""
+    out = []
+    for i, sl in enumerate(slides or []):
+        sl = sl if isinstance(sl, dict) else {}
+        blob = " ".join(str(sl.get(k) or "") for k in ("title", "sub", "label", "big", "number", "query"))
+        hits = foreign_topic_hits(blob, topic)
+        if hits:
+            out.append({"index": i, "word": hits[0], "text": blob[:120]})
+    return out
+
+
+def guard_topic_scenes(scenes=None, topic="", plan=None, min_chars=40, log=None):
+    """대본에서 딴 주제 문장을 지운다 — 통째로 딴 주제인 장면은 장면째 빼낸다.
+
+    · scenes(list, in-place 수정) 와 plan(scenes·board.slides) 의 같은 번호를 함께 뺀다.
+    · 원 주제 문장이 남은 장면은 그 문장만으로 다시 쓴다(글자수가 min_chars 미만이면 장면째 뺀다).
+    반환: {"removedSentences": n, "droppedScenes": [1-based...], "kept": n, "before": n, "after": n}
+    """
+    rows = scenes if isinstance(scenes, list) else []
+    before = len(rows)
+    removed_s = 0
+    keep_idx, dropped = [], []
+    for i, sc in enumerate(rows):
+        tx = str((sc or {}).get("text") if isinstance(sc, dict) else sc or "")
+        sents = topic_sentences(tx)
+        kept = [s for s in sents if not foreign_topic_hits(s, topic)]
+        removed_s += max(0, len(sents) - len(kept))
+        new = " ".join(kept).strip()
+        if kept and len(new) >= int(min_chars or 0):
+            if isinstance(sc, dict):
+                sc["text"] = new
+            keep_idx.append(i)
+        else:
+            dropped.append(i + 1)
+    if dropped:
+        rows[:] = [rows[i] for i in keep_idx]
+        if isinstance(plan, dict):
+            psc = plan.get("scenes")
+            if isinstance(psc, list) and len(psc) == before:
+                psc[:] = [psc[i] for i in keep_idx]
+            board = plan.get("board") if isinstance(plan.get("board"), dict) else None
+            if board is not None:
+                sls = board.get("slides")
+                if isinstance(sls, list) and len(sls) == before:
+                    sls[:] = [sls[i] for i in keep_idx]
+    rep = {"removedSentences": int(removed_s), "droppedScenes": dropped,
+           "kept": len(rows), "before": before, "after": len(rows)}
+    if log and (removed_s or dropped):
+        log("주제 일관성 가드: 딴 주제 문장 %d개 제거 · 장면 %d개 제외 (%s) → %d장면"
+            % (removed_s, len(dropped), ", ".join(str(x) for x in dropped) or "-", len(rows)))
+    return rep
