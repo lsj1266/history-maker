@@ -39,6 +39,8 @@ ALGOBOMYEON = {
     "axesNote": "일상·도시 원리(숫자+질문 · 구조 추리)",
     # v2.3.50 — 1호 채널은 '일상·도시 원리'(curiosity)가 기본 프리셋 (신비한 건축사전 결 리브랜딩)
     "defaultPreset": "curiosity",
+    # v2.3.57 — 채널별 포맷 자동 고정 (알고보면 TV=curiosity · 머니체크 TV=moneycheck)
+    "defaultFormat": "curiosity",
     "theme": "bright_ivory",
     "disclaimer": "이 영상은 참고용 건강·생활 정보이며 의학적 진단·치료를 대신하지 않습니다.",
     "output_dir": "", "state_file": ".auto_state.json", "history_file": "",
@@ -62,6 +64,8 @@ MONEY_TAX = {
     # v2.3.50 — 2호(금융·절세)는 기존 건강 정보 프리셋(squat → 비운동 주제 = HEALTH_INFO_RULES) 유지.
     #           저장 설정의 storyPreset 이 'curiosity' 로 바뀌어도 2호에는 절대 넘어오지 않는다.
     "defaultPreset": "squat",
+    # v2.3.57 — 머니체크 TV 는 moneycheck 포맷 자동 고정
+    "defaultFormat": "moneycheck",
     "theme": "bright_ivory",
     "disclaimer": ("※ 본 채널의 콘텐츠는 일반 정보 제공 목적이며, 개인별 금융·세무·법률 자문을 "
                    "대체하지 않습니다."),
@@ -156,6 +160,16 @@ def normalize(settings=None):
         prof = _merge(base, c)
         prof["id"] = cid
         prof["no"] = int(prof.get("no") or (len(order) + 1))
+        # v2.3.57 — 채널 포맷 자동 고정 (저장값이 지워졌어도 채널 이름·핸들로 다시 못 박는다)
+        try:
+            from . import formats as _fm
+            _cf = _fm.channel_format(cid, prof.get("name"), prof.get("handle"),
+                                     prof.get("youtube_channel_id"))
+            if _cf:
+                prof["defaultFormat"] = _cf
+                prof["defaultPreset"] = _fm.FORMAT_PRESET.get(_cf, prof.get("defaultPreset") or "")
+        except Exception:
+            pass
         by_id[cid] = prof
         order.append(cid)
     # 기본 시드(1호·2호)가 빠졌으면 앞에 채워 둔다 — 기존 연결 승계를 위해
@@ -519,6 +533,7 @@ def summary(settings=None):
             "mode": p.get("mode") or "",   # v2.3.43 — 이 채널이 쓰는 제작 모드(토큰 슬롯)
             "axes": list(p.get("axes") or []), "goldenAxes": list(p.get("goldenAxes") or []),
             "axesNote": p.get("axesNote") or "",
+            "defaultFormat": format_of(p), "defaultPreset": p.get("defaultPreset") or "",
             "theme": p.get("theme") or "", "disclaimer": p.get("disclaimer") or "",
             "outputDir": p.get("output_dir") or "", "tokenPath": p.get("token_path") or "",
             "clientSecrets": p.get("client_secrets_path") or "",
@@ -537,6 +552,19 @@ def summary(settings=None):
             "line": " · ".join("%s%d호 %s%s" % ("● " if c["active"] else "", c["no"], c["name"],
                                                 " (연결됨)" if (c["hasToken"] or c["inheritModeTokens"]) else " (미연결)")
                                for c in out)}
+
+
+def format_of(profile=None):
+    """v2.3.57 — 채널 고정 포맷 (curiosity | moneycheck | "")."""
+    if not isinstance(profile, dict):
+        return ""
+    try:
+        from . import formats as _fm
+        f = _fm.channel_format(profile.get("id"), profile.get("name"),
+                               profile.get("handle"), profile.get("youtube_channel_id"))
+        return f or str(profile.get("defaultFormat") or "")
+    except Exception:
+        return str(profile.get("defaultFormat") or "")
 
 
 def channel_line(profile):

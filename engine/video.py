@@ -653,10 +653,41 @@ def _mux_audio(ffmpeg, work, merged, audio_wav, final, log=print, banner="", ffp
         adur = 0.0
     fade_st = max(0.0, adur - 2.0) if adur else 0.0
     af = ("afade=t=out:st=%.2f:d=2" % fade_st) if fade_st > 0 else "anull"
+    # v2.3.57 — 🔊 유튜브 표준 음량(-14 LUFS) loudnorm 안전 래퍼
+    #   · ffmpeg 가 loudnorm 을 못 받거나 실패하면 기존 체인(afade/anull)으로 한 번 더 시도한다.
+    af_norm = af
+    try:
+        from . import audio_norm as _an_mod
+        af_norm = _an_mod.mux_af(af)
+    except Exception:
+        af_norm = af
     cmd = [ffmpeg, "-v", "error", "-y", "-i", merged, "-i", audio_wav,
            "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2",
-           "-af", af, "-movflags", "+faststart", final]
-    run(cmd, cwd=work, check=True, banner=banner)
+           "-af", af_norm, "-movflags", "+faststart", final]
+    try:
+        run(cmd, cwd=work, check=True, banner=banner)
+        try:
+            from . import audio_norm as _an_mod
+            if isinstance(getattr(_an_mod, "LAST", None), dict):
+                _an_mod.LAST.update({"applied": bool(af_norm != af or af_norm == "anull"),
+                                     "fallback": False, "filter": af_norm,
+                                     "targetLufs": _an_mod.TARGET_LUFS})
+        except Exception:
+            pass
+    except Exception:
+        if af_norm == af:
+            raise
+        cmd[cmd.index("-af") + 1] = af
+        run(cmd, cwd=work, check=True, banner=banner)
+        try:
+            from . import audio_norm as _an_mod
+            if isinstance(getattr(_an_mod, "LAST", None), dict):
+                _an_mod.LAST.update({"applied": False, "fallback": True, "filter": af,
+                                     "targetLufs": _an_mod.TARGET_LUFS})
+        except Exception:
+            pass
+        if log:
+            log("음량 정규화(-14 LUFS)를 적용하지 못해 기존 음량으로 합쳤습니다")
     return final
 
 

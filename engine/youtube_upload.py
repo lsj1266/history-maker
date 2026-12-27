@@ -1056,3 +1056,187 @@ def upload_shorts(file_path, title, description, tags=None, privacy="unlisted",
                   publish_at=None, log=print, token=None):
     return upload_video(file_path, title, description, tags=tags, privacy=privacy,
                         publish_at=publish_at, thumbnail_path=None, log=log, token=token)
+
+
+# ------------------------------------------------------------------ v2.3.57 — ② AI 자동 댓글 답글용
+#  commentThreads.list (읽기) · comments.insert (답글) — 부모 댓글은 commentThreads.insert 로,
+#  답글(자식 댓글)은 comments.insert(parentId) 로 단다.
+def list_comments(video_id, max_results=20, token=None, log=None, mode=None, channel=None):
+    """영상의 최신 댓글 목록 → [{id, text, authorChannelId, likeCount, publishedAt}]."""
+    vid = str(video_id or "").strip()
+    if not vid:
+        return []
+    tok = token or _bearer(mode, channel=channel)
+    url = (API + "/commentThreads?part=snippet&videoId=" + urllib.parse.quote(vid)
+           + "&maxResults=%d&order=time&textFormat=plainText" % max(1, min(100, int(max_results or 20))))
+    status, _h, body = _http("GET", url, headers={"Authorization": "Bearer " + tok,
+                                                  "User-Agent": UA}, timeout=60)
+    if status == 403:
+        raise YouTubeError("댓글 자동 답글 권한(youtube.force-ssl)이 없습니다. "
+                           "설정 ④에서 유튜브를 다시 연결하면 켜집니다.")
+    if status not in (200, 201):
+        raise YouTubeError(_api_error(status, body))
+    d = _json_body(body)
+    out = []
+    for it in (d.get("items") or []):
+        sn = ((it.get("snippet") or {}).get("topLevelComment") or {}).get("snippet") or {}
+        cid = (it.get("snippet") or {}).get("topLevelComment", {}).get("id") or it.get("id") or ""
+        out.append({"id": str(cid), "text": str(sn.get("textDisplay") or sn.get("textOriginal") or ""),
+                    "authorChannelId": str((sn.get("authorChannelId") or {}).get("value") or ""),
+                    "likeCount": int(sn.get("likeCount") or 0),
+                    "publishedAt": str(sn.get("publishedAt") or "")})
+    return out
+
+
+def reply_comment(video_id, comment_id, text, token=None, log=None, mode=None, channel=None):
+    """부모 댓글(comment_id)에 답글을 단다 (comments.insert · youtube.force-ssl 필요)."""
+    vid = str(video_id or "").strip()
+    pid = str(comment_id or "").strip()
+    body_text = str(text or "").strip()
+    if not vid or not pid:
+        raise YouTubeError("답글을 달 댓글 ID가 없습니다.")
+    if not body_text:
+        raise YouTubeError("답글 내용이 비어 있습니다.")
+    tok = token or _bearer(mode, channel=channel)
+    payload = {"snippet": {"parentId": pid, "textOriginal": body_text[:9000]}}
+    status, _h, body = _http(
+        "POST", API + "/comments?part=snippet",
+        data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+        headers={"Authorization": "Bearer " + tok,
+                 "Content-Type": "application/json; charset=UTF-8", "User-Agent": UA}, timeout=60)
+    if status not in (200, 201):
+        raise YouTubeError(_api_error(status, body))
+    d = _json_body(body)
+    if log:
+        log("AI 자동 댓글 답글 등록: %s" % (d.get("id") or pid))
+    return {"ok": True, "commentId": str(d.get("id") or ""), "parentId": pid}
+
+
+# ------------------------------------------------------------------ v2.3.57 — ⑪ 채널별 재생목록 자동 분류
+#  알고보면 TV → '일상·도시 원리' · 머니체크 TV → '생활 금융'
+#  권한(force-ssl/youtube)이 없으면 안전하게 skip + 로그 (업로드를 막지 않는다).
+PLAYLIST_BY_FORMAT = {"curiosity": "일상·도시 원리", "moneycheck": "생활 금융"}
+PLAYLIST_SCOPES = ("https://www.googleapis.com/auth/youtube.force-ssl",
+                   "https://www.googleapis.com/auth/youtube")
+
+
+def playlist_title_for(fmt=""):
+    """포맷 → 재생목록 이름 (모르면 '')."""
+    f = str(fmt or "").strip().lower()
+    return PLAYLIST_BY_FORMAT.get(f, "")
+
+
+def can_playlist(tok=None, mode=None, channel=None):
+    """재생목록 추가 권한(youtube / force-ssl)이 있는가."""
+    try:
+        sc = scopes_of(tok=tok, mode=mode, channel=channel)
+    except Exception:
+        sc = []
+    return any(s in sc for s in PLAYLIST_SCOPES)
+
+
+def _yt_api(method, url, tok, body=None, timeout=60):
+    status, _h, resp = _http(method, url,
+                             data=(json.dumps(body, ensure_ascii=False).encode("utf-8")
+                                   if body is not None else None),
+                             headers={"Authorization": "Bearer " + tok,
+                                      "Content-Type": "application/json; charset=UTF-8",
+                                      "User-Agent": UA}, timeout=timeout)
+    if status not in (200, 201):
+        raise YouTubeError(_api_error(status, resp))
+    return _json_body(resp)
+
+
+class _PlaylistApi(object):
+    """기본 YouTube Data API 재생목록 호출 (테스트에서는 같은 메서드를 가진 대역을 주입)."""
+
+    def __init__(self, tok):
+        self.tok = tok
+
+    def find(self, title):
+        d = _yt_api("GET", API + "/playlists?part=snippet&mine=true&maxResults=50", self.tok)
+        for it in (d.get("items") or []):
+            if str(((it.get("snippet") or {}).get("title") or "")).strip() == str(title).strip():
+                return str(it.get("id") or "")
+        return ""
+
+    def create(self, title):
+        d = _yt_api("POST", API + "/playlists?part=snippet,status", self.tok,
+                    {"snippet": {"title": str(title)[:100], "description": ""},
+                     "status": {"privacyStatus": "public"}})
+        return str(d.get("id") or "")
+
+    def add(self, video_id, playlist_id):
+        d = _yt_api("POST", API + "/playlistItems?part=snippet", self.tok,
+                    {"snippet": {"playlistId": playlist_id,
+                                 "resourceId": {"kind": "youtube#video", "videoId": video_id}}})
+        return str(d.get("id") or "")
+
+
+def auto_playlist_video(video_id, fmt="", mode=None, preset="", channel=None, channel_name="",
+                        token=None, api=None, log=None, scopes=None):
+    """채널 포맷에 맞는 재생목록에 방금 올린 영상을 자동 추가 → 결과 dict.
+
+    권한이 없으면 {"ok": True, "skipped": True, "reason": ...} 로 안전하게 건너뛴다.
+    api 는 find(title)/create(title)/add(video_id, playlist_id) 를 가진 대신 객체(테스트용).
+    """
+    log = log or (lambda *_: None)
+    out = {"ok": True, "skipped": False, "added": False, "playlist": "", "playlistId": "",
+           "videoId": str(video_id or ""), "reason": ""}
+    vid = str(video_id or "").strip()
+    if not vid:
+        out.update(skipped=True, reason="영상 ID 없음")
+        return out
+    f = str(fmt or "").strip().lower()
+    if not f:
+        try:
+            from . import formats as _fm
+            f = _fm.detect(mode or "health", preset, "", channel or "", channel_name, "")
+        except Exception:
+            f = ""
+    title = playlist_title_for(f)
+    if not title:
+        out.update(skipped=True, reason="이 포맷은 자동 재생목록 대상이 아닙니다 (%s)" % (f or "?"))
+        return out
+    out["playlist"] = title
+    tok = token
+    if api is None:
+        if scopes is None:
+            try:
+                scopes = scopes_of(mode=mode, channel=channel)
+            except Exception:
+                scopes = []
+        if not any(s in (scopes or []) for s in PLAYLIST_SCOPES):
+            out.update(skipped=True, reason="재생목록 권한(youtube.force-ssl)이 없어 건너뜁니다")
+            log("재생목록 자동 분류: 권한 없음 — 안전하게 건너뜁니다 (%s)" % title)
+            return out
+        try:
+            tok = tok or _bearer(mode, channel=channel)
+            api = _PlaylistApi(tok)
+        except Exception as ex:
+            out.update(skipped=True, reason=str(ex)[:160])
+            log("재생목록 자동 분류 건너됨: %s" % str(ex)[:120])
+            return out
+    try:
+        pid = str(api.find(title) or "")
+        if not pid:
+            pid = str(api.create(title) or "")
+        if not pid:
+            out.update(ok=False, reason="재생목록을 찾거나 만들지 못했습니다")
+            return out
+        api.add(vid, pid)
+        out.update(added=True, playlistId=pid)
+        log("재생목록 자동 분류: '%s' 에 영상 추가 (%s)" % (title, vid))
+    except YouTubeError as ex:
+        msg = str(ex)
+        low = msg.lower()
+        if "403" in msg or "scope" in low or "permission" in low or "forbidden" in low:
+            out.update(skipped=True, reason="재생목록 권한이 없어 건너뜁니다: %s" % msg[:120])
+            log("재생목록 자동 분류: 권한 없음 — 안전하게 건너뜁니다 (%s)" % title)
+        else:
+            out.update(ok=False, reason=msg[:200])
+            log("재생목록 자동 분류 실패: %s" % msg[:120])
+    except Exception as ex:
+        out.update(ok=False, reason=str(ex)[:200])
+        log("재생목록 자동 분류 실패: %s" % str(ex)[:120])
+    return out

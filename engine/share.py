@@ -600,6 +600,14 @@ def build_report(result=None, folder=None, upload=None, logs=None, settings=None
     render_label = str(result.get("renderModeLabel") or qfile.get("renderModeLabel") or
                        ({"kenburns": "고급 렌더(떨림 없는 켄번즈 줌·크로스디졸브)",
                          "simple": "기본 렌더(정지 그림 이어 붙이기)"}.get(render_mode, "")))
+    # v2.3.57(14) — 👁 0원 자체 AI 눈 검수 (썸네일 + 콘택트시트) 결과
+    _selfqa = result.get("selfQa") if isinstance(result.get("selfQa"), dict) else None
+    if not _selfqa and isinstance(qfile.get("selfQa"), dict):
+        _selfqa = qfile.get("selfQa") or {}
+    _selfqa = _selfqa or {}
+    _sq_pass = bool(_selfqa.get("pass", result.get("selfQaPass", True)))
+    _sq_issues = list(_selfqa.get("issues") or result.get("selfQaIssues") or [])
+    _sq_summary = str(_selfqa.get("summary") or result.get("selfQaSummary") or "")
     rep = {
         "kind": "히스토리메이커 검수보고",
         "version": _version(),
@@ -651,6 +659,18 @@ def build_report(result=None, folder=None, upload=None, logs=None, settings=None
         "crossEpisodeReuseCount": int(((qfile.get("qualityGate") or {}).get("crossEpisodeReuseCount")) or
                                        result.get("crossEpisodeReuseCount") or 0),
         "qualityGate": qfile.get("qualityGate") if isinstance(qfile.get("qualityGate"), dict) else None,
+        # v2.3.57 — ④ 첫 15초 게이트 · ⑤ A/B 후보 3세트 · ③ 쇼츠 유입 · ⑪ 재생목록 · ⑩ 전개 구조
+        "first15Gate": (result.get("first15Gate") or
+                         ((qfile.get("qualityGate") or {}).get("first15Gate")) or {}),
+        "abSets": result.get("abSets") or meta.get("abSets") or [],
+        "shortsFunnel": result.get("shortsFunnel") or meta.get("shortsFunnel") or {},
+        "playlistAuto": result.get("playlistAuto") or up.get("playlist") or {},
+        "structure": result.get("structure") or "",
+        # v2.3.57(14) — 0원 자체 AI 눈 검수 결과
+        "selfQaPass": _sq_pass,
+        "selfQaIssues": _sq_issues,
+        "selfQaSummary": _sq_summary,
+        "selfQa": _selfqa,
         "hashtags": result.get("hashtags") or meta.get("hashtags") or [],
         "chapters": result.get("chapters") or meta.get("chapters") or [],
         "upload": {k: up.get(k) for k in ("status", "action", "videoId", "url", "privacy",
@@ -684,6 +704,16 @@ def build_report(result=None, folder=None, upload=None, logs=None, settings=None
     # v2.3.11 — 움직임 0초는 '사람이 봐야 할 것'으로 맨 위에 남긴다
     if motion.get("known") and not motion.get("ok"):
         rep["warnings"] = (["[검수] " + str(motion.get("note"))] + list(rep.get("warnings") or []))[:30]
+    # v2.3.57 — 첫 15초 이탈 방지 게이트 경고
+    _f15 = rep.get("first15Gate") or {}
+    if isinstance(_f15, dict) and _f15 and not _f15.get("ok"):
+        rep["warnings"] = (["[첫 15초 게이트] " + " · ".join(_f15.get("issues") or [])]
+                           + list(rep.get("warnings") or []))[:30]
+    # v2.3.57(14) — 자체 AI 눈 검수 주의 항목 경고
+    if not rep.get("selfQaPass", True):
+        rep["warnings"] = (["[자체 검수] 주의 — " + ", ".join(
+            str(x) for x in (rep.get("selfQaIssues") or [])[:3] or ["확인 필요"])]
+            + list(rep.get("warnings") or []))[:30]
     return rep
 
 

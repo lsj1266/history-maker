@@ -4500,7 +4500,11 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
     #   실패한 컷은 방금 고른 주제 맞는 실사를 그대로 유지한다(영상이 절대 멈추지 않음).
     ai_report = {"enabled": False, "selected": 0, "generated": 0, "failed": 0, "cuts": [],
                  "paid": False, "engineKey": "", "engine": "", "model": "", "requested": 0,
-                 "paidGenerated": 0, "paidFailed": 0, "paidUsd": 0.0, "paidWon": 0}
+                 "paidGenerated": 0, "paidFailed": 0, "paidUsd": 0.0, "paidWon": 0,
+                 # v2.3.57 — 편당 예산 상한 가드(기본 2,000원)
+                 "budgetWon": 0, "budgetCapped": False, "budgetBlocked": 0, "budgetLine": ""}
+    paid_plan = {"requested": 0, "allowed": 0, "budgetWon": 0, "perWon": 0,
+                 "estimatedWon": 0, "capped": False, "blocked": False, "line": ""}
     # v2.3.54 — 유료 설명 그림은 health 모드(알고보면 TV curiosity · 머니체크 TV squat)에서 명시 시 동작.
     #   무료 핵심 AI 그림(10~15컷)은 기존대로 curiosity 프리셋에서만.
     _cu = curio if curio is not None else curiosity_mod
@@ -4523,11 +4527,21 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
                 ai_by_idx[idx] = row
         if paid_engine:
             # v2.3.54 — 유료 Nano Banana 3: 대본 핵심 원리·단면·훅·장면 전환 25~30컷 (하드 캡 30)
-            paid_n = _cu.paid_explain_count(settings)
-            picks = _cu.select_paid_explain_cuts(ai_cands, paid_n)
+            # v2.3.57 — ⑥ 편당 예산 상한(기본 2,000원) 안에서만 장수를 허용한다
+            paid_plan = _cu.paid_explain_plan(settings)
+            paid_n = int(paid_plan.get("allowed") or 0)
             ai_report.update({"paid": True, "engineKey": paid_engine,
                               "engine": _cu.PAID_EXPLAIN_MODEL_LABEL,
-                              "model": _cu.PAID_EXPLAIN_MODEL, "requested": paid_n})
+                              "model": _cu.PAID_EXPLAIN_MODEL, "requested": paid_n,
+                              "budgetWon": int(paid_plan.get("budgetWon") or 0),
+                              "budgetCapped": bool(paid_plan.get("capped")),
+                              "budgetLine": paid_plan.get("line") or ""})
+            try:
+                if paid_plan.get("line"):
+                    log(paid_plan["line"])
+            except Exception:
+                pass
+            picks = _cu.select_paid_explain_cuts(ai_cands, paid_n) if paid_n > 0 else []
         else:
             picks = curio.select_ai_cuts(ai_cands)
         ai_report["selected"] = len(picks)
@@ -4544,9 +4558,23 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
             if gen is not None:
                 ai_dir = ensure_dir(os.path.join(folder, "ai_explain"))
                 topic_txt = str(board.get("title") or "")
+                _budget_won = int(paid_plan.get("budgetWon") or 0) if paid_engine else 0
+                _per_cut_won = int(paid_plan.get("perWon") or 0) if paid_engine else 0
                 for p_rank, pick in enumerate(picks):
                     if should_stop and should_stop():
                         break
+                    # v2.3.57 — ⑥ 하드 차단: 이번 컷까지 더하면 편당 예산을 넘으면 그 자리에서 멈춘다
+                    if paid_engine and _budget_won >= 0 and _per_cut_won > 0:
+                        if int(ai_report.get("paidWon") or 0) + _per_cut_won > _budget_won:
+                            ai_report["budgetBlocked"] = int(ai_report.get("budgetBlocked") or 0) + 1
+                            try:
+                                log("[유료 그림 예산 상한] 예산 %s원 초과 차단 — 지금까지 %s원 · 남은 컷 %d개 건너뜁니다"
+                                    % (format(_budget_won, ","),
+                                       format(int(ai_report.get("paidWon") or 0), ","),
+                                       len(picks) - p_rank))
+                            except Exception:
+                                pass
+                            break
                     row = ai_by_idx.get(int(pick.get("index")))
                     if not row:
                         continue
@@ -4642,10 +4670,13 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
                         pass
         try:
             if paid_engine:
-                log("핵심 원리 AI 설명 그림: %d컷 선별 · %d컷 생성 · 실패 %d컷 · 유료 %s %d장 ($%.4f ≈ %s원 · 최대 30장 하드 캡)"
+                log("핵심 원리 AI 설명 그림: %d컷 선별 · %d컷 생성 · 실패 %d컷 · 유료 %s %d장 ($%.4f ≈ %s원 · 최대 30장 하드 캡 · 예산 %s원%s)"
                     % (ai_report["selected"], ai_report["generated"], ai_report["failed"],
                        curiosity_mod.PAID_EXPLAIN_MODEL_LABEL, ai_report["paidGenerated"],
-                       float(ai_report["paidUsd"]), format(int(ai_report["paidWon"]), ",")))
+                       float(ai_report["paidUsd"]), format(int(ai_report["paidWon"]), ","),
+                       format(int(ai_report.get("budgetWon") or 0), ","),
+                       (" · 예산 차단 %d" % int(ai_report.get("budgetBlocked") or 0))
+                       if int(ai_report.get("budgetBlocked") or 0) else ""))
             else:
                 log("핵심 원리 AI 설명 그림: %d컷 선별 · %d컷 생성 · 실패 %d컷 (나머지 실사 · 무료 0원)"
                     % (ai_report["selected"], ai_report["generated"], ai_report["failed"]))

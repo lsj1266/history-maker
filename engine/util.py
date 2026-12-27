@@ -129,6 +129,14 @@ DEFAULT_SETTINGS = {
     # v2.3.44 — 건강창고 실사 컷 가운데 큰 글씨(노란 키워드) 기본 OFF (자막 겹침 방지)
     "healthPhotoText": False,
     "autoComment": True,        # 업로드 뒤 긍정 첫 댓글 자동 게시(고정은 스튜디오에서 1클릭)
+    # v2.3.57 — 수익화 완전체 13종 기본값
+    "autoCommentReply": True,     # AI 자동 댓글 답글 (무료 Gemini 0원 · force-ssl 없으면 안전 skip)
+    "commentReplyMaxPerRun": 3,   # 1회 최대 답글 수
+    "goldenPublishAuto": True,    # 새벽 완성 → 저녁 18:30~20:00 황금 시간대 예약 공개
+    "paidExplainBudgetWon": 2000, # 유료 그림 편당 예산 상한(원) — 넘으면 하드 차단
+    "autoPlaylist": True,         # 채널별 재생목록 자동 분류 (일상·도시 원리 / 생활 금융)
+    "benchmarkQueue": True,       # 주간 1~10등 벤치마킹 + 전개 구조 로테이션 큐
+    "autoSelfQa": True,           # v2.3.57(14) 👁 0원 자체 AI 눈 검수 (무료 Gemini Vision · 썸네일+콘택트시트)
     # v2.1 완전 자동 모드 — 마지막으로 고른 값 기억
     "autoCount": 1,
     "autoAction": "local",
@@ -203,6 +211,20 @@ def load_settings():
     s["sceneSec"] = sc if sc in PACES else 12
     s["veoOpening"] = bool(s.get("veoOpening"))
     s["autoComment"] = bool(s.get("autoComment", True))
+    # v2.3.57 — 수익화 완전체 13종 기본값 정리
+    s["autoCommentReply"] = bool(s.get("autoCommentReply", True))
+    try:
+        s["commentReplyMaxPerRun"] = max(0, min(20, int(s.get("commentReplyMaxPerRun", 3))))
+    except Exception:
+        s["commentReplyMaxPerRun"] = 3
+    s["goldenPublishAuto"] = bool(s.get("goldenPublishAuto", True))
+    try:
+        s["paidExplainBudgetWon"] = max(0, int(float(s.get("paidExplainBudgetWon", 2000))))
+    except Exception:
+        s["paidExplainBudgetWon"] = 2000
+    s["autoPlaylist"] = bool(s.get("autoPlaylist", True))
+    s["benchmarkQueue"] = bool(s.get("benchmarkQueue", True))
+    s["autoSelfQa"] = bool(s.get("autoSelfQa", True))
     try:
         from . import story as story_mod
         s["mode"] = story_mod.normalize_mode(s.get("mode"))

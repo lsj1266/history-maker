@@ -293,3 +293,76 @@ def media_dedupe_report(records, used_keys=None):
     return {"dupCount": len(dup), "reuseCount": len(reuse), "similarCount": len(similar),
             "duplicates": dup[:30], "reused": reuse[:30], "similar": similar[:30],
             "checked": checked}
+
+
+# ================================================================== v2.3.57 — ④ 첫 15초 이탈 방지 게이트
+FIRST15_SEC = 15.0
+TWIST_WORDS = ("반전", "실제로는", "사실은", "그런데", "하지만", "다들", "통념", "알고 보면",
+               "정말", "진짜", "의외로", "사실", "않습니다", "아닙니다", "인 줄 알았")
+_QUESTION_WORDS = ("?", "？", "까요", "나요", "일까", "을까", "인가요", "던가요")
+
+
+def first15_report(scene_plan=None, scenes=None, records=None, window_sec=FIRST15_SEC,
+                   xfade=0.8):
+    """첫 15초 안에 ① 질문 ② 반전 훅 ③ 대표 단면·핵심 컷 이 있는지 자동 점검.
+
+    · scene_plan(scene_plan) 과 scenes(대사·text) 로 첫 window_sec 초에 해당하는 장면을 고른다.
+    · records(scene_images) 에서 그 장면 컷들(또는 cut_no 1) 중 AI 설명 그림·도면·첫 컷을 대표 컷으로 본다.
+    반환: {ok, windowSec, scenes, seconds, question, twist, twistHits, keyCut, keyCutTypes,
+           cuts, issues[], line}
+    """
+    rows_plan = list(scene_plan or [])
+    rows_sc = list(scenes or [])
+    recs = [r for r in (records or []) if isinstance(r, dict)]
+    secs, n_sc, acc = [], 0, 0.0
+    for i, sc in enumerate(rows_plan):
+        dur = float((sc or {}).get("duration") or 0.0)
+        acc += max(0.0, dur - (float(xfade) if i else 0.0))
+        secs.append(round(acc, 2))
+        n_sc += 1
+        if acc >= float(window_sec):
+            break
+    if not n_sc:
+        n_sc = min(len(rows_sc), 2) if rows_sc else 0
+    text_blob = " ".join(str((s or {}).get("text") or "") for s in rows_sc[:max(1, n_sc)])
+    question = any(w in text_blob for w in _QUESTION_WORDS)
+    twist_hits = [w for w in TWIST_WORDS if w and w in text_blob]
+    twist = bool(twist_hits)
+    # 첫 15초 컷: scene < n_sc (0-기반) 또는 첫 컷(cut_no 1)
+    cut_rows = []
+    for r in recs:
+        try:
+            sc_i = int(r.get("scene"))
+        except Exception:
+            sc_i = 999
+        try:
+            cno = int(r.get("cut_no") or 0)
+        except Exception:
+            cno = 0
+        if sc_i < n_sc or cno == 1:
+            cut_rows.append(r)
+    key_types = []
+    for r in cut_rows:
+        if r.get("ai_explain"):
+            key_types.append("ai_explain")
+        elif str(r.get("kind") or "") in ("diagram", "hook"):
+            key_types.append(str(r.get("kind")))
+        elif int(r.get("cut_no") or 0) == 1:
+            key_types.append("first-cut")
+    key_types = list(dict.fromkeys(key_types))
+    key_cut = bool(key_types)
+    issues = []
+    if not question:
+        issues.append("질문 없음 — 첫 15초에 반전 질문을 넣어 주세요")
+    if not twist:
+        issues.append("반전 훅 없음 — 통념을 뒤집는 한 마디가 필요합니다")
+    if not key_cut:
+        issues.append("대표 단면·핵심 컷 없음 — 첫 15초에 대표 단면·핵심 컷이 필요합니다")
+    ok = not issues
+    return {"ok": ok, "windowSec": float(window_sec), "scenes": n_sc,
+            "seconds": secs[-1] if secs else 0.0, "question": bool(question),
+            "twist": bool(twist), "twistHits": twist_hits[:4], "keyCut": bool(key_cut),
+            "keyCutTypes": key_types[:4], "cuts": len(cut_rows), "issues": issues,
+            "text": text_blob[:180],
+            "line": ("첫 15초 게이트 ✓ — 질문·반전 훅·대표 컷 모두 있음" if ok else
+                     "⚠ [첫 15초 게이트] " + " · ".join(issues))}

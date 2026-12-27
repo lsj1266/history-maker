@@ -1611,6 +1611,59 @@ def paid_explain_won(count=None):
         return int(round(usd * 1400))
 
 
+# ================================================================== v2.3.57 — ⑥ 유료 그림 편당 예산 상한 가드
+# 성재님 2026-12-27 — `"유료 그림 비용 상한 가드: 편당 예산(예: 2,000원) 넘으면 자동 차단"`
+PAID_EXPLAIN_BUDGET_SETTING = "paidExplainBudgetWon"
+PAID_EXPLAIN_BUDGET_DEFAULT = 2000
+
+
+def paid_explain_budget(settings=None):
+    """편당 유료 그림 예산(원) — 기본 2,000원."""
+    s = settings if isinstance(settings, dict) else {}
+    raw = s.get(PAID_EXPLAIN_BUDGET_SETTING)
+    if raw is None or str(raw).strip() == "":
+        return PAID_EXPLAIN_BUDGET_DEFAULT
+    try:
+        n = int(float(str(raw).strip()))
+    except Exception:
+        n = PAID_EXPLAIN_BUDGET_DEFAULT
+    return max(0, n)
+
+
+def paid_explain_plan(settings=None):
+    """요청 장수 vs 편당 예산 상한(기본 2,000원) → 실제 허용 장수·차단 여부.
+
+    반환: {requested, allowed, budgetWon, perWon, perUsd, estimatedWon, capped, blocked, line}
+    """
+    budget = paid_explain_budget(settings)
+    per_usd = float(PAID_EXPLAIN_PER_USD)
+    per_won = max(1, int(round(per_usd * 1400)))
+    out = {"requested": 0, "allowed": 0, "budgetWon": int(budget), "perWon": per_won,
+           "perUsd": per_usd, "estimatedWon": 0, "capped": False, "blocked": False,
+           "line": ""}
+    if paid_explain_engine(settings) != PAID_EXPLAIN_ENGINE:
+        out["line"] = "유료 그림 꺼짐 (예산 0원 사용)"
+        return out
+    req = paid_explain_count(settings)
+    allowed = 0
+    if budget > 0:
+        allowed = int(budget / (per_usd * 1400.0))
+    allowed = max(0, min(req, allowed))
+    est = int(round(allowed * per_usd * 1400.0))
+    out.update({"requested": int(req), "allowed": int(allowed), "estimatedWon": est,
+                "capped": allowed < req, "blocked": allowed <= 0})
+    if out["blocked"]:
+        out["line"] = "[유료 그림 예산 상한] 예산 %s원으로는 %s 1장(%s원)도 못 그려 차단합니다" \
+                      % (format(int(budget), ","), PAID_EXPLAIN_MODEL_LABEL, format(per_won, ","))
+    elif out["capped"]:
+        out["line"] = "[유료 그림 예산 상한] 요청 %d장 → 예산 %s원 안 %d장만 허용 (예상 %s원)" \
+                      % (req, format(int(budget), ","), allowed, format(est, ","))
+    else:
+        out["line"] = "유료 그림 예산 확인: %d장 × %s원 = 예상 %s원 / 예산 %s원" \
+                      % (allowed, format(per_won, ","), format(est, ","), format(int(budget), ","))
+    return out
+
+
 def select_paid_explain_cuts(cuts, count=None):
     """v2.3.54 — 유료 Nano Banana 3 설명 그림 25~30컷 선별 (하드 캡 30).
 

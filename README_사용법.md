@@ -1,8 +1,10 @@
-# 영상공장 v2.3.56 (히스토리메이커) — 역사 다큐 + 웹툰·실화 + 스틱맨 + 🌙 수면 낭독 + 📊 랭킹 차트 + 📋 인포그래픽 다큐 + 💪 알고보면 TV 스튜디오 + 📚 교양·철학 만화 정리 + 🛠 원리·공학 교대 쇼츠 + 🔥 헬마드 공식·다채널·수익화 + 📤 원격 업로드(upload_task) + 📺 채널 프로필 유튜브 연결 + 🔁 쇼츠만 재굽기(reshorts_task) + 🏙 일상·도시 원리(curiosity · 신비한 건축사전 결) + 🛠 화질·썸네일 매칭 수리(1080p 고화질·주제 일치 썸네일) + 🏙 핵심 원리 AI 설명 그림(단면도·작동)
+# 영상공장 v2.3.57 (히스토리메이커) — 역사 다큐 + 웹툰·실화 + 스틱맨 + 🌙 수면 낭독 + 📊 랭킹 차트 + 📋 인포그래픽 다큐 + 💪 알고보면 TV 스튜디오 + 📚 교양·철학 만화 정리 + 🛠 원리·공학 교대 쇼츠 + 🔥 헬마드 공식·다채널·수익화 + 📤 원격 업로드(upload_task) + 📺 채널 프로필 유튜브 연결 + 🔁 쇼츠만 재굽기(reshorts_task) + 🏙 일상·도시 원리(curiosity · 신비한 건축사전 결) + 🛠 화질·썸네일 매칭 수리(1080p 고화질·주제 일치 썸네일) + 🏙 핵심 원리 AI 설명 그림(단면도·작동) + 💰 수익화 완전체 14종(채널 포맷 자동 고정 + 자체 AI 눈 검수·AI 댓글 답글·첫 15초 게이트·A/B 3세트·예산 상한·주간 성적표·황금 시간 예약·-14 LUFS·벤치마킹 구조 로테이션·재생목록·챕터·RPM 점수)
 클릭 몇 번으로 **자료 수집 → 대본 → 시네마틱 그림 → 성우·BGM → 영상 조립 → 유튜브 제목·썸네일**까지
 만들어 주는 프로그램입니다. (로이창고와 별개로 도는 독립 프로그램 · 로이창고는 건드리지 않습니다)
 
 지원 모드: 역사 다큐 · 웹툰·실화 스토리 · 스틱맨(경제·심리·생활) · 🌙 수면 낭독 · 📊 랭킹 차트 · 🔭 우주·심해 미스터리 · 💼 기업·재벌·경제사 · 📋 인포그래픽 다큐 · 💪 건강창고 도표 · 📚 교양·철학 만화 정리
+
+v2.3.57 (2026-12-27) — 💰 **수익화 완전체 14종 기능** — ① 채널별 포맷 자동 고정(알고보면 TV=`curiosity` · 머니체크 TV=`moneycheck`) ② AI 자동 댓글 답글(`engine/comment_reply.py` · 무료 Gemini 0원) ③ 쇼츠→본편 고정 멘트 「뒷원리는 아래 관련 동영상」 ④ 첫 15초 이탈 방지 게이트 ⑤ 제목·썸네일 A/B 3세트 ⑥ 유료 그림 편당 예산 상한(기본 2,000원) ⑦ 주간 성적표 → 잘 터진 주제 자동 복제 ⑧ 황금 시간대 자동 예약 공개(18:30~20:00) ⑨ `-14 LUFS` 자동 맞춤(`engine/audio_norm.py`) ⑩ 벤치마킹 + 전개 구조 로테이션 + 주제 큐(`engine/topic_queue.py`) ⑪ 재생목록 자동 분류 ⑫ 챕터 타임스탬프 자동 삽입 ⑬ 고단가 RPM 키워드 점수제 ⑭ 0원 자체 AI 눈 검수(`engine/vision_qa.py` · `selfQaPass`) ／ 「v2.3.57 자세히」
 
 v2.3.56 (2026-12-27) — 🧹 **백지·단색 컷 자동 차단 + 대본 딴 주제 혼입 차단 + curiosity/moneycheck/health 포맷 완전 분리** — `zR2Jts0HWko`(r2) 07·08/192 흰 백지 · 04/192 침대 사진 · 대본 「지하철 터널·폭우·배수」 혼입의 원인을 모두 고치고 `engine/quality_guard.py`(픽셀 검증·중복·재사용 문지기) · `engine/formats.py`(포맷 분리) · `FOREIGN_TOPIC_WORDS`(딴 주제 가드) 추가 · 렌더 전후 백지 0 검사 · 한 편 중복 0 · 이전 편 스톡 ID 재사용 0 차단 · 업로드 게이트 · 유료 API 재호출 없음
 
@@ -1211,6 +1213,26 @@ v2.3.27 (2026-12-18) — **🎙️ Gemini 성우(유료) 정상 동작 · 🖼�
 · 🖼 **이전 스타일 기본값** — 본편 실사 컷은 밝은 전체 실사 사진 + 작은 좌상단 채널명 배지 + 작은 우상단 번호 칩 + 하단 자막 박스(1~2줄)만. 우상단 워터마크 문구·가운데 노란 키워드는 찍지 않습니다(`PHOTO_TEXT_DEFAULT=False` 유지). 썸네일은 `make_photo_thumbnail` — 밝은 전체 실사 사진 위 좌상단 채널 배지 + 안전 여백(좌우·상하 5.5%) 안의 1~2줄 제목만, 분할 검은 반쪽·반쪽 스틱맨·경계 잘림 없음.
 · ✅ v2.3.44 유지 — 하드 컷(`XFADE_CUT=0`), `TOPIC_KO_EN` 대사↔사진 매칭, `fullHD` 고해상도·선명화, `used_media.json` 편 간 사진 중복 방지.
 · 🧪 `tests/test_v2345.py` — 비운동 3주제 `stick_compare` 0개·운동 상투어 0건, 운동 2주제 기존 자세 도표·루틴 허용, 머니체크 채널명 0건 검증, 새 스타일 기본값.
+
+## v2.3.57 자세히 — 💰 수익화 완전체 14종 기능 탑재
+
+성재님 2026-12-27 — `"전부 기능에넣어"` · `"다집어놔"` · `"기능넣어"` · `"영상창고 기능에 다넣어"` 로 확정한 13종을 `v2.3.56` 다음 판에 한 번에 묶었습니다.
+
+· ① **채널별 포맷 자동 고정** (`engine/formats.py` · `channels.py` · `서버.py`) — `channel_format()` · `lock_for_channel()` · `lock_preset()` · `detect()` 가 채널 고정 포맷을 최우선. `알고보면 TV` → `curiosity`(preset curiosity), `머니체크 TV` → `moneycheck`(preset squat). 수동 `/api/start` · 자동 `/api/auto/start` · `run_pipeline` 모두에서 전역 `storyPreset` 이 넘어와도 자기 포맷으로 못 박습니다. 채널 프로필 `defaultFormat` 추가.
+· ② **AI 자동 댓글 답글** (`engine/comment_reply.py` 신규) — 무료 Gemini 풀(`geminiKeys`)만 사용(유료 키 0 · 0원) · 1~2줄 사람 말투(`clean_reply` 80자) · 랜덤 지연(`random_delay` 12~45초) · 악플·스팸·광고 스킵(`skip_reason`) · ON/OFF 스위치(`autoCommentReply` 기본 True) · `youtube.force-ssl` 권한이 없으면 친절한 안내만 남기고 안전하게 skip · 이미 답글 단 댓글은 `.comment_reply_state.json` 에 기억. `youtube_upload.list_comments` · `reply_comment` · 업로드 성공 직후 `_comment_reply_later` 백그라운드 · `POST /api/comments/reply`.
+· ③ **쇼츠 → 본편 유입 멘트 고정 + 관련 동영상 연결 체크** (`monetization.py` · `shorts.py` · `auto.py` · `서버.py`) — `SHORTS_END_LINE = "뒷원리는 아래 관련 동영상"` · `shorts_funnel()` 설명란·고정댓글·체크리스트(스튜디오 '관련 동영상' 확인 포함) · `shorts_pinned_comment()` · 쇼츠 끝카드 고정 멘트(`shorts.END_LINE_FIXED`) · `auto.shorts_description` 고정 줄 · 본편 링크.
+· ④ **첫 15초 이탈 방지 게이트** (`quality_guard.first15_report`) — 첫 15초(장면 길이 합) 안에 ① 질문 ② 반전 훅(`TWIST_WORDS`) ③ 대표 단면·핵심 컷(AI 설명 그림·도면·첫 컷) 이 있는지 자동 점검 → 없으면 경고 로그 + `qualityGate.first15Gate` · 검수보고 `first15Gate` · 경고 목록에 남김.
+· ⑤ **제목·썸네일 A/B 후보 3세트** (`monetization.ab_sets`) — A안(원안) · B안(숫자·손실 강조) · C안(질문·반전), 각 제목 + 썸네일 문구 2줄. `_make_meta` → `유튜브_제목설명.txt` 「제목·썸네일 A/B 후보 3세트」 · `메타.json.abSets` · 검수보고 `abSets`.
+· ⑥ **유료 그림 편당 예산 상한 가드** (`curiosity.paid_explain_budget/paid_explain_plan` · `health.py`) — 기본 `2,000원`(`paidExplainBudgetWon`) · `allowed = min(요청 장수, 예산 ÷ 장당 70.56원)` · 컷마다 `지금까지 금액 + 71원 > 예산` 이면 그 자리에서 하드 차단(`budgetBlocked` · 로그) · `_apply_paid_explain` 에서 원격/설정 예산 반영.
+· ⑦ **주간 성적표 → 잘 터진 주제 자동 복제** (`topic_queue.normalize_scorecard` · `apply_scorecard_boost` · `boost_topics` · `load/save_scorecard`) — 조회수 + 시청분×1.5 상위 1~2개 · 큐 낱말이 겹치는 항목에 가산점(bonus) + `basedOn` · `notes`/JSON 저장 · 자동 배치에서 상위 겹침 주제를 앞으로.
+· ⑧ **황금 시간대 자동 예약 공개 옵션** (`auto.golden_publish_slot` · `golden_publish_enabled`) — 새벽 완성 시 `18:30~20:00` 공개 예약 시각 자동 계산(이미 시간대 안이면 10분 단위 다음 슬롯 · 20:00 넘으면 다음 날 18:30) · `golden` 액션에 기본 ON(`goldenPublishAuto`) · `state` 에 `goldenPublishEvening`.
+· ⑨ **유튜브 표준 음량(-14 LUFS) 자동 맞춤** (`engine/audio_norm.py` 신규) — `loudnorm_filter()` · `measure_loudness()`(print_format=json 파싱) · `normalize_file()`(2패스 → 1패스) · `mux_af()` 를 `video._mux_audio` 마지막 합성에 자동 적용 · 실패하면 기존 `afade/anull` 체인으로 재시도(안전 래퍼) · `audioNorm.last` 결과.
+· ⑩ **저비용 벤치마킹(주간 1~10등) + 전개 구조 자동 로테이션 + 큐 관리** (`engine/topic_queue.py` 신규) — 4구조 `A→B→C 원리` / `오해→반전` / `A vs B 비교` / `극단 가정` 4개 순환(`next_structure` · `rotation` · `structure_rule` → 대본 `extra_rules`) · 주제뱅크 표 파서(`parse_topic_bank_md` → `build_seed_queue`) · 주간 벤치마킹 보고서 파서(`parse_benchmark_md` · `load_benchmark_rows` · `add_benchmark`) · `take_next()` 큐 소비 · `start_auto_batch` 가 큐가 있으면 우선 사용 · `run_batch` 가 회차별 전개 구조를 로그·`job.base.structure` 로 전달.
+· ⑪ **채널별 재생목록 자동 분류** (`youtube_upload.PLAYLIST_BY_FORMAT` · `auto_playlist_video`) — `curiosity` → `일상·도시 원리`, `moneycheck` → `생활 금융` · 기존 재생목록 찾기 → 없으면 만들기 → 영상 추가 · `youtube.force-ssl`/`youtube` 권한이 없으면 안전하게 skip + 로그 · 업로드 성공 직후 `_after_upload_hooks`.
+· ⑫ **챕터 타임스탬프 자동 삽입** (`monetization.chapter_lines` · `ensure_chapter_block` · `auto_chapters`) — 설명란에 `00:00`~ 챕터가 없으면 자동 삽입(멱등) · 챕터가 비면 장면 길이로 자동 생성 · `_description_text` 에서 자동 적용.
+· ⑬ **고단가 RPM 키워드 우선 점수제** (`formats.rpm_report` · `rpm_score` · `rpm_rank` · `RPM_KEYWORDS`) — 머니체크 TV 주제를 연금·건보료·절세·보험·대출 등 고단가 낱말 가점 순으로 정렬 · `start_auto_batch` 에서 적용(직접 준 주제는 보존) · 상태 보고에 키워드별 가점.
+· ⑭ **0원 자체 AI 눈 검수** (`engine/vision_qa.py` 신규) — 무료 Gemini 키 풀(5개)로 업로드 전 **썸네일 + 콘택트시트(대표 장면)** 를 직접 보여 주고 스스로 점검: ① 주제·대사와 안 맞는 오매칭 사진(침대·고양이·배수·시골 등) ② 글자 겹침·잘림·백지·깨짐 · `qa_images()` · `qa_episode()` · `make_contact_sheet()` · `parse_qa_json()` · `qa_line()`(“자체 검수: 합격” / “자체 검수: 주의 (항목)”) · 결과를 `검수보고.json`의 `selfQaPass` / `selfQaIssues` / `selfQaSummary` · `제작품질.json.selfQa` · 제작로그에 한 줄 · 무료 Gemini 호출 실패/키 없음 → 크래시 없이 기존 quality_guard 숫자 검수만으로 안전 fallback · 스위치 `autoSelfQa`(기본 ON).
+· 🧪 `tests/test_v2357.py` — 14종 단위·연결 시험 + `v2.3.56` 2,078개 회귀 유지 · `version.json` · `dist` ZIP sha256 일치.
 
 ## v2.3.56 자세히 — 🧹 백지·단색 컷 자동 차단 + 대본 딴 주제 혼입 차단 + curiosity/moneycheck/health 포맷 완전 분리
 

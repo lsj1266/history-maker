@@ -35,6 +35,10 @@ INTERVAL_LABEL = {1: "매일", 2: "2일마다", 3: "3일마다"}
 # 황금 시간대 (KST) — 시청자가 가장 많이 보는 시간
 GOLDEN_WEEKDAY = ((7, 30), (18, 30))
 GOLDEN_WEEKEND = ((9, 30),)
+# v2.3.57 — ⑧ 황금 시간대 자동 예약 공개 옵션 (새벽 완성 → 18:30~20:00 저녁 공개)
+GOLDEN_PUBLISH_SETTING = "goldenPublishAuto"
+GOLDEN_EVENING = ((18, 30), (20, 0))
+SHORTS_END_LINE = "뒷원리는 아래 관련 동영상"
 
 AI_NOTICE = ("[안내] 본 영상 속 장면은 AI로 재현한 이미지·영상이며, "
              "기록·줄거리를 바탕으로 재구성한 해설 영상입니다.")
@@ -181,6 +185,45 @@ def golden_slots(count=1, now=None, tz=KST):
 
 def is_golden(dt):
     return (int(dt.hour), int(dt.minute)) in golden_hours(dt.date())
+
+
+def golden_publish_enabled(settings=None):
+    """v2.3.57 — 황금 시간대 자동 예약 공개 옵션 (기본 ON)."""
+    s = settings if isinstance(settings, dict) else None
+    if s is None:
+        try:
+            s = util.load_settings()
+        except Exception:
+            s = {}
+    return bool((s or {}).get(GOLDEN_PUBLISH_SETTING, True))
+
+
+def golden_publish_slot(now=None, tz=KST, start=GOLDEN_EVENING[0], end=GOLDEN_EVENING[1],
+                        lead_minutes=30):
+    """새벽에 완성돼도 저녁 18:30~20:00 사이에 공개되도록 예약 시각(ISO-8601)을 계산한다.
+
+    · 지금+lead 보다 오늘 18:30 이 늦으면 오늘 18:30
+    · 이미 18:30~20:00 안이면 10분 단위 다음 시각(20:00 를 넘지 않게)
+    · 20:00 를 넘었으면 내일 18:30
+    """
+    now = now or datetime.now(tz)
+    if now.tzinfo is None:
+        now = now.replace(tzinfo=tz)
+    base = now + timedelta(minutes=max(0, int(lead_minutes or 0)))
+    for day_i in range(0, 8):
+        d = base.date() + timedelta(days=day_i)
+        sdt = datetime(d.year, d.month, d.day, int(start[0]), int(start[1]), 0, tzinfo=tz)
+        edt = datetime(d.year, d.month, d.day, int(end[0]), int(end[1]), 0, tzinfo=tz)
+        if base <= sdt:
+            return _iso(sdt)
+        if sdt < base < edt:
+            cand = base.replace(second=0, microsecond=0)
+            rem = cand.minute % 10
+            if rem:
+                cand = cand + timedelta(minutes=10 - rem)
+            if cand <= edt:
+                return _iso(cand)
+    return _iso(base + timedelta(days=1))
 
 
 # ------------------------------------------------------------------ 제작 이력
@@ -338,10 +381,14 @@ def upload_payload(result, mode=None):
 
 
 def shorts_description(payload, main_url, main_title=""):
-    """유입용 쇼츠 설명 — 본편으로 사람을 보내는 안내를 맨 앞에 둔다 (v2.2.5)."""
+    """유입용 쇼츠 설명 — 본편으로 사람을 보내는 안내를 맨 앞에 둔다 (v2.2.5).
+
+    v2.3.57 — 쇼츠 마지막 멘트 고정("뒷원리는 아래 관련 동영상") + 본편 링크.
+    """
     lines = ["본편에서 이어집니다"]
     if main_title:
         lines.append("▶ " + str(main_title).strip())
+    lines.append(SHORTS_END_LINE)
     if main_url:
         lines.append("▶ 본편 전체 보기 " + main_url)
     if payload.get("hashtags"):
@@ -352,10 +399,12 @@ def shorts_description(payload, main_url, main_title=""):
 
 
 def upload_episode(result, action="unlisted", publish_at=None, log=print, uploader=None,
-                   token=None, commenter=None, comment=True, mode=None, shorts_publish_at=None):
+                   token=None, commenter=None, comment=True, mode=None, shorts_publish_at=None,
+                   settings=None):
     """본편 + 유입용 세로 쇼츠 업로드 (+ 긍정 첫 댓글 자동 게시, v2.3.0).
 
     uploader/commenter 주입으로 시험 가능. 댓글 권한이 없어도 업로드는 성공으로 남긴다.
+    v2.3.57 — golden 액션이면 저녁 18:30~20:00 황금 시간대 예약 시각(기본 ON · goldenPublishAuto).
     """
     if uploader is None:
         from . import youtube_upload
@@ -371,7 +420,14 @@ def upload_episode(result, action="unlisted", publish_at=None, log=print, upload
         "public" if action == "public" else "unlisted")
     at = publish_at if action in ("scheduled", "golden") else None
     if action == "golden" and not at:
-        at = golden_slots(1)[0]
+        # v2.3.57 — ⑧ 기본 ON: 새벽 완성 → 저녁 18:30~20:00 공개 예약
+        try:
+            _g_auto = golden_publish_enabled(settings)
+        except Exception:
+            _g_auto = True
+        at = golden_publish_slot() if _g_auto else golden_slots(1)[0]
+        if log:
+            log("황금 시간대 자동 예약 공개: %s (%s)" % (at, "기본 ON" if _g_auto else "기존") )
     try:
         main = uploader(p["video_path"], p["title"], p["description"], tags=p["tags"],
                         privacy=privacy, publish_at=at, thumbnail_path=p["thumbnail_path"],
@@ -426,6 +482,13 @@ def upload_episode(result, action="unlisted", publish_at=None, log=print, upload
     if comment and (out.get("shorts") or {}).get("videoId"):
         try:
             text = story_mod.shorts_comment(out["url"], out["title"])
+            if story_mod.is_health(mode):
+                # v2.3.57 — ③ 쇼츠 고정 멘트 "뒷원리는 아래 관련 동영상" + 본편 링크
+                try:
+                    from . import monetization as _mon_mod
+                    text = _mon_mod.shorts_pinned_comment(out["url"], out["title"])
+                except Exception:
+                    pass
             got = commenter(out["shorts"]["videoId"], text, token=token, log=log)
             out["shorts"]["comment"] = dict(got or {}, text=text)
         except Exception as ex:

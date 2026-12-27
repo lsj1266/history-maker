@@ -196,27 +196,37 @@ def midroll_line(seconds=None, chars=None):
 
 # ---------------------------------------------------------------- 3. 쇼츠 → 본편 유입 연결
 MAIN_URL_PLACEHOLDER = "{MAIN_VIDEO_URL}"
+# v2.3.57 — 쇼츠 마지막 멘트 고정 (성재님 "뒷원리는 아래 관련 동영상")
+SHORTS_END_LINE = "뒷원리는 아래 관련 동영상"
 
 
 def shorts_funnel(main_url="", main_title=""):
-    """쇼츠 설명란·고정댓글에 본편 URL 자리 + `관련 동영상` 연결 체크 항목."""
+    """쇼츠 설명란·고정댓글에 본편 URL 자리 + 관련 동영상 연결 체크 항목."""
     url = str(main_url or "").strip() or MAIN_URL_PLACEHOLDER
     title = str(main_title or "").strip()
     desc = ["본편에서 이어집니다"]
     if title:
         desc.append("▶ " + title[:70])
+    desc.append(SHORTS_END_LINE)
     desc.append("▶ 본편 전체 보기 " + url)
     desc += ["", "#Shorts"]
-    comment = "본편 전체 영상은 여기 → %s\n궁금한 점은 댓글로 남겨 주세요." % url
+    comment = ("%s → %s\n궁금한 점은 댓글로 남겨 주세요." % (SHORTS_END_LINE, url))
     checklist = [
         "쇼츠 설명란 맨 앞에 본편 URL 넣기 (자리: %s)" % MAIN_URL_PLACEHOLDER,
         "유튜브 스튜디오 → 콘텐츠 → 쇼츠 → '관련 동영상' → 본편 선택",
         "쇼츠 고정댓글에 본편 링크 남기기",
         "본편 설명란에 쇼츠 기능은 자동 연결(같은 채널 업로드 시)",
+        "🔎 업로드 직후 스튜디오 '관련 동영상' 칸에 본편이 잡혔는지 한 번 확인",
     ]
     return {"placeholder": MAIN_URL_PLACEHOLDER, "mainUrl": str(main_url or ""),
+            "endLine": SHORTS_END_LINE,
             "description": "\n".join(desc).strip()[:4900], "comment": comment[:1200],
             "checklist": checklist}
+
+
+def shorts_pinned_comment(main_url="", main_title=""):
+    """v2.3.57 — 쇼츠 고정댓글 고정 멘트 + 본편 링크."""
+    return shorts_funnel(main_url, main_title)["comment"]
 
 
 # ---------------------------------------------------------------- 4. 고정댓글 수익화 슬롯
@@ -399,3 +409,138 @@ def gauge(profile=None):
                    format(int(round(hours)), ","), format(int(th), ","), hp,
                    " · 수익화 조건 충족" if (subs >= tsub and hours >= th) else ""),
     }
+
+
+# ================================================================== v2.3.57 — ⑤ 제목·썸네일 A/B 후보 3세트
+_AB_LABELS = ("A안(원안)", "B안(숫자·손실 강조)", "C안(질문·반전)")
+
+
+def _dedupe(rows, limit):
+    out, seen = [], set()
+    for x in rows:
+        t = str(x or "").strip()
+        if not t:
+            continue
+        k = re.sub(r"\s+", "", t).lower()
+        if k in seen:
+            continue
+        seen.add(k)
+        out.append(t)
+        if len(out) >= int(limit):
+            break
+    return out
+
+
+def ab_sets(meta, plan=None, scenes=None, axis="health", channel="", limit=3):
+    """제목·썸네일 A/B 후보 3세트 → [{id, label, title, thumbnailLines, note}].
+
+    · A안은 원안(메인 제목 + 썸네일 카피 A)
+    · B안은 숫자·손실 회피 제목 + 썸네일 카피 B(대체 카피)
+    · C안은 질문·반전 제목 + CTR 문구
+    """
+    meta = dict(meta or {})
+    plan = plan if isinstance(plan, dict) else {}
+    slides = ((plan.get("board") or {}).get("slides") if isinstance(plan.get("board"), dict) else None)
+    text = " ".join(str(s.get("text") or "")[:300] for s in (scenes or [])[:8]) if scenes else ""
+    titles = [str(t).strip() for t in (meta.get("titles") or []) if str(t or "").strip()]
+    main_title = titles[0] if titles else str(plan.get("title") or "").strip()
+    ctr = ctr_titles(main_title, axis=axis, slides=slides, text=text, limit=6, channel=channel)
+    title_pool = _dedupe(titles + [c["title"] for c in ctr] + [main_title], 12)
+    if not title_pool:
+        title_pool = [main_title or "제목"]
+    while len(title_pool) < int(limit):
+        title_pool.append(title_pool[-1] + " ?")
+    main_lines = [str(x).strip() for x in (meta.get("thumbnail_lines") or []) if str(x or "").strip()]
+    alt_lines = [str(x).strip() for x in (meta.get("thumbnail_alt_lines") or []) if str(x or "").strip()]
+    ctr_lines = [x["text"] for x in ctr_thumbnail_lines(main_title, axis=axis, slides=slides,
+                                                      text=text, channel=channel)]
+    line_pool = [main_lines, alt_lines or main_lines, ctr_lines or alt_lines or main_lines]
+    out = []
+    for i in range(int(limit)):
+        lines = [str(x).strip() for x in (line_pool[i] or []) if str(x or "").strip()]
+        if not lines:
+            lines = [x for x in ctr_lines if x][:2]
+        if not lines:
+            lines = [main_title[:16] or "핵심", "한눈에 보기"]
+        # 카피 두 줄 — 부족하면 다른 후보 문구로 채운다
+        for extra in ctr_lines + main_lines + alt_lines:
+            if len(lines) >= 2:
+                break
+            if extra and extra not in lines:
+                lines.append(extra)
+        out.append({"id": "ABC"[i % 3], "label": _AB_LABELS[i % 3],
+                    "title": title_pool[i] if i < len(title_pool) else main_title,
+                    "thumbnailLines": lines[:2],
+                    "note": "유튜브 스튜디오 '테스트 및 비교'에 그대로 넣으세요"})
+    return out
+
+
+# ================================================================== v2.3.57 — ⑫ 챕터 타임스탬프 자동 삽입
+CHAPTER_BLOCK_HEAD = "⏱ 타임스탬프"
+
+
+def _chapter_ts(sec):
+    if isinstance(sec, str) and ":" in sec:
+        return sec.strip()
+    try:
+        s = max(0, int(float(sec or 0)))
+    except Exception:
+        s = 0
+    return "%02d:%02d" % (s // 60, s % 60)
+
+
+def chapter_lines(chapters):
+    """chapters → ['00:00 …', '01:30 …']. 첫 줄은 반드시 00:00."""
+    out = []
+    for c in (chapters or []):
+        if not isinstance(c, dict):
+            continue
+        label = str(c.get("label") or c.get("title") or "").strip()
+        if not label:
+            continue
+        out.append("%s %s" % (_chapter_ts(c.get("t", c.get("time", 0))), label))
+    if out and not out[0].startswith("00:00"):
+        out.insert(0, "00:00 시작")
+    return out
+
+
+def ensure_chapter_block(description, chapters):
+    """설명란에 00:00~ 챕터 타임스탬프 블록이 없으면 자동으로 넣는다."""
+    desc = str(description or "")
+    lines = chapter_lines(chapters)
+    if not lines:
+        return desc
+    if any(ln in desc for ln in lines[:2]):
+        return desc
+    block = CHAPTER_BLOCK_HEAD + "\n" + "\n".join(lines)
+    parts = desc.split("\n\n")
+    if len(parts) >= 2:
+        return "\n\n".join([parts[0], block] + parts[1:])
+    return (desc + "\n\n" + block).strip()
+
+
+def auto_chapters(scene_plan, scenes=None, plan=None, target=6, min_gap=30.0, xfade=0.8):
+    """챕터가 비었을 때 장면 길이로 00:00~ 타임스탬프 목차를 자동 생성한다."""
+    rows = list(scene_plan or [])
+    if not rows:
+        return []
+    heads = []
+    for i, sc in enumerate(rows):
+        h = ""
+        if isinstance(plan, dict) and i < len(plan.get("scenes") or []):
+            h = str((plan["scenes"][i] or {}).get("heading") or "")
+        if not h and scenes and i < len(scenes):
+            h = str((scenes[i] or {}).get("heading") or "")
+        heads.append(h.strip() or ("장면 %d" % (i + 1)))
+    durs = [max(0.0, float((s or {}).get("duration") or 0.0)) for s in rows]
+    total = sum(max(0.0, d - float(xfade)) for d in durs)
+    gap = max(float(min_gap), total / float(max(1, int(target))))
+    out = [{"t": 0, "label": heads[0], "scene": 0}]
+    acc = 0.0
+    last_t = 0.0
+    for i, d in enumerate(durs):
+        acc += max(0.0, d - float(xfade))
+        if acc - last_t >= gap and i > 0:
+            out.append({"t": int(round(acc)), "label": heads[i], "scene": i})
+            last_t = acc
+    return out
