@@ -384,6 +384,8 @@ def normalize(raw):
         "noStockFallback": (bool(raw.get("noStockFallback")) if raw.get("noStockFallback") is not None else None),
         # v2.3.58 — reassemble: 재조립할 대상 폴더 (폴더 이름 또는 경로)
         "folder": str(raw.get("folder") or raw.get("targetFolder") or raw.get("target") or "").strip()[:200],
+        # v2.3.61 — reassemble: 장면 부분집합만 남겨 다시 묶기 (예 [1..13, 28] 또는 "1-13,28")
+        "keepScenes": (raw.get("keepScenes") if isinstance(raw.get("keepScenes"), (list, tuple, str)) else None),
         "episode": (int(raw.get("episode")) if str(raw.get("episode") or "").strip().isdigit() else None),
     }
 
@@ -546,7 +548,13 @@ def command_label(cmd):
     if str(cmd.get("kind") or "") == "reassemble":
         fld = str(cmd.get("folder") or cmd.get("taskId") or "").strip() or "대상 없음"
         pm = str(cmd.get("publishMode") or "").strip() or "?"
-        return "🧩 무료 스톡 0%% 재조립 · %s (%s)" % (os.path.basename(fld.replace("\\", "/").rstrip("/"))[:36], pm)
+        ks = cmd.get("keepScenes")
+        ktag = ""
+        if isinstance(ks, (list, tuple)) and ks:
+            ktag = " · %d장면만" % len(ks)
+        elif isinstance(ks, str) and ks.strip():
+            ktag = " · %s" % ks.strip()[:24]
+        return "🧩 무료 스톡 0%% 재조립%s · %s (%s)" % (ktag, os.path.basename(fld.replace("\\", "/").rstrip("/"))[:36], pm)
     topic = str(cmd.get("topic") or "").strip()
     n = clamp_count(cmd.get("count"))
     if cmd.get("oneShot"):

@@ -65,9 +65,9 @@ class VersionTest(unittest.TestCase):
         # 앞선 문서 절(2.3.37·2.3.36)은 그대로 남는다
         self.assertIn("## v2.3.37 자세히", readme)
         self.assertIn("v2.3.36 (2026-12-23)", readme)
-        # 앞선 회귀 검사 구간(README[:9000] · [:12000])을 밀지 않았는지 (v2.3.58 상단 요약으로 16000→18000)
-        self.assertIn("2.3.30", readme[:18000])
-        self.assertIn("2.3.24", readme[:18000])
+        # 앞선 회귀 검사 구간(README[:9000] · [:12000])을 밀지 않았는지 (v2.3.58 16000→18000 · v2.3.61 18000→19500)
+        self.assertIn("2.3.30", readme[:19500])
+        self.assertIn("2.3.24", readme[:19500])
 
     def test_state_file_is_git_and_zip_ignored(self):
         ig = open(os.path.join(ROOT, ".gitignore"), encoding="utf-8").read()
