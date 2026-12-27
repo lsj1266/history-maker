@@ -2259,6 +2259,9 @@ def start_auto_batch(b):
         return 400, {"error": "무료 Gemini API 키를 먼저 넣어 주세요. (⚙ 설정 ①)"}
     if not _engine_ok(s, mode):
         return 400, {"error": _engine_error(s, mode)}
+    # v2.3.53 — Typecast 를 골랐는데 API 키가 없으면 Gemini(Charon)로 몰래 내리지 않고 시작 전에 멈춘다
+    if str(s.get("voiceEngine") or "").strip().lower() == "typecast" and not typecast_mod.available(s):
+        return 400, {"error": speech_mod.typecast_key_missing_message(s)}
     if veo_on and not story_mod.is_zero_cost(mode) and not s.get("paidGeminiKey"):
         return 400, {"error": "오프닝 영상을 쓰려면 유료 Gemini 키가 필요합니다."}
     try:
@@ -3663,6 +3666,12 @@ def _hb_snapshot():
         "mode": story_mod.normalize_mode(s.get("mode")),
         "veoOpening": bool(s.get("veoOpening")),
         "openingClips": cost_mod.video_clips(s.get("openingClips")),
+        # v2.3.53 — 성우 엔진 진단(키 값 없이 이름·개수만): 집 PC에 Typecast API 키가 저장돼 있는지
+        #   원격 상태 보고(history_state.json)만으로 확인한다. 키가 없으면 Typecast 대신 Gemini로 조용히 넘어가지 않는다.
+        "hasTypecastKey": typecast_mod.available(s),
+        "voiceEngine": str(s.get("voiceEngine") or "free"),
+        "voiceResolved": speech_mod.resolve_engine(s),
+        "keySummary": _key_summary(s),
         "remote": {k: rem.get(k) for k in ("lastCheck", "lastResult", "lastId", "lastTitle",
                                            "current", "lastMessage") if k in rem},
     }

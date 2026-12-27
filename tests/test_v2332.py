@@ -325,9 +325,10 @@ class SpeechTypecastTest(unittest.TestCase):
     def test_resolve_engine_typecast_explicit_only(self):
         self.assertEqual(speech_mod.resolve_engine({"voiceEngine": "typecast",
                                                     "typecastKey": "k"}), "typecast")
-        # 키가 없으면 무료로 내린다
+        # v2.3.53 — Typecast 를 명시적으로 골랐으면 키가 없어도 Gemini·무료로 몰래 내리지 않는다
+        #   (build_narration 이 이유를 로그에 남기고 중단 · start_auto_batch 가 시작 전에 막는다)
         self.assertEqual(speech_mod.resolve_engine({"voiceEngine": "typecast", "typecastKey": ""}),
-                         "free")
+                         "typecast")
         # 자동(0원)은 Typecast 를 고르지 않는다
         self.assertNotEqual(speech_mod.resolve_engine({"voiceEngine": "free",
                                                        "typecastKey": "k"}), "typecast")

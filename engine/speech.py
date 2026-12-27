@@ -106,6 +106,17 @@ def narration_pause(base_pause, engine):
     return max(0.0, min(0.8, p))
 
 
+def typecast_key_missing_message(settings=None):
+    """v2.3.53 — Typecast 를 골랐는데 API 키가 없을 때의 안내 문구(화면·로그·원격 상태 공용).
+
+    키 값은 절대 담지 않는다 — 어디에 넣어야 하는지만 알려 준다.
+    """
+    return ("Typecast API 키가 저장돼 있지 않습니다 — 집 PC 「알고보면 스튜디오」 상단 API 키 → "
+            "③ 성우 엔진 → 「🎙 Typecast API 키」 칸에 키를 넣고 「키 저장」을 눌러 주세요 "
+            "(또는 설정.json typecastKey · 환경변수 TYPECAST_API_KEY). "
+            "Gemini(Charon) 등 다른 성우로 바꾸지 않고 중단합니다.")
+
+
 def engine_name(engine):
     """검수보고용 실제 성우 엔진 이름 — gemini | edge-tts | elevenlabs | typecast."""
     e = str(engine or "").strip().lower()
@@ -128,8 +139,13 @@ def resolve_engine(settings):
     el_key = str(s.get("elevenKey") or "").strip()
     el_voice = str(s.get("elevenVoiceId") or "").strip()
     # v2.3.32 — Typecast 공식 API(용식 · 유료 크레딧). 직접 고른 경우에만 쓴다.
+    # v2.3.53 — 성재님 "어디 성우톤으로 제작해": Typecast 를 명시적으로 골랐으면(원격 명령 voiceEngine=typecast 포함)
+    #   API 키가 없어도 Gemini(Charon)·무료 성우로 **몰래 내리지 않는다.**
+    #   v2.3.32~52 는 키가 없으면 여기서 조용히 "gemini"를 돌려줘, 건강창고(health) 제작이 전부
+    #   Gemini Charon 으로 나가는 줄 모르고 성우가 바뀌었다. 이제는 build_narration 이 이유를 로그에
+    #   남기고 중단하고, start_auto_batch 는 시작 전에 안내 문구와 함께 막는다.
     if choice == "typecast":
-        return "typecast" if typecast_tts.available(s) else ("gemini" if has_gemini else "free")
+        return "typecast"
     if choice == "elevenlabs":
         return "elevenlabs" if (el_key and el_voice) else ("gemini" if has_gemini else "free")
     if choice == "gemini":
@@ -677,14 +693,20 @@ def build_narration(scenes, workdir, settings, log=print, progress=None, should_
         sentence_pause = GEMINI_DOC_PAUSE
     if engine == "typecast":
         if not typecast_tts.available(settings or {}):
-            log("Typecast API 키가 없어 무료 성우로 진행합니다")
-            engine = "free"
-        else:
-            log("성우 엔진: Typecast (%s %s · %s · tempo %.2f · %s prompt · %.1f LUFS + 리미터 · 20만 자 상한 가드)"
-                % (typecast_tts.voice_name(settings or {}), tc_voice, tc_model, tc_tempo,
-                   tc_emotion, tc_lufs))
-            if mode_key != "sleep":
-                sentence_pause = GEMINI_DOC_PAUSE
+            # v2.3.53 — 키가 없다고 Gemini(Charon)·무료 성우로 조용히 바꾸지 않는다.
+            #   (v2.3.32~52: 여기서 engine="free" 로 내려가거나 resolve_engine 이 gemini 를 돌려줬다)
+            msg = typecast_key_missing_message(settings or {})
+            log("⚠ Typecast 성우로 설정됐지만 API 키가 없습니다 — " + msg)
+            raise RuntimeError(msg)
+        log("성우 엔진: Typecast (%s %s · %s · tempo %.2f · %s prompt · %.1f LUFS + 리미터 · 20만 자 상한 가드)"
+            % (typecast_tts.voice_name(settings or {}), tc_voice, tc_model, tc_tempo,
+               tc_emotion, tc_lufs))
+        if mode_key == "health":
+            # v2.3.53 — 건강창고(알고보면 TV)에서도 Gemini Charon 고정 덮어쓰기 없이 Typecast 그대로 간다
+            log("건강창고 성우: Typecast %s (%s · tempo %.2f · %s prompt)"
+                % (typecast_tts.voice_name(settings or {}), tc_voice, tc_tempo, tc_emotion))
+        if mode_key != "sleep":
+            sentence_pause = GEMINI_DOC_PAUSE
     if engine == "elevenlabs" and not (el_key and el_voice):
         log("ElevenLabs 키/Voice ID가 없어 무료 성우로 진행합니다")
         engine = "free"

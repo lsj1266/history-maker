@@ -230,6 +230,12 @@ def build_state(snapshot=None, settings=None, status=None, updater=None, now=Non
         "mode": str(snap.get("mode") or s.get("mode") or ""),
         "veoOpening": bool(s.get("veoOpening") if snap.get("veoOpening") is None else snap.get("veoOpening")),
         "openingClips": _clips(s.get("openingClips") if snap.get("openingClips") is None else snap.get("openingClips")),
+        # v2.3.53 — 성우 진단(키 값은 절대 담지 않는다): 집 PC에 Typecast API 키가 있는지 원격으로 확인
+        "hasTypecastKey": (bool(snap.get("hasTypecastKey")) if snap.get("hasTypecastKey") is not None
+                           else bool(str(s.get("typecastKey") or os.environ.get("TYPECAST_API_KEY") or "").strip())),
+        "voiceEngine": str(snap.get("voiceEngine") or s.get("voiceEngine") or ""),
+        "voiceResolved": str(snap.get("voiceResolved") or ""),
+        "keySummary": str(snap.get("keySummary") or "")[:120],
         "remote": {k: str(remote.get(k) or "")[:120] for k in
                    ("lastCheck", "lastResult", "lastId", "lastTitle", "current", "lastMessage")},
         "stateUrl": state_url(cfg["repo"], cfg["branch"]),

@@ -553,9 +553,10 @@ class TypecastGuardTest(Base):
         self.assertGreaterEqual(syn.call_count, 5)
 
     def test_default_narrator_is_speech_build_narration(self):
-        # 렌더러는 speech.build_narration 을 그대로 부른다(키 없으면 기존 TTS 폴백 로직 재사용)
+        # 렌더러는 speech.build_narration 을 그대로 부른다
+        # v2.3.53 — Typecast 키가 없어도 resolve_engine 은 다른 성우(Gemini·무료)로 조용히 내리지 않는다
         with mock.patch.dict(os.environ, {"TYPECAST_API_KEY": ""}):
-            self.assertNotEqual(speech_mod.resolve_engine(
+            self.assertEqual(speech_mod.resolve_engine(
                 {"voiceEngine": "typecast", "typecastKey": ""}), "typecast")
         src = open(os.path.join(ROOT, "engine", "how_it_works.py"), encoding="utf-8").read()
         self.assertIn("narrator or speech_mod.build_narration", src)

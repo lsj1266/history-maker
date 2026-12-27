@@ -1,9 +1,9 @@
 {
-  "version": "2.3.52",
+  "version": "2.3.53",
   "released": "2026-12-27",
-  "notes": "v2.3.52 — 🏙 핵심 원리 10~15컷 AI 설명 그림(단면도·작동) + 나머지 실사 — 신비한 건축사전 결 · curiosity 전용 기본 ON · 0원(무료 엔진 우선·자동 폴백: HF Z-Image/Qwen [토큰 있으면 토큰, 없으면 공개 Space 익명] → HF FLUX → Pollinations → 실패 시 주제 맞는 실사 유지) · 설명력 높은 10~15컷 자동 선별(기본 12·최대 15) · 공통 스타일 접두어 + 16:9 1920×1080 · 글자/숫자/라벨 없는 프롬프트 · 켄번즈 줌·팬 움직임 · 고양이·키보드 실사 오매칭 차단 · 🎙 1편(lfRfBEGmkd8) 성우톤 고정: Typecast Yongsik tc_5feb2085cca1a479e73bac37 · ssfm-v30 · kor · tempo 0.9 · smart prompt(previous/next) · volume 100 · pitch 0 · 429/5xx 지수 백오프(8→16→32→64→128→180초 · 최초 포함 최대 7회 시도 + 30초 뒤 한 번 더 · 같은 성우 유지, Gemini 즉시 폴백 금지) · 401/402/403·월 한도 초과는 명확한 경고 후 중단 · 원격 명령에 Typecast 보이스 필드 전달 · 머니체크 TV(squat) 및 기존 공개 영상 격리 · tests/test_v2352.py 추가 · 전체 테스트 통과",
-  "zip": "https://raw.githubusercontent.com/lsj1266/history-maker/dist/history-maker-2.3.52.zip",
-  "zipFallback": "https://github.com/lsj1266/history-maker/raw/refs/heads/dist/history-maker-2.3.52.zip",
-  "sha256": "7807e395b97178d158dc2e4d564067d01126502699a93e9590d90cb1b11c48d4",
-  "size": 1470713
+  "notes": "v2.3.53 — 🛠 성우 Typecast Yongsik 고정 수리 — voiceEngine=typecast 인데 Typecast API 키가 없으면 resolve_engine 이 아무 로그 없이 Gemini(Charon)로 조용히 내려보내던 버그 수정 · 키가 없으면 안내 로그를 남기고 중단(다른 성우로 폴백 금지) · start_auto_batch 시작 전 키 확인 + 안내 문구 400 · 상태 보고 history_state.json 에 hasTypecastKey·voiceEngine·voiceResolved·keySummary(이름만·키 값 없음) 추가 · health/curiosity 에서도 Typecast Yongsik(tc_5feb2085cca1a479e73bac37 · ssfm-v30 · kor · tempo 0.9 · emotion smart · 앞뒤 300자 문맥) 실제 호출 · 429 지수 백오프(8→…→180초·최대 7회) 유지 · AI 설명 그림 12컷·crf16 화질·썸네일·머니체크 TV·기존 공개 영상 불변 · tests/test_v2353.py 추가 · 전체 테스트 통과",
+  "zip": "https://raw.githubusercontent.com/lsj1266/history-maker/dist/history-maker-2.3.53.zip",
+  "zipFallback": "https://github.com/lsj1266/history-maker/raw/refs/heads/dist/history-maker-2.3.53.zip",
+  "sha256": "4f45eb160d8f5ffa4dc80a0752c4d99d2e23faea9ff95ab44ffeafecea02ebbd",
+  "size": 1479013
 }

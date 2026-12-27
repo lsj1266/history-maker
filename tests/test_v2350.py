@@ -650,7 +650,9 @@ class BatchPresetTest(unittest.TestCase):
         srv = _load_server()
         srv.util = util_mod
         if not os.path.exists(util_mod.SETTINGS_PATH):
-            util_mod.write_json(util_mod.SETTINGS_PATH, {"geminiKeys": ["k"], "mode": "health"})
+            # v2.3.53 — voiceEngine=typecast 로 배치를 시작하는 시험이므로 Typecast 키가 저장된 PC 로 본다
+            util_mod.write_json(util_mod.SETTINGS_PATH, {"geminiKeys": ["k"], "mode": "health",
+                                                        "typecastKey": "tc_test_key_2353"})
         return srv
 
     def _run(self, srv, body, settings=None):

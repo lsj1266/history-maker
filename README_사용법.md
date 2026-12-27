@@ -1,8 +1,10 @@
-# 영상공장 v2.3.52 (히스토리메이커) — 역사 다큐 + 웹툰·실화 + 스틱맨 + 🌙 수면 낭독 + 📊 랭킹 차트 + 📋 인포그래픽 다큐 + 💪 알고보면 TV 스튜디오 + 📚 교양·철학 만화 정리 + 🛠 원리·공학 교대 쇼츠 + 🔥 헬마드 공식·다채널·수익화 + 📤 원격 업로드(upload_task) + 📺 채널 프로필 유튜브 연결 + 🔁 쇼츠만 재굽기(reshorts_task) + 🏙 일상·도시 원리(curiosity · 신비한 건축사전 결) + 🛠 화질·썸네일 매칭 수리(1080p 고화질·주제 일치 썸네일) + 🏙 핵심 원리 AI 설명 그림(단면도·작동)
+# 영상공장 v2.3.53 (히스토리메이커) — 역사 다큐 + 웹툰·실화 + 스틱맨 + 🌙 수면 낭독 + 📊 랭킹 차트 + 📋 인포그래픽 다큐 + 💪 알고보면 TV 스튜디오 + 📚 교양·철학 만화 정리 + 🛠 원리·공학 교대 쇼츠 + 🔥 헬마드 공식·다채널·수익화 + 📤 원격 업로드(upload_task) + 📺 채널 프로필 유튜브 연결 + 🔁 쇼츠만 재굽기(reshorts_task) + 🏙 일상·도시 원리(curiosity · 신비한 건축사전 결) + 🛠 화질·썸네일 매칭 수리(1080p 고화질·주제 일치 썸네일) + 🏙 핵심 원리 AI 설명 그림(단면도·작동)
 클릭 몇 번으로 **자료 수집 → 대본 → 시네마틱 그림 → 성우·BGM → 영상 조립 → 유튜브 제목·썸네일**까지
 만들어 주는 프로그램입니다. (로이창고와 별개로 도는 독립 프로그램 · 로이창고는 건드리지 않습니다)
 
 지원 모드: 역사 다큐 · 웹툰·실화 스토리 · 스틱맨(경제·심리·생활) · 🌙 수면 낭독 · 📊 랭킹 차트 · 🔭 우주·심해 미스터리 · 💼 기업·재벌·경제사 · 📋 인포그래픽 다큐 · 💪 건강창고 도표 · 📚 교양·철학 만화 정리
+
+v2.3.53 (2026-12-27) — 🛠 **성우 Typecast Yongsik 고정 수리** — `voiceEngine=typecast`인데 Typecast API 키가 없으면 `resolve_engine` 이 아무 로그 없이 Gemini(Charon)로 내리던 버그 수정 · 키가 없으면 안내 로그 남기고 중단(다른 성우로 폴백 금지) · `start_auto_batch` 시작 전 키 확인·안내 · 상태 보고에 `hasTypecastKey`·`voiceResolved` 추가 ／ 「v2.3.53 자세히」
 
 v2.3.52 (2026-12-27) — 🏙 **핵심 원리 10~15컷 AI 설명 그림(단면도·작동) + 나머지 실사** — 신비한 건축사전 결 · `curiosity` 전용 기본 ON · 0원(무료 엔진 우선·자동 폴백) · 켄번즈 줌·팬 움직임 · 고양이·키보드 오매칭 차단 + 🎙 **1편(lfRfBEGmkd8) 성우톤 고정(Typecast Yongsik · ssfm-v30 · tempo 0.9 · smart prompt · 429 지수 백오프)** ／ 「v2.3.52 자세히」
 
@@ -1203,6 +1205,22 @@ v2.3.27 (2026-12-18) — **🎙️ Gemini 성우(유료) 정상 동작 · 🖼�
 · 🖼 **이전 스타일 기본값** — 본편 실사 컷은 밝은 전체 실사 사진 + 작은 좌상단 채널명 배지 + 작은 우상단 번호 칩 + 하단 자막 박스(1~2줄)만. 우상단 워터마크 문구·가운데 노란 키워드는 찍지 않습니다(`PHOTO_TEXT_DEFAULT=False` 유지). 썸네일은 `make_photo_thumbnail` — 밝은 전체 실사 사진 위 좌상단 채널 배지 + 안전 여백(좌우·상하 5.5%) 안의 1~2줄 제목만, 분할 검은 반쪽·반쪽 스틱맨·경계 잘림 없음.
 · ✅ v2.3.44 유지 — 하드 컷(`XFADE_CUT=0`), `TOPIC_KO_EN` 대사↔사진 매칭, `fullHD` 고해상도·선명화, `used_media.json` 편 간 사진 중복 방지.
 · 🧪 `tests/test_v2345.py` — 비운동 3주제 `stick_compare` 0개·운동 상투어 0건, 운동 2주제 기존 자세 도표·루틴 허용, 머니체크 채널명 0건 검증, 새 스타일 기본값.
+
+## v2.3.53 자세히 — 🛠 성우 Typecast Yongsik 고정 수리 (건강창고·일상·도시 원리가 조용히 Gemini Charon으로 내려가던 버그)
+
+성재님 2026-12-27 — v2.3.52 재제작본(`GSgwOKhzxxE`)을 보고 *"여기 성우톤으로 제작해"*(알고보면 TV 1편 `lfRfBEGmkd8` · Typecast Yongsik) → 선택 카드 「**성우 Yongsik 고정 버그만 고쳐서 다시 뽑기**」.
+
+· 🐞 **원인** — `engine/speech.py` 의 `resolve_engine()` 이 `voiceEngine=="typecast"` 인데 `typecastKey`(설정.json) · `TYPECAST_API_KEY`(환경변수) 가 비어 있으면 **아무 로그 없이 `"gemini"` 를 돌려줬다**. 재제작 로그에는 `Typecast` 시도/경고가 한 줄도 없이 `건강창고 성우: Charon` · `성우 엔진: Gemini 다큐 성우 (Charon · 무료 키 5개)` 가 찍혔고, 검수보고 `actualVoiceEngine="gemini"` 로 남았다. health/curiosity 가 성우를 덮어쓰는 코드는 없다(키만 있으면 health 에서도 Typecast 경로를 그대로 탄다).
+  - 집 PC의 Typecast API 키 상태: 12-22 수동 제작 뒤 크레딧 사용량이 `used 4,066` 그대로(12-24·12-25 실측) → 집 PC가 Typecast 를 한 번도 호출하지 않았다. 12-23 기록에도 "집 PC에 Pixabay·Typecast 키 아직 안 들어감"이었다.
+· 🛠 **수정**
+  - `resolve_engine()` — `voiceEngine=="typecast"` 는 키 유무와 상관없이 **"typecast"** 를 돌려준다(다른 성우로 몰래 내리지 않음). 키가 없으면 `build_narration` 이 `⚠ Typecast 성우로 설정됐지만 API 키가 없습니다 — …` 로그를 남기고 `RuntimeError` 로 중단한다.
+  - `speech.typecast_key_missing_message()` — 안내 문구(집 PC 「알고보면 스튜디오」 상단 API 키 → ③ 성우 엔진 → 「🎙 Typecast API 키」 칸에 넣고 「키 저장」 …). 키 값은 로그·상태 어디에도 담지 않는다.
+  - `start_auto_batch()` — `voiceEngine=="typecast"` 이고 키가 없으면 배치를 시작하지 않고 400 + 같은 안내 문구를 돌려준다(원격 명령은 `remote.lastMessage` 에 이유를 남기고 5분 대본 작업을 낭비하지 않는다).
+  - 상태 보고(`_hb_snapshot` · `heartbeat.build_state`) — `hasTypecastKey` · `voiceEngine` · `voiceResolved` · `keySummary`(이름·개수만) 를 `sync/history_state.json` 에 싣는다 → 집 PC에 Typecast 키가 있는지 원격에서 바로 확인.
+  - Typecast 호출은 1편 고정값 그대로: **Yongsik `tc_5feb2085cca1a479e73bac37` · `ssfm-v30` · `kor` · `emotion_type="smart"` · `audio_tempo=0.9` · previous_text/next_text 앞뒤 300자 · 429 지수 백오프(8→…→180초 · 최대 7회) · 다른 성우 폴백 금지**.
+  - 건강창고(health)에서도 `건강창고 성우: Typecast Yongsik (tc_5feb… · tempo 0.90 · smart prompt)` 로그를 남긴다.
+· 🧪 `tests/test_v2353.py` — `mode=health` · `storyPreset=curiosity` · `voiceEngine=typecast` 파이프라인 분기에서 `actualVoiceEngine=="typecast"` · Yongsik 파라미터 전달 · 키 없음 시 안내 로그+중단(제미나이 호출 0) · `start_auto_batch` 400 · 상태 보고 `hasTypecastKey` · 원격 명령 `minVersion 2.3.53`.
+· 🔒 다른 기능(AI 설명 그림 12컷 0원 · `crf 16 fast` 화질 · 썸네일 · 머니체크 TV · 기존 공개 영상 `QXDhX68nU1M`·`GSgwOKhzxxE`)은 건드리지 않았다.
 
 ## v2.3.52 자세히 — 🏙 핵심 원리 10~15컷 AI 설명 그림(단면도·작동) + 나머지 실사
 
