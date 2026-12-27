@@ -1,9 +1,9 @@
 {
-  "version": "2.3.58",
+  "version": "2.3.59",
   "released": "2026-12-27",
-  "notes": "v2.3.58 — 🧩 무료 스톡 0% 재조립: ① noStockFallback: true — Pixabay 실사 사진·동영상 스톡 검색 0회 차단, AI 설명 그림 + 깔끔한 핵심 문구 카드(engine/health.key_card_slide · 다크/아이보리 교차) + 부드러운 켄번즈로만 장면 구성 (자동 문지기 이전 편 실사 스톡 재사용 0건 자연 통과) ② 원격 kind: \"reassemble\"(engine/reassemble.py · 서버 _remote_reassemble_task) — 기존 폴더의 대본.md·설계도.json·도표.json·작업상태.json + ai_explain/ai_cut_NNN.jpg(AI 설명 그림 컷 번호 그대로) + Typecast 음성(.tts_cache·audio/scene_*.wav)을 재생성 없이 재사용(유료 Nano Banana 3 새 호출 0회 · Typecast 새 호출 0회 · 추가 0원) → 새 본편.mp4 · 쇼츠_예고편.mp4 · 썸네일.png · 메타.json · 검수보고.json · 콘택트시트.jpg → youtube_unlisted 업로드 ③ 과금 전 가드: 자산 없으면 ai_assets_missing/audio_assets_missing 즉시 중단 · upload:true 필수 · 같은 폴더 재조립 차단 원장(.remote_reassemble.json · force:true 예외) · 기존 공개/일부공개 영상 무접촉 ④ speech.build_narration(reuse_only=True) — 캐시가 비면 TTSReuseMissing(어떤 TTS 도 부르지 않음) · reassemble.narration_from_existing_audio 로 기존 scene wav 되살리기 ⑤ remote_cmd: kind reassemble · folder · noStockFallback 파싱 · command_label · tests/test_v2358.py · 전체 테스트 통과",
-  "zip": "https://raw.githubusercontent.com/lsj1266/history-maker/dist/history-maker-2.3.58.zip",
-  "zipFallback": "https://github.com/lsj1266/history-maker/raw/refs/heads/dist/history-maker-2.3.58.zip",
-  "sha256": "029f5038fc3e23a243774201a6f2c1bfe4444b67b9f4b8454030ea53ae30b5f1",
-  "size": 1615896
+  "notes": "v2.3.59 — 📦 검수 패키지 새로 만들기(repack): ① reassemble 전에 옛 판 검수 산출물(검수/패키지·루트 콘택트시트·자체검수시트·검수보고)을 검수/이전_<시각>/ 로 보관(삭제 아님 · share._reuse_frames 옛 프레임 재사용 차단) ② 원격 kind: \"repack\"(reassemble.repack · 서버 _remote_repack_task) — 재렌더·재업로드 없이 본편.mp4 에서 검수 프레임·콘택트시트를 새로 뽑고 자체 AI 눈 검수(무료 Gemini)를 새 이미지로 다시 돌려 검수보고를 다시 배달(추가 0원 · 업로드 없음 · 기존 영상 무접촉) ③ 프레임 추출 실패 시 frames_failed 로 중단(검수보고 미변경) ④ remote_cmd repack 별칭 · tests/test_v2359.py",
+  "zip": "https://raw.githubusercontent.com/lsj1266/history-maker/dist/history-maker-2.3.59.zip",
+  "zipFallback": "https://github.com/lsj1266/history-maker/raw/refs/heads/dist/history-maker-2.3.59.zip",
+  "sha256": "44c01e9b13fed1693bd7d36bc01b810740a1dcf88d061a467e781f776aa48fdd",
+  "size": 1625781
 }

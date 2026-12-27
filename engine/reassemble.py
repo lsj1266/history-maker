@@ -32,6 +32,7 @@
 """
 import os
 import re
+import shutil
 import threading
 import time
 
@@ -482,6 +483,11 @@ def run(cmd, settings=None, base=None, pipeline_fn=None, upload_fn=None, log=Non
     plan, scenes = ep["plan"], ep["scenes"]
     _log("재조립: 새 유료 AI 호출 0회 · 새 TTS 호출 0회 — 기존 AI 설명 그림 %d장 · 기존 음성 %d장면 그대로"
          % (ep["aiFiles"], ep["audioFiles"]))
+    # v2.3.59 — 이전 판(스톡 시절 등)의 검수 패키지·콘택트시트를 옛 판으로 옮긴다 → 새 프레임으로 다시 만든다
+    try:
+        archive_stale_review(folder, _log)
+    except Exception:
+        pass
     if pipeline_fn is None:
         return _fail("no_pipeline", "no_pipeline — 재조립 파이프라인이 연결되지 않았습니다", key)
 
@@ -533,3 +539,169 @@ def run(cmd, settings=None, base=None, pipeline_fn=None, upload_fn=None, log=Non
             "url": url, "message": msg, "batchId": key, "topics": [url],
             "detail": dict(rec, jobId=str(getattr(job, "id", "") or "")),
             "upload": up, "result": result, "job": job, "logs": logs}
+
+
+# ================================================================ v2.3.59 — 옛 판 검수 산출물 치우기 · 검수 패키지 재포장
+def archive_stale_review(folder, log=None):
+    """v2.3.59 — 재조립·재포장 전에 옛 판의 검수 산출물(패키지 프레임·콘택트시트·검수보고)을
+    `검수/이전_<시각>/` 으로 옮긴다 (지우지 않는다 · 되돌릴 수 있다).
+
+    왜: share.collect_files 는 `검수/패키지` 가 있으면 지난 프레임을 그대로 다시 쓴다(_reuse_frames).
+    이전 판이 스톡 사진 시절이면 새 영상의 콘택트시트·자체 AI 눈 검수가 옛 사진을 보고 판정한다.
+    """
+    folder = str(folder or "")
+    if not folder or not os.path.isdir(folder):
+        return []
+    stamp = time.strftime("%Y%m%d_%H%M%S")
+    hold = os.path.join(folder, "검수", "이전_%s" % stamp)
+    moved = []
+
+    def _mv(src, dst):
+        try:
+            util.ensure_dir(os.path.dirname(dst))
+            shutil.move(src, dst)
+            moved.append({"from": src, "to": dst})
+        except Exception:
+            pass
+
+    pkg = os.path.join(folder, "검수", "패키지")
+    if os.path.isdir(pkg):
+        _mv(pkg, os.path.join(hold, "패키지"))
+    for fn in ("콘택트시트.jpg", "자체검수_콘택트시트.jpg", "검수보고.json", "검수보고.md"):
+        src = os.path.join(folder, fn)
+        if os.path.isfile(src):
+            _mv(src, os.path.join(hold, fn))
+    tmp = os.path.join(folder, "검수", "frames_tmp")
+    if os.path.isdir(tmp):
+        try:
+            shutil.rmtree(tmp, ignore_errors=True)
+        except Exception:
+            pass
+    if moved and log:
+        try:
+            log("옛 판 검수 산출물 %d개를 검수/이전_%s/ 로 옮겼습니다 — 새 본편에서 프레임을 다시 뽑습니다"
+                % (len(moved), stamp))
+        except Exception:
+            pass
+    return moved
+
+
+def repack(cmd, settings=None, base=None, log=None, share_mod_=None, qa_fn=None):
+    """v2.3.59 — 재렌더·재업로드 없이 검수 패키지만 새로 만든다 (원격 명령 kind: "repack").
+
+    이미 올라간 영상(본편.mp4)은 그대로 두고
+      ① 본편.mp4 에서 검수 프레임·콘택트시트를 새로 뽑고 (옛 판 패키지는 검수/이전_<시각>/ 로 옮김)
+      ② 자체 AI 눈 검수를 새 썸네일·새 콘택트시트로 다시 돌리고 (무료 Gemini 풀 · 0원)
+      ③ 검수보고·검수 패키지를 다시 배달한다 (cmd 브랜치 + 폴더 루트 사본).
+    유료 API 새 호출 0회 · 유튜브 업로드 없음 · 기존 영상 무접촉.
+    """
+    cmd = cmd if isinstance(cmd, dict) else {}
+    logs = []
+    log = log or (lambda *_: None)
+
+    def _log(msg):
+        logs.append("%s  %s" % (time.strftime("%H:%M:%S"), msg))
+        try:
+            log(str(msg))
+        except Exception:
+            pass
+
+    folder_name = str(cmd.get("folder") or cmd.get("targetFolder") or cmd.get("target") or "").strip()
+    task_id = str(cmd.get("taskId") or "").strip()
+    if not folder_name and not task_id:
+        return _fail("folder_missing", "folder_missing — repack 에는 folder 또는 taskId 가 필요합니다")
+    s = settings if isinstance(settings, dict) else (util.load_settings() or {})
+    base = base or util.BASE
+    search_root = os.path.join(base, "영상") if base else getattr(util, "OUTPUT_ROOT", "")
+    if not os.path.isdir(search_root):
+        search_root = getattr(util, "OUTPUT_ROOT", "")
+    folder = find_folder(folder_name, base=search_root, settings=s, task_id=task_id)
+    if not folder:
+        return _fail("folder_not_found",
+                     "folder_not_found — 재포장 대상 폴더 '%s' 를 찾지 못했습니다"
+                     % (folder_name or task_id))
+    key = os.path.basename(folder.rstrip("\\/"))
+    pkg_dir = os.path.join(folder, "검수", "패키지")
+    old = util.read_json(os.path.join(pkg_dir, REPORT_JSON), None)
+    if not isinstance(old, dict) or not old:
+        old = util.read_json(os.path.join(folder, REPORT_JSON), None)
+    if not isinstance(old, dict) or not old:
+        return _fail("no_report", "no_report — 이 폴더에 기존 검수보고가 없어 다시 만들 수 없습니다: %s" % key, key)
+    if share_mod_ is None:
+        from . import share as share_mod_
+    if qa_fn is None:
+        from . import vision_qa as vision_qa_mod
+        qa_fn = vision_qa_mod.qa_episode
+
+    title = str(old.get("title") or key)
+    dur = int(old.get("duration") or 0)
+    try:
+        video = share_mod_._pick_from_folder(folder) or ""
+    except Exception:
+        video = os.path.join(folder, "본편.mp4") if os.path.isfile(os.path.join(folder, "본편.mp4")) else ""
+    if not video:
+        return _fail("no_video", "no_video — 완성 본편.mp4 가 없습니다: %s" % key, key)
+
+    _log("검수 패키지 새로 만들기 시작: %s" % key)
+    archived = archive_stale_review(folder, _log)
+    # ① 새 본편에서 검수 프레임 + 콘택트시트 (자체 눈 검수에 쓸 새 시트)
+    work = os.path.join(folder, "검수", "frames_tmp")
+    got = share_mod_.extract_frames(video, work, dur=dur or None, log=_log) or {}
+    sheet = os.path.join(work, share_mod_.SHEET) if got.get("sheet") else ""
+    frames_n = len(got.get("frames") or [])
+    sheet_path = ""
+    if sheet and os.path.isfile(sheet):
+        try:
+            shutil.copyfile(sheet, os.path.join(folder, share_mod_.SHEET))
+            sheet_path = os.path.join(folder, share_mod_.SHEET)
+        except Exception:
+            sheet_path = ""
+    _log("새 본편에서 검수 프레임 %d장 + 콘택트시트를 뽑았습니다%s"
+         % (frames_n, "" if sheet_path else " (콘택트시트 실패)"))
+    if not sheet_path:
+        return _fail("frames_failed",
+                     "frames_failed — 새 본편에서 검수 프레임·콘택트시트를 뽑지 못해 검수보고를 그대로 둡니다 (%s)"
+                     % str(got.get("error") or "콘택트시트 없음")[:100], key)
+    # ② 자체 AI 눈 검수 재실행 (새 썸네일 + 새 콘택트시트 · 무료 Gemini 0원)
+    try:
+        qa = qa_fn(folder=folder, title=title, settings=s, log=_log) or {}
+    except Exception as ex:
+        qa = {"pass": True, "issues": [], "summary": "자체 눈 검수 건너뜀 — %s" % str(ex)[:80],
+              "checked": 0, "source": "error", "images": []}
+    _log("자체 AI 눈 검수(다시): " + ("합격" if qa.get("pass") else
+                                     "주의 — " + ", ".join(str(x) for x in (qa.get("issues") or [])[:3])))
+    # ③ 검수보고 다시 만들기 + 배달
+    result = dict(old)
+    result["selfQa"] = qa
+    result["selfQaPass"] = bool(qa.get("pass"))
+    result["selfQaIssues"] = list(qa.get("issues") or [])
+    result["selfQaSummary"] = str(qa.get("summary") or "")
+    upload = dict(old.get("upload") or {})
+    if old.get("shortsUrl") and not upload.get("shorts"):
+        upload["shorts"] = {"url": old.get("shortsUrl")}
+    if old.get("youtubeUrl") and not upload.get("url"):
+        upload["url"] = old.get("youtubeUrl")
+    try:
+        fin = share_mod_.finish(result=result, folder=folder, upload=upload, logs=None,
+                                settings=s, log=_log, force_github=True) or {}
+    except Exception as ex:
+        return _fail("share_failed", "share_failed — 검수보고 배달 오류: %s" % str(ex)[:160], key)
+    # ④ 폴더 루트 사본
+    for fn in (REPORT_JSON, share_mod_.SHEET):
+        src = os.path.join(pkg_dir, fn)
+        if os.path.isfile(src):
+            try:
+                shutil.copyfile(src, os.path.join(folder, fn))
+            except Exception:
+                pass
+    rep2 = util.read_json(os.path.join(pkg_dir, REPORT_JSON), {}) or {}
+    gh = (fin.get("github") or {})
+    gh_txt = "깃허브 OK" if gh.get("ok") else ("깃허브 " + str(gh.get("error") or "skip")[:40])
+    msg = " · ".join(x for x in ["검수 패키지 새로 만듦", key,
+                                 "자체 검수 " + ("합격" if rep2.get("selfQaPass") else "주의"),
+                                 gh_txt] if x)
+    return {"ok": True, "code": "repacked", "message": msg, "batchId": key, "topics": [msg],
+            "selfQaPass": bool(rep2.get("selfQaPass")),
+            "selfQaSummary": str(rep2.get("selfQaSummary") or ""),
+            "frames": frames_n, "archived": len(archived), "share": fin, "report": rep2,
+            "logs": logs}

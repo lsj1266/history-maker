@@ -41,7 +41,8 @@ MAX_BUSY_POLLS = 1440         # 작업 중이라 기다리는 최대 횟수 (15�
 # v2.3.42 — upload_task: 완성된 로컬 작업(taskId)을 지정 채널 YouTube 로 올리는 원격 업로드 명령
 # v2.3.48 — reshorts_task: 기존 본편은 그대로 두고 쇼츠만 다시 굽고 단독 업로드
 # v2.3.58 — reassemble: 기존 폴더의 AI 설명 그림·Typecast 음성·대본을 재사용해 무료 스톡 0%로 재조립
-KINDS = ("auto_batch", "clean_previews", "stop", "cancel", "upload_task", "reshorts_task", "reassemble")
+# v2.3.59 — repack: 재렌더·재업로드 없이 검수 패키지(프레임·콘택트시트·자체 눈 검수·검수보고)만 새로 만든다
+KINDS = ("auto_batch", "clean_previews", "stop", "cancel", "upload_task", "reshorts_task", "reassemble", "repack")
 # v2.3.41 — 원격 1줄 지시 완주 경로: approved:true + 주제(또는 "auto") 한 줄만 보내면
 #   대분(8분 30초 4,400~5,000자 + 쇼츠) → TTS → 실사/클립 → 본편·쇼츠 MP4 → 제목·설명·고정댓글 체크표까지 자동 제작
 KIND_ALIASES = {"one": "auto_batch", "one_shot": "auto_batch", "oneshot": "auto_batch",
@@ -60,7 +61,11 @@ KIND_ALIASES = {"one": "auto_batch", "one_shot": "auto_batch", "oneshot": "auto_
                 "reassemble": "reassemble", "reassemble_task": "reassemble",
                 "reassemble-task": "reassemble", "rebuild": "reassemble",
                 "no_stock_rebuild": "reassemble", "restock_zero": "reassemble",
-                "재조립": "reassemble"}
+                "재조립": "reassemble",
+                # v2.3.59 — 검수 패키지 재포장(프레임·콘택트시트·검수보고 다시)
+                "repack": "repack", "repack_task": "repack", "repack-report": "repack",
+                "refresh_report": "repack", "repack_report": "repack", "재포장": "repack",
+                "검수보고 새로": "repack", "검수패키지 새로": "repack"}
 AUTO_TOPICS = ("auto", "자동", "자동선택", "자동 선택", "알아서", "random", "*", "any", "아무거나", "랜덤")
 # 이 필드들이 하나도 없으면 '한 줄 지시'로 보고 알고보면 TV 8~9분 미드롤 기본값을 채운다
 _ONELINE_FIELDS = ("mode", "style", "modeKey", "minutes", "count", "publishMode", "action",
@@ -535,6 +540,9 @@ def command_label(cmd):
         tid = str(cmd.get("taskId") or cmd.get("videoId") or "").strip() or "대상 없음"
         pm = str(cmd.get("publishMode") or "").strip() or "?"
         return "🔁 쇼츠 재굽기 · %s (%s)" % (tid[:36], pm)
+    if str(cmd.get("kind") or "") == "repack":
+        fld = str(cmd.get("folder") or cmd.get("taskId") or "").strip() or "대상 없음"
+        return "📦 검수 패키지 새로 만들기 · %s" % os.path.basename(fld.replace("\\", "/").rstrip("/"))[:36]
     if str(cmd.get("kind") or "") == "reassemble":
         fld = str(cmd.get("folder") or cmd.get("taskId") or "").strip() or "대상 없음"
         pm = str(cmd.get("publishMode") or "").strip() or "?"

@@ -3223,6 +3223,47 @@ def _remote_reassemble_task(cmd):
     return res
 
 
+def _remote_repack_task(cmd):
+    """v2.3.59 — repack: 이미 올라간 영상은 그대로 두고 검수 패키지만 새로 만든다.
+
+    본편.mp4 에서 검수 프레임·콘택트시트를 새로 뽑고(옛 판 패키지는 검수/이전_<시각>/ 로 옮김),
+    자체 AI 눈 검수를 다시 돌린 뒤 검수보고를 cmd 브랜치에 다시 배달한다.
+    유료 API 새 호출 0회 · 유튜브 업로드 없음 · 기존 영상 무접촉.
+    """
+    if RUNNING.get("id"):
+        return {"ok": False, "retry": True,
+                "error": "지금 작업이 진행 중입니다 — 끝난 뒤 검수 패키지를 새로 만듭니다"}
+    s = util.load_settings()
+
+    def _progress(msg):
+        try:
+            remote_mod.set_progress(msg)
+        except Exception:
+            pass
+        try:
+            _hb_event("검수 패키지 새로 만드는 중")
+        except Exception:
+            pass
+        print("[재포장] " + str(msg)[:200], flush=True)
+
+    _hb_event("검수 패키지 새로 만들기 시작")
+    try:
+        res = reassemble_mod.repack(cmd, settings=s, log=_progress)
+    except Exception as ex:
+        msg = "repack_error — %s" % str(ex)[:160]
+        res = {"ok": False, "code": "repack_error", "error": msg, "message": msg}
+    _hb_event("검수 패키지 새로 만들기 끝")
+    try:
+        # poll_once 가 lastResult("ran"/"failed"/"skipped") 를 정리한 뒤에 한 번 더 상태 보고
+        _t = threading.Timer(3.0, lambda: _hb_event("검수 패키지 새로 만들기 결과"))
+        _t.daemon = True
+        _t.start()
+    except Exception:
+        pass
+    print("[원격] 검수 패키지 새로 만들기: %s" % str((res or {}).get("message") or (res or {}).get("error") or "")[:200], flush=True)
+    return res
+
+
 def _remote_execute(cmd):
     """원격 명령 1건 → 자동 제작 큐 또는 불량 영상 정리. 실패 이유를 상태에 그대로 남긴다."""
     kind = str((cmd or {}).get("kind") or "auto_batch")
@@ -3232,6 +3273,9 @@ def _remote_execute(cmd):
     if kind == "reassemble":
         # v2.3.58 — 기존 AI 그림·Typecast 음성·대본 재사용 → 무료 스톡 0% 재조립 + 업로드
         return _remote_reassemble_task(cmd)
+    if kind == "repack":
+        # v2.3.59 — 재렌더·재업로드 없이 검수 패키지(프레임·콘택트시트·자체 눈 검수·검수보고)만 새로 만든다
+        return _remote_repack_task(cmd)
     if kind == "reshorts_task":
         # v2.3.48 — 기존 본편은 그대로, 쇼츠만 다시 굽고 단독 업로드 (upload:true 가드 포함)
         return _remote_reshorts_task(cmd)

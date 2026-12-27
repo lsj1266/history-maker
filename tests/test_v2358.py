@@ -116,11 +116,13 @@ class _Boom(object):
 # ================================================================ ① 버전
 class VersionTest(unittest.TestCase):
     def test_version_bumped(self):
-        self.assertEqual(version_mod.VERSION, "2.3.58")
+        from engine import updater as updater_mod
+        self.assertGreaterEqual(updater_mod.parse_version(version_mod.VERSION), (2, 3, 58))
         v = json.loads(_read("version.json"))
-        self.assertEqual(v.get("version"), "2.3.58")
-        self.assertIn("2.3.58", str(v.get("zip") or ""))
-        self.assertIn("noStockFallback", str(v.get("notes") or "") + " " + _read("engine/reassemble.py"))
+        self.assertEqual(v.get("version"), version_mod.VERSION)
+        self.assertIn(version_mod.VERSION, str(v.get("zip") or ""))
+        self.assertEqual(len(str(v.get("sha256") or "")), 64)
+        self.assertIn("noStockFallback", _read("engine/reassemble.py") + _read("README_사용법.md"))
 
     def test_new_module_and_contract_lines(self):
         self.assertTrue(os.path.isfile(os.path.join(ROOT, "engine", "reassemble.py")))
