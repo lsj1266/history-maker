@@ -2,11 +2,11 @@
   "schema": 1,
   "what": "히스토리메이커 실시간 상태 — 프로그램이 자동으로 씁니다 (로이가 바로 읽는 파일)",
   "version": "2.3.59",
-  "updatedAt": "2026-12-28 06:04:16",
-  "updatedAtIso": "2026-12-28T06:04:16+09:00",
+  "updatedAt": "2026-12-28 06:14:18",
+  "updatedAtIso": "2026-12-28T06:14:18+09:00",
   "device": "DESKTOP-JKR3KH6",
   "status": "idle",
-  "statusNote": "쉬는 중 — 최신 버전 확인됨 (2026-12-28 06:03:40)",
+  "statusNote": "쉬는 중 — 최신 버전 확인됨 (2026-12-28 06:13:40)",
   "currentTask": null,
   "lastTask": {
     "id": "auto261228-021305-272",
@@ -20,7 +20,7 @@
   "updater": {
     "enabled": true,
     "version": "2.3.59",
-    "lastCheck": "2026-12-28 06:03:40",
+    "lastCheck": "2026-12-28 06:13:40",
     "lastResult": "uptodate",
     "latest": "2.3.59",
     "applied": "",
@@ -37,7 +37,7 @@
   "voiceResolved": "typecast",
   "keySummary": "무료 Gemini 5개 · 유료 Gemini · Typecast · Pixabay · Hugging Face",
   "remote": {
-    "lastCheck": "2026-12-28 06:04:02",
+    "lastCheck": "2026-12-28 06:14:04",
     "lastResult": "ran",
     "lastId": "2026-12-28-algobomyeon-fence-v2359",
     "lastTitle": "[건강 도표] 높이 3m 공사장 철판 가림막, 태풍이 불면",
