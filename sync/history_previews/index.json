@@ -1,9 +1,19 @@
 {
-  "updated": "2026-12-27 23:21:42",
+  "updated": "2026-12-28 03:13:44",
   "version": "2.3.59",
   "count": 20,
   "note": "히스토리메이커가 만든 영상의 검수 패키지 목록 (최신이 앞)",
   "videos": [
+    {
+      "id": "2026-12-28_0213_높이 3m 공사장 철판 가림막, 태풍이 불면 왜 종이처럼 안 ",
+      "title": "높이 3m 공사장 철판 가림막, 태풍이 불면 왜 종이처럼 안 쓰러질까?",
+      "at": "2026-12-28 03:13:23",
+      "duration": 653,
+      "mode": "health",
+      "youtubeUrl": "https://youtu.be/rKXzPlhUKFo",
+      "shortsUrl": "https://youtu.be/bw7-yGLuzs0",
+      "folder": "C:\\히스토리메이커_설치\\히스토리메이커\\영상\\건강창고\\2026-12-28_0213_높이 3m 공사장 철판 가림막, 태풍이 불면 왜 종이처럼 안 쓰러질까"
+    },
     {
       "id": "2026-12-27_1911_아파트 15층 엘리베이터, 케이블이 끊어지면 정말 그대로 떨어",
       "title": "아파트 15층 엘리베이터, 케이블이 끊어지면 정말 그대로 떨어질까?",
@@ -193,16 +203,6 @@
       "youtubeUrl": "https://youtu.be/zFtjUPGXGdE",
       "shortsUrl": "https://youtu.be/h7BtJ-IRyCM",
       "folder": "C:\\히스토리메이커_설치\\히스토리메이커\\영상\\2026-12-19_0409_인경궁"
-    },
-    {
-      "id": "2026-12-18_2228_인경궁",
-      "title": "임금이 헐어버린 이상한 궁궐, 인경궁",
-      "at": "2026-12-19 00:08:22",
-      "duration": 294,
-      "mode": "history",
-      "youtubeUrl": "https://youtu.be/IThStqtnfbQ",
-      "shortsUrl": "https://youtu.be/qa15DHuMz08",
-      "folder": "C:\\히스토리메이커_설치\\히스토리메이커\\영상\\2026-12-18_2228_인경궁"
     }
   ]
 }
