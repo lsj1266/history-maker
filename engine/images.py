@@ -1409,6 +1409,71 @@ def generate_hf_image(prompt, path, token, seed=None, log=None, should_stop=None
     return None
 
 
+def generate_explain_image(prompt, path, settings=None, log=None, should_stop=None,
+                           seed=0, negative=""):
+    """v2.3.52 — 핵심 원리 AI 설명 그림 1장 (0원 전용 · 실패하면 조용히 넘김).
+
+    우선순위: ① HF Z-Image-Turbo → Qwen-Image (freeimg · 토큰 있으면 토큰, 없으면 공개 Space 익명)
+              ② HF 토큰이 있으면 FLUX.1-schnell Space ③ 키 없는 Pollinations
+              ④ 모두 실패 → {"ok": False} (부르는 쪽이 주제 맞는 실사 유지).
+    유료 API(Imagen·Nano Banana 등)는 절대 부르지 않는다.
+    반환: {ok, path, engine, engineKey, seconds, cost:0, tried, error}
+    """
+    started = time.time()
+    s = settings if isinstance(settings, dict) else {}
+    token = str(s.get("hfToken") or "").strip()
+    log = log or (lambda *_: None)
+    tried = []
+
+    def _out(ok, engine="", key="", error=""):
+        return {"ok": bool(ok), "path": path if ok else "", "engine": engine,
+                "engineKey": key, "seconds": round(time.time() - started, 1),
+                "cost": 0, "tried": list(tried), "error": error}
+
+    # ① 0원 고화질 Space (Z-Image-Turbo → Qwen-Image) — 토큰이 없으면 공개 Space 익명으로 한 번 시도
+    try:
+        raw = freeimg.generate_raw(prompt, token, seed=seed, log=log, should_stop=should_stop,
+                                   negative=negative, allow_anonymous=(not bool(token)))
+        if raw:
+            _save_hf_image(raw, path)
+            eng = ("Z-Image-Turbo / Qwen-Image (Hugging Face 무료 Space)" if token else
+                   "Z-Image-Turbo / Qwen-Image (Hugging Face 공개 Space · 익명 무료)")
+            return _out(True, eng, "freehd")
+        tried.append("freehd: 빈 응답")
+    except Exception as ex:
+        tried.append("freehd:" + str(ex)[:100])
+        log("AI 설명 그림: 무료 고화질 Space 실패 (%s) — 다음 무료 엔진으로" % str(ex)[:100])
+    if should_stop and should_stop():
+        return _out(False, error="stopped")
+    if token:
+        # ② HF FLUX.1-schnell Space
+        try:
+            p = generate_hf_image(prompt, path, token, seed=seed or None, log=log,
+                                  should_stop=should_stop)
+            if p and os.path.isfile(p):
+                return _out(True, "Hugging Face FLUX.1-schnell (무료 Space)", "hf")
+            tried.append("hf: 빈 응답")
+        except Exception as ex:
+            tried.append("hf:" + str(ex)[:100])
+            log("AI 설명 그림: HF FLUX 실패 (%s) — 무료 Pollinations로" % str(ex)[:100])
+    else:
+        tried.append("hf:토큰 없음")
+        log("AI 설명 그림: HF 토큰 없음 — 키 없는 무료 Pollinations로 그립니다 (0원)")
+    if should_stop and should_stop():
+        return _out(False, error="stopped")
+    # ③ 키 없는 무료 Pollinations (flux → turbo 자동 재시도)
+    try:
+        p = generate_free_ai_image(prompt, path, seed=(int(seed or 0) + 7001), log=log,
+                                   should_stop=should_stop)
+        if p and os.path.isfile(p):
+            return _out(True, "Pollinations FLUX (키 없이 무료 0원)", "pollinations")
+        tried.append("pollinations: 빈 응답")
+    except Exception as ex:
+        tried.append("pollinations:" + str(ex)[:100])
+        log("AI 설명 그림: Pollinations 실패 (%s) — 실사 컷을 그대로 씁니다" % str(ex)[:100])
+    return _out(False, error="; ".join(tried[-2:])[:240])
+
+
 def _hf_images(scenes, img_dir, token, log=print, progress=None, should_stop=None,
                indices=None, span=(0, 100), mode="", preset="", ledger=None):
     """장면마다 Hugging Face 무료 고화질 웹툰 그림 → {전체 인덱스: record}.

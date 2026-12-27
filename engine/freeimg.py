@@ -53,7 +53,10 @@ def base_url(space_id):
 
 
 def _headers(token, extra=None):
-    h = {"Authorization": "Bearer " + str(token or "").strip(), "User-Agent": UA}
+    h = {"User-Agent": UA}
+    tok = str(token or "").strip()
+    if tok:
+        h["Authorization"] = "Bearer " + tok
     h.update(extra or {})
     return h
 
@@ -240,10 +243,16 @@ def alive_spaces(now=None):
     return [s for s in SPACES if _DEAD.get(s["id"], 0) <= now]
 
 
-def generate_raw(prompt, token, seed=0, log=None, should_stop=None, spaces=None):
-    """그림 1장(원본 바이트) — 되는 Space 를 찾아 끝까지 시도한다."""
+def generate_raw(prompt, token, seed=0, log=None, should_stop=None, spaces=None, negative="",
+                 allow_anonymous=False):
+    """그림 1장(원본 바이트) — 되는 Space 를 찾아 끝까지 시도한다.
+
+    v2.3.52 — negative 를 주면 Space 가 negative_prompt/negative 인자를 받을 때 함께 넘긴다
+    (일상·도시 원리 AI 설명 그림의 글자·라벨 금지용 · 기본값 ""이면 기존 동작 그대로).
+    allow_anonymous=True 면 토큰이 없어도 공개 Space 를 익명으로 한 번 시도한다(0원 · 설명 그림 전용).
+    """
     log = log or (lambda *_: None)
-    if not str(token or "").strip():
+    if not str(token or "").strip() and not allow_anonymous:
         raise FreeHDError("Hugging Face 토큰이 없습니다", fatal=True)
     last = None
     for space in (spaces if spaces is not None else alive_spaces()):
@@ -253,7 +262,8 @@ def generate_raw(prompt, token, seed=0, log=None, should_stop=None, spaces=None)
         for attempt in range(TRIES):
             try:
                 api, params = endpoint(space, token)
-                data = build_data(params, prompt, seed=seed, steps=STEPS.get(space["kind"], 8))
+                data = build_data(params, prompt, seed=seed, steps=STEPS.get(space["kind"], 8),
+                                  negative=negative)
                 eid = submit(space, api, data, token)
                 url = poll(space, api, eid, token)
                 raw = download(url, token)

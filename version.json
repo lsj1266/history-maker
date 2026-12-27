@@ -1,9 +1,9 @@
 {
-  "version": "2.3.51",
-  "released": "2026-12-26",
-  "notes": "v2.3.51 — 🛠 화질·썸네일 매칭 수리 (1호 파일럿 \"화질이 떨어져\" · 1080p 고화질 인코딩 · 주제 일치 썸네일 · 시골/자연 오매칭 차단) · ① 1080p 고화질 인코딩: libx264 기본 CRF 23 확인 → 묶음 crf16·preset fast·maxrate 16M·bufsize 32M(상세 사진 4.6초 켄번즈 컷 실측 6.6 Mbps · 전 2.78 · 파일럿 본편은 2.67 Mbps) · 자막 굽기 crf16·fast · 기본 렌더 crf16 · 크로스페이드 병합 crf17·fast · 하드 컷(xfade=0) 병합은 concat 스트림 복사(-c copy)로 세대 손실 0·병합 시간↓ · ② 썸네일 배경 주제 일치: curiosity.pick_thumbnail_photo — 제목·주제 핵심어(엘리베이터·승강기→elevator) 직접 일치 앞쪽 고해상도 컷 최우선 · 시골/자연 태그(meadow·countryside·farm·barn·cabin·field…) 배경 제외 · ③ SCENERY_OFFTOPIC_WORDS(cabin·barn·shed·meadow·farm·faucet·countryside·hut·field·오두막·헛간·초원·농장·수도꼭지…) penalty 3 제외 + 검색어 차단(KO_EN 수도꼭지 검색어는 유지) · KO_EN·_TOPIC_WORDS 에 '승강기' 추가 · ④ 머니체크 TV(squat) 기존 동작 불변 · tests/test_v2351.py 추가 · 전체 테스트 통과",
-  "zip": "https://raw.githubusercontent.com/lsj1266/history-maker/dist/history-maker-2.3.51.zip",
-  "zipFallback": "https://github.com/lsj1266/history-maker/raw/refs/heads/dist/history-maker-2.3.51.zip",
-  "sha256": "5daf68f2024a7b6b0d97d33af418f5638a4868cde887f73f33d4426e321f21af",
-  "size": 1446488
+  "version": "2.3.52",
+  "released": "2026-12-27",
+  "notes": "v2.3.52 — 🏙 핵심 원리 10~15컷 AI 설명 그림(단면도·작동) + 나머지 실사 — 신비한 건축사전 결 · curiosity 전용 기본 ON · 0원(무료 엔진 우선·자동 폴백: HF Z-Image/Qwen [토큰 있으면 토큰, 없으면 공개 Space 익명] → HF FLUX → Pollinations → 실패 시 주제 맞는 실사 유지) · 설명력 높은 10~15컷 자동 선별(기본 12·최대 15) · 공통 스타일 접두어 + 16:9 1920×1080 · 글자/숫자/라벨 없는 프롬프트 · 켄번즈 줌·팬 움직임 · 고양이·키보드 실사 오매칭 차단 · 🎙 1편(lfRfBEGmkd8) 성우톤 고정: Typecast Yongsik tc_5feb2085cca1a479e73bac37 · ssfm-v30 · kor · tempo 0.9 · smart prompt(previous/next) · volume 100 · pitch 0 · 429/5xx 지수 백오프(8→16→32→64→128→180→180초 · 같은 성우 유지, Gemini 즉시 폴백 금지) · 401/402/403·월 한도 초과는 명확한 경고 후 중단 · 원격 명령에 Typecast 보이스 필드 전달 · 머니체크 TV(squat) 및 기존 공개 영상 격리 · tests/test_v2352.py 추가 · 전체 테스트 통과",
+  "zip": "https://raw.githubusercontent.com/lsj1266/history-maker/dist/history-maker-2.3.52.zip",
+  "zipFallback": "https://github.com/lsj1266/history-maker/raw/refs/heads/dist/history-maker-2.3.52.zip",
+  "sha256": "b030fc85679b8f7ed8b3dcf8aed9012ca7aafb3f12ba49fd9b46c5eb1559c3e2",
+  "size": 1470672
 }

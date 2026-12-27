@@ -1454,7 +1454,8 @@ def run_pipeline(job, plan_override=None, script_override=None):
                     plan.get("board") or {}, scenes, narration["scenes"], scene_plan,
                     scene_images, job.folder, gap=gap, settings=s, watermark=health_wm,
                     log=job.log, skip_ids=um_skip_ids, skip_urls=um_skip_urls,
-                    xfade=xfade_v, photo_text=health_photo_text)
+                    xfade=xfade_v, photo_text=health_photo_text,
+                    should_stop=job.stop.is_set)
                 if cut_images and len(cut_plan) == len(cut_images):
                     scene_images, scene_plan = cut_images, cut_plan
                     job.result["healthCuts"] = cut_info
@@ -2085,6 +2086,31 @@ def _apply_voice_choice(settings, choice, voice_name=""):
     return s
 
 
+def _apply_typecast_voice(settings, req=None):
+    """v2.3.52 — 원격·화면 요청의 Typecast 보이스/모델/tempo/emotion 을 설정에 반영.
+
+    1편(lfRfBEGmkd8) 값: Yongsik tc_5feb2085cca1a479e73bac37 · ssfm-v30 · tempo 0.9 · smart.
+    """
+    s = settings if isinstance(settings, dict) else {}
+    b = req if isinstance(req, dict) else {}
+    if "typecastVoiceId" in b:
+        v = str(b.get("typecastVoiceId") or "").strip()
+        s["typecastVoiceId"] = v if (not v or typecast_mod.VOICE_ID_RE.match(v)) else ""
+    if "typecastModel" in b:
+        v = str(b.get("typecastModel") or "").strip()
+        s["typecastModel"] = v if v in typecast_mod.MODELS else ""
+    if "typecastTempo" in b and b.get("typecastTempo") is not None:
+        try:
+            s["typecastTempo"] = max(typecast_mod.TEMPO_MIN, min(typecast_mod.TEMPO_MAX,
+                                                                round(float(b.get("typecastTempo")), 2)))
+        except Exception:
+            pass
+    if "typecastEmotion" in b:
+        e = str(b.get("typecastEmotion") or "").strip()[:24]
+        s["typecastEmotion"] = e or typecast_mod.DEFAULT_EMOTION
+    return s
+
+
 def _free_override(settings, req=None):
     """v2.3.14 — 0원 고정(원격 freeOnly · paidImage=false · 화면 프리셋).
 
@@ -2206,6 +2232,7 @@ def start_auto_batch(b):
                                      float(s.get("sentencePause", speech_mod.NORMAL_PAUSE)))
         except Exception:
             s["sentencePause"] = speech_mod.NORMAL_PAUSE
+    _apply_typecast_voice(s, b)
     if b.get("voiceEngine") is not None or str(b.get("geminiVoice") or "").strip():
         _apply_voice_choice(s, _voice_override(s, b), b.get("geminiVoice"))
     if b.get("imageLook"):                      # v2.3.16 — 화풍(cinematic | editorial)
@@ -2460,10 +2487,13 @@ def start_auto_batch(b):
     # v2.3.14 — 이번 실행의 성우·0원 상태를 로그에 남긴다
     try:
         eng = speech_mod.resolve_engine(s)
-        batch.log("성우 엔진: %s%s" % (
-            {"gemini": "Gemini 다큐 성우 (0원 무료 키 우선)", "elevenlabs": "ElevenLabs",
-             "free": "무료 edge-tts"}.get(eng, eng),
-            " · 0원 고정" if s.get("freeOnly") else ""))
+        _eng_txt = {"gemini": "Gemini 다큐 성우 (0원 무료 키 우선)", "elevenlabs": "ElevenLabs",
+                    "free": "무료 edge-tts"}.get(eng, eng)
+        if eng == "typecast":
+            _eng_txt = ("Typecast (%s %s · %s · tempo %.2f · %s prompt)"
+                        % (typecast_mod.voice_name(s), typecast_mod.voice_id(s),
+                           typecast_mod.model(s), typecast_mod.tempo(s), typecast_mod.emotion(s)))
+        batch.log("성우 엔진: %s%s" % (_eng_txt, " · 0원 고정" if s.get("freeOnly") else ""))
         if s.get("freeOnly"):
             if story_mod.is_sleep(mode):
                 batch.log("0원 모드: 수면 낭독 — 고화질 배경 1~3장 순환 · 빗소리/벽난로 앰비언트 · 0원 성우")
@@ -2472,7 +2502,7 @@ def start_auto_batch(b):
             elif story_mod.is_stickman(mode):
                 batch.log("0원 모드: 스틱맨 — AI 그림 0% · 직접 그린 2분할 카드")
             elif _curio_b:
-                batch.log("0원 모드: 일상·도시 원리 — 합법 무료 실사(동영상 클립+켄번즈 사진) · AI 그림 0% · 워터마크 '%s'"
+                batch.log("0원 모드: 일상·도시 원리 — 핵심 원리 10~15컷 무료 AI 설명 그림(단면·작동) + 나머지 합법 무료 실사(동영상 클립+켄번즈 사진) · 워터마크 '%s'"
                           % _channel_display_name(s, _ch))
             elif story_mod.is_health(mode):
                 batch.log("0원 모드: 건강창고 — 합법 무료 실사 사진 + 코드 도표(스틱맨·차트·체크리스트) · AI 그림 0% · 워터마크 '건강창고'")
@@ -4167,6 +4197,8 @@ class Handler(BaseHTTPRequestHandler):
                 if "typecastModel" in b:
                     v = str(b.get("typecastModel") or "").strip()
                     s["typecastModel"] = v if v in typecast_mod.MODELS else ""
+                # v2.3.52 — 1편과 같은 tempo 0.9 · smart prompt 설정
+                _apply_typecast_voice(s, b)
                 # v2.3.32 — 건강창고 업로드 페이스(본편 2일 · 쇼츠 1일 · upload 기본 false)
                 if "pace" in b and isinstance(b.get("pace"), dict):
                     s["pace"] = pace_mod.normalize({"pace": b.get("pace")})
@@ -4582,6 +4614,7 @@ class Handler(BaseHTTPRequestHandler):
                     veo_on = False
                 if free_only or b.get("paidImage") is False:
                     veo_on = False
+                _apply_typecast_voice(s, b)
                 if b.get("voiceEngine") is not None or str(b.get("geminiVoice") or "").strip():
                     _apply_voice_choice(s, _voice_override(s, b), b.get("geminiVoice"))
                 if b.get("veoOpening") is not None or b.get("openingClips") is not None:

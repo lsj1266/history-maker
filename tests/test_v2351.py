@@ -54,11 +54,11 @@ def _solid(path, w=1920, h=1080, luma=150):
 # ---------------------------------------------------------------- ① 버전 · 배포
 class VersionTest(unittest.TestCase):
     def test_version_is_2351_and_version_json(self):
-        self.assertEqual(version_mod.VERSION, "2.3.51")
+        # v2.3.52 — 이후 버전에서도 통과하도록 '이상'으로 확인한다(v2.3.50 이 test_v2349 에 한 것과 같은 방식)
         self.assertGreaterEqual(updater_mod.parse_version(version_mod.VERSION), (2, 3, 51))
         v = json.loads(_read("version.json"))
-        self.assertEqual(v["version"], "2.3.51")
-        self.assertIn("history-maker-2.3.51.zip", v["zip"])
+        self.assertEqual(v["version"], version_mod.VERSION)
+        self.assertIn("history-maker-%s.zip" % version_mod.VERSION, v["zip"])
         self.assertEqual(len(v.get("sha256") or ""), 64)
         self.assertGreater(int(v.get("size") or 0), 1000000)
 

@@ -640,6 +640,9 @@ def build_narration(scenes, workdir, settings, log=print, progress=None, should_
     tc_voice = typecast_tts.voice_id(settings or {})
     tc_model = typecast_tts.model(settings or {})
     tc_lufs = typecast_tts.target_lufs((settings or {}).get("typecastLufs"))
+    # v2.3.52 — 1편(lfRfBEGmkd8)과 같은 톤: tempo 0.9 · smart prompt (Yongsik · ssfm-v30)
+    tc_tempo = typecast_tts.tempo(settings or {})
+    tc_emotion = typecast_tts.emotion(settings or {})
     health_fix = (mode_key == "health")
     if health_fix:
         hv = gemini_tts.canonical_voice((settings or {}).get("geminiVoice"))
@@ -677,8 +680,9 @@ def build_narration(scenes, workdir, settings, log=print, progress=None, should_
             log("Typecast API 키가 없어 무료 성우로 진행합니다")
             engine = "free"
         else:
-            log("성우 엔진: Typecast (%s · %s · %.1f LUFS + 리미터 · 20만 자 상한 가드)"
-                % (typecast_tts.voice_name(settings or {}), tc_model, tc_lufs))
+            log("성우 엔진: Typecast (%s %s · %s · tempo %.2f · %s prompt · %.1f LUFS + 리미터 · 20만 자 상한 가드)"
+                % (typecast_tts.voice_name(settings or {}), tc_voice, tc_model, tc_tempo,
+                   tc_emotion, tc_lufs))
             if mode_key != "sleep":
                 sentence_pause = GEMINI_DOC_PAUSE
     if engine == "elevenlabs" and not (el_key and el_voice):
@@ -716,7 +720,8 @@ def build_narration(scenes, workdir, settings, log=print, progress=None, should_
             tag = "el|%s|%s|%s" % (el_voice, el_model, "0.65/0.75/0.25")
         elif eng == "typecast":
             # v2.3.32 — 보이스·모델·음량까지 캐시 키에 넣는다(설정을 바꾸면 새로 만든다)
-            tag = "tc|%s|%s|%.1f" % (tc_voice, tc_model, tc_lufs)
+            # v2.3.52 — tempo 0.9 · smart prompt 를 넣어 예전(tempo 1 · prompt 없음) 캐시와 구분
+            tag = "tc|%s|%s|%.1f|%.2f|%s" % (tc_voice, tc_model, tc_lufs, tc_tempo, tc_emotion)
         elif eng == "gemini":
             # v2.3.14 — 모델·목소리·말투까지 캐시 키에 넣는다(설정을 바꾸면 새로 만든다)
             tag = "gem|%s|%s|%s" % (gemini_tts.model_chain(settings or {})[0], gem_voice,
@@ -725,10 +730,13 @@ def build_narration(scenes, workdir, settings, log=print, progress=None, should_
             tag = "edge|%s|%s|%s" % (voice, rate, pitch)
         uniq = {}
         jobs = []
-        for si, para in paras:
+        flat = [p for _si, p in paras]
+        for pi, (si, para) in enumerate(paras):
             key = sha1_text(para + "|" + tag)[:16]
             if key not in uniq:
                 uniq[key] = {"key": key, "para": para,
+                             "prev": (flat[pi - 1][-300:] if pi > 0 else ""),
+                             "next": (flat[pi + 1][:300] if pi + 1 < len(flat) else ""),
                              "raw": os.path.join(cache_dir, key + ".raw.mp3"),
                              "wav": os.path.join(cache_dir, key + ".wav")}
             jobs.append((si, uniq[key]))
@@ -767,7 +775,10 @@ def build_narration(scenes, workdir, settings, log=print, progress=None, should_
                     # 조각별로는 음량 정규화를 건너뛰고, 전체 내레이션을 한 번에 맞춘다
                     typecast_tts.synthesize(para, wav, settings or {}, voice=tc_voice,
                                             model_name=tc_model, ffmpeg=ffmpeg, log=log,
-                                            lufs=tc_lufs, normalize=False)
+                                            lufs=tc_lufs, normalize=False,
+                                            previous_text=u.get("prev") or "",
+                                            next_text=u.get("next") or "",
+                                            should_stop=should_stop)
                 else:
                     tts(para, raw, voice, rate, pitch)
                     _to_wav(raw, wav, ffmpeg)
@@ -776,7 +787,7 @@ def build_narration(scenes, workdir, settings, log=print, progress=None, should_
                 except Exception:
                     pass
             except Exception as ex:
-                errors.append(str(ex))
+                errors.append(ex)
             finally:
                 done[0] += 1
                 if progress and done[0] % 3 == 0:
@@ -790,7 +801,7 @@ def build_narration(scenes, workdir, settings, log=print, progress=None, should_
             with ThreadPoolExecutor(max_workers=workers) as ex:
                 list(ex.map(work, todo))
         if errors:
-            raise RuntimeError(errors[0])
+            raise errors[0]
         return jobs
 
     jobs = None
@@ -818,21 +829,39 @@ def build_narration(scenes, workdir, settings, log=print, progress=None, should_
         except typecast_tts.BudgetError as ex:
             # 크레딧 상한 가드 — 다른 성우로 조용히 넘기지 않고 멈춘다(추가 결제 방지)
             raise RuntimeError(str(ex))
+        except typecast_tts.TypecastError as ex:
+            if should_stop and should_stop():
+                raise InterruptedError("사용자가 중지했습니다")
+            if ex.fatal:
+                # 월 한도 초과·401/403 등 복구 불가 — 다른 성우로 바꾸지 않고 분명히 경고하고 중단
+                log("⚠ Typecast 복구 불가 오류 — 같은 성우(%s)로 만들 수 없어 중단합니다 (Gemini 등 다른 성우로 바꾸지 않음): %s"
+                    % (typecast_tts.voice_name(settings or {}), str(ex)[:180]))
+                raise RuntimeError("Typecast 중단: " + str(ex))
+            # v2.3.52 — 429·5xx 일시 오류: 바로 Gemini 로 폴백하지 않고 같은 성우로 한 번 더
+            log("Typecast 일시 오류(같은 성우 유지) — 30초 뒤 남은 문단만 한 번 더 시도합니다: %s"
+                % str(ex)[:140])
+            end_wait = time.time() + 30.0
+            while time.time() < end_wait:
+                if should_stop and should_stop():
+                    raise InterruptedError("사용자가 중지했습니다")
+                time.sleep(min(0.5, max(0.0, end_wait - time.time())))
+            try:
+                jobs = run_engine("typecast")
+            except typecast_tts.BudgetError:
+                raise
+            except Exception as ex2:
+                if should_stop and should_stop():
+                    raise InterruptedError("사용자가 중지했습니다")
+                log("⚠ Typecast 429·일시 오류가 계속돼 같은 성우(%s)로 완성하지 못했습니다 — 다른 성우로 바꾸지 않고 중단합니다: %s"
+                    % (typecast_tts.voice_name(settings or {}), str(ex2)[:180]))
+                raise RuntimeError("Typecast 같은 성우 재시도 끝 실패: " + str(ex2))
         except Exception as ex:
             if should_stop and should_stop():
                 raise InterruptedError("사용자가 중지했습니다")
-            log("Typecast 성우 실패 → 다른 성우로 전환합니다 (%s)" % str(ex)[:140])
-            if engine == "typecast" and gemini_tts.available(settings or {}, free_only=free_only):
-                engine = "gemini"
-                try:
-                    jobs = run_engine("gemini")
-                except Exception as ex2:
-                    log("Gemini 성우도 실패 → 무료 edge-tts 성우로 전환합니다 (%s)" % str(ex2)[:140])
-                    engine = "free"
-                    jobs = None
-            else:
-                engine = "free"
-                jobs = None
+            # 예상 못 한 오류도 Typecast 를 쓰는 편에서는 조용히 Gemini 로 바꾸지 않는다.
+            log("⚠ Typecast 성우 오류 — 같은 성우(%s)로 진행할 수 없어 중단합니다 (다른 성우로 바꾸지 않음): %s"
+                % (typecast_tts.voice_name(settings or {}), str(ex)[:180]))
+            raise RuntimeError("Typecast 오류: " + str(ex))
     if jobs is None and engine == "elevenlabs":
         try:
             jobs = run_engine("elevenlabs")

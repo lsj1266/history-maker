@@ -19,6 +19,7 @@
 import json
 import os
 import re
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -37,6 +38,21 @@ VOICE_ID_RE = re.compile(r"^(tc|uc)_[0-9a-fA-F]{16,40}$")   # 내장(tc_) · 본
 
 MAX_TEXT_CHARS = 2000          # Typecast 1회 요청 최대 글자 수
 MONTHLY_CAP = 200000           # 200,000자 상한 (초과 시 $9 자동 결제 방지)
+# v2.3.52 — 1편 「아침에 벌떡 일어나면 40~70대는 위험합니다」(lfRfBEGmkd8) 실제 제작
+#   tts_gen.py 값 고정: Yongsik(tc_...bac37) · ssfm-v30 · kor · tempo 0.9 · emotion smart · volume 100 · pitch 0
+DEFAULT_TEMPO = 0.9
+DEFAULT_EMOTION = "smart"
+DEFAULT_VOLUME = 100
+DEFAULT_PITCH = 0
+TEMPO_MIN = 0.5
+TEMPO_MAX = 2.0
+# 429·5xx 등 일시 오류는 다른 성우로 바꾸지 않고 같은 성우로 충분히 기다렸다 다시 시도한다.
+RETRY_TRIES = 7                # 한 조각당 최대 시도(첫 요청 + 6회 재시도)
+RETRY_BASE = 8.0               # 지수 백오프 시작(초)
+RETRY_MAX = 180.0              # 한 번에 최대 대기(초)
+RETRY_AFTER_MAX = 300.0        # 서버 Retry-After 상한(초)
+_GATE_LOCK = threading.Lock()
+_GATE_UNTIL = [0.0]            # 429 뒤 모든 작업이 함께 기다릴 시각(스레드 공용)
 CREDIT_BUFFER = 500            # 안전 버퍼(자)
 TARGET_LUFS = -13.0            # -13 ~ -12 LUFS
 LUFS_MIN = -13.0
@@ -49,6 +65,16 @@ LUFS_AF = "loudnorm=I=-13:TP=-1.0:LRA=7,alimiter=limit=0.95"
 
 class BudgetError(RuntimeError):
     """200,000자 상한(추가 결제)을 막기 위해 생성을 차단할 때 올리는 오류."""
+
+
+class TypecastError(RuntimeError):
+    """Typecast 호출 오류 — fatal(월 한도·401·403 등)과 retryable(429·5xx)을 구분."""
+
+    def __init__(self, message, status=0, fatal=False, retryable=False):
+        RuntimeError.__init__(self, message)
+        self.status = int(status or 0)
+        self.fatal = bool(fatal)
+        self.retryable = bool(retryable)
 
 
 # ------------------------------------------------------------------ 키
@@ -82,6 +108,24 @@ def model(settings=None):
     s = settings if isinstance(settings, dict) else {}
     m = str(s.get("typecastModel") or "").strip()
     return m if m in MODELS else DEFAULT_MODEL
+
+
+def tempo(settings=None):
+    """1편과 같은 말 빠르기 — 기본 0.9 (설정 typecastTempo 로만 바꾼다)."""
+    s = settings if isinstance(settings, dict) else {}
+    v = s.get("typecastTempo") if isinstance(s, dict) else None
+    try:
+        f = float(v) if str(v if v is not None else "").strip() else DEFAULT_TEMPO
+    except Exception:
+        f = DEFAULT_TEMPO
+    return max(TEMPO_MIN, min(TEMPO_MAX, round(f, 2)))
+
+
+def emotion(settings=None):
+    """1편과 같은 톤 — 기본 smart prompt (typecastEmotion 으로만 바꾼다)."""
+    s = settings if isinstance(settings, dict) else {}
+    e = str(s.get("typecastEmotion") or "").strip()
+    return e[:24] if e else DEFAULT_EMOTION
 
 
 def target_lufs(value=None):
@@ -239,29 +283,142 @@ def chunk_text(text, limit=MAX_TEXT_CHARS):
     return out
 
 
-def tts_payload(text, voice=None, model_name=None, lufs=None):
-    """POST /v1/text-to-speech 본문."""
+def tts_payload(text, voice=None, model_name=None, lufs=None, previous_text="", next_text="",
+                tempo_value=None, emotion_value=None):
+    """POST /v1/text-to-speech 본문 — v2.3.52 1편(lfRfBEGmkd8) tts_gen.py 와 동일.
+
+    prompt: {emotion_type: "smart", previous_text, next_text}
+    output: {volume: 100, audio_pitch: 0, audio_tempo: 0.9, audio_format: "wav"}
+    """
+    tp = DEFAULT_TEMPO if tempo_value is None else max(TEMPO_MIN, min(TEMPO_MAX, round(float(tempo_value), 2)))
+    em = str(emotion_value or DEFAULT_EMOTION).strip()[:24] or DEFAULT_EMOTION
     return {
         "voice_id": str(voice or DEFAULT_VOICE_ID),
         "text": str(text or ""),
         "model": str(model_name if model_name in MODELS else DEFAULT_MODEL),
         "language": "kor",
-        "output": {"audio_format": "wav", "audio_tempo": 1, "audio_pitch": 0},
+        "prompt": {"emotion_type": em,
+                   "previous_text": str(previous_text or ""),
+                   "next_text": str(next_text or "")},
+        "output": {"volume": DEFAULT_VOLUME, "audio_pitch": DEFAULT_PITCH,
+                   "audio_tempo": tp, "audio_format": "wav"},
     }
 
 
-def _post_chunk(text, key, voice, model_name, timeout=120, opener=None):
-    """한 조각 합성 → WAV bytes."""
-    body = json.dumps(tts_payload(text, voice, model_name), ensure_ascii=False).encode("utf-8")
-    req = urllib.request.Request(TTS_URL, data=body, method="POST", headers={
-        "X-API-KEY": key, "Content-Type": "application/json",
-        "Accept": "audio/wav, audio/mpeg, */*", "User-Agent": UA})
-    raw = _open(req, timeout=timeout, opener=opener)
-    if isinstance(raw, str):
-        raw = raw.encode("utf-8")
-    if not raw or len(raw) < 400:
-        raise RuntimeError("Typecast 음성 응답이 비어 있습니다")
-    return raw
+def _err_body(ex):
+    try:
+        raw = ex.read()
+        if isinstance(raw, bytes):
+            raw = raw.decode("utf-8", "replace")
+        return re.sub(r"\s+", " ", str(raw or ""))[:240]
+    except Exception:
+        return ""
+
+
+def _retry_after(ex):
+    try:
+        h = ex.headers.get("Retry-After") if getattr(ex, "headers", None) is not None else ""
+        if str(h).strip():
+            return max(0.0, min(RETRY_AFTER_MAX, float(str(h).strip())))
+    except Exception:
+        pass
+    return 0.0
+
+
+def _is_quota_error(body=""):
+    low = str(body or "").lower()
+    return any(w in low for w in ("credit", "quota", "limit exceeded", "monthly", "plan limit",
+                                  "usage limit", "billing", "insufficient"))
+
+
+def _backoff(attempt, retry_after=0.0):
+    wait = min(RETRY_MAX, RETRY_BASE * (2 ** max(0, int(attempt))))
+    return min(RETRY_AFTER_MAX, max(float(retry_after or 0.0), wait))
+
+
+def _set_gate(sec):
+    """429 뒤 모든 스레드가 같은 간격으로 쉬게 한다 — 동시 재요청이 다시 429를 부르지 않게."""
+    with _GATE_LOCK:
+        target = time.time() + max(0.0, float(sec or 0.0))
+        if target > _GATE_UNTIL[0]:
+            _GATE_UNTIL[0] = target
+        return max(0.0, _GATE_UNTIL[0] - time.time())
+
+
+def _gate_wait(should_stop=None):
+    while True:
+        with _GATE_LOCK:
+            left = _GATE_UNTIL[0] - time.time()
+        if left <= 0:
+            return True
+        if should_stop and should_stop():
+            return False
+        time.sleep(min(left, 0.5))
+
+
+def _post_chunk(text, key, voice, model_name, timeout=120, opener=None,
+                previous_text="", next_text="", tempo_value=None, emotion_value=None,
+                log=None, should_stop=None):
+    """한 조각 합성 → WAV bytes. 429·5xx 는 같은 성우로 지수 백오프 재시도.
+
+    401/403/402 또는 429 본문이 월 한도·크레딧 소진이면 fatal=True 로 즉시 알린다.
+    """
+    log = log or (lambda *_: None)
+    body0 = tts_payload(text, voice, model_name, previous_text=previous_text, next_text=next_text,
+                        tempo_value=tempo_value, emotion_value=emotion_value)
+    body = json.dumps(body0, ensure_ascii=False).encode("utf-8")
+    headers = {"X-API-KEY": key, "Content-Type": "application/json",
+               "Accept": "audio/wav, audio/mpeg, */*", "User-Agent": UA}
+    for attempt in range(RETRY_TRIES):
+        if should_stop and should_stop():
+            raise TypecastError("사용자가 중지했습니다", retryable=False)
+        if not _gate_wait(should_stop):
+            raise TypecastError("사용자가 중지했습니다", retryable=False)
+        req = urllib.request.Request(TTS_URL, data=body, method="POST", headers=headers)
+        try:
+            raw = _open(req, timeout=timeout, opener=opener)
+            if isinstance(raw, str):
+                raw = raw.encode("utf-8")
+            if not raw or len(raw) < 400:
+                # 빈 응답도 일시 오류로 보고 같은 성우로 재시도
+                if attempt >= RETRY_TRIES - 1:
+                    raise TypecastError("Typecast 음성 응답이 비어 있습니다 (재시도 끝)", retryable=True)
+                wait = _set_gate(_backoff(attempt))
+                log("Typecast 빈 응답 — 같은 성우로 %d/%d 재시도 · %.0f초 대기"
+                    % (attempt + 1, RETRY_TRIES, wait))
+                continue
+            return raw
+        except TypecastError:
+            raise
+        except urllib.error.HTTPError as ex:
+            code = int(getattr(ex, "code", 0) or 0)
+            txt = _err_body(ex)
+            low = txt.lower()
+            if code in (401, 403, 402) or (code == 429 and _is_quota_error(txt)):
+                raise TypecastError(
+                    "Typecast 복구 불가 오류 HTTP %d — %s" % (code, txt[:160] or str(ex)[:160]),
+                    status=code, fatal=True, retryable=False)
+            if code == 429 or 500 <= code <= 599:
+                if attempt >= RETRY_TRIES - 1:
+                    raise TypecastError(
+                        "Typecast HTTP %d — 백오프 재시도 %d회를 마쳤는데도 실패 (%s)"
+                        % (code, RETRY_TRIES, txt[:120] or ""),
+                        status=code, fatal=False, retryable=True)
+                wait = _set_gate(_backoff(attempt, _retry_after(ex)))
+                log("Typecast %s(HTTP %d) — 같은 성우로 계속 재시도 %d/%d · %.0f초 대기"
+                    % ("한도·혼잡" if code == 429 else "일시 서버 오류", code,
+                       attempt + 1, RETRY_TRIES, wait))
+                continue
+            raise TypecastError("Typecast 요청 오류 HTTP %d — %s" % (code, txt[:160]),
+                                status=code, fatal=True, retryable=False)
+        except Exception as ex:
+            if attempt >= RETRY_TRIES - 1:
+                raise TypecastError("Typecast 연결 실패 — %s" % _err_text(ex), retryable=True)
+            wait = _set_gate(_backoff(attempt))
+            log("Typecast 연결 실패 (%s) — 같은 성우로 %d/%d 재시도 · %.0f초 대기"
+                % (_err_text(ex), attempt + 1, RETRY_TRIES, wait))
+            continue
+    raise TypecastError("Typecast 재시도를 마쳤습니다", retryable=True)
 
 
 def normalize_loudness(src, dst, ffmpeg=None, lufs=None, log=None):
@@ -285,9 +442,11 @@ def normalize_loudness(src, dst, ffmpeg=None, lufs=None, log=None):
 
 
 def synthesize(text, path, settings=None, voice=None, model_name=None, ffmpeg=None,
-               log=None, lufs=None, normalize=True, timeout=120, opener=None):
+               log=None, lufs=None, normalize=True, timeout=120, opener=None,
+               previous_text="", next_text="", should_stop=None):
     """Typecast 음성 생성 → WAV 저장. 긴 글은 2,000자씩 나눠 합치고 음량을 맞춘다.
 
+    v2.3.52 — 1편과 같은 Yongsik · ssfm-v30 · tempo 0.9 · smart prompt · volume 100 · pitch 0.
     normalize=False 면 음량 정규화를 건너뛴다(내레이션 전체를 한 번에 맞출 때).
     """
     s = settings if isinstance(settings, dict) else {}
@@ -296,6 +455,8 @@ def synthesize(text, path, settings=None, voice=None, model_name=None, ffmpeg=No
         raise RuntimeError("Typecast API 키가 없습니다. 설정 ③에 키를 넣어 주세요.")
     vid = str(voice or voice_id(s))
     mdl = model_name if model_name in MODELS else model(s)
+    tp = tempo(s)
+    em = emotion(s)
     chunks = chunk_text(text)
     if not chunks:
         raise RuntimeError("Typecast 에 보낼 글자가 없습니다")
@@ -304,7 +465,11 @@ def synthesize(text, path, settings=None, voice=None, model_name=None, ffmpeg=No
     tmp_files = []
     try:
         for i, ch in enumerate(chunks):
-            raw = _post_chunk(ch, key, vid, mdl, timeout=timeout, opener=opener)
+            pv = (chunks[i - 1][-300:] if i > 0 else str(previous_text or ""))
+            nx = (chunks[i + 1][:300] if i + 1 < len(chunks) else str(next_text or ""))
+            raw = _post_chunk(ch, key, vid, mdl, timeout=timeout, opener=opener,
+                              previous_text=pv, next_text=nx, tempo_value=tp,
+                              emotion_value=em, log=log, should_stop=should_stop)
             tmp = "%s.part%02d.wav" % (str(path), i)
             with open(tmp, "wb") as f:
                 f.write(raw)
@@ -352,6 +517,7 @@ def status(settings=None, credit=None):
     s = settings if isinstance(settings, dict) else {}
     out = {"available": available(s), "keyMasked": util.mask_key(api_key(s)) if api_key(s) else "",
            "voiceId": voice_id(s), "voiceName": voice_name(s), "model": model(s),
+           "tempo": tempo(s), "emotion": emotion(s),
            "cap": MONTHLY_CAP, "buffer": CREDIT_BUFFER, "lufs": target_lufs(),
            "remaining": None, "plan": "", "usedCredits": None, "checkedAt": ""}
     if isinstance(credit, dict) and credit.get("ok"):

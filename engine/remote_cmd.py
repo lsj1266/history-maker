@@ -60,7 +60,8 @@ AUTO_TOPICS = ("auto", "자동", "자동선택", "자동 선택", "알아서", "
 _ONELINE_FIELDS = ("mode", "style", "modeKey", "minutes", "count", "publishMode", "action",
                    "upload", "paceSchedule", "sceneSec", "shorts", "startDate", "intervalDays",
                    "hour", "imageEngine", "voiceEngine", "freeOnly", "paidImage", "lowCost",
-                   "rate", "pitch", "preset", "category", "source", "format", "seedKey")
+                   "rate", "pitch", "preset", "category", "source", "format", "seedKey",
+                   "typecastVoiceId", "typecastModel", "typecastTempo", "typecastEmotion")
 ONELINE_MINUTES = 9          # 8~9분(중간광고 · 8분 30초 목표 · 4,400~5,000자)
 ONELINE_MODE = "health"      # 알고보면 TV
 # v2.3.20 — 원격 명령에서 그림 엔진 고르기 (유료 nano3/flash · 무료 free/hf/photo)
@@ -209,6 +210,17 @@ def clamp_voice_engine(v):
     return key if key in ("gemini", "free", "edge", "elevenlabs", "typecast", "auto") else "auto"
 
 
+def clamp_tempo(v):
+    """v2.3.52 — Typecast 말 빠르기(0.5~2.0). 없거나 틀리면 None(PC 설정 유지)."""
+    if v is None or str(v).strip() == "":
+        return None
+    try:
+        f = float(v)
+    except Exception:
+        return None
+    return max(0.5, min(2.0, round(f, 2)))
+
+
 # ------------------------------------------------------------------ 버전 비교 (minVersion)
 def app_version():
     """지금 켜져 있는 프로그램 버전."""
@@ -295,6 +307,11 @@ def normalize(raw):
         "voiceEngine": (clamp_voice_engine(raw.get("voiceEngine"))
                         if raw.get("voiceEngine") is not None else None),
         "geminiVoice": str(raw.get("geminiVoice") or raw.get("voiceName") or "").strip()[:40],
+        # v2.3.52 — Typecast 1편(lfRfBEGmkd8) 성우·톤 고정값을 원격 명령에 실어 보낸다
+        "typecastVoiceId": str(raw.get("typecastVoiceId") or "").strip()[:60],
+        "typecastModel": str(raw.get("typecastModel") or "").strip()[:20],
+        "typecastTempo": clamp_tempo(raw.get("typecastTempo")),
+        "typecastEmotion": str(raw.get("typecastEmotion") or "").strip()[:24],
         "freeOnly": (bool(raw.get("freeOnly")) if raw.get("freeOnly") is not None else None),
         "paidImage": (bool(raw.get("paidImage")) if raw.get("paidImage") is not None else None),
         # v2.3.12 — 이 버전보다 낮은 PC는 실행하지 않고 기다린다 ("2.3.12") 
@@ -411,6 +428,14 @@ def build_request(cmd):
         req["voiceEngine"] = clamp_voice_engine(cmd.get("voiceEngine"))
     if str(cmd.get("geminiVoice") or "").strip():
         req["geminiVoice"] = str(cmd.get("geminiVoice")).strip()[:40]
+    if str(cmd.get("typecastVoiceId") or "").strip():
+        req["typecastVoiceId"] = str(cmd.get("typecastVoiceId")).strip()[:60]
+    if str(cmd.get("typecastModel") or "").strip():
+        req["typecastModel"] = str(cmd.get("typecastModel")).strip()[:20]
+    if cmd.get("typecastTempo") is not None:
+        req["typecastTempo"] = clamp_tempo(cmd.get("typecastTempo"))
+    if str(cmd.get("typecastEmotion") or "").strip():
+        req["typecastEmotion"] = str(cmd.get("typecastEmotion")).strip()[:24]
     if cmd.get("freeOnly") is not None:
         req["freeOnly"] = bool(cmd.get("freeOnly"))
     if cmd.get("paidImage") is not None:

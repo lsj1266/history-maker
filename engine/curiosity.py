@@ -624,6 +624,14 @@ SCENERY_OFFTOPIC_WORDS = (
 # 검색어 자체를 막을 때는 수도꼭지(faucet·tap)를 뺀다 — KO_EN '수도꼭지' 주제 검색어는 살린다
 QUERY_BLOCK_SCENERY = tuple(w for w in SCENERY_OFFTOPIC_WORDS
                             if w not in ("faucet", "faucets", "tap"))
+# v2.3.52 — v2.3.51 1호 파일럿 검수에서 엘리베이터 편에 '고양이'·'키보드 든 사람' 사진이 섞임.
+#   주제와 무관한 동물·컴퓨터·사무용품 후보는 감점 3(제외). 검색어가 직접 부른 낱말은 허용한다.
+MISMATCH_WORDS = (
+    "cat", "cats", "kitten", "kittens", "pet", "pets", "dog", "dogs", "puppy", "puppies",
+    "keyboard", "keyboards", "typing", "laptop", "laptops", "computer", "computers",
+    "desktop", "gamer", "gaming", "mouse", "headphones", "headset", "monitor", "monitors",
+    "고양이", "강아지", "반려동물", "키보드", "타이핑", "노트북", "컴퓨터",
+)
 SPORT_WORDS = frozenset(("cycling", "bicycle", "bike", "biker", "cyclist", "athlete",
                          "athletics", "soccer", "football", "basketball", "baseball", "tennis",
                          "golf", "ski", "snowboard", "surfing", "boxing", "wrestling",
@@ -852,7 +860,7 @@ def penalty(rec, query="", text=None):
     _faucet_family = ("faucet", "faucets", "tap")
     q_faucet = any(w in qtoks or w in q for w in _faucet_family)
     pen = 0
-    for w in OFFTOPIC_WORDS + SCENERY_OFFTOPIC_WORDS:
+    for w in OFFTOPIC_WORDS + SCENERY_OFFTOPIC_WORDS + MISMATCH_WORDS:
         if w in _faucet_family and q_faucet:
             continue
         if (" " in w) or ("-" in w):
@@ -1223,7 +1231,8 @@ def notices(channel=DEFAULT_CHANNEL_NAME):
     return [
         ("※ '%s'의 일상·도시 원리 영상은 공개 자료·표준 기준을 바탕으로 재구성한 참고·교양 콘텐츠이며, "
          "수치는 예시 가정일 수 있습니다. 실제 시설·장비의 동작과 안전 기준은 공식 설명서·기관 안내를 따르세요." % ch),
-        ("[안내] '%s'의 실사 사진·영상은 무료 스톡(Pixabay 등)이며, 내레이션 목소리는 AI로 만들었습니다." % ch),
+        ("[안내] '%s'의 실사 사진·영상은 무료 스톡(Pixabay 등)이며, 핵심 원리 설명용 단면·작동 그림 일부와 "
+         "내레이션 목소리는 무료 AI로 만들었습니다." % ch),
     ]
 
 
@@ -1254,3 +1263,291 @@ def hashtags(channel=DEFAULT_CHANNEL_NAME):
 
 def playlist():
     return SHORT
+
+
+# ================================================================== v2.3.52 — 핵심 원리 AI 설명 그림
+# 성재님 2026-12-27 — 「신비한 건축사전」처럼 설명이 꼭 필요한 장면만 깔끔한 단면·작동 그림으로.
+# 선택 카드 확정: "핵심 원리 10~15컷만 AI 그림(단면도·작동) 생성 + 나머지 실사 (추천 · 가성비)"
+# · curiosity 프리셋에서만 기본 ON · 최대 12~15컷 · 이미지 안 글자/숫자/라벨 금지(자막은 영상공장이 담당)
+# · 이 모듈은 순수 선별·프롬프트 문자열만 둔다(네트워크 호출은 engine/images.py).
+AI_EXPLAIN_SETTING = "curiosityAiExplain"
+AI_EXPLAIN_DEFAULT = True
+AI_EXPLAIN_MIN = 10
+AI_EXPLAIN_TARGET = 12
+AI_EXPLAIN_MAX = 15
+AI_EXPLAIN_CAMERAS = ("zoom_in", "pan_right", "zoom_out", "pan_left")
+
+# 같은 영상 안에서 스타일을 한 몸처럼 유지하는 공통 접두어/꼬리 (신비한 건축사전 결)
+AI_EXPLAIN_STYLE_PREFIX = (
+    "Clean bright 3D isometric cutaway illustration for a premium architecture explainer video: "
+)
+AI_EXPLAIN_STYLE_TAIL = (
+    "clean architectural and engineering cutaway, crisp sharp detail, soft studio lighting, "
+    "vivid natural colors, light cream-white background, clear separation of parts, "
+    "balanced composition, 16:9 widescreen, ultra sharp, high detail, "
+    "text-free image, no letters, no words, no numbers, no labels, no captions, "
+    "no watermark, no logo, no people, no faces"
+)
+AI_EXPLAIN_NEGATIVE = (
+    "text, letters, words, numbers, labels, captions, subtitles, watermark, logo, "
+    "signature, blurry, low quality, dark, people, faces, hands, photorealistic human"
+)
+AI_ANGLE_VARIANTS = (
+    "",
+    ", alternate three-quarter viewpoint, slightly closer cutaway focus, same clean explainer style",
+    ", different camera angle, the key mechanism larger in frame, same clean explainer style",
+    ", alternate composition, wider isometric overview of the whole mechanism, same clean explainer style",
+)
+
+# 설명력이 가장 중요한 대본 문장을 고르는 표지
+AI_STRONG_HINTS = (
+    "평형추", "조속기", "비상정지", "가이드 레일", "가이드레일", "레일",
+    "단면", "안쪽", "내부", "속", "통로", "구조", "원리", "작동", "흐름", "방향",
+    "힘", "하중", "무게", "분산", "상쇄", "균형", "지탱", "버티", "버팁", "받쳐",
+    "붙잡", "잡아", "조이", "조입", "클램프", "도르래", "케이블", "로프", "와이어",
+    "기어", "모터", "회전", "감지", "정지", "멈추", "브레이크", "완충", "스프링",
+    "밸브", "펌프", "배관", "사이펀", "트랩", "압력", "공기", "전기", "전압", "전류",
+    "열", "증기", "냉각", "가열", "차단", "통과", "배출", "흡수", "순환", "이동",
+    "분리", "걸러", "잠금", "고정", "당기", "밀어", "배수", "집수", "낙하", "충돌",
+    "위로", "아래로", "옆으로", "가로", "세로", "두께", "층마다", "겹", "막",
+    "트인", "뚫", "갈라", "부딪", "튕", "굴러", "돌아", "끌어", "올라", "내려",
+)
+AI_COMPARE_HINTS = (
+    "전에는", "후에는", "전/후", "반대로", "대신", "하지만", "그런데", "그래도",
+    "덕분", "때문", "사실은", "알고 보면", "알고보면", "비교", "차이",
+)
+AI_WEAK_HINTS = (
+    "Q&A", "자주 묻는", "체크리스트", "주의할 점", "마무리", "다음 편", "예고", "정리합니다",
+)
+
+# 대본 한국어 낱말 → 그림 속 사물·동작 (영문, 글자 없는 시각 묘사만)
+AI_VISUAL_TERMS = (
+    ("평형추", "a heavy steel counterweight riding on vertical guide rails beside the elevator car"),
+    ("조속기", "a speed governor pulley with a thin tensioned steel rope and rotating flyweights"),
+    ("비상정지", "a spring-loaded safety gear clamp biting onto the steel guide rail"),
+    ("안전장치", "a spring-loaded safety clamp gripping a rail, shown in a cutaway"),
+    ("가이드 레일", "two vertical steel guide rails running the full height of the shaft"),
+    ("가이드레일", "two vertical steel guide rails running the full height of the shaft"),
+    ("레일", "a vertical steel guide rail with a small clamp gripping it"),
+    ("케이블", "several braided steel hoist ropes under tension"),
+    ("로프", "several braided steel hoist ropes under tension"),
+    ("와이어", "braided steel wire ropes under tension"),
+    ("도르래", "a grooved traction sheave pulley high above the shaft"),
+    ("쉬브", "a grooved traction sheave pulley high above the shaft"),
+    ("기계실", "an elevator machine room with a traction motor, brake drum and sheave"),
+    ("모터", "an electric traction motor and gear mechanism in cutaway"),
+    ("완충기", "a hydraulic buffer cylinder standing at the bottom of the elevator pit"),
+    ("스프링", "a compressed steel spring inside a cutaway housing"),
+    ("브레이크", "a spring-loaded brake caliper clamping a drum"),
+    ("제어", "a clean control cabinet with colored wiring paths"),
+    ("객실", "the elevator car cabin cut open to show its frame"),
+    ("엘리베이터", "a cutaway elevator car inside a tall apartment building shaft"),
+    ("승강기", "a cutaway elevator car inside a tall apartment building shaft"),
+    ("하중", "colored force arrows showing the load spread across several ropes"),
+    ("무게", "colored force arrows showing weight and balance"),
+    ("분산", "the load spread evenly across multiple steel ropes with colored force arrows"),
+    ("상쇄", "two opposing forces balancing each other with colored arrows"),
+    ("균형", "two balanced weights on opposite sides of a pulley with colored arrows"),
+    ("당김", "clean opposing tension arrows along the ropes"),
+    ("위로", "simple upward motion arrows"),
+    ("아래로", "simple downward motion arrows"),
+    ("변기", "a toilet bowl cutaway showing the water channel and siphon"),
+    ("물티슈", "a single wet wipe caught at a pipe bend"),
+    ("사이펀", "a siphon tube with water flowing over the bend, colored flow arrows"),
+    ("트랩", "a U-shaped drain trap holding water, cutaway view"),
+    ("하수처리장", "a wastewater treatment plant tank with circular clarifiers"),
+    ("하수관", "a large underground sewer pipe cutaway with flowing water"),
+    ("하수구", "a street storm drain cutaway with a grate and water"),
+    ("맨홀", "a round manhole cover above an underground chamber cutaway"),
+    ("배수관", "a drainage pipe cutaway with flowing water arrows"),
+    ("수도관", "a buried water main pipe cutaway with flowing water"),
+    ("물탱크", "a rooftop water tank and vertical riser pipes cutaway"),
+    ("옥상", "an apartment rooftop with a water tank and pipes"),
+    ("아파트", "a tall modern apartment building cutaway"),
+    ("에스컬레이터", "an escalator step, chain and drive mechanism cutaway"),
+    ("지하철", "a subway tunnel cross-section with tracks and ventilation"),
+    ("터널", "a tunnel cross-section with ducts and lights"),
+    ("현수교", "a suspension bridge tower, main cable and vertical hangers"),
+    ("교각", "a bridge pier standing in water, cutaway view"),
+    ("아스팔트", "layered road surface cutaway with aggregate and asphalt"),
+    ("염화칼슘", "road salt crystals melting ice on a layered asphalt road, magnified detail"),
+    ("제설", "a snow plow clearing a winter road"),
+    ("전봇대", "a utility pole with power lines and a transformer cutaway"),
+    ("송전탑", "a steel power transmission tower with cables"),
+    ("변압기", "a transformer cutaway with copper coils"),
+    ("신호등", "a traffic light lens and reflector cross-section"),
+    ("가로등", "a street lamp with reflector cutaway"),
+    ("자동문", "an automatic sliding door with a top sensor and track"),
+    ("주차장", "an underground parking garage with a drainage channel"),
+    ("보일러", "a boiler and heating pipes cutaway with warm water flow"),
+    ("단열", "a wall insulation layer cutaway"),
+    ("결로", "window glass layers with condensation droplets"),
+    ("냉각", "cooling coils with colored airflow arrows"),
+    ("가열", "a heating element with colored heat-flow arrows"),
+    ("펌프", "a cutaway water pump impeller"),
+    ("밸브", "a valve cutaway with a turning handle"),
+    ("배관", "a plumbing pipe cutaway with flowing water"),
+    ("배수", "a drain pipe with colored water-flow arrows"),
+    ("전선", "electrical wiring inside a wall conduit"),
+    ("전기", "colored electricity-flow arrows through wiring"),
+    ("소화전", "a fire hydrant cutaway"),
+    ("스프링클러", "a fire sprinkler head cutaway with water spray"),
+    ("콘크리트", "a concrete wall cutaway with layered reinforcement"),
+    ("철근", "steel rebar embedded in concrete, cutaway view"),
+    ("기둥", "a steel and concrete column cutaway"),
+    ("창문", "a window frame and glass layers cutaway"),
+)
+_AI_FLOW_WORDS = ("힘", "하중", "무게", "분산", "당김", "밀", "흐름", "방향", "압력",
+                  "전기", "열", "공기", "위로", "아래로", "순환", "이동", "배출", "물")
+
+
+def ai_explain_enabled(settings=None):
+    """curiosity 프리셋의 핵심 원리 AI 설명 그림 설정 — 설정 dict 가 있으면 기본 ON.
+
+    settings=None 은 서버 밖의 순수 단위 시험·미리보기라서 네트워크를 부르지 않도록 OFF 로 본다.
+    실제 제작(run_pipeline)은 항상 설정 dict 를 넘기므로 curiosityAiExplain 이 없어도 ON 이다.
+    """
+    if not isinstance(settings, dict):
+        return False
+    if "curiosityAiExplain" in settings:
+        v = settings.get("curiosityAiExplain")
+    elif "aiExplainCuts" in settings:
+        v = settings.get("aiExplainCuts")
+    else:
+        v = AI_EXPLAIN_DEFAULT
+    if isinstance(v, str):
+        return v.strip().lower() not in ("", "0", "false", "off", "no", "n")
+    return bool(v)
+
+
+def ai_cut_score(text=""):
+    """대본 문장 하나가 단면·작동 설명 그림에 얼마나 좋은지 점수."""
+    t = str(text or "")
+    if len(t.strip()) < 16:
+        return 0
+    score = 0
+    strong = [w for w in AI_STRONG_HINTS if w and w in t]
+    score += 3 * min(5, len(strong))
+    score += 2 * min(2, sum(1 for w in AI_COMPARE_HINTS if w in t))
+    if _NUM_RE.search(t):
+        score += 2
+    if len(t) >= 38:
+        score += 1
+    if "?" in t or "？" in t:
+        score -= 1
+    score -= 2 * sum(1 for w in AI_WEAK_HINTS if w in t)
+    return max(0, score)
+
+
+def select_ai_cuts(cuts, max_n=None, min_n=None):
+    """컷 목록에서 핵심 원리 AI 설명 그림으로 바꿀 10~15컷을 고른다.
+
+    cuts: [{"index": 0, "text": "...", "scene": 0}, ...] 또는 문장 문자열 목록.
+    반환: [{"index": i, "score": s, "text": "..."}] — index 순.
+    설명 표지가 강한 컷을 우선하되 앞뒤 컷이 붙지 않게 간격을 두고, 장면마다 최대 2컷.
+    """
+    mx = min(AI_EXPLAIN_MAX, max(1, int(max_n or AI_EXPLAIN_TARGET)))
+    mn = min(mx, max(1, int(min_n or min(AI_EXPLAIN_MIN, mx))))
+    rows = []
+    for pos, c in enumerate(list(cuts or [])):
+        if isinstance(c, dict):
+            text = str(c.get("text") or "")
+            raw_idx = c.get("index", c.get("cut_no", c.get("seg", pos)))
+            scene = c.get("scene", pos)
+        else:
+            text = str(c or "")
+            raw_idx = pos
+            scene = pos
+        try:
+            idx = int(raw_idx)
+        except Exception:
+            idx = pos
+        sc = ai_cut_score(text)
+        if sc <= 0:
+            continue
+        rows.append({"index": idx, "pos": pos, "score": sc, "text": text,
+                     "scene": str(scene), "_clean": _clean(text, 140)})
+    if not rows:
+        return []
+    rows_sorted = sorted(rows, key=lambda r: (-r["score"], r["index"]))
+    span = max(1, rows[-1]["index"] - rows[0]["index"])
+    gap = max(1, min(4, span // max(1, mx * 2))) if len(rows) >= mn * 2 else 1
+    chosen = []
+    per_scene = {}
+    for r in rows_sorted:
+        if len(chosen) >= mx:
+            break
+        if int(per_scene.get(r["scene"], 0)) >= 2:
+            continue
+        if any(abs(r["index"] - c["index"]) < gap for c in chosen):
+            continue
+        chosen.append(r)
+        per_scene[r["scene"]] = int(per_scene.get(r["scene"], 0)) + 1
+    # 간격 제한 때문에 10컷이 안 되면 점수 순으로 채운다(같은 장면은 최대 3컷).
+    if len(chosen) < mn:
+        have = {c["pos"] for c in chosen}
+        for r in rows_sorted:
+            if len(chosen) >= mn:
+                break
+            if r["pos"] in have:
+                continue
+            if int(per_scene.get(r["scene"], 0)) >= 3:
+                continue
+            chosen.append(r)
+            have.add(r["pos"])
+            per_scene[r["scene"]] = int(per_scene.get(r["scene"], 0)) + 1
+    chosen.sort(key=lambda r: r["index"])
+    return [{"index": r["index"], "score": r["score"], "text": r["_clean"]} for r in chosen[:mx]]
+
+
+def ai_visual_terms(text="", limit=4):
+    """한국어 장면 설명 → 영문 시각 묘사 조각(사물·메커니즘)."""
+    t = str(text or "")
+    out = []
+    for ko, en in AI_VISUAL_TERMS:
+        if ko == "레일" and "가이드 레일" in t:
+            continue
+        if ko == "가이드레일" and "가이드 레일" in t:
+            continue
+        if ko and ko in t and en not in out:
+            out.append(en)
+            if len(out) >= int(limit):
+                break
+    return out
+
+
+def ai_prompt_for_cut(text="", topic="", index=0, variant=0):
+    """핵심 원리 컷 1개의 AI 그림 프롬프트 — 깔끔한 단면·작동, 글자 없는 16:9."""
+    t = str(text or "")
+    tp = str(topic or "")
+    bits = ai_visual_terms(t, limit=4)
+    if not bits:
+        bits = ai_visual_terms(tp, limit=3)
+    if not bits:
+        qs = topic_queries(t + " " + tp, limit=2)
+        if qs:
+            bits = ["a cutaway view of " + q for q in qs if q]
+    if not bits:
+        bits = ["a clear cutaway view of the everyday urban mechanism described in the scene"]
+    # 장면이 주제와 어떻게 이어지는지 한 조각 더 — 같은 편 안 스타일·맥락 유지
+    t_bits = ai_visual_terms(tp, limit=1)
+    if t_bits and t_bits[0] not in bits:
+        bits = bits[:3] + t_bits
+    scene = "; ".join(bits)
+    flow = ""
+    if any(w in t for w in _AI_FLOW_WORDS):
+        flow = ", simple colored directional arrows showing the force or flow, no labels"
+    v = int(variant or 0) % len(AI_ANGLE_VARIANTS)
+    prompt = (AI_EXPLAIN_STYLE_PREFIX + scene + flow + ", " + AI_EXPLAIN_STYLE_TAIL
+              + AI_ANGLE_VARIANTS[v])
+    prompt = re.sub(r"\s+", " ", prompt).strip()
+    return prompt[:1400]
+
+
+def ai_camera_for(index=0):
+    """AI 설명 그림 컷의 부드러운 켄번즈 카메라 — 정지 화면처럼 보이지 않게 돌아가며 준다."""
+    try:
+        i = int(index or 0)
+    except Exception:
+        i = 0
+    return AI_EXPLAIN_CAMERAS[i % len(AI_EXPLAIN_CAMERAS)]

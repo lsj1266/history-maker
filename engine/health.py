@@ -1524,6 +1524,8 @@ def photo_credit_line(sl):
     """설명란·꼬리글에 남길 사진 출처 한 줄."""
     if not isinstance(sl, dict) or not sl.get("photo"):
         return ""
+    if str(sl.get("photo_source")) == "ai_explain":
+        return "AI 생성 설명 그림 (무료 AI · 0원)"
     src = "Wikimedia Commons" if str(sl.get("photo_source")) == "wikimedia" else (
         "Pexels" if sl.get("photo_source") == "pexels" else (
             "Unsplash" if sl.get("photo_source") == "unsplash" else
@@ -4176,7 +4178,7 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
                 settings=None, log=print, progress=None, watermark=DEFAULT_CHANNEL_NAME,
                 searcher=None, max_seg=None, min_seg=None, videos=True,
                 video_searcher=None, video_downloader=None, skip_ids=None, skip_urls=None,
-                xfade=None, photo_text=None):
+                xfade=None, photo_text=None, should_stop=None, ai_generator=None):
     """v2.3.30 — 건강창고: 긴 장면을 대본 문장 경계로 3~5초 컷으로 나누고
     컷마다 다른 실사 사진/스틱맨·도표 변형을 배정한다.
 
@@ -4398,12 +4400,109 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
                     spec["slide"] = variant_slide(base or slv, max(2, j), len(specs), spec["text"], preset)
                     spec["kind"] = "diagram"
             first_cut_done = first_cut_done or (i == 0 and j == 0)
+    # v2.3.52 — 일상·도시 원리(curiosity)만: 핵심 원리 10~15컷을 무료 AI 단면·작동 그림으로 바꾼다.
+    #   실패한 컷은 방금 고른 주제 맞는 실사를 그대로 유지한다(영상이 절대 멈추지 않음).
+    ai_report = {"enabled": False, "selected": 0, "generated": 0, "failed": 0, "cuts": []}
+    if curio is not None and curio.ai_explain_enabled(settings):
+        ai_report["enabled"] = True
+        ai_cands, ai_by_idx = [], {}
+        for i, specs in enumerate(plan_specs):
+            for j, spec in enumerate(specs):
+                slv = spec.get("slide") or {}
+                if spec.get("kind") != "photo":
+                    continue
+                if not (slv.get("photo") and os.path.isfile(str(slv.get("photo")))):
+                    continue
+                idx = int(spec.get("_seg_idx", len(ai_cands)))
+                row = {"index": idx, "scene": i, "text": spec.get("text") or "",
+                       "spec": spec, "scene_no": i + 1, "part": j + 1}
+                ai_cands.append(row)
+                ai_by_idx[idx] = row
+        picks = curio.select_ai_cuts(ai_cands)
+        ai_report["selected"] = len(picks)
+        if picks:
+            try:
+                from . import images as _img_mod
+            except Exception:
+                _img_mod = None
+            gen = ai_generator or (getattr(_img_mod, "generate_explain_image", None) if _img_mod else None)
+            if gen is not None:
+                ai_dir = ensure_dir(os.path.join(folder, "ai_explain"))
+                topic_txt = str(board.get("title") or "")
+                for p_rank, pick in enumerate(picks):
+                    if should_stop and should_stop():
+                        break
+                    row = ai_by_idx.get(int(pick.get("index")))
+                    if not row:
+                        continue
+                    spec = row["spec"]
+                    slv = spec["slide"]
+                    idx = int(pick.get("index"))
+                    prompt = curio.ai_prompt_for_cut(spec.get("text") or "", topic=topic_txt,
+                                                     index=idx, variant=0)
+                    dest = os.path.join(ai_dir, "ai_cut_%03d.jpg" % (idx + 1))
+                    try:
+                        res = gen(prompt, dest, settings=settings or {}, log=log,
+                                  should_stop=should_stop, seed=101 + idx * 29,
+                                  negative=curio.AI_EXPLAIN_NEGATIVE)
+                    except Exception as ex:
+                        res = {"ok": False, "error": str(ex)[:160]}
+                    ok_ai = bool((res or {}).get("ok", bool((res or {}).get("path")))) \
+                        and os.path.isfile(dest)
+                    if not ok_ai:
+                        ai_report["failed"] += 1
+                        try:
+                            log("핵심 원리 AI 설명 그림 컷 %d 실패 — 주제 맞는 실사를 유지합니다 (%s)"
+                                % (idx + 1, str((res or {}).get("error") or "")[:70]))
+                        except Exception:
+                            pass
+                        continue
+                    eng = str((res or {}).get("engine") or "무료 AI")
+                    slv["photo"] = dest
+                    slv["photo_url"] = ""
+                    slv["photo_title"] = "핵심 원리 AI 설명 그림"
+                    slv["photo_creator"] = "무료 AI 생성"
+                    slv["photo_license"] = "AI generated"
+                    slv["photo_source"] = "ai_explain"
+                    slv["photo_page"] = ""
+                    slv["photo_id"] = "ai_%03d" % (idx + 1)
+                    slv["photo_tags"] = "ai cutaway illustration"
+                    slv["photo_query"] = "ai explain cut"
+                    slv["asset_id"] = "ai_%03d" % (idx + 1)
+                    slv["asset_query"] = "ai explain cut"
+                    slv["asset_tags"] = "ai cutaway illustration"
+                    slv["asset_relevance"] = 1.0
+                    slv["match_ok"] = True
+                    slv["ai_explain"] = True
+                    slv["ai_engine"] = eng
+                    slv["ai_prompt"] = prompt
+                    slv["ai_seconds"] = (res or {}).get("seconds")
+                    slv["ai_cost"] = 0
+                    slv["_ai_camera"] = curio.ai_camera_for(idx)
+                    ai_report["generated"] += 1
+                    ai_report["cuts"].append({"cut": idx + 1, "scene": row["scene_no"],
+                                              "engine": eng,
+                                              "seconds": (res or {}).get("seconds"),
+                                              "text": str(spec.get("text") or "")[:70]})
+                    try:
+                        log("핵심 원리 AI 설명 그림 %d/%d — 컷 %d · %s · %.1fs · 0원"
+                            % (p_rank + 1, len(picks), idx + 1, eng,
+                               float((res or {}).get("seconds") or 0.0)))
+                    except Exception:
+                        pass
+        try:
+            log("핵심 원리 AI 설명 그림: %d컷 선별 · %d컷 생성 · 실패 %d컷 (나머지 실사 · 무료 0원)"
+                % (ai_report["selected"], ai_report["generated"], ai_report["failed"]))
+        except Exception:
+            pass
     # v2.3.39 — 동작 문장은 즉시 영상 클립 · 나머지 정기 혼합으로 전체 약 30%(25~35%)까지
     photo_flags = []
     for specs in plan_specs:
         for spec in specs:
             if spec["kind"] == "photo" and (spec["slide"].get("photo")
                                              and os.path.isfile(str(spec["slide"].get("photo")))):
+                if spec["slide"].get("ai_explain"):
+                    continue                    # v2.3.52 — AI 설명 그림은 동영상 클립·켄번즈 슬롯에서 뺀다
                 photo_flags.append(curio.is_motion_text(spec["text"]) if curio is not None
                                    else is_motion_text(spec["text"]))
     if curio is not None:
@@ -4443,7 +4542,8 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
                     except Exception:
                         continue
             is_photo = bool(spec["kind"] == "photo" and slv.get("photo") and os.path.isfile(str(slv.get("photo"))))
-            if is_photo:
+            is_ai = bool(is_photo and slv.get("ai_explain"))
+            if is_photo and not is_ai:
                 photo_seq += 1
             credit = photo_credit_line(slv) if is_photo else ""
             # v2.3.35 — 장편 실사 컷에 자막-맞춤 Pixabay 영상 클립을 섞는다(실패하면 그대로 고유 사진)
@@ -4453,8 +4553,9 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
             video_rel = None
             video_match_ok = False
             # v2.3.39 — 동작 문장(motion)은 즉시, 나머지는 고른 정기 슬롯에서 영상 클립 우선
-            _is_motion_cut = bool(is_photo and photo_seq in motion_video_idx)
-            _slot_ok = bool(is_photo and not reuse and (_is_motion_cut or photo_seq in periodic_video_idx))
+            _is_motion_cut = bool(is_photo and not is_ai and photo_seq in motion_video_idx)
+            _slot_ok = bool(is_photo and not is_ai and not reuse
+                            and (_is_motion_cut or photo_seq in periodic_video_idx))
             video_slot = bool(stock_video_on and _slot_ok)
             vq = []
             if video_slot:
@@ -4587,6 +4688,12 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
                             "photo_id": str(slv.get("photo_id") or photo_asset_id or ""),
                             "photo_source": str(slv.get("photo_source") or ""),
                             "photo_path": str(slv.get("photo") or "")})
+                if is_ai:
+                    rec.update({"asset_kind": "ai_explain", "photo_asset_id": "",
+                                "ai_explain": True, "ai_engine": str(slv.get("ai_engine") or ""),
+                                "ai_seconds": slv.get("ai_seconds"), "ai_cost": 0,
+                                "ai_prompt": str(slv.get("ai_prompt") or ""),
+                                "match_ok": True, "relevance": 1.0})
             else:
                 rec.update({"asset_id": "", "asset_kind": "", "asset_url": "",
                             "query": "", "tags": "", "relevance": None,
@@ -4623,7 +4730,7 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
             if not item:
                 continue
             item["image"] = out_path
-            item["camera"] = ""
+            item["camera"] = (str(slv.get("_ai_camera") or "") if is_ai else "")
             item.pop("video", None)
             if video_rec:
                 item["video"] = video_rec["path"]
@@ -4710,12 +4817,13 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
             "assetLine": asset_line,
             "lowMatchScenes": low_match, "lowMatchCount": len(low_match),
             "rescuedCuts": int(n_rescued), "videoRatio": video_ratio,
-            "videoTarget": int(video_target), "motionVideoCuts": motion_video_cuts}
+            "videoTarget": int(video_target), "motionVideoCuts": motion_video_cuts,
+            "aiExplain": ai_report}
     board["cuts"] = {"count": len(cut_plan), "maxSeg": rep["maxSeg"], "avgSeg": rep["avgSeg"],
                      "photos": n_photo, "diagrams": n_diagram, "videos": n_video,
                      "uniqueAssets": unique_assets, "totalCuts": len(cut_plan),
                      "reusedAssets": reused_assets, "subtitleMatchRate": subtitle_match_rate,
-                     "videoRatio": video_ratio, "lowMatchScenes": low_match}
+                     "videoRatio": video_ratio, "lowMatchScenes": low_match, "aiExplain": ai_report}
     try:
         from .util import write_json
         write_json(os.path.join(folder, "도표.json"), board)
