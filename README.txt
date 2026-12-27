@@ -9,3 +9,4 @@
 - 파일: history-maker-2.3.57.zip (v2.3.57 · 수익화 완전체 14종 기능 탑재 + 0원 자체 AI 눈 검수, 2026-12-27)
 - 파일: history-maker-2.3.58.zip (v2.3.58 · 무료 스톡 0% 재조립 — noStockFallback + 원격 reassemble, 2026-12-27)
 - 파일: history-maker-2.3.59.zip (v2.3.59 · 검수 패키지 새로 만들기 repack — 옛 판 프레임 재사용 차단, 2026-12-27)
+- 파일: history-maker-2.3.60.zip (v2.3.60 · 5~6분 기본 · 원본 그림 반복 0 · AI 그림 주제 앵커(오매칭 차단), 2026-12-28)
