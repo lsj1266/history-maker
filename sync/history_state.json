@@ -2,25 +2,21 @@
   "schema": 1,
   "what": "히스토리메이커 실시간 상태 — 프로그램이 자동으로 씁니다 (로이가 바로 읽는 파일)",
   "version": "2.3.54",
-  "updatedAt": "2026-12-27 15:46:39",
-  "updatedAtIso": "2026-12-27T15:46:39+09:00",
+  "updatedAt": "2026-12-27 15:46:42",
+  "updatedAtIso": "2026-12-27T15:46:42+09:00",
   "device": "DESKTOP-JKR3KH6",
-  "status": "running",
-  "statusNote": "제작 중 — 아파트 15층 엘리베이터, 케이블이 끊어지면 정말 그대로 떨어질까? · 성우·BGM 생성",
-  "currentTask": {
+  "status": "idle",
+  "statusNote": "쉬는 중 — v2.3.54 로 업데이트됨 (2026-12-27 15:42:35)",
+  "currentTask": null,
+  "lastTask": {
     "id": "auto261227-154246-957",
     "kind": "batch",
     "title": "아파트 15층 엘리베이터, 케이블이 끊어지면 정말 그대로 떨어질까?",
-    "step": 4,
     "stepName": "성우·BGM 생성",
-    "message": "Typecast 오류: Typecast 연결 실패: ordinal not in range(256)",
     "overall": 0.0,
-    "percent": 0.0,
-    "stepPct": 0.0,
-    "elapsed": 232,
-    "count": 1
+    "count": 1,
+    "endedAt": "2026-12-27 15:46:39"
   },
-  "lastTask": null,
   "updater": {
     "enabled": true,
     "version": "2.3.54",
