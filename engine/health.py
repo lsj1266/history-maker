@@ -3904,6 +3904,55 @@ def _blank_break_slide(text, theme="", big=""):
             "theme": theme or "ivory"}
 
 
+# v2.3.58 — 무료 스톡 0% 모드: 사진 없이 대본 문장만으로 만드는 '핵심 문구 카드'
+_KEY_CARD_NUM_RE = re.compile(
+    r"\d[\d,\.]*\s*(?:시간|분|초|세트|회|일|주|개월|년|배|%|퍼센트|kg|cm|mm|m|미터|가닥|층|명|개|대|번|쪽|kN|톤|bar)")
+
+
+def key_card_slide(text="", theme="", big=""):
+    """v2.3.58 — 무료 스톡 0% 모드의 핵심 문구 카드 (사진 없음 · 0원 · Pillow).
+
+    대본 컷 문장에 숫자(예: '8가닥' · '45m' · '3초')가 있으면 그 숫자를 큰 강조 숫자로,
+    없으면 문장의 첫 구절을 제목으로 뽑아 깔끔한 카드로 만든다.
+    type="photo" + photo 없음 → draw_slide 가 그라데이션 배경 카드(_draw_photo)로 그린다.
+    """
+    t = re.sub(r"\s+", " ", str(text or "")).strip()
+    m = _KEY_CARD_NUM_RE.search(t)
+    num = _s(m.group(0), 12) if m else _s(big, 12)
+    if num in ("?", "·"):
+        num = ""
+    title = _sentence_title(t, "") or _s(t, 40) or "핵심"
+    return {"type": "photo", "big": num, "title": title, "sub": "",
+            "theme": theme or "dark", "photo": "", "_key_card": True}
+
+
+_BOARD_PHOTO_KEYS = ("photo", "photo_url", "photo_id", "photo_title", "photo_creator",
+                     "photo_license", "photo_source", "photo_page", "photo_tags", "photo_query")
+
+
+def strip_board_photos(board):
+    """v2.3.58 — 보드(도표.json) 슬라이드에 붙어 있던 무료 스톡 사진 지정을 모두 지운다.
+
+    원본은 건드리지 않고 복사본을 돌려준다 (무료 스톡 0% 재조립에서 이전 편 스톡 사진이
+    다시 섞이지 않게).
+    """
+    if not isinstance(board, dict):
+        return {}
+    out = dict(board)
+    slides = []
+    for sl in (board.get("slides") or []):
+        if not isinstance(sl, dict):
+            slides.append(sl)
+            continue
+        d = dict(sl)
+        for k in _BOARD_PHOTO_KEYS:
+            d.pop(k, None)
+        slides.append(d)
+    out["slides"] = slides
+    out.pop("photoStats", None)
+    return out
+
+
 def variant_slide(sl, part, total=1, text="", preset="", exercise_ok=None):
     """v2.3.30 — 한 장면을 여러 컷으로 나눌 때 컷마다 다른 시각 자료.
 
@@ -4250,13 +4299,16 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
                 searcher=None, max_seg=None, min_seg=None, videos=True,
                 video_searcher=None, video_downloader=None, skip_ids=None, skip_urls=None,
                 xfade=None, photo_text=None, should_stop=None, ai_generator=None,
-                paid_ai_generator=None, fmt=""):
+                paid_ai_generator=None, fmt="", no_stock=False, reuse_ai_dir=""):
     """v2.3.30 — 건강창고: 긴 장면을 대본 문장 경계로 3~5초 컷으로 나누고
     컷마다 다른 실사 사진/스틱맨·도표 변형을 배정한다.
 
     v2.3.31 — Pixabay 실사 사진 + 실사 동영상 클립 혼합: 장면마다 두 번째 실사 컷 하나를
     실사 동영상 클립으로 바꾼다(동영상은 16:9 크롭 · 글자는 투명 오버레이로 위에 얹는다).
     v2.3.56 — 백지·단색 컷 자동 문지기(렌더 전 AI·실사 검증 + 렌더 후 컷 검증/교체) · 포맷 격리(fmt).
+    v2.3.58 — no_stock=True: 무료 스톡 0% 모드 — Pixabay 실사 사진·동영상 검색을 완전히 건너뛰고
+    AI 설명 그림 + 깔끔한 핵심 문구 카드만으로 구성한다. reuse_ai_dir 를 주면 그 폴더의
+    기존 ai_cut_NNN.jpg(컷 번호 그대로)를 새로 그리지 않고 그대로 재사용한다(유료 AI 호출 0회).
 
     반환: (cut_images, cut_plan, info) — scene_images/scene_plan 과 같은 모양의 새 목록.
     """
@@ -4289,7 +4341,8 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
     s = settings or {}
     pdir = ensure_dir(os.path.join(folder, "photos"))
     img_dir = ensure_dir(os.path.join(folder, "images"))
-    stock_video_on = bool(videos and isinstance(settings, dict) and _pb.key_from(settings))
+    # v2.3.58 — 무료 스톡 0%: Pixabay 실사 동영상 클립도 쓰지 않는다
+    stock_video_on = bool(videos and isinstance(settings, dict) and _pb.key_from(settings)) and not no_stock
     vid_dir = ensure_dir(os.path.join(folder, "videos")) if stock_video_on else ""
     used_videos = set()
     used_video_ids = set()
@@ -4392,6 +4445,10 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
     for i, specs in enumerate(plan_specs):
         for j, spec in enumerate(specs):
             if spec["kind"] != "photo":
+                first_cut_done = first_cut_done or (i == 0 and j == 0)
+                continue
+            if no_stock:
+                # v2.3.58 — 무료 스톡 0%: Pixabay 실사 사진 검색·다운로드 0회
                 first_cut_done = first_cut_done or (i == 0 and j == 0)
                 continue
             slv = spec["slide"]
@@ -4502,7 +4559,9 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
                  "paid": False, "engineKey": "", "engine": "", "model": "", "requested": 0,
                  "paidGenerated": 0, "paidFailed": 0, "paidUsd": 0.0, "paidWon": 0,
                  # v2.3.57 — 편당 예산 상한 가드(기본 2,000원)
-                 "budgetWon": 0, "budgetCapped": False, "budgetBlocked": 0, "budgetLine": ""}
+                 "budgetWon": 0, "budgetCapped": False, "budgetBlocked": 0, "budgetLine": "",
+                 # v2.3.58 — 무료 스톡 0% 재조립: 기존 ai_explain/ai_cut_*.jpg 재사용(새 호출 0회)
+                 "reused": 0, "reusedWon": 0, "reuseOnly": False}
     paid_plan = {"requested": 0, "allowed": 0, "budgetWon": 0, "perWon": 0,
                  "estimatedWon": 0, "capped": False, "blocked": False, "line": ""}
     # v2.3.54 — 유료 설명 그림은 health 모드(알고보면 TV curiosity · 머니체크 TV squat)에서 명시 시 동작.
@@ -4510,7 +4569,88 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
     _cu = curio if curio is not None else curiosity_mod
     paid_engine = curiosity_mod.paid_explain_engine(settings)
     free_ai_on = bool(curio is not None and curio.ai_explain_enabled(settings))
-    if paid_engine or free_ai_on:
+    ai_rows = {}
+    for _i, _specs in enumerate(plan_specs):
+        for _j, _spec in enumerate(_specs):
+            _ix = int(_spec.get("_seg_idx", len(ai_rows)))
+            ai_rows[_ix] = {"index": _ix, "scene": _i, "text": _spec.get("text") or "",
+                            "spec": _spec, "scene_no": _i + 1, "part": _j + 1}
+
+    def _ai_cut_row(idx, row, eng, seconds=None):
+        return {"cut": idx + 1, "scene": row["scene_no"], "engine": eng,
+                "seconds": seconds, "text": str(row["spec"].get("text") or "")[:70]}
+
+    def _attach_ai_image(spec, idx, dest, eng, paid, usd=0.0, won=0, prompt="", seconds=None):
+        """v2.3.58 — 컷 슬라이드에 AI 설명 그림을 붙인다 (생성·재사용 공용)."""
+        slv = spec.get("slide") if isinstance(spec.get("slide"), dict) else {}
+        if str(slv.get("type") or "") not in PHOTO_TYPES:
+            slv = key_card_slide(spec.get("text") or "", slv.get("theme") or "",
+                                 slv.get("big") or slv.get("number") or "")
+            spec["slide"] = slv
+        spec["kind"] = "photo"
+        slv["photo"] = dest
+        slv["photo_url"] = ""
+        slv["photo_title"] = "핵심 원리 AI 설명 그림"
+        slv["photo_creator"] = "무료 AI 생성"
+        slv["photo_license"] = "AI generated"
+        slv["photo_source"] = "ai_explain"
+        slv["photo_page"] = ""
+        slv["photo_id"] = "ai_%03d" % (idx + 1)
+        slv["photo_tags"] = "ai cutaway illustration"
+        slv["photo_query"] = "ai explain cut"
+        slv["asset_id"] = "ai_%03d" % (idx + 1)
+        slv["asset_query"] = "ai explain cut"
+        slv["asset_tags"] = "ai cutaway illustration"
+        slv["asset_relevance"] = 1.0
+        slv["match_ok"] = True
+        slv["ai_explain"] = True
+        slv["ai_engine"] = eng
+        slv["ai_prompt"] = prompt
+        slv["ai_seconds"] = seconds
+        slv["ai_cost"] = int(won or 0)
+        slv["ai_usd"] = float(usd or 0.0)
+        slv["ai_paid"] = bool(paid)
+        slv["_ai_camera"] = _cu.ai_camera_for(idx)
+        return slv
+
+    _reuse_ai_files = {}
+    if reuse_ai_dir and os.path.isdir(str(reuse_ai_dir)):
+        try:
+            for _fn in sorted(os.listdir(str(reuse_ai_dir))):
+                _m = re.match(r"^ai_cut_(\d+)\.(?:jpg|jpeg|png)$", _fn, re.I)
+                _p = os.path.join(str(reuse_ai_dir), _fn)
+                if _m and os.path.isfile(_p) and os.path.getsize(_p) > 1000:
+                    _reuse_ai_files[int(_m.group(1)) - 1] = _p
+        except Exception:
+            _reuse_ai_files = {}
+    if reuse_ai_dir:
+        # v2.3.58 — 재조립: 이미 뽑아 둔 AI 설명 그림만 그대로 쓴다 (유료·무료 AI 새 호출 0회 · 추가 0원)
+        _ai_eng_lbl = "%s (%s)" % (curiosity_mod.PAID_EXPLAIN_MODEL_LABEL,
+                                    curiosity_mod.PAID_EXPLAIN_MODEL)
+        _ai_usd_one = float(curiosity_mod.PAID_EXPLAIN_PER_USD)
+        _ai_won_one = int(round(_ai_usd_one * 1400))
+        ai_report.update({"enabled": True, "reuseOnly": True, "paid": True,
+                          "engineKey": curiosity_mod.PAID_EXPLAIN_ENGINE,
+                          "engine": curiosity_mod.PAID_EXPLAIN_MODEL_LABEL,
+                          "model": curiosity_mod.PAID_EXPLAIN_MODEL,
+                          "requested": len(_reuse_ai_files)})
+        for _idx in sorted(_reuse_ai_files.keys()):
+            _row = ai_rows.get(int(_idx))
+            if not _row:
+                continue
+            _attach_ai_image(_row["spec"], int(_idx), _reuse_ai_files[_idx], _ai_eng_lbl,
+                             True, _ai_usd_one, _ai_won_one, prompt="", seconds=None)
+            ai_report["generated"] += 1
+            ai_report["reused"] += 1
+            ai_report["selected"] += 1
+            ai_report["reusedWon"] += _ai_won_one
+            ai_report["cuts"].append(_ai_cut_row(int(_idx), _row, _ai_eng_lbl))
+        try:
+            log("핵심 원리 AI 설명 그림: 기존 %d장 그대로 재사용 — 새로 그린 컷 0장 · 유료 AI 호출 0회 · 추가 0원"
+                % int(ai_report.get("reused") or 0))
+        except Exception:
+            pass
+    elif paid_engine or free_ai_on:
         ai_report["enabled"] = True
         ai_cands, ai_by_idx = [], {}
         for i, specs in enumerate(plan_specs):
@@ -4518,7 +4658,7 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
                 slv = spec.get("slide") or {}
                 if spec.get("kind") != "photo":
                     continue
-                if not (slv.get("photo") and os.path.isfile(str(slv.get("photo")))):
+                if not no_stock and not (slv.get("photo") and os.path.isfile(str(slv.get("photo")))):
                     continue
                 idx = int(spec.get("_seg_idx", len(ai_cands)))
                 row = {"index": idx, "scene": i, "text": spec.get("text") or "",
@@ -4610,7 +4750,8 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
                         if paid_engine:
                             ai_report["paidFailed"] += 1
                         try:
-                            log("핵심 원리 AI 설명 그림 컷 %d 실패 — 주제 맞는 실사를 유지합니다 (%s)"
+                            log(("핵심 원리 AI 설명 그림 컷 %d 실패 — 핵심 문구 카드로 대체합니다 (%s)" if no_stock
+                                 else "핵심 원리 AI 설명 그림 컷 %d 실패 — 주제 맞는 실사를 유지합니다 (%s)")
                                 % (idx + 1, str((res or {}).get("error") or "")[:70]))
                         except Exception:
                             pass
@@ -4623,33 +4764,10 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
                             _ai_usd = float(_cu.PAID_EXPLAIN_PER_USD)
                         if _ai_won <= 0:
                             _ai_won = int(round(_ai_usd * 1400))
-                    slv["photo"] = dest
-                    slv["photo_url"] = ""
-                    slv["photo_title"] = "핵심 원리 AI 설명 그림"
-                    slv["photo_creator"] = "무료 AI 생성"
-                    slv["photo_license"] = "AI generated"
-                    slv["photo_source"] = "ai_explain"
-                    slv["photo_page"] = ""
-                    slv["photo_id"] = "ai_%03d" % (idx + 1)
-                    slv["photo_tags"] = "ai cutaway illustration"
-                    slv["photo_query"] = "ai explain cut"
-                    slv["asset_id"] = "ai_%03d" % (idx + 1)
-                    slv["asset_query"] = "ai explain cut"
-                    slv["asset_tags"] = "ai cutaway illustration"
-                    slv["asset_relevance"] = 1.0
-                    slv["match_ok"] = True
-                    slv["ai_explain"] = True
-                    slv["ai_engine"] = eng
-                    slv["ai_prompt"] = prompt
-                    slv["ai_seconds"] = (res or {}).get("seconds")
-                    slv["ai_cost"] = _ai_won
-                    slv["ai_usd"] = _ai_usd
-                    slv["ai_paid"] = bool(paid_engine)
-                    slv["_ai_camera"] = _cu.ai_camera_for(idx)
+                    _attach_ai_image(spec, idx, dest, eng, bool(paid_engine), _ai_usd, _ai_won,
+                                     prompt=prompt, seconds=(res or {}).get("seconds"))
                     ai_report["generated"] += 1
-                    _cut_row = {"cut": idx + 1, "scene": row["scene_no"], "engine": eng,
-                                "seconds": (res or {}).get("seconds"),
-                                "text": str(spec.get("text") or "")[:70]}
+                    _cut_row = _ai_cut_row(idx, row, eng, (res or {}).get("seconds"))
                     if paid_engine:
                         ai_report["paidGenerated"] += 1
                         ai_report["paidUsd"] = round(float(ai_report.get("paidUsd") or 0.0) + _ai_usd, 4)
@@ -4680,6 +4798,26 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
             else:
                 log("핵심 원리 AI 설명 그림: %d컷 선별 · %d컷 생성 · 실패 %d컷 (나머지 실사 · 무료 0원)"
                     % (ai_report["selected"], ai_report["generated"], ai_report["failed"]))
+        except Exception:
+            pass
+    # v2.3.58 — 무료 스톡 0%: AI 설명 그림이 없는 photo 컷은 '핵심 문구 카드'로 바꾼다 (실사 스톡 0컷)
+    if no_stock:
+        n_cards = 0
+        for i, specs in enumerate(plan_specs):
+            for j, spec in enumerate(specs):
+                slv = spec.get("slide") if isinstance(spec.get("slide"), dict) else {}
+                if spec.get("kind") == "photo" and slv.get("ai_explain") and slv.get("photo") \
+                        and os.path.isfile(str(slv.get("photo"))):
+                    continue
+                if spec.get("kind") == "photo":
+                    theme = "dark" if (int(spec.get("_seg_idx", 0)) % 2 == 0) else "ivory"
+                    spec["slide"] = key_card_slide(spec.get("text") or "", theme,
+                                                   slv.get("big") or slv.get("number") or "")
+                    spec["kind"] = "diagram"
+                    n_cards += 1
+        try:
+            log("무료 스톡 0%% 모드: AI 설명 그림 %d컷 + 핵심 문구 카드 %d컷 — 실사 스톡 0컷 · Pixabay 검색 0회"
+                % (int(ai_report.get("generated") or 0), n_cards))
         except Exception:
             pass
     # v2.3.39 — 동작 문장은 즉시 영상 클립 · 나머지 정기 혼합으로 전체 약 30%(25~35%)까지
@@ -4976,6 +5114,11 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
                   "자막-화면 일치 %.1f%% (%d/%d)"
                   % (unique_assets, len(cut_plan), unique_ratio * 100.0, reused_assets,
                      subtitle_match_rate * 100.0, matched_cuts, len(asset_cuts)))
+    if no_stock:
+        # v2.3.58 — 무료 스톡 0% 모드: 실사 자산 대신 AI 설명 그림 + 카드 기준으로 요약
+        asset_line = ("무료 스톡 0%% 모드 자산: AI 설명 그림 %d컷(고유 %d · 재사용 %d) · 핵심 문구 카드·도표 %d컷 · "
+                      "실사 스톡 0컷 (Pixabay 검색 0회)"
+                      % (len(asset_cuts), unique_assets, reused_assets, max(0, len(cut_plan) - len(asset_cuts))))
     try:
         log(asset_line)
     except Exception:
@@ -5042,12 +5185,14 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
             "paidAiWon": int(ai_report.get("paidWon") or 0),
             "blankFixed": int(blank_fixed), "blankUnfixed": blank_unfixed,
             "blankFrameCount": len(blank_unfixed),
+            "noStock": bool(no_stock), "aiReused": int(ai_report.get("reused") or 0),
             "aiExplain": ai_report}
     board["cuts"] = {"count": len(cut_plan), "maxSeg": rep["maxSeg"], "avgSeg": rep["avgSeg"],
                      "photos": n_photo, "diagrams": n_diagram, "videos": n_video,
                      "uniqueAssets": unique_assets, "totalCuts": len(cut_plan),
                      "reusedAssets": reused_assets, "subtitleMatchRate": subtitle_match_rate,
-                     "videoRatio": video_ratio, "lowMatchScenes": low_match, "aiExplain": ai_report}
+                     "videoRatio": video_ratio, "lowMatchScenes": low_match,
+                     "noStock": bool(no_stock), "aiExplain": ai_report}
     try:
         from .util import write_json
         write_json(os.path.join(folder, "도표.json"), board)
@@ -5058,6 +5203,16 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
 
 def cut_summary(info):
     info = info or {}
+    if info.get("noStock"):
+        # v2.3.58 — 무료 스톡 0% 모드: AI 설명 그림 + 핵심 문구 카드 기준 요약
+        _ai = info.get("aiExplain") or {}
+        _n_ai = int(_ai.get("generated") or 0)
+        _n_cards = max(0, int(info.get("cuts") or 0) - _n_ai)
+        base = ("%d장면 → %d컷 (평균 %.1f초 · 최대 %.1f초 · AI 설명 그림 %d컷(재사용 %d) · 핵심 문구 카드·도표 %d컷 · 실사 스톡 0컷 · 연속 중복 %d건)"
+                % (int(info.get("scenes") or 0), int(info.get("cuts") or 0),
+                   float(info.get("avgSeg") or 0.0), float(info.get("maxSeg") or 0.0),
+                   _n_ai, int(_ai.get("reused") or 0), _n_cards, int(info.get("dupes") or 0)))
+        return base
     base = ("%d장면 → %d컷 (평균 %.1f초 · 최대 %.1f초 · 실사 %d컷 · 도표 %d컷 · 연속 중복 %d건)"
             % (int(info.get("scenes") or 0), int(info.get("cuts") or 0),
                float(info.get("avgSeg") or 0.0), float(info.get("maxSeg") or 0.0),

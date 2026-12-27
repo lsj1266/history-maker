@@ -180,9 +180,9 @@ class VersionTest(unittest.TestCase):
         for w in ("v2.3.37", "독립", "세로 쇼츠", "원리·공학", "720×1280", "60~72"):
             self.assertIn(w, readme, w)
         self.assertIn("## v2.3.37 자세히", readme)
-        # 앞선 회귀 검사 구간(README[:9000] · [:12000])을 밀지 않았는지
-        self.assertIn("2.3.30", readme[:16000])
-        self.assertIn("2.3.24", readme[:16000])
+        # 앞선 회귀 검사 구간(README[:9000] · [:12000])을 밀지 않았는지 (v2.3.58 상단 요약으로 16000→18000)
+        self.assertIn("2.3.30", readme[:18000])
+        self.assertIn("2.3.24", readme[:18000])
 
 
 # ---------------------------------------------------------------- ② 대본 입력 해석

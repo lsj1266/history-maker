@@ -1,9 +1,9 @@
 {
-  "version": "2.3.57",
+  "version": "2.3.58",
   "released": "2026-12-27",
-  "notes": "v2.3.57 — 💰 수익화 완전체 13종 기능 탑재: ① 채널별 포맷 자동 고정(알고보면 TV=curiosity · 머니체크 TV=moneycheck) ② AI 자동 댓글 답글(engine/comment_reply.py · 무료 Gemini 0원 · 1~2줄 사람 말투 · 랜덤 지연 · 악플·광고 스킵 · ON/OFF · force-ssl 없으면 안전 skip) ③ 쇼츠→본편 고정 멘트 「뒷원리는 아래 관련 동영상」 + 링크 + 스튜디오 관련 동영상 체크리스트 ④ 첫 15초 이탈 방지 게이트(질문·반전 훅·대표 단면 컷 자동 점검·경고) ⑤ 제목·썸네일 A/B 후보 3세트 자동 생성 ⑥ 유료 그림 편당 예산 상한 가드(기본 2,000원 초과 하드 차단) ⑦ 주간 성적표 → 잘 터진 주제 자동 복제(조회수·시청지속시간 상위 가산점 + notes/JSON) ⑧ 황금 시간대 자동 예약 공개(새벽 완성 → 18:30~20:00 · 기본 ON) ⑨ 유튜브 표준 음량 -14 LUFS 자동 맞춤(engine/audio_norm.py · loudnorm 안전 래퍼) ⑩ 저비용 벤치마킹(주간 1~10등) + 전개 구조 자동 로테이션 + 주제 큐(engine/topic_queue.py · 주제뱅크 10선 시드) ⑪ 채널별 재생목록 자동 분류(일상·도시 원리 / 생활 금융 · 권한 없으면 안전 skip + 로그) ⑫ 챕터 타임스탬프 자동 삽입(설명란 00:00~) ⑬ 고단가 RPM 키워드 우선 점수제(머니체크 TV: 연금·건보료·절세·보험·대출 가점) · tests/test_v2357.py · 전체 테스트 통과",
-  "zip": "https://raw.githubusercontent.com/lsj1266/history-maker/dist/history-maker-2.3.57.zip",
-  "zipFallback": "https://github.com/lsj1266/history-maker/raw/refs/heads/dist/history-maker-2.3.57.zip",
-  "sha256": "31348e91975e5a8c9be8418c9fc74496f7b0d87e0c9941bf321471031fd0a7f7",
-  "size": 1587809
+  "notes": "v2.3.58 — 🧩 무료 스톡 0% 재조립: ① noStockFallback: true — Pixabay 실사 사진·동영상 스톡 검색 0회 차단, AI 설명 그림 + 깔끔한 핵심 문구 카드(engine/health.key_card_slide · 다크/아이보리 교차) + 부드러운 켄번즈로만 장면 구성 (자동 문지기 이전 편 실사 스톡 재사용 0건 자연 통과) ② 원격 kind: \"reassemble\"(engine/reassemble.py · 서버 _remote_reassemble_task) — 기존 폴더의 대본.md·설계도.json·도표.json·작업상태.json + ai_explain/ai_cut_NNN.jpg(AI 설명 그림 컷 번호 그대로) + Typecast 음성(.tts_cache·audio/scene_*.wav)을 재생성 없이 재사용(유료 Nano Banana 3 새 호출 0회 · Typecast 새 호출 0회 · 추가 0원) → 새 본편.mp4 · 쇼츠_예고편.mp4 · 썸네일.png · 메타.json · 검수보고.json · 콘택트시트.jpg → youtube_unlisted 업로드 ③ 과금 전 가드: 자산 없으면 ai_assets_missing/audio_assets_missing 즉시 중단 · upload:true 필수 · 같은 폴더 재조립 차단 원장(.remote_reassemble.json · force:true 예외) · 기존 공개/일부공개 영상 무접촉 ④ speech.build_narration(reuse_only=True) — 캐시가 비면 TTSReuseMissing(어떤 TTS 도 부르지 않음) · reassemble.narration_from_existing_audio 로 기존 scene wav 되살리기 ⑤ remote_cmd: kind reassemble · folder · noStockFallback 파싱 · command_label · tests/test_v2358.py · 전체 테스트 통과",
+  "zip": "https://raw.githubusercontent.com/lsj1266/history-maker/dist/history-maker-2.3.58.zip",
+  "zipFallback": "https://github.com/lsj1266/history-maker/raw/refs/heads/dist/history-maker-2.3.58.zip",
+  "sha256": "029f5038fc3e23a243774201a6f2c1bfe4444b67b9f4b8454030ea53ae30b5f1",
+  "size": 1615896
 }

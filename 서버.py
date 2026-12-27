@@ -136,6 +136,7 @@ from engine import comment_reply as comment_reply_mod  # noqa: E402  v2.3.57 �
 from engine import audio_norm as audio_norm_mod  # noqa: E402  v2.3.57 🔊 -14 LUFS 음량 정규화
 from engine import topic_queue as topic_queue_mod  # noqa: E402  v2.3.57 🏆 주간 성적표·벤치마킹·구조 로테이션 큐
 from engine import vision_qa as vision_qa_mod  # noqa: E402  v2.3.57 👁 0원 자체 AI 눈 검수
+from engine import reassemble as reassemble_mod  # noqa: E402  v2.3.58 🧩 무료 스톡 0% 재조립
 from engine import story as story_mod          # noqa: E402
 from engine import subtitle as sub_mod        # noqa: E402
 from engine import thumbnail as thumb_mod      # noqa: E402
@@ -150,6 +151,8 @@ from engine import youtube_upload as yt_mod    # noqa: E402
 from engine import ytstory as ytstory_mod     # noqa: E402
 
 PORT = 4320
+# v2.3.58 — 무료 스톡 0% 모드 설정 키 (Pixabay 실사 스톡 완전 차단 · AI 그림 + 핵심 문구 카드)
+NO_STOCK_SETTING = "noStockFallback"
 MAX_BODY = 80 * 1024 * 1024        # 요청 본문 상한 (책 캡처 10장 × 수 MB)
 JOBS = {}
 BATCHES = {}
@@ -747,6 +750,18 @@ def run_pipeline(job, plan_override=None, script_override=None):
             _fmt = ""
         job.log("제작 모드: %s%s" % (story_mod.MODE_LABEL[mode],
                                   (" · " + story_mod.preset_label(preset, mode)) if story_mod.has_presets(mode) else ""))
+        # v2.3.58 — 무료 스톡 0% 모드 (job.base 우선 · 없으면 저장 설정) + 재조립 자산 재사용 플래그
+        _ns_flag = (job.base or {}).get(NO_STOCK_SETTING)
+        if _ns_flag is None:
+            _ns_flag = s.get(NO_STOCK_SETTING)
+        _no_stock = bool(_ns_flag) and story_mod.is_health(mode)
+        _reuse_tts = bool((job.base or {}).get("ttsReuseOnly") is True)
+        _reuse_ai = bool((job.base or {}).get("reuseAi") is True)
+        if _reuse_tts:
+            s["_ttsReuseOnly"] = True      # build_narration 이 캐시만 이어 붙인다 (TTS 새 호출 0회)
+        if _no_stock:
+            job.log("무료 스톡 0% 모드: Pixabay 실사 사진·동영상 스톡 0컷 — AI 설명 그림 + 핵심 문구 카드 + 켄번즈"
+                    + (" · 기존 AI 그림 재사용 (새 호출 0회)" if _reuse_ai else ""))
         if _curio:
             job.log("일상·도시 원리: " + curiosity_mod.FORMULA_LINE)
         elif story_mod.is_health(mode):
@@ -763,6 +778,9 @@ def run_pipeline(job, plan_override=None, script_override=None):
             plan = plan_override
             scenes = script_override
             job.folder = job.folder or plan_override.get("_folder")
+            # v2.3.58 — 재조립: 대본 단계를 건너뛰므로 제목·주제 문자열을 여기서 채운다
+            topic_text = str(job.input or plan.get("title") or data.get("title") or "").strip()
+            job.log("재조립: 기존 대본·설계도 재사용 — 대본 작성 단계를 건너뜁니다 (%d장면)" % len(scenes))
         else:
             # 0) 참고 자료(e북 텍스트·캡처)가 있으면 사실만 먼저 뽑는다 (v2.2.6)
             ref = (job.base or {}).get("ref") or {}
@@ -1151,17 +1169,23 @@ def run_pipeline(job, plan_override=None, script_override=None):
             health_photo_text = bool(s.get("healthPhotoText", False))
             _um_path = used_media_mod.default_path()
             um_skip_ids, um_skip_urls = set(), set()
-            try:
-                um_skip_ids, um_skip_urls = used_media_mod.used_sets(channel=_ch_id, path=_um_path)
-                if um_skip_ids or um_skip_urls:
-                    job.log("편 간 사진 중복 방지: 이전 편에 쓴 실사 자산 %d건(id %d · url %d)은 이번 편에서 건너뜁니다"
-                            % (len(um_skip_ids) + len(um_skip_urls), len(um_skip_ids), len(um_skip_urls)))
-            except Exception as ex:
-                job.log("실사 사진 사용 기록을 읽지 못했습니다: %s" % str(ex)[:80])
+            if _no_stock:
+                # v2.3.58 — 무료 스톡 0%: Pixabay 실사 사진 검색·used_media 기록을 건너뛴다
+                job.set_step(3, 8, "핵심 문구 카드·도표를 그리는 중… (무료 스톡 0% · 사진 없음)")
+                job.log("무료 스톡 0%: Pixabay 실사 사진 검색 0회 — 핵심 문구 카드·도표로 장면을 채웁니다")
+            else:
+                try:
+                    um_skip_ids, um_skip_urls = used_media_mod.used_sets(channel=_ch_id, path=_um_path)
+                    if um_skip_ids or um_skip_urls:
+                        job.log("편 간 사진 중복 방지: 이전 편에 쓴 실사 자산 %d건(id %d · url %d)은 이번 편에서 건너뜁니다"
+                                % (len(um_skip_ids) + len(um_skip_urls), len(um_skip_ids), len(um_skip_urls)))
+                except Exception as ex:
+                    job.log("실사 사진 사용 기록을 읽지 못했습니다: %s" % str(ex)[:80])
             scene_images = health_mod.build_stills(
                 plan.get("board") or {}, len(scenes), job.folder, log=job.log,
                 progress=_progress(job, 3, 0, 100), watermark=health_wm, settings=s,
-                skip_ids=um_skip_ids, skip_urls=um_skip_urls, photo_text=health_photo_text, fmt=_fmt)
+                skip_ids=um_skip_ids, skip_urls=um_skip_urls, photo_text=health_photo_text, fmt=_fmt,
+                photos=(not _no_stock))
             # v2.3.56 — 이전 편에서 이미 쓴 실사 스톡 ID·URL 스냅샷(remember 전) — 문지기 재사용 검사용
             try:
                 job.stats["umUsedKeys"] = set("id:" + str(x) for x in um_skip_ids) | \
@@ -1172,8 +1196,9 @@ def run_pipeline(job, plan_override=None, script_override=None):
                 job.result["healthPhotoCredits"] = health_mod.photo_credits(plan.get("board") or {})
             except Exception:
                 job.result["healthPhotoCredits"] = []
-            job.log("건강창고 컷: 실사 배경 %d컷 · 도표 %d컷 · 워터마크 '%s'"
-                    % (sum(1 for sl in (plan.get("board") or {}).get("slides") or [] if sl.get("photo")),
+            job.log("건강창고 컷: %s %d컷 · 도표 %d컷 · 워터마크 '%s'"
+                    % (("실사 배경 0컷(무료 스톡 0%)" if _no_stock else "실사 배경"),
+                       sum(1 for sl in (plan.get("board") or {}).get("slides") or [] if sl.get("photo")),
                        sum(1 for sl in (plan.get("board") or {}).get("slides") or [] if not sl.get("photo")),
                        health_wm))
         elif essay_on:
@@ -1316,6 +1341,8 @@ def run_pipeline(job, plan_override=None, script_override=None):
 
         # 4) 성우 + BGM
         job.set_step(4, 0, "성우 녹음 준비…")
+        # v2.3.58 — 재조립(_reuse_tts)은 성우 재사용 모드: 캐시만 이어 붙이고 새 TTS 호출 0회
+        #   (캐시가 비면 build_narration 안에서 기존 audio/scene_*.wav 로 되살린다)
         narration = speech_mod.build_narration(
             scenes, job.folder, dict(s, mode=mode), log=job.log, progress=_progress(job, 4, 0, 85),
             should_stop=job.stop.is_set)
@@ -1510,12 +1537,15 @@ def run_pipeline(job, plan_override=None, script_override=None):
         #   나누고 컷마다 다른 실사 사진/도표를 넣는다 (health·infographic 공통 · 0원).
         if health_on:
             try:
+                # v2.3.58 — 무료 스톡 0% 모드 · 재조립은 기존 ai_explain/ai_cut_*.jpg 만 재사용 (새 유료 호출 0회)
+                _reuse_ai_dir = os.path.join(job.folder, "ai_explain") if _reuse_ai else ""
                 cut_images, cut_plan, cut_info = health_mod.expand_cuts(
                     plan.get("board") or {}, scenes, narration["scenes"], scene_plan,
                     scene_images, job.folder, gap=gap, settings=s, watermark=health_wm,
                     log=job.log, skip_ids=um_skip_ids, skip_urls=um_skip_urls,
                     xfade=xfade_v, photo_text=health_photo_text,
-                    should_stop=job.stop.is_set, fmt=_fmt)
+                    should_stop=job.stop.is_set, fmt=_fmt,
+                    no_stock=_no_stock, reuse_ai_dir=_reuse_ai_dir)
                 if cut_images and len(cut_plan) == len(cut_images):
                     scene_images, scene_plan = cut_images, cut_plan
                     job.result["healthCuts"] = cut_info
@@ -1526,17 +1556,19 @@ def run_pipeline(job, plan_override=None, script_override=None):
                     job.result["paidAiWon"] = int(cut_info.get("paidAiWon") or 0)
                     job.log("건강창고 다중 컷: " + health_mod.cut_summary(cut_info))
                     # v2.3.44 — 이번 편에 쓴 실사 사진·영상을 기록 → 다음 편은 다른 사진을 뽑는다
-                    try:
-                        _ep = str((job.base or {}).get("batch") or (job.base or {}).get("taskId")
-                                  or os.path.basename(job.folder) or "")
-                        _added = used_media_mod.remember(
-                            [c for c in scene_images if c.get("photo_asset_id") or c.get("video_asset_id")],
-                            channel=_ch_id, episode=_ep, path=_um_path)
-                        if _added:
-                            job.log("편 간 사진 중복 방지 기록: 새 실사 자산 %d건 → %s"
-                                    % (_added, used_media_mod.FILENAME))
-                    except Exception as ex:
-                        job.log("실사 사진 사용 기록을 남기지 못했습니다: %s" % str(ex)[:80])
+                    #   (v2.3.58 — 무료 스톡 0% 재조립은 실사 스톡을 쓰지 않으므로 기록·remember 하지 않는다)
+                    if not _no_stock:
+                        try:
+                            _ep = str((job.base or {}).get("batch") or (job.base or {}).get("taskId")
+                                      or os.path.basename(job.folder) or "")
+                            _added = used_media_mod.remember(
+                                [c for c in scene_images if c.get("photo_asset_id") or c.get("video_asset_id")],
+                                channel=_ch_id, episode=_ep, path=_um_path)
+                            if _added:
+                                job.log("편 간 사진 중복 방지 기록: 새 실사 자산 %d건 → %s"
+                                        % (_added, used_media_mod.FILENAME))
+                        except Exception as ex:
+                            job.log("실사 사진 사용 기록을 남기지 못했습니다: %s" % str(ex)[:80])
             except Exception as ex:
                 job.log("건강창고 다중 컷을 만들지 못해 장면당 1컷으로 계속합니다: %s" % str(ex)[:160])
         elif info_on:
@@ -1705,7 +1737,10 @@ def run_pipeline(job, plan_override=None, script_override=None):
                         _t = _pick_thumb_source(cand_thumb, None, settings=s, log=job.log)
                     if _t:
                         thumb_img = _t
-                        job.log("건강창고 썸네일 배경: 글자·배지 없는 원본 실사 사진으로 고름")
+                        if _no_stock:
+                            job.log("건강창고 썸네일 배경: 글자·배지 없는 원본 AI 설명 그림으로 고름")
+                        else:
+                            job.log("건강창고 썸네일 배경: 글자·배지 없는 원본 실사 사진으로 고름")
             except Exception as ex:
                 job.log("건강창고 썸네일 원본 사진을 고르지 못해 컷으로 계속합니다: %s" % str(ex)[:80])
         thumbs = thumb_mod.make_variants(thumb_img, job.folder,
@@ -2369,6 +2404,24 @@ def _apply_paid_explain(settings, req=None, mode="", preset=""):
     return eng
 
 
+def _apply_no_stock(settings, req=None, mode=""):
+    """v2.3.58 — 무료 스톡 0% 모드 (noStockFallback) — health 모드 전용.
+
+    true 면 Pixabay 실사 사진·동영상 스톡을 한 장도 쓰지 않고 AI 설명 그림 + 핵심 문구 카드만으로
+    장면을 구성한다(자동 문지기의 이전 편 실사 스톡 재사용 차단도 자연 통과).
+    · 명시(false 포함)되면 설정에 그대로 반영, 미지정이면 저장된 설정을 따른다.
+    """
+    s = settings if isinstance(settings, dict) else {}
+    b = req if isinstance(req, dict) else {}
+    if not story_mod.is_health(mode):
+        return False
+    cur = bool(s.get(NO_STOCK_SETTING))
+    if b.get("noStockFallback") is not None:
+        cur = bool(b.get("noStockFallback"))
+    s[NO_STOCK_SETTING] = bool(cur)
+    return bool(cur)
+
+
 def _free_override(settings, req=None):
     """v2.3.14 — 0원 고정(원격 freeOnly · paidImage=false · 화면 프리셋).
 
@@ -2500,6 +2553,8 @@ def start_auto_batch(b):
     _apply_typecast_voice(s, b)
     # v2.3.54 — 핵심 원리 유료 AI 설명 그림(Nano Banana 3 · health+curiosity 전용 · 최대 30장)
     _paid_explain = _apply_paid_explain(s, b, mode, preset)
+    # v2.3.58 — 무료 스톡 0% 모드 (Pixabay 실사 스톡 차단 · AI 설명 그림 + 핵심 문구 카드)
+    _no_stock = _apply_no_stock(s, b, mode)
     if b.get("voiceEngine") is not None or str(b.get("geminiVoice") or "").strip():
         _apply_voice_choice(s, _voice_override(s, b), b.get("geminiVoice"))
     if b.get("imageLook"):                      # v2.3.16 — 화풍(cinematic | editorial)
@@ -2791,6 +2846,9 @@ def start_auto_batch(b):
             batch.log("핵심 원리 유료 AI 설명 그림: Nano Banana 3 (gemini-nano-banana-3 · 유료 Gemini 키) %d컷 (하드 캡 30장) · 장당 $%.4f ≈ 71원 · 예상 약 %s원"
                       % (_pn, curiosity_mod.PAID_EXPLAIN_PER_USD,
                          format(curiosity_mod.paid_explain_won(_pn), ",")))
+        if _no_stock:
+            # v2.3.58 — 무료 스톡 0% 모드
+            batch.log("무료 스톡 0% 모드: Pixabay 실사 사진·동영상 스톡 0컷 — AI 설명 그림 + 깔끔한 핵심 문구 카드 + 켄번즈로만 구성합니다")
         try:
             batch.log("황금 3축 " + axes_mod.rotation_line(s, channel=_ch_arg))
         except Exception:
@@ -3041,12 +3099,139 @@ def _remote_reshorts_task(cmd):
     return res
 
 
+def _remote_reassemble_task(cmd):
+    """v2.3.58 — reassemble: 기존 폴더의 AI 설명 그림·Typecast 음성·대본을 재사용해 무료 스톡 0%로 재조립 + 업로드.
+
+    유료 API(유료 Gemini Nano Banana 3 · Typecast) 새 호출 0회 — 폴더에 그 자산이 없으면
+    과금 전에 멈춘다(engine/reassemble.load_episode). 기존 공개/일부공개 영상은 건드리지 않는다.
+    """
+    if RUNNING.get("id"):
+        return {"ok": False, "retry": True,
+                "error": "지금 작업이 진행 중입니다 — 끝난 뒤 무료 스톡 0% 재조립을 시작합니다"}
+    s = util.load_settings()
+    state = {}
+
+    def _progress(msg):
+        try:
+            remote_mod.set_progress(msg)
+        except Exception:
+            pass
+        try:
+            _hb_event("무료 스톡 0% 재조립 중")
+        except Exception:
+            pass
+        print("[재조립] " + str(msg)[:200], flush=True)
+
+    def _pipeline(plan, scenes, folder, minutes, job_base, log, progress):
+        job = Job(plan.get("title") or (scenes[0].get("text") or "")[:30], minutes, folder=folder)
+        job.base = dict(job_base or {})
+        JOBS[job.id] = job
+        state["job"] = job
+        with LOCK:
+            RUNNING["id"] = job.id
+        run_pipeline(job, plan_override=plan, script_override=scenes)
+        return job
+
+    def _upload(result, action, publish_at, log):
+        mode = story_mod.normalize_mode(result.get("mode") or "health")
+        _chj = str(result.get("channelId") or channels_mod.ALGOBOMYEON["id"])
+        _chj_arg = "" if _chj in ("", channels_mod.ALGOBOMYEON["id"]) else _chj
+        _us = util.load_settings()
+        token = _yt_token(mode, _chj_arg or None)
+        state["chArg"] = _chj_arg
+        up = _call_upload_episode(result, action, publish_at, log=log, mode=mode, token=token,
+                                  comment=bool(_us.get("autoComment", True)), settings=_us)
+        state["up"] = up
+        return up
+
+    _hb_event("무료 스톡 0% 재조립 시작")
+    try:
+        res = reassemble_mod.run(cmd, settings=s, pipeline_fn=_pipeline, upload_fn=_upload,
+                                 log=_progress, on_progress=_progress)
+    except Exception as ex:
+        msg = "reassemble_error — %s" % str(ex)[:160]
+        res = {"ok": False, "code": "reassemble_error", "error": msg, "message": msg}
+    job = state.get("job")
+    up = state.get("up") or (res.get("upload") if isinstance(res, dict) else None)
+    if isinstance(res, dict) and res.get("ok") and not res.get("skipped") and job is not None and up:
+        try:
+            job.result["upload"] = up
+            mode = story_mod.normalize_mode(job.result.get("mode") or "health")
+            _after_upload_hooks(up, title=str(job.result.get("title") or job.input or ""), mode=mode,
+                                channel=state.get("chArg") or None, settings=util.load_settings(),
+                                log=job.log, preset=str(job.result.get("preset") or ""),
+                                axis=str(job.result.get("axis") or ""))
+            _chj = str(job.result.get("channelId") or "")
+            if _chj:
+                try:
+                    channels_mod.add_upload_history(util.load_settings(), _chj, {
+                        "title": job.result.get("title") or job.input or "",
+                        "videoId": up.get("videoId") or "",
+                        "shortsId": (up.get("shorts") or {}).get("videoId") or "",
+                        "action": (up.get("action") or "unlisted"),
+                        "publishAt": up.get("publishAt") or ""})
+                except Exception:
+                    pass
+            try:
+                auto_mod.add_history({
+                    "title": job.result.get("title") or job.input or "", "input": job.input,
+                    "folder": job.result.get("folder") or job.folder or "",
+                    "videoId": up.get("videoId") or "",
+                    "shortsId": (up.get("shorts") or {}).get("videoId") or "",
+                    "action": (up.get("action") or "unlisted"),
+                    "privacy": up.get("privacy") or "",
+                    "publishAt": up.get("publishAt") or "",
+                    "duration": job.result.get("duration") or 0,
+                    "reassembled": True, "noStock": True},
+                    channel=(state.get("chArg") or None))
+            except Exception:
+                try:
+                    auto_mod.add_history({
+                        "title": job.result.get("title") or job.input or "",
+                        "folder": job.result.get("folder") or job.folder or "",
+                        "videoId": up.get("videoId") or "", "reassembled": True, "noStock": True})
+                except Exception:
+                    pass
+            try:
+                # v2.3.58 — 유튜브 주소가 붙은 검수보고를 동기로 배달(검수/패키지 + sync/history_previews)
+                _fld = job.result.get("folder") or job.folder or ""
+                share_mod.finish(result=dict(job.result or {}), folder=_fld, upload=up,
+                                 logs=list(job.logs or []), log=_progress,
+                                 settings=util.load_settings(), force_github=True)
+                # 검수보고.json · 콘택트시트.jpg 를 폴더 루트에도 한 벌 복사 (원본은 검수/패키지)
+                _pkg = os.path.join(_fld, "검수", "패키지")
+                for _fn in ("검수보고.json", "콘택트시트.jpg"):
+                    _src = os.path.join(_pkg, _fn)
+                    if os.path.isfile(_src):
+                        try:
+                            shutil.copyfile(_src, os.path.join(_fld, _fn))
+                        except Exception:
+                            pass
+            except Exception as ex:
+                print("[재조립] 검수보고 배달 실패(업로드는 성공): %s" % str(ex)[:160], flush=True)
+        except Exception as ex:
+            print("[재조립] 업로드 후 처리 실패: %s" % str(ex)[:160], flush=True)
+    _hb_event("무료 스톡 0% 재조립 끝")
+    try:
+        # poll_once 가 lastResult("ran"/"failed"/"skipped") 를 정리한 뒤에 한 번 더 상태 보고
+        _t = threading.Timer(3.0, lambda: _hb_event("무료 스톡 0% 재조립 결과"))
+        _t.daemon = True
+        _t.start()
+    except Exception:
+        pass
+    print("[원격] 재조립 명령: %s" % str((res or {}).get("message") or (res or {}).get("error") or "")[:200], flush=True)
+    return res
+
+
 def _remote_execute(cmd):
     """원격 명령 1건 → 자동 제작 큐 또는 불량 영상 정리. 실패 이유를 상태에 그대로 남긴다."""
     kind = str((cmd or {}).get("kind") or "auto_batch")
     if kind == "upload_task":
         # v2.3.42 — 완성된 로컬 작업을 원격으로 YouTube 업로드 (upload:true 가드 포함)
         return _remote_upload_task(cmd)
+    if kind == "reassemble":
+        # v2.3.58 — 기존 AI 그림·Typecast 음성·대본 재사용 → 무료 스톡 0% 재조립 + 업로드
+        return _remote_reassemble_task(cmd)
     if kind == "reshorts_task":
         # v2.3.48 — 기존 본편은 그대로, 쇼츠만 다시 굽고 단독 업로드 (upload:true 가드 포함)
         return _remote_reshorts_task(cmd)
@@ -4301,6 +4486,8 @@ def state_payload():
         "goldenPublishEvening": ["%02d:%02d" % auto_mod.GOLDEN_EVENING[0],
                                  "%02d:%02d" % auto_mod.GOLDEN_EVENING[1]],
         "paidExplainBudgetWon": int(s.get("paidExplainBudgetWon", 2000) or 0),
+        # v2.3.58 — 무료 스톡 0% 모드 (Pixabay 실사 스톡 차단 · AI 그림 + 핵심 문구 카드)
+        "noStockFallback": bool(s.get(NO_STOCK_SETTING, False)),
         "autoPlaylist": bool(s.get("autoPlaylist", True)),
         "benchmarkQueue": bool(s.get("benchmarkQueue", True)),
         "autoSelfQa": bool(s.get("autoSelfQa", True)),

@@ -41,6 +41,10 @@ GEMINI_UNIT_SENTENCES = 3
 TYPECAST_REQUEST_GAP = 0.4
 
 
+class TTSReuseMissing(RuntimeError):
+    """v2.3.58 — 성우 재사용(reuse_only) 모드에서 캐시가 비어 있을 때 (새 TTS 호출 금지)."""
+
+
 def gemini_units(text, limit=GEMINI_UNIT_CHARS, max_sentences=GEMINI_UNIT_SENTENCES):
     """v2.3.30 — Gemini TTS 한 번에 읽을 단위: 문장 2~3개(≤170자)를 묶어 연결된 억양으로 읽힌다.
 
@@ -631,8 +635,16 @@ def prepare_my_voice(scenes, workdir, settings, v=None, log=print, progress=None
         return None
 
 
-def build_narration(scenes, workdir, settings, log=print, progress=None, should_stop=None):
-    """장면별 음성을 만들고 (파일, 길이) 목록을 돌려준다."""
+def build_narration(scenes, workdir, settings, log=print, progress=None, should_stop=None,
+                    reuse_only=False):
+    """장면별 음성을 만들고 (파일, 길이) 목록을 돌려준다.
+
+    v2.3.58 — reuse_only=True(또는 설정 `_ttsReuseOnly: true`): 이미 받아 둔 성우 캐시(.tts_cache/*.wav)만
+    이어 붙인다. 캐시가 한 조각이라도 비면 Typecast·Gemini 등 유료/외부 TTS 를 부르지 않고,
+    이미 만들어 둔 audio/scene_*.wav 로 되살린다(reassemble.narration_from_existing_audio).
+    그것도 없으면 TTSReuseMissing 으로 멈춘다 (무료 스톡 0% 재조립 — 추가 과금 0원).
+    """
+    reuse_only = bool(reuse_only or (settings or {}).get("_ttsReuseOnly") is True)
     from .util import find_ffmpeg
     ffmpeg, ffprobe = find_ffmpeg(log)
     v = normalize_voice(settings or {})
@@ -694,13 +706,13 @@ def build_narration(scenes, workdir, settings, log=print, progress=None, should_
         # v2.3.30 — 0.18초는 너무 촘촘해 말이 이어 붙는다. Gemini 문서 성우는 0.30초 기본 + 부호별 0.25~0.5초
         sentence_pause = GEMINI_DOC_PAUSE
     if engine == "typecast":
-        if not typecast_tts.available(settings or {}):
+        if not reuse_only and not typecast_tts.available(settings or {}):
             # v2.3.53 — 키가 없다고 Gemini(Charon)·무료 성우로 조용히 바꾸지 않는다.
             #   (v2.3.32~52: 여기서 engine="free" 로 내려가거나 resolve_engine 이 gemini 를 돌려줬다)
             msg = typecast_key_missing_message(settings or {})
             log("⚠ Typecast 성우로 설정됐지만 API 키가 없습니다 — " + msg)
             raise RuntimeError(msg)
-        _kp = typecast_tts.key_problem(settings or {})
+        _kp = "" if reuse_only else typecast_tts.key_problem(settings or {})
         if _kp:
             # v2.3.55 — 키에 한글·‘…’ 같은 비ASCII 글자가 섞이면 헤더에서 'ordinal not in range(256)' 로 죽는다
             log("⚠ Typecast API 키에 문제가 있습니다 — " + _kp)
@@ -714,6 +726,8 @@ def build_narration(scenes, workdir, settings, log=print, progress=None, should_
                 % (typecast_tts.voice_name(settings or {}), tc_voice, tc_tempo, tc_emotion))
         if mode_key != "sleep":
             sentence_pause = GEMINI_DOC_PAUSE
+    if reuse_only:
+        log("성우 재사용 모드 — 이미 받아 둔 음성 캐시만 이어 붙입니다 (Typecast·Gemini 등 TTS 새 호출 0회)")
     if engine == "elevenlabs" and not (el_key and el_voice):
         log("ElevenLabs 키/Voice ID가 없어 무료 성우로 진행합니다")
         engine = "free"
@@ -771,7 +785,12 @@ def build_narration(scenes, workdir, settings, log=print, progress=None, should_
             jobs.append((si, uniq[key]))
         todo = [u for u in uniq.values()
                 if not (os.path.isfile(u["wav"]) and os.path.getsize(u["wav"]) > 2000)]
-        if eng == "typecast" and todo:
+        if reuse_only and todo:
+            # v2.3.58 — 캐시가 비면 어떤 TTS 도 부르지 않고 즉시 멈춘다 (추가 과금 0원)
+            raise TTSReuseMissing(
+                "tts_reuse_missing — 기존 성우 캐시가 부족해 새로 합성하지 않고 멈춥니다 "
+                "(필요 %d조각 · 캐시에 있음 %d조각)" % (len(todo), len(uniq) - len(todo)))
+        if eng == "typecast" and todo and not reuse_only:
             # v2.3.32 — 20만 자 상한 안전 가드: 남은 크레딧 < 요청 글자 수 + 500자 면 차단
             need_chars = sum(len(str(u.get("para") or "")) for u in todo)
             g = typecast_tts.guard_budget(need_chars, settings or {})
@@ -845,7 +864,23 @@ def build_narration(scenes, workdir, settings, log=print, progress=None, should_
         return jobs
 
     jobs = None
-    if engine == "gemini":
+    if reuse_only:
+        # v2.3.58 — 재사용 모드: 캐시 이어 붙이기만 한다. 캐시가 비면 어떤 TTS 도 부르지 않고
+        #   이미 만들어 둔 audio/scene_*.wav 로 되살린다 (그것도 없으면 TTSReuseMissing).
+        try:
+            jobs = run_engine(engine)
+        except TTSReuseMissing:
+            from . import reassemble as _ras
+            log("성우 재사용 캐시가 부족합니다 — 이미 만들어 둔 audio/scene_*.wav 로 내레이션을 되살립니다")
+            try:
+                return _ras.narration_from_existing_audio(
+                    [dict(x, text=x.get("text") or "") for x in (scenes or [])], workdir,
+                    settings or {}, log=log)
+            except Exception as ex:
+                raise TTSReuseMissing(
+                    "tts_reuse_missing — 기존 성우 캐시도 장면 음성 파일도 없어 새로 합성하지 않고 멈춥니다 (%s)"
+                    % str(ex)[:120])
+    if jobs is None and engine == "gemini":
         try:
             jobs = run_engine("gemini")
         except Exception as ex:

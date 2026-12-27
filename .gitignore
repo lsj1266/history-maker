@@ -33,6 +33,7 @@ Thumbs.db
 .remote_seen.json
 .remote_state.json
 .remote_uploads.json
+.remote_reassemble.json
 .share_done.json
 
 # v2.3.38 회차 교대 카운터 (이 PC 전용)

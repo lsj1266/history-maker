@@ -40,7 +40,8 @@ SEEN_MAX = 200                # 기억할 명령 id 수
 MAX_BUSY_POLLS = 1440         # 작업 중이라 기다리는 최대 횟수 (15초 × 1440 = 6시간)
 # v2.3.42 — upload_task: 완성된 로컬 작업(taskId)을 지정 채널 YouTube 로 올리는 원격 업로드 명령
 # v2.3.48 — reshorts_task: 기존 본편은 그대로 두고 쇼츠만 다시 굽고 단독 업로드
-KINDS = ("auto_batch", "clean_previews", "stop", "cancel", "upload_task", "reshorts_task")
+# v2.3.58 — reassemble: 기존 폴더의 AI 설명 그림·Typecast 음성·대본을 재사용해 무료 스톡 0%로 재조립
+KINDS = ("auto_batch", "clean_previews", "stop", "cancel", "upload_task", "reshorts_task", "reassemble")
 # v2.3.41 — 원격 1줄 지시 완주 경로: approved:true + 주제(또는 "auto") 한 줄만 보내면
 #   대분(8분 30초 4,400~5,000자 + 쇼츠) → TTS → 실사/클립 → 본편·쇼츠 MP4 → 제목·설명·고정댓글 체크표까지 자동 제작
 KIND_ALIASES = {"one": "auto_batch", "one_shot": "auto_batch", "oneshot": "auto_batch",
@@ -54,7 +55,12 @@ KIND_ALIASES = {"one": "auto_batch", "one_shot": "auto_batch", "oneshot": "auto_
                 "reshorts_task": "reshorts_task", "reshorts": "reshorts_task",
                 "reshorts-task": "reshorts_task", "reshoot_shorts": "reshorts_task",
                 "shorts_reshoot": "reshorts_task", "shorts_remake": "reshorts_task",
-                "reshoot": "reshorts_task"}
+                "reshoot": "reshorts_task",
+                # v2.3.58 — 무료 스톡 0% 재조립 원격 명령 별칭
+                "reassemble": "reassemble", "reassemble_task": "reassemble",
+                "reassemble-task": "reassemble", "rebuild": "reassemble",
+                "no_stock_rebuild": "reassemble", "restock_zero": "reassemble",
+                "재조립": "reassemble"}
 AUTO_TOPICS = ("auto", "자동", "자동선택", "자동 선택", "알아서", "random", "*", "any", "아무거나", "랜덤")
 # 이 필드들이 하나도 없으면 '한 줄 지시'로 보고 알고보면 TV 8~9분 미드롤 기본값을 채운다
 _ONELINE_FIELDS = ("mode", "style", "modeKey", "minutes", "count", "publishMode", "action",
@@ -62,7 +68,7 @@ _ONELINE_FIELDS = ("mode", "style", "modeKey", "minutes", "count", "publishMode"
                    "hour", "imageEngine", "voiceEngine", "freeOnly", "paidImage", "lowCost",
                    "rate", "pitch", "preset", "category", "source", "format", "seedKey",
                    "typecastVoiceId", "typecastModel", "typecastTempo", "typecastEmotion",
-                   "explainImageEngine", "paidExplainCount")
+                   "explainImageEngine", "paidExplainCount", "noStockFallback", "folder")
 ONELINE_MINUTES = 9          # 8~9분(중간광고 · 8분 30초 목표 · 4,400~5,000자)
 ONELINE_MODE = "health"      # 알고보면 TV
 # v2.3.20 — 원격 명령에서 그림 엔진 고르기 (유료 nano3/flash · 무료 free/hf/photo)
@@ -369,6 +375,10 @@ def normalize(raw):
         "publishAt": str(raw.get("publishAt") or raw.get("publish_at") or "").strip()[:40],
         "force": (raw.get("force") is True),
         "comment": bool(raw.get("comment", True)),
+        # v2.3.58 — 무료 스톡 0% 모드 (Pixabay 실사 스톡 완전 차단 · AI 그림 + 핵심 문구 카드만)
+        "noStockFallback": (bool(raw.get("noStockFallback")) if raw.get("noStockFallback") is not None else None),
+        # v2.3.58 — reassemble: 재조립할 대상 폴더 (폴더 이름 또는 경로)
+        "folder": str(raw.get("folder") or raw.get("targetFolder") or raw.get("target") or "").strip()[:200],
         "episode": (int(raw.get("episode")) if str(raw.get("episode") or "").strip().isdigit() else None),
     }
 
@@ -490,6 +500,9 @@ def build_request(cmd):
         req["imageEngine"] = clamp_image_engine(cmd.get("imageEngine"))
     if cmd.get("paceSchedule") is not None:
         req["paceSchedule"] = bool(cmd.get("paceSchedule"))
+    # v2.3.58 — 무료 스톡 0% 모드 (명시된 경우에만 싣는다)
+    if cmd.get("noStockFallback") is not None:
+        req["noStockFallback"] = bool(cmd.get("noStockFallback"))
     if cmd.get("upload") is True:                # v2.3.32 — 명시적으로 true 일 때만
         req["upload"] = True
     # v2.3.42 — upload_task 매개변수 되돌려 싣기 (서버 _remote_execute 가 사용)
@@ -522,6 +535,10 @@ def command_label(cmd):
         tid = str(cmd.get("taskId") or cmd.get("videoId") or "").strip() or "대상 없음"
         pm = str(cmd.get("publishMode") or "").strip() or "?"
         return "🔁 쇼츠 재굽기 · %s (%s)" % (tid[:36], pm)
+    if str(cmd.get("kind") or "") == "reassemble":
+        fld = str(cmd.get("folder") or cmd.get("taskId") or "").strip() or "대상 없음"
+        pm = str(cmd.get("publishMode") or "").strip() or "?"
+        return "🧩 무료 스톡 0%% 재조립 · %s (%s)" % (os.path.basename(fld.replace("\\", "/").rstrip("/"))[:36], pm)
     topic = str(cmd.get("topic") or "").strip()
     n = clamp_count(cmd.get("count"))
     if cmd.get("oneShot"):

@@ -1,8 +1,10 @@
-# 영상공장 v2.3.57 (히스토리메이커) — 역사 다큐 + 웹툰·실화 + 스틱맨 + 🌙 수면 낭독 + 📊 랭킹 차트 + 📋 인포그래픽 다큐 + 💪 알고보면 TV 스튜디오 + 📚 교양·철학 만화 정리 + 🛠 원리·공학 교대 쇼츠 + 🔥 헬마드 공식·다채널·수익화 + 📤 원격 업로드(upload_task) + 📺 채널 프로필 유튜브 연결 + 🔁 쇼츠만 재굽기(reshorts_task) + 🏙 일상·도시 원리(curiosity · 신비한 건축사전 결) + 🛠 화질·썸네일 매칭 수리(1080p 고화질·주제 일치 썸네일) + 🏙 핵심 원리 AI 설명 그림(단면도·작동) + 💰 수익화 완전체 14종(채널 포맷 자동 고정 + 자체 AI 눈 검수·AI 댓글 답글·첫 15초 게이트·A/B 3세트·예산 상한·주간 성적표·황금 시간 예약·-14 LUFS·벤치마킹 구조 로테이션·재생목록·챕터·RPM 점수)
+# 영상공장 v2.3.58 (히스토리메이커) — 역사 다큐 + 웹툰·실화 + 스틱맨 + 🌙 수면 낭독 + 📊 랭킹 차트 + 📋 인포그래픽 다큐 + 💪 알고보면 TV 스튜디오 + 📚 교양·철학 만화 정리 + 🛠 원리·공학 교대 쇼츠 + 🔥 헬마드 공식·다채널·수익화 + 📤 원격 업로드(upload_task) + 📺 채널 프로필 유튜브 연결 + 🔁 쇼츠만 재굽기(reshorts_task) + 🏙 일상·도시 원리(curiosity · 신비한 건축사전 결) + 🛠 화질·썸네일 매칭 수리(1080p 고화질·주제 일치 썸네일) + 🏙 핵심 원리 AI 설명 그림(단면도·작동) + 💰 수익화 완전체 14종(채널 포맷 자동 고정 + 자체 AI 눈 검수·AI 댓글 답글·첫 15초 게이트·A/B 3세트·예산 상한·주간 성적표·황금 시간 예약·-14 LUFS·벤치마킹 구조 로테이션·재생목록·챕터·RPM 점수) + 🧩 무료 스톡 0% 재조립(noStockFallback·reassemble)
 클릭 몇 번으로 **자료 수집 → 대본 → 시네마틱 그림 → 성우·BGM → 영상 조립 → 유튜브 제목·썸네일**까지
 만들어 주는 프로그램입니다. (로이창고와 별개로 도는 독립 프로그램 · 로이창고는 건드리지 않습니다)
 
 지원 모드: 역사 다큐 · 웹툰·실화 스토리 · 스틱맨(경제·심리·생활) · 🌙 수면 낭독 · 📊 랭킹 차트 · 🔭 우주·심해 미스터리 · 💼 기업·재벌·경제사 · 📋 인포그래픽 다큐 · 💪 건강창고 도표 · 📚 교양·철학 만화 정리
+
+v2.3.58 (2026-12-27) — 🧩 **무료 스톡 0% 재조립** — ① `noStockFallback: true` 무료 스톡 0% 모드(Pixabay 실사 사진·동영상 검색 0회 · AI 설명 그림 + 깔끔한 핵심 문구 카드 + 켄번즈) ② 원격 `kind: "reassemble"` — 기존 폴더의 AI 설명 그림(`ai_explain/ai_cut_*.jpg`) · Typecast 음성(`.tts_cache`·`audio/scene_*.wav`) · 대본(`대본.md`·`설계도.json`·`도표.json`)을 **재생성 없이** 재사용 (유료 Nano Banana 3 새 호출 0회 · Typecast 새 호출 0회 · 추가 0원) → 새 `본편.mp4` · `쇼츠_예고편.mp4` · `썸네일.png` · `검수보고.json` · `콘택트시트.jpg` → `youtube_unlisted` 업로드 ③ 자산이 없으면 과금 전에 즉시 중단(`ai_assets_missing`·`audio_assets_missing`) · 같은 폴더 재조립 차단 원장(`.remote_reassemble.json`·`force`) ／ 「v2.3.58 자세히」
 
 v2.3.57 (2026-12-27) — 💰 **수익화 완전체 14종 기능** — ① 채널별 포맷 자동 고정(알고보면 TV=`curiosity` · 머니체크 TV=`moneycheck`) ② AI 자동 댓글 답글(`engine/comment_reply.py` · 무료 Gemini 0원) ③ 쇼츠→본편 고정 멘트 「뒷원리는 아래 관련 동영상」 ④ 첫 15초 이탈 방지 게이트 ⑤ 제목·썸네일 A/B 3세트 ⑥ 유료 그림 편당 예산 상한(기본 2,000원) ⑦ 주간 성적표 → 잘 터진 주제 자동 복제 ⑧ 황금 시간대 자동 예약 공개(18:30~20:00) ⑨ `-14 LUFS` 자동 맞춤(`engine/audio_norm.py`) ⑩ 벤치마킹 + 전개 구조 로테이션 + 주제 큐(`engine/topic_queue.py`) ⑪ 재생목록 자동 분류 ⑫ 챕터 타임스탬프 자동 삽입 ⑬ 고단가 RPM 키워드 점수제 ⑭ 0원 자체 AI 눈 검수(`engine/vision_qa.py` · `selfQaPass`) ／ 「v2.3.57 자세히」
 
@@ -1213,6 +1215,16 @@ v2.3.27 (2026-12-18) — **🎙️ Gemini 성우(유료) 정상 동작 · 🖼�
 · 🖼 **이전 스타일 기본값** — 본편 실사 컷은 밝은 전체 실사 사진 + 작은 좌상단 채널명 배지 + 작은 우상단 번호 칩 + 하단 자막 박스(1~2줄)만. 우상단 워터마크 문구·가운데 노란 키워드는 찍지 않습니다(`PHOTO_TEXT_DEFAULT=False` 유지). 썸네일은 `make_photo_thumbnail` — 밝은 전체 실사 사진 위 좌상단 채널 배지 + 안전 여백(좌우·상하 5.5%) 안의 1~2줄 제목만, 분할 검은 반쪽·반쪽 스틱맨·경계 잘림 없음.
 · ✅ v2.3.44 유지 — 하드 컷(`XFADE_CUT=0`), `TOPIC_KO_EN` 대사↔사진 매칭, `fullHD` 고해상도·선명화, `used_media.json` 편 간 사진 중복 방지.
 · 🧪 `tests/test_v2345.py` — 비운동 3주제 `stick_compare` 0개·운동 상투어 0건, 운동 2주제 기존 자세 도표·루틴 허용, 머니체크 채널명 0건 검증, 새 스타일 기본값.
+
+## v2.3.58 자세히 — 🧩 무료 스톡 0% 재조립 (noStockFallback · 원격 reassemble)
+
+성재님 2026-12-27 — 1호 파일럿(`아파트 15층 엘리베이터, 케이블이 끊어지면 정말 그대로 떨어질까?`)이 자동 문지기에 막혔습니다: AI 설명 그림 28컷(Nano Banana 3 · $1.4112 ≈ 1,988원)은 완벽했는데, 무료 Pixabay 실사 스톡이 엉뚱한 사진(나무판·블랙홀·꽃·호텔 침대)이고 이전 편 실사 스톡 재사용 46건이었기 때문입니다. 카드에서 **① 무료 스톡 0% — 이미 뽑은 AI 그림 28장 + 챕터 카드만 써서 무료 재조립 (추천 · 추가 0원)** 을 고르셔서 만들었습니다.
+
+· ① **무료 스톡 0% 모드** (`noStockFallback: true` · `engine/health.py` `expand_cuts(no_stock=True)` · `key_card_slide()` · `strip_board_photos()` · `서버.py` `_apply_no_stock()`) — Pixabay 실사 사진·동영상 클립 검색을 **완전히 차단**(검색 0회 · 다운로드 0회). AI 설명 그림이 붙지 않은 컷은 대본 문장에서 숫자·첫 구절을 뽑은 **깔끔한 핵심 문구 카드**(다크/아이보리 교차)로 채우고, 모든 컷에 부드러운 켄번즈(줌·팬)로 이어 붙입니다. 자동 문지기의 이전 편 실사 스톡 재사용 검사는 실사 0컷이라 자연히 0건 통과.
+· ② **원격 명령 `kind: "reassemble"`** (`engine/reassemble.py` 신규 · `서버.py` `_remote_reassemble_task()` · `remote_cmd.py` KINDS/별칭/`folder`·`noStockFallback`) — 기존 폴더에서 `대본.md`·`설계도.json`·`도표.json`·`작업상태.json` 을 읽어 plan·scenes 복원 → `run_pipeline(plan_override, script_override)` 로 3~6단계(그림·성우·조립·메타·썸네일·쇼츠)만 다시 돕니다. 안전 가드: `upload: true` 필수 · `publishMode` 검증 · 폴더에는 `ai_explain/ai_cut_NNN.jpg` 와 기존 음성이 있어야 하며 없으면 `ai_assets_missing`/`audio_assets_missing` 으로 과금 전에 중단 · 같은 폴더는 원장 `.remote_reassemble.json` 으로 두 번 재조립하지 않음(`force: true` 예외).
+· ③ **유료 AI · TTS 새 호출 0회** — `expand_cuts(reuse_ai_dir=folder/ai_explain)` 가 기존 `ai_cut_NNN.jpg` 를 컷 번호 그대로 재사용(컷 1 → `ai_cut_001.jpg`) · `speech.build_narration(reuse_only=True)` 는 `.tts_cache` 캐시만 이어 붙이고 캐시가 비면 `TTSReuseMissing` 으로 멈춤(어떤 TTS 도 부르지 않음) · 캐시가 없으면 `reassemble.narration_from_existing_audio()` 가 이미 만들어 둔 `audio/scene_*.wav` 로 내레이션을 되살림(무료 ffmpeg).
+· ④ **결과물** — 새 `본편.mp4`(하드 컷 · crf16) · `쇼츠_예고편.mp4` · `썸네일.png`/`썸네일_B.png`(AI 설명 그림 중 대표 1장) · `메타.json` · `유튜브_제목설명.txt` · `검수보고.json`·`콘택트시트.jpg`(검수/패키지 + 폴더 루트 사본, sync/history_previews 배달) → `youtube_unlisted` 업로드(본편 + 쇼츠 · 고정댓글 · 재생목록/댓글 답글 훅) · 기존 공개(QXDhX68nU1M·wdqM_mYcXhQ)/일부공개(zR2Jts0HWko) 영상은 건드리지 않음.
+· 🧪 `tests/test_v2358.py` — `noStockFallback` 파싱·`_apply_no_stock`·라우팅 · `key_card_slide`(렌더 백지 0) · `strip_board_photos` · `expand_cuts(no_stock=True)`(검색 0회 · AI 재사용 0회 생성 · 컷 수 불변) · `build_narration(reuse_only=True)` · reassemble 검증/원장/폴더 복원/음성 되살리기 · 4장면 끝-끝 모의 재조립(유료·TTS·스톡 새 호출 0회).
 
 ## v2.3.57 자세히 — 💰 수익화 완전체 14종 기능 탑재
 
