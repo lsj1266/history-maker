@@ -1,0 +1,112 @@
+■ 추천 제목 — 메인 + 대체 3개 (CTR 테스트용)
+1. 아파트 15층 엘리베이터, 케이블이 끊어지면 정말 그대로 떨어질까?
+2. 15층 아파트 엘리베이터, 케이블이 끊어지면 정말 추락할까
+3. 케이블 8가닥이 잘려도 엘리베이터가 절대 안 떨어지는 이유
+4. 15층 꼭대기 승강기 추락은 왜 물리적으로 불가능할까
+
+■ 썸네일 카피 A
+15층 엘리베이터 정말 떨어질까
+■ 썸네일 카피 B
+줄 8가닥 끊기면 바닥에 꽂힐까
+· 왼쪽 위 서브 태그: 9분으로 알아보는 도시 원리
+· 왼쪽 아래 박스: 아파트 엘리베이터 안전 구조
+· 두 장 모두 저장됨 (썸네일.png · 썸네일_B.png) — 유튜브 스튜디오 '테스트 및 비교'에 쓰세요
+
+■ 설명란
+알고보면 TV에서 전해드리는 일상 속 도시 과학 이야기입니다. 매일 타는 15층 아파트 엘리베이터의 강철 케이블 8가닥이 모두 끊어져도 바닥으로 추락하지 않는 4중 안전 구조와 물리적 제동 원리를 분석합니다. 영상 속 수치는 공개 자료 및 표준 기술 기준을 바탕으로 한 예시 가정일 수 있습니다. 우리가 무심코 누르는 승강기 버튼 뒤에 숨겨진 정밀한 도시 공학 원리가 궁금하시다면 알고보면 TV 구독과 댓글 부탁드립니다!
+
+※ '알고보면 TV'의 일상·도시 원리 영상은 공개 자료·표준 기준을 바탕으로 재구성한 참고·교양 콘텐츠이며, 수치는 예시 가정일 수 있습니다. 실제 시설·장비의 동작과 안전 기준은 공식 설명서·기관 안내를 따르세요.
+
+[안내] '알고보면 TV'의 실사 사진·영상은 무료 스톡(Pixabay 등)이며, 핵심 원리 설명용 단면·작동 그림 일부와 내레이션 목소리는 무료 AI로 만들었습니다.
+
+■ 기준 안내
+※ 이 영상의 수치는 공개 자료·표준 기준을 바탕으로 한 예시 가정이며, 실제 시설·장비·현장 조건에 따라 달라질 수 있습니다.
+
+[안내] '알고보면 TV'의 실사 사진·영상은 무료 스톡(Pixabay 등)이며, 목소리는 AI로 만들었습니다.
+
+⏱ 타임스탬프
+00:00 15층 추락 — 15층 아파트 엘리베이터 줄
+00:27 8가닥 와이어 강철 케이블이 카를 단단히 홀
+00:52 와이어 1가닥으로 버티는 설계 기준
+01:18 15층 높이 45m에서 자유낙하하는 공포
+01:45 주의할 점 · 흔한 오해
+02:10 만약 케이블 8가닥이 모조리 잘린다면
+02:36 A 케이블이 끊어지며 카가 내려갑니다
+02:59 B 위쪽 조속기 도르래가 미친듯이 회전
+03:21 정격 속도 115프로 넘는 즉시 기계 반응
+03:42 C 조속기 로프가 멈추며 레버를 끌어올립니다
+04:02 카 하단 비상정지장치 wedge 튀어나옴
+04:22 낙하할수록 쐐기가 쇠를 더 파고듭니다
+04:42 1m에서 2m 이내에 쇠 소리 내며 멈춤
+05:03 엘리베이터 뒤쪽에 달린 반대편 쇠덩어리
+05:26 사람이 안 탔을 때 줄 잘리면 위로 솟구침
+05:47 천장 들이받음 막는 상향 과속 제동 장치
+06:08 최하층 바닥 밑에 숨겨진 마지막 보루
+06:23 유압 오일 피스톤이 눌리며 잔여 충격 흡수
+06:42 4중 안전망 강철줄 조속기 쐐기 완충기 4중
+07:04 주의할 점 · 흔한 오해
+07:26 카가 층 위치에 맞물려야만 잠금 해제
+07:46 실천 체크리스트 · 핵심 숫자
+08:11 승강기 안에 붙은 노란 안전검사 합격증
+08:34 자주 묻는 질문 Q&A
+08:58 카 상부 틈새로 공기가 항상 순환합니다
+09:26 정전돼도 추락하지 않는 순수 물리 장치
+09:51 12km 하수관 변기 물티슈가 달리는 지하
+10:17 그럼 폭우 올 때 지하철 터널은 왜 안 잠길
+10:46 주의할 점 · 흔한 오해
+11:18 실천 체크리스트 · 핵심 숫자
+
+📚 참고 근거자료 / 키워드
+· 승강기 안전운행 및 관리에 관한 운영규정
+· 한국승강기안전공단 승강기 안전검사기준
+· 우리역사넷(국사편찬위원회) · 1970년대 도시 빈민층의 애환-난장이가 쏘아올린 작은 공 — https://contents.history.go.kr/id/hm_164_0050
+· 우리역사넷(국사편찬위원회) · 5) 도시인의 주거지역과 생태적 특성 — https://contents.history.go.kr/id/nh_001_0020_0030_0050
+· 우리역사넷(국사편찬위원회) · (1) 중간층의 서민 주거지역 — https://contents.history.go.kr/id/nh_001_0020_0030_0050_0010
+· 키워드: 15층, 추락, —, 아파트, 엘리베이터, 줄이, 끊어, 8가닥, 와이어, 강철, 케이블이, 카를
+
+🖼 실사 사진 출처 (합법 무료 스톡)
+· apartment, balcony, facade, residential, building, architecture, modern, urban, · wal_172619 · Pixabay License · Pixabay
+· horror, Halloween, child, doll, mask, tunnel, sewer, underground, corridor, dark · ELG21 · Pixabay License · Pixabay
+· architecture, elevator, atrium, office, building, interior, modern, corporate, b · GrammarCop · Pixabay License · Pixabay
+· sewage treatment plant, wastewater, environmental protection, environment, clean · WFranz · Pixabay License · Pixabay
+· wastewater, treatment, sewage, plant, clarifier, sedimentation, tank, basin, wat · 5056468 · Pixabay License · Pixabay
+· lotus, water-lily, lily-pad, pond, flower, blossom, bloom, aquatic-plant, water, · ha11ok · Pixabay License · Pixabay
+· 동영상: water, pipe, drainage, culvert, outflow, discharge, stream,  · danydory · Pixabay License · Pixabay
+· water lily, pond, lily pads, beautiful flowers, flower, petals, blossom, bloom, · suju-foto · Pixabay License · Pixabay
+· 동영상: water, fountain, flowing-water, pipe, stream, trickle, splas · giusti596 · Pixabay License · Pixabay
+· tower-crane, crane, construction, building, site, industrial, machinery, equipme · analogicus · Pixabay License · Pixabay
+· industry, panorama, sky, architecture, coal-mine, mining, shaft, headframe, towe · eloneo · Pixabay License · Pixabay
+· crane, hook, lifting, construction, site, steel, beam, sky, cloud, cable, indust · 652234 · Pixabay License · Pixabay
+
+
+#엘리베이터 #도시원리 #안전장치 #알고보면TV
+
+■ 검색 태그(유튜브 태그칸에 붙여넣기)
+엘리베이터원리, 승강기안전장치, 엘리베이터추락, 조속기원리, 비상쐐기, 균형추, 유압완충기, 도시공학, 일상속원리, 건축기술
+
+■ 재생목록 추천
+도시원리 탐구
+
+■ 고정 댓글 초안
+📌 저장용 5줄 체크표
+1. 8가닥 강철 케이블: 1가닥만 남아도 카 전체 하중 완벽 지탱
+2. 115% 속도 감지: 과속 발생 시 원심력으로 기계식 톱니 작동
+3. 비상 쐐기 제동: 낙하 중력 자체를 이용해 레일을 이빨처럼 콱 죔
+4. 1.5톤 균형추: 위로 솟구치는 상향 과속까지 완벽히 차단함
+5. 지하 1.5m 피트: 유압 오일 피스톤이 최후의 잔여 흡수 엘리베이터를 타면서 추락 공포를 느껴본 적이 있으신가요?
+
+■ 중간광고 넣기 좋은 시점
+02:36 , 05:19 , 08:01 , 10:21
+
+■ 영상 정보
+길이: 11분 47초 · 장면 30개 · 대본 4382자
+
+■ 쇼츠 → 본편 유입 체크
+· 설명란 자리: {MAIN_VIDEO_URL}
+☑ 쇼츠 설명란 맨 앞에 본편 URL 넣기 (자리: {MAIN_VIDEO_URL})
+☑ 유튜브 스튜디오 → 콘텐츠 → 쇼츠 → '관련 동영상' → 본편 선택
+☑ 쇼츠 고정댓글에 본편 링크 남기기
+☑ 본편 설명란에 쇼츠 기능은 자동 연결(같은 채널 업로드 시)
+
+· 쇼츠 설명란: 본편에서 이어집니다 / ▶ 아파트 15층 엘리베이터, 케이블이 끊어지면 정말 그대로 떨어질까? / ▶ 본편 전체 보기 {MAIN_VIDEO_URL} /  / #Shorts
+
