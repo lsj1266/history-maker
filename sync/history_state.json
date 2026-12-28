@@ -2,11 +2,11 @@
   "schema": 1,
   "what": "히스토리메이커 실시간 상태 — 프로그램이 자동으로 씁니다 (로이가 바로 읽는 파일)",
   "version": "2.3.61",
-  "updatedAt": "2026-12-28 09:21:02",
-  "updatedAtIso": "2026-12-28T09:21:02+09:00",
+  "updatedAt": "2026-12-28 09:31:05",
+  "updatedAtIso": "2026-12-28T09:31:05+09:00",
   "device": "DESKTOP-JKR3KH6",
   "status": "idle",
-  "statusNote": "쉬는 중 — 최신 버전 확인됨 (2026-12-28 09:20:12)",
+  "statusNote": "쉬는 중 — 최신 버전 확인됨 (2026-12-28 09:30:13)",
   "currentTask": null,
   "lastTask": {
     "id": "2026-12-28-trim-elevator-5m11-v2361",
@@ -20,7 +20,7 @@
   "updater": {
     "enabled": true,
     "version": "2.3.61",
-    "lastCheck": "2026-12-28 09:20:12",
+    "lastCheck": "2026-12-28 09:30:13",
     "lastResult": "uptodate",
     "latest": "2.3.61",
     "applied": "",
@@ -37,7 +37,7 @@
   "voiceResolved": "typecast",
   "keySummary": "무료 Gemini 5개 · 유료 Gemini · Typecast · Pixabay · Hugging Face",
   "remote": {
-    "lastCheck": "2026-12-28 09:20:54",
+    "lastCheck": "2026-12-28 09:30:56",
     "lastResult": "ran",
     "lastId": "2026-12-28-trim-elevator-5m11-v2361",
     "lastTitle": "🧩 무료 스톡 0% 재조립 · 14장면만 · 2026-12-27_1911_아파트 15층 엘리베이터, 케이블이  (youtube_unlisted)",
