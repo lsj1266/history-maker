@@ -1,11 +1,12 @@
 {
-  "id": "2026-12-29-moneycheck-upload-task-auto261229",
-  "kind": "upload_task",
+  "id": "2026-12-29-moneycheck-reassemble-year-end-tax",
+  "kind": "reassemble",
   "approved": true,
-  "taskId": "auto261229-030815-524",
+  "folder": "C:\\히스토리메이커_설치\\히스토리메이커\\영상\\머니체크TV\\2026-12-29_0308_연말정산",
   "channelId": "moneycheck",
+  "noStockFallback": true,
   "publishMode": "youtube_unlisted",
   "upload": true,
-  "minVersion": "2.3.42",
-  "note": "2026-12-29 성재님 전부진행 승인 — 머니체크 TV 연말정산·종소세 본편(03:35 렌더 완료, 95/95 고유·백지 0) 일부공개 업로드"
+  "minVersion": "2.3.58",
+  "note": "2026-12-29 성재님 전부진행 승인 — 머니체크 TV 연말정산·종소세 본편 무료 스톡 0% 재조립 및 일부공개 업로드(추가 0원)"
 }
