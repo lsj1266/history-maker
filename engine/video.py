@@ -799,12 +799,20 @@ def burn_cues(ffmpeg, work, src, cues, out, log=print, crf=BURN_CRF, fps=FPS, ff
 
 
 def _overlay_graph(rows, w=W, h=H, offset=0.0, fps=FPS):
-    """자막·챕터카드 PNG 묶음 → ffmpeg 필터 그래프 문자열 (순수 함수 — 시험용).
+    """자막·챕터카드·콜아웃 PNG 묶음 → ffmpeg 필터 그래프 문자열 (순수 함수 — 시험용).
 
     v2.3.4 — 챕터 자막은 cue 에 "fade"(초)가 있으면 살짝 나타났다 사라진다.
     PNG 는 반복 재생되는 입력이라 fade 의 st 는 그 입력의 0초부터 센다.
+    v2.3.66 — cue 에 slide_x/slide_y(px)·anim_dur(초)가 있으면 그 문장이 시작되는 순간부터
+    ease-out 으로 슬라이드 인(offset → 0) · fade_out 이 있으면 퇴장도 따로 페이드.
+    (slide 키가 없으면 예전과 문자열이 똑같다 — 기존 자막·챕터 카드 회귀 0)
     """
     parts, cur = [], "[0:v]"
+
+    def _sec(x):
+        t = ("%.2f" % max(0.0, float(x))).rstrip("0").rstrip(".")
+        return t or "0"
+
     for k, c in enumerate(rows, 1):
         if c.get("x") is not None or c.get("y") is not None:
             # 카드(작은 PNG) — 화면 좌표에 그대로 얹는다(메모리·속도 절약)
@@ -821,18 +829,42 @@ def _overlay_graph(rows, w=W, h=H, offset=0.0, fps=FPS):
             fd = float(c.get("fade") or 0.0)
         except Exception:
             fd = 0.0
+        try:
+            fdo = float(c.get("fade_out")) if c.get("fade_out") is not None else fd
+        except Exception:
+            fdo = fd
         if fd > 0:
             fd = min(fd, dur / 2.0)
             # v2.3.30 — 페이드 시각은 이 cue 가 실제로 화면에 뜨는 구간([start,end]) 기준이어야 한다.
             # (전에는 0초 기준이라 시작이 늦은 워터마크·챕터 배지는 켜지는 순간 이미 투명했다)
-            def _sec(x):
-                t = ("%.2f" % max(0.0, float(x))).rstrip("0").rstrip(".")
-                return t or "0"
-            chain += ",fade=t=in:st=%s:d=%.2f:alpha=1,fade=t=out:st=%s:d=%.2f:alpha=1" \
-                     % (_sec(st_l), fd, _sec(max(st_l, en_l - fd)), fd)
+            chain += ",fade=t=in:st=%s:d=%.2f:alpha=1" % (_sec(st_l), fd)
+        if fdo > 0:
+            fdo = min(fdo, dur / 2.0)
+            chain += ",fade=t=out:st=%s:d=%.2f:alpha=1" % (_sec(max(st_l, en_l - fdo)), fdo)
+        try:
+            sx = int(round(float(c.get("slide_x") or 0)))
+        except Exception:
+            sx = 0
+        try:
+            sy = int(round(float(c.get("slide_y") or 0)))
+        except Exception:
+            sy = 0
         parts.append(chain + "[s%d];" % k)
-        parts.append("%s[s%d]overlay=%d:%d:enable='between(t,%.2f,%.2f)'[o%d];"
-                     % (cur, k, ox, oy, st_l, en_l, k))
+        if sx or sy:
+            # v2.3.66 — 문장이 시작되는 순간(st_l)부터 anim_dur 동안 ease-out(1-(1-p)^3) 슬라이드 인
+            try:
+                ad = max(0.05, float(c.get("anim_dur") or 0.32))
+            except Exception:
+                ad = 0.32
+            ep = "min(1,max(0,(t-%.2f)/%.2f))" % (st_l, ad)
+            ease = "pow(1-%s,3)" % ep
+            xs = str(ox) if not sx else "%d+(%d)*%s" % (ox, sx, ease)
+            ys = str(oy) if not sy else "%d+(%d)*%s" % (oy, sy, ease)
+            parts.append("%s[s%d]overlay=x='%s':y='%s':enable='between(t,%.2f,%.2f)':eval=frame[o%d];"
+                         % (cur, k, xs, ys, st_l, en_l, k))
+        else:
+            parts.append("%s[s%d]overlay=%d:%d:enable='between(t,%.2f,%.2f)'[o%d];"
+                         % (cur, k, ox, oy, st_l, en_l, k))
         cur = "[o%d]" % k
     return "".join(parts) + "%sformat=yuv420p[v]" % cur
 
@@ -1011,6 +1043,13 @@ def _render_main(scene_plan, workdir, audio_wav, log=print, progress=None, shoul
                     if c.get("x") is not None:
                         row["x"] = int(c["x"])
                         row["y"] = int(c.get("y") or 0)
+                    # v2.3.66 — 콜아웃 등장 모션(슬라이드+페이드) 파라미터를 묶음 cue 로 그대로 넘긴다
+                    for _ak in ("slide_x", "slide_y", "anim_dur", "fade_out"):
+                        if c.get(_ak) is not None:
+                            try:
+                                row[_ak] = float(c[_ak])
+                            except Exception:
+                                pass
                     cue_rows.append(row)
             acc += durs[gi] - xf
         if cue_rows:

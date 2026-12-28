@@ -30,6 +30,7 @@ import urllib.request
 from .util import ensure_dir
 from . import pace as pace_mod
 from . import curiosity as curiosity_mod   # v2.3.50 — 🏙️ 일상·도시 원리 전용 프리셋
+from . import motion_gfx as motion_gfx_mod  # v2.3.66 — 🎞 0원 모션그래픽(머니체크 막대·콜아웃 등장)
 
 
 def is_midroll_minutes(minutes):
@@ -3246,7 +3247,17 @@ def _draw_bar(im, d, sl, box, th):
     x_bar = cx0 + name_w + 24
     val_w = int((cx1 - cx0) * 0.16)
     max_bar_w = (cx1 - x_bar) - val_w - 16
+    # v2.3.66 — 0원 모션그래픽: 슬라이드에 _bar_progress(항목별 0~1)가 있으면 막대 길이·숫자를 함께 올린다.
+    #   (키가 없으면 p=1.0 → 예전과 픽셀까지 같은 정적 도표)
+    prog = sl.get("_bar_progress")
     for i, it in enumerate(items):
+        p = 1.0
+        if isinstance(prog, (list, tuple)):
+            try:
+                if i < len(prog) and prog[i] is not None:
+                    p = max(0.0, min(1.0, float(prog[i])))
+            except Exception:
+                p = 1.0
         ry = area_top + i * row_h + (row_h - bar_h) / 2.0
         col = cols[i % len(cols)]
         fg = th["text"]
@@ -3261,9 +3272,15 @@ def _draw_bar(im, d, sl, box, th):
         # 트랙
         d.rounded_rectangle([x_bar, ry, x_bar + max_bar_w, ry + bar_h], radius=int(bar_h * 0.24),
                             fill=th["track"])
-        bw = max(18.0, (float(it["value"]) / vmax) * max_bar_w)
-        d.rounded_rectangle([x_bar, ry, x_bar + bw, ry + bar_h], radius=int(bar_h * 0.24), fill=col)
-        val_txt = "%s%s" % (fmt_num(it["value"]), (" " + unit) if unit else "")
+        full_val = float(it["value"])
+        cur_val = full_val if p >= 1.0 else (full_val * p)
+        if p <= 0.0001:
+            bw = 0.0
+        else:
+            bw = max(18.0, (cur_val / vmax) * max_bar_w)
+            d.rounded_rectangle([x_bar, ry, x_bar + bw, ry + bar_h], radius=int(bar_h * 0.24),
+                                fill=col)
+        val_txt = "%s%s" % (fmt_num(full_val if p >= 1.0 else cur_val), (" " + unit) if unit else "")
         f_v, _ = _fit(val_txt, val_w, 44, True, 24)
         _draw(d, (x_bar + bw + 18, ry + (bar_h - 52) / 2.0), val_txt, f_v, fg, bold=True)
     if sl.get("note"):
@@ -4423,13 +4440,20 @@ def _curiosity_image_led(plan_specs):
                 en = max(st + 0.05, round(float(gs.get("end") or st + 1.0) - seg_start, 3))
                 gsl = g.get("slide") if isinstance(g.get("slide"), dict) else {}
                 txt = str(g.get("text") or "")
+                # v2.3.66 — 콜아웃 문구는 반드시 이 문장의 실제 대사에서 온 것만(대사에 없는 숫자·단어 금지)
+                ntx = motion_gfx_mod.norm_text(txt)
                 big = str(gsl.get("big") or gsl.get("number") or "").strip()
                 if big in ("?", "·", "-"):
+                    big = ""
+                if big and ntx and motion_gfx_mod.norm_text(big) not in ntx:
                     big = ""
                 if not big:
                     m = _KEY_CARD_NUM_RE.search(txt)
                     big = m.group(0) if m else ""
-                title = str(gsl.get("title") or gsl.get("label") or "").strip() or _sentence_title(txt, "")
+                title = str(gsl.get("title") or gsl.get("label") or "").strip()
+                if title and ntx and motion_gfx_mod.norm_text(title) not in ntx:
+                    title = _sentence_title(txt, "")
+                title = title or _sentence_title(txt, "")
                 if not (big or title):
                     continue
                 callouts.append({"start": st, "end": en, "big": _s(big, 14),
@@ -5073,6 +5097,9 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
         _qg = None
     blank_fixed = 0
     blank_unfixed = []
+    # v2.3.66 — 0원 모션그래픽 보고(머니체크 막대 상승·알고보면 콜아웃 등장)
+    motion_gfx_rep = {"moneycheckBar": 0, "moneycheckBarSkipped": 0, "moneycheckBarCuts": [],
+                      "calloutsAnimated": 0, "reasons": {}}
     for i, specs in enumerate(plan_specs):
         segs = [sp["seg"] for sp in specs]
         items = multicut.items_for_scene(scene_plan[i], segs, xfade=xf)
@@ -5329,11 +5356,15 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
                     _en = min(max(0.1, _item_dur - 0.05), float(_co.get("end") or (_st + 1.0)))
                     if _en - _st < 0.25 or _item_dur <= 0.0:
                         continue
-                    _cl_cues.append({"png": _cpath, "start": round(_st, 3), "end": round(_en, 3),
-                                     "x": _pos["x"], "y": _pos["y"]})
+                    # v2.3.66 — 문장이 시작되는 그 순간 ease-out 슬라이드+페이드 인 · 끝날 때 페이드 아웃
+                    _cue = motion_gfx_mod.cue_with_motion(
+                        {"png": _cpath, "start": round(_st, 3), "end": round(_en, 3),
+                         "x": _pos["x"], "y": _pos["y"]}, motion_gfx_mod.callout_motion())
+                    _cl_cues.append(_cue)
                 if _cl_cues:
                     item["cues"] = list(item.get("cues") or []) + _cl_cues
                     rec["calloutCount"] = len(_cl_cues)
+                    motion_gfx_rep["calloutsAnimated"] += len(_cl_cues)
             if video_rec:
                 item["video"] = video_rec["path"]
                 try:
@@ -5348,6 +5379,47 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
                 item["cues"] = list(item.get("cues") or []) + [
                     {"png": ov_path, "start": 0.0, "end": round(max(0.2, dur_item - 0.05), 3),
                      "x": 0, "y": 0}]
+            # ============================================== v2.3.66 — 🎞 0원 모션그래픽 (머니체크 TV 막대그래프)
+            #   도표.json 슬라이드 items 의 실제 값·항목명만 · 컷 대사가 말하는 문장 시각에 맞춰
+            #   0 → 목표값 ease-out 상승 + 숫자 카운트업. 불확실·실패는 정지 도표+켄번즈 폴백(중단 0).
+            if str(fmt or "") == "moneycheck" and not item.get("video"):
+                try:
+                    _seg = spec.get("seg") or {}
+                    _nar_i = nar_all[i] if i < len(nar_all) else {}
+                    _sents = motion_gfx_mod.cut_sentences(
+                        _nar_i, _seg.get("start"), _seg.get("end"),
+                        fallback_text=spec.get("text") or "",
+                        cut_dur=float(item.get("duration") or 0.0))
+                    _mg = motion_gfx_mod.build_moneycheck_motion(
+                        item, slv, _sents, float(item.get("duration") or 0.0), folder, cut_no,
+                        total_cuts, fallback=bool(board.get("fallback")), watermark=watermark,
+                        photo_text=photo_text, log=log, should_stop=should_stop)
+                    if _mg.get("applied"):
+                        motion_gfx_rep["moneycheckBar"] += 1
+                        motion_gfx_rep["moneycheckBarCuts"].append(
+                            {"cut": cut_no, "scene": i + 1, "clipDur": _mg.get("clipDur"),
+                             "matched": _mg.get("matched"), "total": _mg.get("total"),
+                             "starts": _mg.get("starts")})
+                        rec["motionGfx"] = "bar"
+                        try:
+                            log("머니체크 모션그래픽 컷 %d: 막대 %d/%d항목 대사 타이밍 상승+카운트업 (%.1f초 클립)"
+                                % (cut_no, int(_mg.get("matched") or 0),
+                                   int(_mg.get("total") or 0), float(_mg.get("clipDur") or 0.0)))
+                        except Exception:
+                            pass
+                    else:
+                        motion_gfx_rep["moneycheckBarSkipped"] += 1
+                        _rs = str(_mg.get("reason") or "")
+                        motion_gfx_rep["reasons"][_rs] = int(motion_gfx_rep["reasons"].get(_rs) or 0) + 1
+                except InterruptedError:
+                    raise
+                except Exception as ex:
+                    motion_gfx_rep["moneycheckBarSkipped"] += 1
+                    motion_gfx_rep["reasons"]["error"] = int(motion_gfx_rep["reasons"].get("error") or 0) + 1
+                    try:
+                        log("머니체크 모션그래픽을 건너뜁니다(정지 도표+켄번즈 폴백): %s" % str(ex)[:120])
+                    except Exception:
+                        pass
             cut_plan.append(item)
         if progress:
             progress((i + 1) * 100.0 / max(1, len(plan_specs)), "건강창고 다중 컷 %d/%d" % (i + 1, len(plan_specs)))
@@ -5466,6 +5538,7 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
             "perceptualPairs": list(src_image.get("perceptualPairs") or []),
             "imageLed": image_led,
             "sourceImage": src_image,
+            "motionGfx": motion_gfx_rep,
             "aiExplain": ai_report}
     board["cuts"] = {"count": len(cut_plan), "maxSeg": rep["maxSeg"], "avgSeg": rep["avgSeg"],
                      "photos": n_photo, "diagrams": n_diagram, "videos": n_video,
@@ -5473,6 +5546,7 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
                      "reusedAssets": reused_assets, "subtitleMatchRate": subtitle_match_rate,
                      "videoRatio": video_ratio, "lowMatchScenes": low_match,
                      "noStock": bool(no_stock), "aiExplain": ai_report,
+                     "motionGfx": motion_gfx_rep,
                      "uniqueSourceImageCount": int(src_image.get("uniqueSourceImageCount") or 0),
                      "repeatedSourceImageCount": int(src_image.get("repeatedSourceImageCount") or 0),
                      "maxConsecutiveSameSource": int(src_image.get("maxConsecutiveSameSource") or 0)}

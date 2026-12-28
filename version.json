@@ -1,9 +1,9 @@
 {
-  "version": "2.3.65",
+  "version": "2.3.66",
   "released": "2026-12-28",
-  "notes": "v2.3.65 — 🏙 장면 그림 우선(고밀도) + 무료 Wan 2.2 움직임 + 지각 해시(dHash/aHash) 반복 차단 + 자기 댓글 답글 금지 + 🎤 보이스 비교 샘플(voice_sample) + Qwen3-TTS 로컬 어댑터 + 머니체크 정지화면 금지: ① no_stock curiosity 기본 화면을 AI 3D 단면 그림 1장 = 1컷(켄번즈 방향 순환 · 문장은 그림 위 콜아웃 배지 · 글자 카드는 그림 없는 장면 챕터 카드만 ≤15% — 엘리베이터 5:11 99컷→22컷(그림 20+카드 2)) ② 무료 Wan 2.2 움직이는 오프닝(앞 3컷, 0원)을 curiosity·moneycheck 에 실제 연결(health 모드에서 빠지던 원인 수정 · 3D 단면용 MOTION_PROMPT · ZeroGPU 시간 초과 폴백 · 검수보고 hfVideoClipsAttempted/Succeeded/Seconds · 글자·표·차트 컷은 건너뜀) ③ 지각 해시(dHash/aHash)로 바이트가 달라도 비슷하게 생긴 그림은 같은 원본으로 세고 차단 · AI 그림 앵글 변주 ④ comment_reply 가 자기 채널(ID·핸들·이름)과 고정 댓글(📌 저장용…)에 절대 답글 달지 않음 ⑤ 원격 kind voice_sample(같은 ~15초 문장을 Gemini 무료 Flash TTS · Typecast 용식 캐시 · 로컬 Qwen3-TTS 로 비교 · 0원) + gemini 성우 원격 선택 확인 + engine/qwen3_tts.py 어댑터 훅(가중치 0바이트) ⑥ curiosityDense 2~3분 고밀도 프로필 옵션(165초 · 14장면 · 28장이 ~5.9초마다) · tests/test_v2365.py · 이전 기능(audio_fix · repack · reassemble · keepScenes 등) 그대로 유지",
-  "zip": "https://raw.githubusercontent.com/lsj1266/history-maker/dist/history-maker-2.3.65.zip",
-  "zipFallback": "https://github.com/lsj1266/history-maker/raw/refs/heads/dist/history-maker-2.3.65.zip",
-  "sha256": "e5e73a0e24375f0975cc4e51ab1233e9bce85daf81853301179274ce2714d1e5",
-  "size": 1738572
+  "notes": "v2.3.66 — 🎞 0원 모션그래픽 장착(추가 비용 0원 · 외부 의존성 0개 — 기존 Pillow + ffmpeg 만): ① 머니체크 TV 움직이는 도표(engine/motion_gfx.py · health._draw_bar _bar_progress 훅) — 도표.json bar 슬라이드의 실제 항목명·값·단위만 써서, 컷 대사가 그 항목/숫자를 말하는 문장이 시작되는 그 순간 막대가 0→목표값 ease-out 상승 + 숫자 0→실제값 카운트업(문장별 순차 stagger · 12fps · 끝나면 clip_tail 0.6 로 정지 도표 크로스페이드) · 매칭 불확실(50% 미만)·빈 입력·실패는 억지 그래프 없이 기존 정지 도표+켄번즈 폴백(제작 중단 0) · 검수보고 motionGfx ② 알고보면 TV 콜아웃 등장 모션(video._overlay_graph · slide_x/anim_dur/fade_out) — 문장 start 에 왼쪽 −56px→0 ease-out 슬라이드+페이드 인(0.28s), 문장 end 에 페이드 아웃(0.24s) · 화살표/포인터 없음(오매칭 0) · 콜아웃 문구는 그 문장 대사 안의 숫자·키워드만 · 다크 네이비 판+골드 강조선(신비한 건축사전 결) ③ tests/test_v2366.py · 이전 기능(audio_fix · repack · reassemble · keepScenes · voice_sample 등) 그대로 유지",
+  "zip": "https://raw.githubusercontent.com/lsj1266/history-maker/dist/history-maker-2.3.66.zip",
+  "zipFallback": "https://github.com/lsj1266/history-maker/raw/refs/heads/dist/history-maker-2.3.66.zip",
+  "sha256": "9afac83df2e88c0ae2ae80feaa097c26073f741360ef4a132fac885ad1d80abb",
+  "size": 1761111
 }
