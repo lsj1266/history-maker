@@ -42,7 +42,8 @@ MAX_BUSY_POLLS = 1440         # 작업 중이라 기다리는 최대 횟수 (15�
 # v2.3.48 — reshorts_task: 기존 본편은 그대로 두고 쇼츠만 다시 굽고 단독 업로드
 # v2.3.58 — reassemble: 기존 폴더의 AI 설명 그림·Typecast 음성·대본을 재사용해 무료 스톡 0%로 재조립
 # v2.3.59 — repack: 재렌더·재업로드 없이 검수 패키지(프레임·콘택트시트·자체 눈 검수·검수보고)만 새로 만든다
-KINDS = ("auto_batch", "clean_previews", "stop", "cancel", "upload_task", "reshorts_task", "reassemble", "repack")
+# v2.3.62 — audio_fix: 기존 쇼츠의 지지직 잡음을 지우고 -14 LUFS로 보정해 일부공개로 새로 올린다
+KINDS = ("auto_batch", "clean_previews", "stop", "cancel", "upload_task", "reshorts_task", "reassemble", "repack", "audio_fix")
 # v2.3.41 — 원격 1줄 지시 완주 경로: approved:true + 주제(또는 "auto") 한 줄만 보내면
 #   대분(8분 30초 4,400~5,000자 + 쇼츠) → TTS → 실사/클립 → 본편·쇼츠 MP4 → 제목·설명·고정댓글 체크표까지 자동 제작
 KIND_ALIASES = {"one": "auto_batch", "one_shot": "auto_batch", "oneshot": "auto_batch",
@@ -65,7 +66,12 @@ KIND_ALIASES = {"one": "auto_batch", "one_shot": "auto_batch", "oneshot": "auto_
                 # v2.3.59 — 검수 패키지 재포장(프레임·콘택트시트·검수보고 다시)
                 "repack": "repack", "repack_task": "repack", "repack-report": "repack",
                 "refresh_report": "repack", "repack_report": "repack", "재포장": "repack",
-                "검수보고 새로": "repack", "검수패키지 새로": "repack"}
+                "검수보고 새로": "repack", "검수패키지 새로": "repack",
+                # v2.3.62 — 🔊 기존 영상 잡음(지지직) 제거 + 음량 보정 재수리
+                "audio_fix": "audio_fix", "audiofix": "audio_fix", "audio-fix": "audio_fix",
+                "audio_clean": "audio_fix", "audio_repair": "audio_fix",
+                "fix_audio": "audio_fix", "noise_fix": "audio_fix",
+                "잡음제거": "audio_fix", "오디오수리": "audio_fix"}
 AUTO_TOPICS = ("auto", "자동", "자동선택", "자동 선택", "알아서", "random", "*", "any", "아무거나", "랜덤")
 # 이 필드들이 하나도 없으면 '한 줄 지시'로 보고 알고보면 TV 8~9분 미드롤 기본값을 채운다
 _ONELINE_FIELDS = ("mode", "style", "modeKey", "minutes", "count", "publishMode", "action",
@@ -383,9 +389,15 @@ def normalize(raw):
         # v2.3.58 — 무료 스톡 0% 모드 (Pixabay 실사 스톡 완전 차단 · AI 그림 + 핵심 문구 카드만)
         "noStockFallback": (bool(raw.get("noStockFallback")) if raw.get("noStockFallback") is not None else None),
         # v2.3.58 — reassemble: 재조립할 대상 폴더 (폴더 이름 또는 경로)
-        "folder": str(raw.get("folder") or raw.get("targetFolder") or raw.get("target") or "").strip()[:200],
+        "folder": str(raw.get("folder") or raw.get("targetFolder") or
+                        (raw.get("target") if str(raw.get("target") or "").strip().lower()
+                         not in ("shorts", "main", "short", "long", "video") else "") or "").strip()[:200],
         # v2.3.61 — reassemble: 장면 부분집합만 남겨 다시 묶기 (예 [1..13, 28] 또는 "1-13,28")
         "keepScenes": (raw.get("keepScenes") if isinstance(raw.get("keepScenes"), (list, tuple, str)) else None),
+        # v2.3.62 — audio_fix: 쇼츠/본편 고르기 · 재기만(analysisOnly) · 필터 직접 지정
+        "target": str(raw.get("target") or raw.get("which") or "shorts").strip().lower()[:20],
+        "analysisOnly": bool(raw.get("analysisOnly") or raw.get("analyzeOnly") or raw.get("dryRun")),
+        "filter": str(raw.get("filter") or "").strip()[:600],
         "episode": (int(raw.get("episode")) if str(raw.get("episode") or "").strip().isdigit() else None),
     }
 
@@ -555,6 +567,14 @@ def command_label(cmd):
         elif isinstance(ks, str) and ks.strip():
             ktag = " · %s" % ks.strip()[:24]
         return "🧩 무료 스톡 0%% 재조립%s · %s (%s)" % (ktag, os.path.basename(fld.replace("\\", "/").rstrip("/"))[:36], pm)
+    if str(cmd.get("kind") or "") == "audio_fix":
+        fld = str(cmd.get("folder") or cmd.get("videoId") or "").strip() or "대상 없음"
+        tg = "쇼츠" if str(cmd.get("target") or "shorts").lower() == "shorts" else "본편"
+        if cmd.get("analysisOnly"):
+            return "🔎 오디오 재기만 · %s" % os.path.basename(fld.replace("\\", "/").rstrip("/"))[:36]
+        pm = str(cmd.get("publishMode") or "").strip() or "?"
+        return "🔊 오디오 잡음 수리 · %s · %s (%s)" % (
+            tg, os.path.basename(fld.replace("\\", "/").rstrip("/"))[:36], pm)
     topic = str(cmd.get("topic") or "").strip()
     n = clamp_count(cmd.get("count"))
     if cmd.get("oneShot"):

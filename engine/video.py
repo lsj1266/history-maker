@@ -654,11 +654,12 @@ def _mux_audio(ffmpeg, work, merged, audio_wav, final, log=print, banner="", ffp
     fade_st = max(0.0, adur - 2.0) if adur else 0.0
     af = ("afade=t=out:st=%.2f:d=2" % fade_st) if fade_st > 0 else "anull"
     # v2.3.57 — 🔊 유튜브 표준 음량(-14 LUFS) loudnorm 안전 래퍼
-    #   · ffmpeg 가 loudnorm 을 못 받거나 실패하면 기존 체인(afade/anull)으로 한 번 더 시도한다.
+    # v2.3.62 — 🧼 잡음 제거(highpass 70 · lowpass 14000 · afftdn) + loudnorm + alimiter
+    #   · ffmpeg 가 이 체인을 못 받으면 기존 체인(afade/anull)으로 한 번 더 시도한다.
     af_norm = af
     try:
         from . import audio_norm as _an_mod
-        af_norm = _an_mod.mux_af(af)
+        af_norm = _an_mod.final_af(af)
     except Exception:
         af_norm = af
     cmd = [ffmpeg, "-v", "error", "-y", "-i", merged, "-i", audio_wav,
@@ -1155,6 +1156,18 @@ def _shorts_src_crop(keep_top=None):
     return "crop=iw:trunc(ih*%.4f/2)*2:0:0," % k
 
 
+def _shorts_audio_af(denoise=False):
+    """v2.3.62 — 쇼츠 소리에도 말소리 잡음 제거 접두(highpass 70 · lowpass 14000)를 건다.
+
+    실패하거나 필터가 없으면 빈 문자열 → 기존과 똑같이 굽는다(안전).
+    """
+    try:
+        from . import audio_norm as _an_mod
+        return str(_an_mod.cleanup_prefix(denoise=denoise) or "")
+    except Exception:
+        return ""
+
+
 def make_shorts(video, out_path, ffmpeg, start=0.0, dur=29.0, card=None, card_sec=0.0,
                 ffprobe=None, fps=FPS, keep_top=None):
     """가로 본편의 한 대목을 9:16 세로 쇼츠로 자른다 (0원).
@@ -1179,10 +1192,14 @@ def make_shorts(video, out_path, ffmpeg, start=0.0, dur=29.0, card=None, card_se
                 except OSError:
                     pass
             print("[쇼츠] 카드 합치기 실패 → 카드 없이 만듭니다: %s" % str(ex)[:200])
-    run([ffmpeg, "-v", "error", "-y", "-ss", "%.2f" % start, "-t", "%.2f" % dur,
-         "-i", video, "-vf", vf, "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
-         "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", out_path],
-        check=True, banner=banner)
+    a_af = _shorts_audio_af()
+    cmd_sh = [ffmpeg, "-v", "error", "-y", "-ss", "%.2f" % start, "-t", "%.2f" % dur,
+              "-i", video, "-vf", vf]
+    if a_af:
+        cmd_sh += ["-af", a_af]
+    cmd_sh += ["-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
+               "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", out_path]
+    run(cmd_sh, check=True, banner=banner)
     return out_path
 
 
@@ -1236,13 +1253,16 @@ def make_card_shorts(video, out_path, ffmpeg, start, dur, frame=None, end_card=N
             % (pre, CARD_W, CARD_H, CARD_W, CARD_H, mw, mh, mw, mh, mx, my)
         )
     with_end = bool(end_card) and os.path.isfile(str(end_card)) and float(end_sec or 0) > 0.2
+    # v2.3.62 — 쇼츠 소리에도 잡음 제거 접두(highpass 70 · lowpass 14000)를 건다
+    _a_af = _shorts_audio_af()
+    _a_pre = (_a_af + ",") if _a_af else ""
     if with_end:
         fc = (seg + ";"
               "[2:v]scale=%d:%d:flags=lanczos,setsar=1,fps=%d,format=yuv420p[v1];"
               "[v0][v1]concat=n=2:v=1:a=0[v];"
-              "[0:a]aresample=44100,asetpts=N/SR/TB[a0];"
+              "[0:a]%saresample=44100,asetpts=N/SR/TB[a0];"
               "[3:a]atrim=duration=%.3f,asetpts=N/SR/TB[a1];"
-              "[a0][a1]concat=n=2:v=0:a=1[a]" % (CARD_W, CARD_H, fps, float(end_sec)))
+              "[a0][a1]concat=n=2:v=0:a=1[a]" % (CARD_W, CARD_H, fps, _a_pre, float(end_sec)))
         cmd = [ffmpeg, "-v", "error", "-y",
                "-ss", "%.2f" % start, "-t", "%.2f" % dur, "-i", video,
                "-loop", "1", "-t", "%.3f" % dur, "-i", path,
@@ -1256,10 +1276,12 @@ def make_card_shorts(video, out_path, ffmpeg, start, dur, frame=None, end_card=N
         cmd = [ffmpeg, "-v", "error", "-y",
                "-ss", "%.2f" % start, "-t", "%.2f" % dur, "-i", video,
                "-loop", "1", "-t", "%.3f" % dur, "-i", path,
-               "-filter_complex", seg, "-map", "[v0]", "-map", "0:a",
-               "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
-               "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k",
-               "-shortest", "-movflags", "+faststart", out_path]
+               "-filter_complex", seg, "-map", "[v0]", "-map", "0:a"]
+        if _a_af:
+            cmd += ["-af", _a_af]
+        cmd += ["-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
+                "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k",
+                "-shortest", "-movflags", "+faststart", out_path]
     try:
         run(cmd, check=True, banner=ffmpeg_banner(ffmpeg))
         return out_path
@@ -1285,9 +1307,9 @@ def _shorts_with_card(video, out_path, ffmpeg, start, dur, card, card_sec, fps=F
         "[0:v]%s[v0];"
         "[1:v]%s[v1];"
         "[v0][v1]concat=n=2:v=1:a=0[v];"
-        "[0:a]aresample=44100,asetpts=N/SR/TB[a0];"
+        "[0:a]%saresample=44100,asetpts=N/SR/TB[a0];"
         "[2:a]atrim=duration=%.3f,asetpts=N/SR/TB[a1];"
-        "[a0][a1]concat=n=2:v=0:a=1[a]" % (vf0, vf1, card_sec)
+        "[a0][a1]concat=n=2:v=0:a=1[a]" % (vf0, vf1, ((_shorts_audio_af() + ",") if _shorts_audio_af() else ""), card_sec)
     )
     cmd = [ffmpeg, "-v", "error", "-y",
            "-ss", "%.2f" % start, "-t", "%.2f" % dur, "-i", video,

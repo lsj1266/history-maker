@@ -10,6 +10,8 @@
 · `measure_loudness(ffmpeg, path, runner=None)` — 1패스 측정(loudnorm print_format=json)
 · `normalize_file(ffmpeg, src, dst, runner=None, ...)` — 2패스(측정값이 있으면 linear) → 실패 시 1패스
 · `mux_af(base_af)` — 최종 합성 `-af` 체인에 loudnorm 을 붙여 두는 안전 래퍼
+· `cleanup_filter()` — v2.3.62 말소리 잡음 제거(highpass 70 · lowpass 14000 · afftdn)
+· `final_af(base_af)` — v2.3.62 최종 체인(잡음 제거 + loudnorm + alimiter)
 시험 환경에서는 runner(콜백) 로 ffmpeg 호출을 mock 할 수 있다.
 """
 import json
@@ -177,3 +179,61 @@ def mux_af(base_af="", target=TARGET_LUFS, tp=TARGET_TP, lra=TARGET_LRA):
 
 def is_loudnorm_chain(af):
     return "loudnorm=" in str(af or "")
+
+
+# ================================================================== v2.3.62 — 🔊 말소리 잡음 제거
+# 성재님 2026-12-28 — 머니체크 TV 쇼츠 `eNTiJ63Bnu4` "잡음이있어" → "지지직거리는소리".
+#   · 저역 럼블·고역 히스·배경 노이즈를 걷어 내고(-14 LUFS · TP -1.5) 리미터로 피크 찢어짐을 막는다.
+#   · `cleanup_filter()` — highpass=f=70,lowpass=f=14000,afftdn=nr=12:nf=-25:tn=0
+#   · `final_af(base_af)` — 최종 합성 -af 체인(기존 페이드 + 잡음 제거 + loudnorm + alimiter)
+#   · video._mux_audio 와 쇼츠 굽기(make_card_shorts·make_shorts)가 이 체인을 쓴다
+CLEANUP_HP = 70              # Hz — 우렁찬 저역 럼블·험밍 제거
+CLEANUP_LP = 14000           # Hz — 고역 히스 제거
+CLEANUP_DENOISE = "afftdn=nr=12:nf=-25:tn=0"
+CLEANUP_LIMIT = 0.891        # alimiter 선형 한계 ≈ -1.0 dBFS (AAC 뒤에도 피크 찢어짐 방지)
+FINAL_TP = -1.5              # loudnorm TP
+
+
+def cleanup_filter(hp=CLEANUP_HP, lp=CLEANUP_LP, denoise=True):
+    """말소리 잡음 제거 접두 필터 — 고역 히스·저역 럼블·배경 노이즈."""
+    parts = []
+    try:
+        if hp and float(hp) > 0:
+            parts.append("highpass=f=%d" % int(hp))
+    except Exception:
+        pass
+    try:
+        if lp and float(lp) > 0:
+            parts.append("lowpass=f=%d" % int(lp))
+    except Exception:
+        pass
+    if denoise is True:
+        parts.append(CLEANUP_DENOISE)
+    elif denoise:
+        parts.append(str(denoise))
+    return ",".join(parts)
+
+
+def final_af(base_af="", target=TARGET_LUFS, tp=FINAL_TP, lra=TARGET_LRA,
+             denoise=True, limit=CLEANUP_LIMIT, cleanup=True):
+    """v2.3.62 — 최종 합성 -af: 기존 페이드 → 잡음 제거 → loudnorm(-14 LUFS) → alimiter."""
+    parts = []
+    base = str(base_af or "").strip()
+    if base and base != "anull":
+        parts.append(base)
+    if cleanup:
+        c = cleanup_filter(denoise=denoise)
+        if c:
+            parts.append(c)
+    parts.append(loudnorm_filter(target, tp, lra))
+    try:
+        if limit and float(limit) > 0:
+            parts.append("alimiter=limit=%.3f" % float(limit))
+    except Exception:
+        pass
+    return ",".join(parts)
+
+
+def cleanup_prefix(denoise=False):
+    """쇼츠처럼 이미 섞인 소리를 잘라 쓸 때의 가벼운 접두 체인(기본 highpass/lowpass)."""
+    return cleanup_filter(denoise=denoise)

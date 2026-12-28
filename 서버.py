@@ -3357,6 +3357,71 @@ def _remote_repack_task(cmd):
     return res
 
 
+def _remote_audio_fix_task(cmd):
+    """v2.3.62 — audio_fix: 기존 쇼츠의 지지직 잡음을 지우고 -14 LUFS 로 보정해 일부공개로 새로 올린다.
+
+    기존 영상·기존 파일은 건드리지 않는다 — 소리만 고친 새 파일을 옆에 만들고 새로 올린다.
+    유료 API 0회(ffmpeg 만) · analysisOnly 면 재기만 하고 소리 표본·통계만 배달한다.
+    """
+    if RUNNING.get("id"):
+        return {"ok": False, "retry": True,
+                "error": "지금 작업이 진행 중입니다 — 끝난 뒤 오디오 수리를 시작합니다"}
+    try:
+        from engine import audio_fix as af_mod
+    except Exception as ex:
+        return {"ok": False, "code": "no_module", "message": "audio_fix_error — %s" % str(ex)[:120],
+                "error": "audio_fix_error — 오디오 수리 모듈을 불러오지 못했습니다: %s" % str(ex)[:120]}
+
+    def _progress(msg):
+        try:
+            remote_mod.set_progress(msg)
+        except Exception:
+            pass
+        try:
+            _hb_event("오디오 수리 중")
+        except Exception:
+            pass
+        print("[오디오 수리] " + str(msg)[:200], flush=True)
+
+    def _status_fn(mode, ch_arg):
+        try:
+            return yt_mod.status(mode, channel=ch_arg or None)
+        except TypeError:
+            return yt_mod.status(mode)
+
+    def _token_reader(mode, ch_arg):
+        try:
+            return yt_mod.load_token(mode, channel=ch_arg or None)
+        except Exception:
+            return {}
+
+    def _token_fn(mode, ch_arg):
+        return yt_mod._bearer(mode, channel=ch_arg or None)
+
+    def _upload_fn(shorts_path, title, description, tags, privacy, publish_at, token, log):
+        return yt_mod.upload_shorts(shorts_path, title, description, tags=tags, privacy=privacy,
+                                    publish_at=publish_at, log=log, token=token)
+
+    _hb_event("오디오 수리 시작")
+    try:
+        res = af_mod.run(cmd, settings=util.load_settings(), status_fn=_status_fn,
+                         token_fn=_token_fn, token_reader=_token_reader,
+                         upload_fn=_upload_fn, on_progress=_progress)
+    except Exception as ex:
+        msg = "audio_fix_error — %s" % str(ex)[:160]
+        res = {"ok": False, "code": "audio_fix_error", "error": msg, "message": msg}
+    _hb_event("오디오 수리 끝")
+    try:
+        # poll_once 가 lastResult("ran"/"failed"/"skipped") 를 정리한 뒤에 한 번 더 상태 보고
+        _t = threading.Timer(3.0, lambda: _hb_event("오디오 수리 결과"))
+        _t.daemon = True
+        _t.start()
+    except Exception:
+        pass
+    print("[원격] 오디오 수리 명령: %s" % str((res or {}).get("message") or (res or {}).get("error") or "")[:200], flush=True)
+    return res
+
+
 def _remote_execute(cmd):
     """원격 명령 1건 → 자동 제작 큐 또는 불량 영상 정리. 실패 이유를 상태에 그대로 남긴다."""
     kind = str((cmd or {}).get("kind") or "auto_batch")
@@ -3372,6 +3437,9 @@ def _remote_execute(cmd):
     if kind == "reshorts_task":
         # v2.3.48 — 기존 본편은 그대로, 쇼츠만 다시 굽고 단독 업로드 (upload:true 가드 포함)
         return _remote_reshorts_task(cmd)
+    if kind == "audio_fix":
+        # v2.3.62 — 기존 쇼츠 소리의 잡음(지지직) 제거 + 음량 보정 · 새 파일 · 일부공개 재업로드
+        return _remote_audio_fix_task(cmd)
     if kind in ("stop", "cancel"):
         # v2.3.20 — 지금 도는 제작을 원격으로 즉시 멈춘다
         try:

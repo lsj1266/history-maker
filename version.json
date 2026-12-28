@@ -1,9 +1,9 @@
 {
-  "version": "2.3.61",
+  "version": "2.3.62",
   "released": "2026-12-28",
-  "notes": "v2.3.61 — ✂️ 장면 부분집합(keepScenes) 0원 재조립 (엘리베이터 1호 5분 11초 압축판): ① 원격 kind reassemble 에 keepScenes: [1..13, 28] — 원본 폴더는 그대로 두고 옆에 사본(<원본>_5m11_trim)을 만들어 대본.md(trim_script_md·머리말 유지 [장면:] 블록만) · 설계도.json(trim_plan_doc·plan.scenes·board.slides) · 도표.json(trim_board_doc·slides) · 작업상태.json(trim_work_doc·scenes·minutes) 을 고른 장면만 남긴다 ② audio/scene_028.wav → scene_014.wav(옛 번호 → 새 번호 1..N) 로 옮겨 복사 · .tts_cache/*.wav 그대로(글자 같은 장면은 캐시 키 일치 · 새 TTS 0회 · 캐시 비면 기존 wav 로 되살림) · ai_explain 은 plan_ai_cuts — 1부터 이어지는 앞쪽 장면(1..P) 것만 컷 번호 그대로(옛 검수보고 aiExplain.cuts 로 장면 판별 · 보고 없으면 앞에서부터 잘라내기만 할 때만 전부 유지 · 뒤쪽 장면은 핵심 문구 카드) ③ 새 유료 AI 호출 0회 · 새 TTS 호출 0회 · Pixabay 검색 0회 · 추가 0원 · 원본 무접촉(남의 폴더면 trim_target_exists 로 멈춤 · .trim_info.json 표식) ④ run() 원장(.remote_reassemble.json)은 사본 폴더 키로 기록(원본의 11:00 재조립 기록과 분리 · keepScenes·trimSource·trim 기록) · parse_keep_scenes([1..13,28] · \"1-13,28\" · \"1..13, 28\") · keep_scenes_invalid/keep_scenes_out_of_range 오류 ⑤ remote_cmd.normalize 에 keepScenes · command_label 에 N장면만 표시 ⑥ tests/test_v2361.py · README 창 16000→17500/18000→19500",
-  "zip": "https://raw.githubusercontent.com/lsj1266/history-maker/dist/history-maker-2.3.61.zip",
-  "zipFallback": "https://github.com/lsj1266/history-maker/raw/refs/heads/dist/history-maker-2.3.61.zip",
-  "sha256": "93a2243f2564e324075c45c1def044e0c03fe6d25cb2875388ae0b1ead75469b",
-  "size": 1665897
+  "notes": "v2.3.62 — 🔊 오디오 잡음(지지직) 제거 + 음량 보정 원격 수리 (kind audio_fix): ① engine/audio_fix.py — 기존 쇼츠 eNTiJ63Bnu4 '지지직거리는소리' 같은 잡음을 소리만 다시 구워 고친다 · 기존 파일·기존 공개 영상 무접촉(옆에 쇼츠_예고편_오디오수리.mp4) · 영상 스트림 그대로 복사(-c:v copy) · 소리만 새로 인코딩 · 재기(before/after: LUFS·트루피크·클리핑·급점프·대역 비율) · analysisOnly 로 재기만 · upload:true 가드 · youtube_unlisted 새 영상 · 표본 mp3 + 오디오수리.json/md 를 sync/history_previews/<…>_audiofix/ 에 배달 · 원장 .remote_audiofix.json 중복 차단 · 본편(target main)은 분석만 ② engine/audio_norm.py — cleanup_filter(highpass=f=70,lowpass=f=14000,afftdn=nr=12:nf=-25:tn=0) · final_af(기존 페이드 + 잡음 제거 + loudnorm=I=-14:TP=-1.5:LRA=11 + alimiter=limit=0.891) — video._mux_audio 최종 합성과 쇼츠 굽기(make_shorts·make_card_shorts·_shorts_with_card)에 적용 · mux_af(v2.3.57) 계약은 그대로 ③ 잡음 통계로 필터를 고른다(choose_filter) — 클리핑이면 adeclip, 급점프면 adeclick 추가 · filter 로 직접 지정 가능 ④ remote_cmd — kind audio_fix · KINDS · 별칭 · normalize(target·analysisOnly·filter) · command_label · target:shorts 가 folder 로 새지 않게 수정 ⑤ 서버 _remote_audio_fix_task + _remote_execute 분기 (지정 채널 토큰만 — 다른 채널 폴백 없음) ⑥ tests/test_v2362.py (24개) · 수리 뒤 클리핑 0 · 트루피크 -1 dB 아래 · -14 LUFS 확인",
+  "zip": "https://raw.githubusercontent.com/lsj1266/history-maker/dist/history-maker-2.3.62.zip",
+  "zipFallback": "https://github.com/lsj1266/history-maker/raw/refs/heads/dist/history-maker-2.3.62.zip",
+  "sha256": "3aa1427812eae0eb6c61e385c454990a992ed80342093ad6e1650a0666e30b3a",
+  "size": 1691179
 }

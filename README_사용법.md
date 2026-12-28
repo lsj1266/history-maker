@@ -1,8 +1,10 @@
-# 영상공장 v2.3.61 (히스토리메이커) — 역사 다큐 + 웹툰·실화 + 스틱맨 + 🌙 수면 낭독 + 📊 랭킹 차트 + 📋 인포그래픽 다큐 + 💪 알고보면 TV 스튜디오 + 📚 교양·철학 만화 정리 + 🛠 원리·공학 교대 쇼츠 + 🔥 헬마드 공식·다채널·수익화 + 📤 원격 업로드(upload_task) + 📺 채널 프로필 유튜브 연결 + 🔁 쇼츠만 재굽기(reshorts_task) + 🏙 일상·도시 원리(curiosity · 신비한 건축사전 결) + 🛠 화질·썸네일 매칭 수리(1080p 고화질·주제 일치 썸네일) + 🏙 핵심 원리 AI 설명 그림(단면도·작동) + 💰 수익화 완전체 14종(채널 포맷 자동 고정 + 자체 AI 눈 검수·AI 댓글 답글·첫 15초 게이트·A/B 3세트·예산 상한·주간 성적표·황금 시간 예약·-14 LUFS·벤치마킹 구조 로테이션·재생목록·챕터·RPM 점수) + 🧩 무료 스톡 0% 재조립(noStockFallback·reassemble) + 📦 검수 패키지 새로 만들기(repack · 옛 판 프레임 재사용 차단) + 🛠 5~6분 기본·원본 그림 반복 0·AI 그림 주제 앵커(오매칭 차단)
+# 영상공장 v2.3.62 (히스토리메이커) — 역사 다큐 + 웹툰·실화 + 스틱맨 + 🌙 수면 낭독 + 📊 랭킹 차트 + 📋 인포그래픽 다큐 + 💪 알고보면 TV 스튜디오 + 📚 교양·철학 만화 정리 + 🛠 원리·공학 교대 쇼츠 + 🔥 헬마드 공식·다채널·수익화 + 📤 원격 업로드(upload_task) + 📺 채널 프로필 유튜브 연결 + 🔁 쇼츠만 재굽기(reshorts_task) + 🏙 일상·도시 원리(curiosity · 신비한 건축사전 결) + 🛠 화질·썸네일 매칭 수리(1080p 고화질·주제 일치 썸네일) + 🏙 핵심 원리 AI 설명 그림(단면도·작동) + 💰 수익화 완전체 14종(채널 포맷 자동 고정 + 자체 AI 눈 검수·AI 댓글 답글·첫 15초 게이트·A/B 3세트·예산 상한·주간 성적표·황금 시간 예약·-14 LUFS·벤치마킹 구조 로테이션·재생목록·챕터·RPM 점수) + 🧩 무료 스톡 0% 재조립(noStockFallback·reassemble) + 📦 검수 패키지 새로 만들기(repack · 옛 판 프레임 재사용 차단) + 🛠 5~6분 기본·원본 그림 반복 0·AI 그림 주제 앵커(오매칭 차단) + 🔊 오디오 잡음(지지직) 제거·수리(audio_fix · 말소리 잡음 필터)
 클릭 몇 번으로 **자료 수집 → 대본 → 시네마틱 그림 → 성우·BGM → 영상 조립 → 유튜브 제목·썸네일**까지
 만들어 주는 프로그램입니다. (로이창고와 별개로 도는 독립 프로그램 · 로이창고는 건드리지 않습니다)
 
 지원 모드: 역사 다큐 · 웹툰·실화 스토리 · 스틱맨(경제·심리·생활) · 🌙 수면 낭독 · 📊 랭킹 차트 · 🔭 우주·심해 미스터리 · 💼 기업·재벌·경제사 · 📋 인포그래픽 다큐 · 💪 건강창고 도표 · 📚 교양·철학 만화 정리
+
+v2.3.62 (2026-12-28) — 🔊 **오디오 잡음(지지직) 제거 + 음량 보정 원격 수리(audio_fix)** — 머니체크 TV 쇼츠 `eNTiJ63Bnu4` "지지직거리는소리" 수리. ① 원격 `kind: "audio_fix"` — 기존 쇼츠의 소리만 다시 구워 고친 새 파일(`쇼츠_예고편_오디오수리.mp4`)을 만들어 **일부공개**로 새로 올립니다(기존 파일·기존 공개 영상·본편 무접촉 · 영상 스트림 그대로 복사 `-c:v copy` · `upload:true` 안전 가드 · `analysisOnly` 면 재기만) ② `engine/audio_norm.py` `cleanup_filter`(highpass 70 · lowpass 14000 · afftdn nr=12 nf=-25) + `final_af`(잡음 제거 + loudnorm -14 LUFS TP -1.5 + alimiter 0.891) — `video._mux_audio` 최종 합성과 쇼츠 굽기(`make_shorts`·`make_card_shorts`)에 적용 ③ 재기(before/after: LUFS · 트루피크 · 클리핑 · 지지직 클릭 · 대역 비율)와 소리 표본 mp3 를 `sync/history_previews/<…>_audiofix/` 로 배달 · 유료 API 0회 ／ 「v2.3.62 자세히」
 
 v2.3.61 (2026-12-28) — ✂️ **장면 부분집합(keepScenes) 0원 재조립** — 기존 28장면(11:00) 엘리베이터 1호를 **1~13 + 28(결론) = 14장면(5:11)** 로 다시 묶는 압축판입니다. ① 원격 `kind: "reassemble"` 에 `keepScenes: [1..13, 28]` 을 실으면 **원본 폴더는 그대로 두고 옆에 사본(`<원본>_5m11_trim`)** 을 만들어 대본.md·설계도.json·도표.json·작업상태.json 을 고른 장면만 남깁니다(장면 번호는 새 순서 1..N 으로). ② `audio/scene_028.wav → scene_014.wav` 로 옛 번호의 음성을 새 번호로 옮겨 복사 · `.tts_cache` 그대로 · `ai_explain` 은 1부터 이어지는 앞쪽 장면(1..P) 것만 컷 번호 그대로 재사용 — **새 유료 AI 호출 0회 · 새 TTS 호출 0회 · 추가 0원**. ③ 원장은 사본 폴더 키로 따로 기록(원본의 11:00 재조립 기록과 섞이지 않음) · 같은 대본·같은 설정이면 컷 번호가 그대로라 앞쪽 AI 그림이 그대로 맞습니다 · `tests/test_v2361.py`.
 
@@ -1221,6 +1223,25 @@ v2.3.27 (2026-12-18) — **🎙️ Gemini 성우(유료) 정상 동작 · 🖼�
 · 🖼 **이전 스타일 기본값** — 본편 실사 컷은 밝은 전체 실사 사진 + 작은 좌상단 채널명 배지 + 작은 우상단 번호 칩 + 하단 자막 박스(1~2줄)만. 우상단 워터마크 문구·가운데 노란 키워드는 찍지 않습니다(`PHOTO_TEXT_DEFAULT=False` 유지). 썸네일은 `make_photo_thumbnail` — 밝은 전체 실사 사진 위 좌상단 채널 배지 + 안전 여백(좌우·상하 5.5%) 안의 1~2줄 제목만, 분할 검은 반쪽·반쪽 스틱맨·경계 잘림 없음.
 · ✅ v2.3.44 유지 — 하드 컷(`XFADE_CUT=0`), `TOPIC_KO_EN` 대사↔사진 매칭, `fullHD` 고해상도·선명화, `used_media.json` 편 간 사진 중복 방지.
 · 🧪 `tests/test_v2345.py` — 비운동 3주제 `stick_compare` 0개·운동 상투어 0건, 운동 2주제 기존 자세 도표·루틴 허용, 머니체크 채널명 0건 검증, 새 스타일 기본값.
+
+## v2.3.62 자세히 — 🔊 오디오 잡음(지지직) 제거 + 음량 보정 원격 수리 (audio_fix)
+
+성재님 2026-12-28 — 머니체크 TV 쇼츠 `eNTiJ63Bnu4`(5060 매달 15만원 손해 보는 연금 건보료 실수 5가지 · 공개 965회)를 듣고 `"잡음이있어"` → `"지지직거리는소리"` → `"수정해서 다시올려"`. v2.3.49 로 다시 구운 그 쇼츠는 v2.3.57(-14 LUFS · 잡음 필터) 전에 만들어졌고, 성우도 Typecast 가 아니라 Gemini 였습니다(`actualVoiceEngine: gemini`). 기존 공개본은 그대로 두고, 소리만 고친 판을 **일부공개**로 새로 올려 성재님이 직접 들어 보고 바꾸게 합니다.
+
+· 🔊 **`engine/audio_fix.py` — 원격 명령 `kind: "audio_fix"`**
+  - `validate(cmd)` — `upload:true` 안전 가드 · `target` 은 `shorts`(기본) / `main`(분석만 · 업로드 금지) · `publishMode` 기본 `youtube_unlisted` · `analysisOnly:true` 면 올리지 않고 재기만.
+  - `find_folder` — `folder`(폴더 이름) · `videoId`(본편 ID) · `shortsId` · `taskId` 중 하나로 완성 폴더를 찾는다.
+  - `analyze_file` — 소리만 48kHz 모노로 읽어(`ffmpeg`) **피크 · 클리핑 개수(0.999↑) · 최대 연속 클리핑 · 지지직 클릭(국소 10ms 대비 8배 넘는 샘플 급점프 · RMS 0.1 기준) · 대역별 에너지(70Hz 아래·300·3.4k·8k·14k 위) · 8kHz 위 절대 레벨 · 20ms 프레임 소음 바닥** 을 재고 `loudnorm` 측정(`input_i` LUFS · `input_tp` 트루피크 · `input_lra`)을 함께 남깁니다. 쇼츠면 본편 앞 28초(=쇼츠가 가져온 대목)도 같이 재서 비교합니다.
+  - `choose_filter(before)` — 잡음 통계로 필터를 고릅니다. 언제나 `highpass=f=70,lowpass=f=14000`, 그리고 **클리핑이 보이면 `adeclip`**, **지지직 클릭이 많으면 `adeclick`**, 그 밖에는 `afftdn=nr=12:nf=-25:tn=0` · `loudnorm=I=-14.0:TP=-1.5:LRA=11` · `alimiter=limit=0.891`. 명령의 `filter` 로 직접 지정할 수도 있습니다.
+  - `clean_file` — 영상은 **그대로 복사**(-c:v copy)하고 소리만 필터를 씌워 새 파일(`쇼츠_예고편_오디오수리.mp4`)로. 원본 파일은 절대 덮어쓰지 않습니다. 고친 뒤 영상 크기·길이가 같은지, 클리핑이 늘지 않았는지 확인합니다.
+  - 업로드 — 기존 쇼츠와 **같은 규칙**(제목 + ` #Shorts` · 본편 링크(cpWM5NRCucU) 설명 · 해시태그)으로 지정 채널(머니체크 TV) 토큰만 써서 `youtube_unlisted` 새 영상으로 올립니다(다른 채널 폴백 없음). **유튜브 삭제 API 는 부르지 않습니다** — 기존 공개본·본편은 그대로.
+  - 보고 — `오디오수리.json`/`오디오수리.md` 와 소리 표본(`원본_오디오.mp3` · `수리_오디오.mp3` · `본편_앞부분_오디오.mp3`)을 `sync/history_previews/<…>_audiofix/` 로 배달(3MB 넘는 파일은 제외). 폴더에도 `오디오수리.json` 을 남깁니다. 원장 `.remote_audiofix.json` 으로 같은 폴더·대상은 두 번 수리하지 않습니다(`force:true` 예외).
+· 🧼 **`engine/audio_norm.py` — 말소리 잡음 제거 기본 체인**
+  - `cleanup_filter(hp=70, lp=14000, denoise=True)` → `highpass=f=70,lowpass=f=14000,afftdn=nr=12:nf=-25:tn=0`
+  - `final_af(base_af)` → 기존 페이드 + 잡음 제거 + `loudnorm=I=-14.0:LRA=11.0:TP=-1.5` + `alimiter=limit=0.891`
+  - `video._mux_audio` 최종 합성이 `final_af` 를 쓰고(실패하면 예전처럼 페이드만으로 안전 폴백), 쇼츠 굽기(`make_shorts`·`make_card_shorts`·`_shorts_with_card`)도 `cleanup_prefix`(highpass/lowpass)를 겁니다. v2.3.57 `mux_af` 계약은 그대로 둡니다.
+· 🧭 **`engine/remote_cmd.py` · `서버.py`** — `KINDS` 에 `audio_fix`(별칭 audiofix·audio_clean·noise_fix·잡음제거·오디오수리) · `normalize` 에 `target`·`analysisOnly`·`filter` 추가 · `target:shorts` 가 폴더로 새지 않게 수정 · `command_label` · `서버._remote_audio_fix_task` + `_remote_execute` 분기.
+· 🧪 `tests/test_v2362.py` (24개) — validate/정규화/필터 문자열 · `choose_filter` 적응 선택 · 진짜 ffmpeg 로 클리핑·지지직이 있는 시험 영상을 고쳐 **클리핑 0 · 트루피크 -1 dB 아래 · -14 LUFS** 가 되는지 · 분석만/수리/원장/force · OAuth 가드 · 표본·보고 배달 · 영상 스트림 보존 · 삭제 API 미호출.
 
 ## v2.3.61 자세히 — ✂️ 장면 부분집합(keepScenes) 0원 재조립 — 엘리베이터 1호 5분 11초 압축판
 
