@@ -44,7 +44,8 @@ MAX_BUSY_POLLS = 1440         # 작업 중이라 기다리는 최대 횟수 (15�
 # v2.3.59 — repack: 재렌더·재업로드 없이 검수 패키지(프레임·콘택트시트·자체 눈 검수·검수보고)만 새로 만든다
 # v2.3.62 — audio_fix: 기존 쇼츠의 지지직 잡음을 지우고 -14 LUFS로 보정해 일부공개로 새로 올린다
 # v2.3.65 — voice_sample: 같은 문장을 Gemini 무료 TTS · Typecast 용식 캐시 · 로컬 Qwen3-TTS 로 비교(0원)
-KINDS = ("auto_batch", "clean_previews", "stop", "cancel", "upload_task", "reshorts_task", "reassemble", "repack", "audio_fix", "voice_sample")
+# v2.3.67 — cutaway_shorts: 0원 9:16 단면도 애니메이션 쇼츠 (elevator_safety_drop · Gemini 무료 Charon · 합성 SFX)
+KINDS = ("auto_batch", "clean_previews", "stop", "cancel", "upload_task", "reshorts_task", "reassemble", "repack", "audio_fix", "voice_sample", "cutaway_shorts")
 # v2.3.41 — 원격 1줄 지시 완주 경로: approved:true + 주제(또는 "auto") 한 줄만 보내면
 #   대분(8분 30초 4,400~5,000자 + 쇼츠) → TTS → 실사/클립 → 본편·쇼츠 MP4 → 제목·설명·고정댓글 체크표까지 자동 제작
 KIND_ALIASES = {"one": "auto_batch", "one_shot": "auto_batch", "oneshot": "auto_batch",
@@ -78,7 +79,12 @@ KIND_ALIASES = {"one": "auto_batch", "one_shot": "auto_batch", "oneshot": "auto_
                 "voice-sample": "voice_sample", "voice_compare": "voice_sample",
                 "voicecompare": "voice_sample", "voice_compare_sample": "voice_sample",
                 "보이스비교": "voice_sample", "보이스샘플": "voice_sample",
-                "목소리비교": "voice_sample", "보이스 샘플": "voice_sample"}
+                "목소리비교": "voice_sample", "보이스 샘플": "voice_sample",
+                # v2.3.67 — 🎬 0원 9:16 단면도·기계장치 애니메이션 쇼츠 (elevator_safety_drop)
+                "cutaway_shorts": "cutaway_shorts", "cutawayshorts": "cutaway_shorts",
+                "cutaway-shorts": "cutaway_shorts", "cutaway": "cutaway_shorts",
+                "cutaway_anim": "cutaway_shorts", "단면도쇼츠": "cutaway_shorts",
+                "단면도 쇼츠": "cutaway_shorts", "애니쇼츠": "cutaway_shorts"}
 AUTO_TOPICS = ("auto", "자동", "자동선택", "자동 선택", "알아서", "random", "*", "any", "아무거나", "랜덤")
 # 이 필드들이 하나도 없으면 '한 줄 지시'로 보고 알고보면 TV 8~9분 미드롤 기본값을 채운다
 _ONELINE_FIELDS = ("mode", "style", "modeKey", "minutes", "count", "publishMode", "action",
@@ -265,6 +271,19 @@ def clamp_paid_explain_count(v):
     return max(1, min(PAID_EXPLAIN_MAX, n))
 
 
+def clamp_duration_scale(v):
+    """v2.3.67 — cutaway_shorts 미리보기 길이 배율(0.1~2.0). 없거나 틀리면 None."""
+    if v is None or str(v).strip() == "":
+        return None
+    try:
+        f = float(v)
+    except Exception:
+        return None
+    if f <= 0 or f != f:
+        return None
+    return round(max(0.1, min(2.0, f)), 3)
+
+
 def clamp_tempo(v):
     """v2.3.52 — Typecast 말 빠르기(0.5~2.0). 없거나 틀리면 None(PC 설정 유지)."""
     if v is None or str(v).strip() == "":
@@ -414,6 +433,13 @@ def normalize(raw):
                           else (bool(raw.get("dense")) if raw.get("dense") is not None else None)),
         # v2.3.65 — 무료 Wan 2.2 움직임 컷 수(앞 3컷 · 0원) · 끄기 선택
         "hfMotion": (bool(raw.get("hfMotion")) if raw.get("hfMotion") is not None else None),
+        # v2.3.67 — cutaway_shorts: 단면도 애니메이션 장면 id · 제목·설명·태그 · 길이 배율(미리보기)
+        "scene": str(raw.get("scene") or raw.get("sceneId") or raw.get("template") or "").strip()[:60],
+        "title": str(raw.get("title") or "").strip()[:160],
+        "description": str(raw.get("description") or raw.get("desc") or "").strip()[:2000],
+        "tags": ([str(x).strip()[:40] for x in (raw.get("tags") or []) if str(x or "").strip()][:30]
+                 if isinstance(raw.get("tags"), list) else []),
+        "durationScale": clamp_duration_scale(raw.get("durationScale")),
     }
 
 
@@ -599,6 +625,11 @@ def command_label(cmd):
         tx = str(cmd.get("sampleText") or cmd.get("text") or "").strip()
         return "🎤 보이스 비교 샘플 (Gemini 무료 · Typecast 용식 · Qwen3 · 0원)%s" % (
             (" · " + tx[:24]) if tx else "")
+    if str(cmd.get("kind") or "") == "cutaway_shorts":
+        sc = str(cmd.get("scene") or "elevator_safety_drop").strip()
+        tt = str(cmd.get("title") or "").strip()
+        pm = str(cmd.get("publishMode") or cmd.get("action") or "").strip() or "?"
+        return "🎬 단면도 애니 쇼츠 · %s%s (%s)" % (sc[:24], (" · " + tt[:24]) if tt else "", pm)
     topic = str(cmd.get("topic") or "").strip()
     n = clamp_count(cmd.get("count"))
     if cmd.get("oneShot"):

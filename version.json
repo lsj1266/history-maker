@@ -1,9 +1,9 @@
 {
-  "version": "2.3.66",
+  "version": "2.3.67",
   "released": "2026-12-28",
-  "notes": "v2.3.66 — 🎞 0원 모션그래픽 장착(추가 비용 0원 · 외부 의존성 0개 — 기존 Pillow + ffmpeg 만): ① 머니체크 TV 움직이는 도표(engine/motion_gfx.py · health._draw_bar _bar_progress 훅) — 도표.json bar 슬라이드의 실제 항목명·값·단위만 써서, 컷 대사가 그 항목/숫자를 말하는 문장이 시작되는 그 순간 막대가 0→목표값 ease-out 상승 + 숫자 0→실제값 카운트업(문장별 순차 stagger · 12fps · 끝나면 clip_tail 0.6 로 정지 도표 크로스페이드) · 매칭 불확실(50% 미만)·빈 입력·실패는 억지 그래프 없이 기존 정지 도표+켄번즈 폴백(제작 중단 0) · 검수보고 motionGfx ② 알고보면 TV 콜아웃 등장 모션(video._overlay_graph · slide_x/anim_dur/fade_out) — 문장 start 에 왼쪽 −56px→0 ease-out 슬라이드+페이드 인(0.28s), 문장 end 에 페이드 아웃(0.24s) · 화살표/포인터 없음(오매칭 0) · 콜아웃 문구는 그 문장 대사 안의 숫자·키워드만 · 다크 네이비 판+골드 강조선(신비한 건축사전 결) ③ tests/test_v2366.py · 이전 기능(audio_fix · repack · reassemble · keepScenes · voice_sample 등) 그대로 유지",
-  "zip": "https://raw.githubusercontent.com/lsj1266/history-maker/dist/history-maker-2.3.66.zip",
-  "zipFallback": "https://github.com/lsj1266/history-maker/raw/refs/heads/dist/history-maker-2.3.66.zip",
-  "sha256": "9afac83df2e88c0ae2ae80feaa097c26073f741360ef4a132fac885ad1d80abb",
-  "size": 1761111
+  "notes": "v2.3.67 — 🎬 0원 9:16 단면도·기계장치 애니메이션 엔진 장착(engine/cutaway_anim.py · 원격 kind cutaway_shorts · 추가 비용 0원 · 유료 API 0회): ① 장면 등록부 SCENES — 첫 장면 elevator_safety_drop(탑승 미세 흔들림 → 장력 경고+조속기 붉은 점멸 → 와이어 절단+되감김+불꽃 → 자유낙하 물리+떠오르는 사람+균형추 → 쐐기 브레이크 마찰 불꽃·충격 링·반동 → 안전 정지 녹색등 · HUD 속도/층 · 한글 자막 · 진행바) · register_scene 으로 새 장면 추가 ② 네이티브 1080×1920 @ 30fps — 가로 영상을 자르지 않아 글자 잘림 0 · 자막은 넘치면 자동 축소→… 로 화면 안에 고정 ③ Timeline — 무료 Gemini TTS(free_only=True · Charon) 비트별 음성 길이에 맞춰 비트 경계·동작·자막·진행바·진행 눈금을 같은 비율로 스케일 ④ 0원 합성 SFX(numpy FFT 85Hz 4차 하이패스 · DC 0 · 피크 -4.15 dBFS · 클리핑 0) + 성우 말하는 동안 더킹 믹스(피크 0.62 · 클리핑 0) ⑤ 원격 cutaway_shorts(upload:true 안전 가드 · youtube_unlisted · 채널 OAuth 확인 · 원장 .remote_cutaway.json · 콘택트시트·보고서 → sync/history_previews/<id>_cutaway/) ⑥ 이전 기능(audio_fix · repack · reassemble · keepScenes · voice_sample · motion_gfx 등) 그대로 유지 · tests/test_v2367.py",
+  "zip": "https://raw.githubusercontent.com/lsj1266/history-maker/dist/history-maker-2.3.67.zip",
+  "zipFallback": "https://github.com/lsj1266/history-maker/raw/refs/heads/dist/history-maker-2.3.67.zip",
+  "sha256": "683768ff8cbc36dd55a2a87ec038c59b039837e6269bca77f1e7e6ce1435203f",
+  "size": 1808757
 }

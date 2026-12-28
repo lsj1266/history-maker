@@ -3544,6 +3544,72 @@ def _remote_audio_fix_task(cmd):
     return res
 
 
+def _remote_cutaway_shorts_task(cmd):
+    """v2.3.67 — 🎬 cutaway_shorts: 0원 9:16 단면도 애니메이션 쇼츠.
+
+    무료 Gemini TTS(`free_only=True` · Charon) 성우 + 0원 합성 SFX(85Hz 하이패스)를 비트 타임라인에 맞춰
+    믹스하고, 1080×1920 @ 30fps 네이티브 세로 영상을 렌더해 일부공개(`youtube_unlisted`)로 새로 올린다.
+    기존 영상·기존 파일은 건드리지 않는다(새 폴더 · 새 업로드). 유료 API 0회 · upload:true 안전 가드.
+    """
+    if RUNNING.get("id"):
+        return {"ok": False, "retry": True,
+                "error": "지금 작업이 진행 중입니다 — 끝난 뒤 컷어웨이 쇼츠를 만듭니다"}
+    try:
+        from engine import cutaway_anim as ca_mod
+    except Exception as ex:
+        return {"ok": False, "code": "no_module", "message": "cutaway_error — %s" % str(ex)[:120],
+                "error": "cutaway_error — 단면도 애니메이션 모듈을 불러오지 못했습니다: %s" % str(ex)[:120]}
+
+    def _progress(msg):
+        try:
+            remote_mod.set_progress(msg)
+        except Exception:
+            pass
+        try:
+            _hb_event("단면도 애니 쇼츠 만드는 중")
+        except Exception:
+            pass
+        print("[컷어웨이] " + str(msg)[:200], flush=True)
+
+    def _status_fn(mode, ch_arg):
+        try:
+            return yt_mod.status(mode, channel=ch_arg or None)
+        except TypeError:
+            return yt_mod.status(mode)
+
+    def _token_reader(mode, ch_arg):
+        try:
+            return yt_mod.load_token(mode, channel=ch_arg or None)
+        except Exception:
+            return {}
+
+    def _token_fn(mode, ch_arg):
+        return yt_mod._bearer(mode, channel=ch_arg or None)
+
+    def _upload_fn(shorts_path, title, description, tags, privacy, publish_at, token, log):
+        return yt_mod.upload_shorts(shorts_path, title, description, tags=tags, privacy=privacy,
+                                    publish_at=publish_at, log=log, token=token)
+
+    _hb_event("단면도 애니 쇼츠 시작")
+    try:
+        res = ca_mod.run(cmd, settings=util.load_settings(), status_fn=_status_fn,
+                         token_fn=_token_fn, token_reader=_token_reader,
+                         upload_fn=_upload_fn, on_progress=_progress)
+    except Exception as ex:
+        msg = "cutaway_error — %s" % str(ex)[:160]
+        res = {"ok": False, "code": "cutaway_error", "error": msg, "message": msg}
+    _hb_event("단면도 애니 쇼츠 끝")
+    try:
+        # poll_once 가 lastResult("ran"/"failed"/"skipped") 를 정리한 뒤에 한 번 더 상태 보고
+        _t = threading.Timer(3.0, lambda: _hb_event("단면도 애니 쇼츠 결과"))
+        _t.daemon = True
+        _t.start()
+    except Exception:
+        pass
+    print("[원격] 단면도 애니 쇼츠: %s" % str((res or {}).get("message") or (res or {}).get("error") or "")[:200], flush=True)
+    return res
+
+
 def _remote_execute(cmd):
     """원격 명령 1건 → 자동 제작 큐 또는 불량 영상 정리. 실패 이유를 상태에 그대로 남긴다."""
     kind = str((cmd or {}).get("kind") or "auto_batch")
@@ -3565,6 +3631,9 @@ def _remote_execute(cmd):
     if kind == "voice_sample":
         # v2.3.65 — 🎤 보이스 비교 샘플 (Gemini 무료 TTS · Typecast 용식 캐시 · 로컬 Qwen3-TTS · 0원)
         return _remote_voice_sample_task(cmd)
+    if kind == "cutaway_shorts":
+        # v2.3.67 — 🎬 0원 9:16 단면도 애니메이션 쇼츠 (Gemini 무료 Charon + 합성 SFX)
+        return _remote_cutaway_shorts_task(cmd)
     if kind in ("stop", "cancel"):
         # v2.3.20 — 지금 도는 제작을 원격으로 즉시 멈춘다
         try:
