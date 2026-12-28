@@ -1,0 +1,65 @@
+{
+  "kind": "히스토리메이커 보이스 비교 샘플",
+  "version": "2.3.65",
+  "id": "2026-12-28-voice-sample-v2365",
+  "created": "2026-12-28 15:18:25",
+  "text": "아파트 15층 엘리베이터는 매일 우리를 수직으로 옮겨 줍니다. 케이블 여덟 가닥 중 한 가닥이 끊겨도 이 상자는 순식간에 떨어지지 않습니다. 비밀은 속도가 빨라지는 순간 스스로 레일을 움켜쥐는 기계식 안전장치에 있습니다.",
+  "folder": "C:\\히스토리메이커_설치\\히스토리메이커\\보이스샘플\\2026-12-28-voice-sample-v2365",
+  "paidWon": 0,
+  "freeOnly": true,
+  "okCount": 2,
+  "samples": [
+    {
+      "engine": "gemini",
+      "ok": true,
+      "path": "C:\\히스토리메이커_설치\\히스토리메이커\\보이스샘플\\2026-12-28-voice-sample-v2365\\1_gemini_무료.wav",
+      "voice": "Charon",
+      "model": "gemini-3.8-flash-tts",
+      "note": "Gemini 무료 키 풀 0원 합성",
+      "error": "",
+      "freeOnly": true,
+      "paidWon": 0,
+      "out": "C:\\히스토리메이커_설치\\히스토리메이커\\보이스샘플\\2026-12-28-voice-sample-v2365\\1_gemini_무료.wav",
+      "name": "1_gemini_무료.wav",
+      "seconds": 19.6
+    },
+    {
+      "engine": "typecast",
+      "ok": true,
+      "path": "C:\\히스토리메이커_설치\\히스토리메이커\\보이스샘플\\2026-12-28-voice-sample-v2365\\2_typecast_용식.wav",
+      "voice": "Yongsik",
+      "model": "ssfm-v30",
+      "note": "기존 Typecast Yongsik 캐시 복사 (새 호출 0회 · 0원)",
+      "error": "",
+      "freeOnly": true,
+      "paidWon": 0,
+      "copiedFrom": "C:\\히스토리메이커_설치\\히스토리메이커\\영상\\건강창고\\2026-12-27_1911_아파트 15층 엘리베이터, 케이블이 끊어지면 정말 그대로 떨어질까_5m11_trim\\audio\\scene_001.wav",
+      "name": "2_typecast_용식.wav",
+      "seconds": 20.77
+    },
+    {
+      "engine": "qwen3",
+      "ok": false,
+      "path": "",
+      "voice": "default",
+      "model": "qwen3-tts (로컬)",
+      "note": "",
+      "error": "Qwen3-TTS 없음 — 로컬 CUDA GPU(VRAM 6GB+ 권장 · CPU 는 매우 느림) + qwen3-tts 설치 또는 127.0.0.1 호환 서버 · NVIDIA GPU 없음",
+      "freeOnly": true,
+      "paidWon": 0,
+      "how": "",
+      "name": "",
+      "seconds": 0.0
+    }
+  ],
+  "qwen3Status": {
+    "installed": false,
+    "message": "Qwen3-TTS 없음 — 로컬 CUDA GPU(VRAM 6GB+ 권장 · CPU 는 매우 느림) + qwen3-tts 설치 또는 127.0.0.1 호환 서버 · NVIDIA GPU 없음"
+  },
+  "logs": [
+    "15:18:17  보이스 비교 샘플 시작: 2026-12-28-voice-sample-v2365 (123자 · 추가 유료 비용 0원)",
+    "15:18:25  ① Gemini 무료 TTS: OK 19.6초 (Charon · gemini-3.8-flash-tts)",
+    "15:18:25  ② Typecast 용식 캐시: OK 20.8초 (복사 · 새 호출 0회)",
+    "15:18:25  ③ Qwen3-TTS 로컬: 건너뜀 — Qwen3-TTS 없음 — 로컬 CUDA GPU(VRAM 6GB+ 권장 · CPU 는 매우 느림) + qwen3-tts 설치 또는 127.0.0.1 호환 서버 ·"
+  ]
+}
