@@ -17,3 +17,4 @@
 - 파일: history-maker-2.3.65.zip (v2.3.65 · 🏙 장면 그림 우선 + 무료 Wan 2.2 움직임 + 지각 해시 + 보이스 비교 샘플, 2026-12-28)
 - 파일: history-maker-2.3.66.zip (v2.3.66 · 0원 모션그래픽 — 머니체크 막대 상승+숫자 카운트업 · 알고보면 콜아웃 대사 타이밍 슬라이드 인, 2026-12-28)
 - 파일: history-maker-2.3.67.zip (v2.3.67 · 🎬 0원 9:16 단면도 애니메이션 엔진 cutaway_shorts — elevator_safety_drop · Gemini 무료 Charon · 85Hz 합성 SFX, 2026-12-28)
+v2.3.68 (2026-12-28): 2K(1440×2560) 칼선명 업그레이드 — 3배 슈퍼샘플→LANCZOS 2K · CRF 15 · preset slow · tune animation · High@5.1 · bt709 · 그레인 0 · unsharp 3:3:0.35 · 설명란 AI 합성 표시 기본(0원 · 유료 API 0회)
