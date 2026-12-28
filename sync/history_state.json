@@ -2,25 +2,21 @@
   "schema": 1,
   "what": "히스토리메이커 실시간 상태 — 프로그램이 자동으로 씁니다 (로이가 바로 읽는 파일)",
   "version": "2.3.71",
-  "updatedAt": "2026-12-29 08:46:09",
-  "updatedAtIso": "2026-12-29T08:46:09+09:00",
+  "updatedAt": "2026-12-29 08:46:12",
+  "updatedAtIso": "2026-12-29T08:46:12+09:00",
   "device": "DESKTOP-JKR3KH6",
-  "status": "running",
-  "statusNote": "제작 중 — 🧩 무료 스톡 0% 재조립 · 2026-12-29_0308_연말정산 (youtube_unlisted) · 원격 명령",
-  "currentTask": {
+  "status": "idle",
+  "statusNote": "쉬는 중 — 최신 버전 확인됨 (2026-12-29 08:26:32)",
+  "currentTask": null,
+  "lastTask": {
     "id": "2026-12-29-moneycheck-reassemble-year-end-tax",
     "kind": "remote",
     "title": "🧩 무료 스톡 0% 재조립 · 2026-12-29_0308_연말정산 (youtube_unlisted)",
-    "step": 0,
     "stepName": "원격 명령",
-    "message": "재조립: 새 유료 AI 호출 0회 · 새 TTS 호출 0회 — 기존 AI 설명 그림 18장 · 기존 음성 17장면 그대로",
     "overall": 0.0,
-    "percent": 0.0,
-    "stepPct": 0.0,
-    "elapsed": 0,
-    "count": 1
+    "count": 1,
+    "endedAt": "2026-12-29 08:46:09"
   },
-  "lastTask": null,
   "updater": {
     "enabled": true,
     "version": "2.3.71",
@@ -42,11 +38,11 @@
   "keySummary": "무료 Gemini 5개 · 유료 Gemini · Typecast · Pixabay · Hugging Face",
   "remote": {
     "lastCheck": "2026-12-29 08:34:16",
-    "lastResult": "running",
+    "lastResult": "failed",
     "lastId": "2026-12-29-moneycheck-reassemble-year-end-tax",
     "lastTitle": "🧩 무료 스톡 0% 재조립 · 2026-12-29_0308_연말정산 (youtube_unlisted)",
-    "current": "🧩 무료 스톡 0% 재조립 · 2026-12-29_0308_연말정산 (youtube_unlisted)",
-    "lastMessage": "재조립: 새 유료 AI 호출 0회 · 새 TTS 호출 0회 — 기존 AI 설명 그림 18장 · 기존 음성 17장면 그대로",
+    "current": "",
+    "lastMessage": "pipeline_failed — [자동 문지기] 업로드 차단 — 원본 그림 반복 — 같은 원본 그림이 연속 3컷 반복 (허용 2컷) (검수보고를 보고 판단해 주세요)",
     "lastError": ""
   },
   "lastError": "[자동 문지기] 업로드 차단 — 원본 그림 반복 — 같은 원본 그림이 연속 3컷 반복 (허용 2컷) (검수보고를 보고 판단해 주세요)",
