@@ -16,3 +16,4 @@
 - 파일: history-maker-2.3.64.zip (v2.3.64 · 🧪 audio_fix 재기 채널 고침 — 스테레오 −3 dB 거짓 클리핑 제거, 2026-12-28)
 - 파일: history-maker-2.3.65.zip (v2.3.65 · 🏙 장면 그림 우선 + 무료 Wan 2.2 움직임 + 지각 해시 + 보이스 비교 샘플, 2026-12-28)
 - 파일: history-maker-2.3.66.zip (v2.3.66 · 0원 모션그래픽 — 머니체크 막대 상승+숫자 카운트업 · 알고보면 콜아웃 대사 타이밍 슬라이드 인, 2026-12-28)
+- 파일: history-maker-2.3.67.zip (v2.3.67 · 🎬 0원 9:16 단면도 애니메이션 엔진 cutaway_shorts — elevator_safety_drop · Gemini 무료 Charon · 85Hz 합성 SFX, 2026-12-28)
