@@ -1,5 +1,17 @@
 # -*- coding: utf-8 -*-
-"""v2.3.70 — 🎬 0원 9:16 단면도·기계장치 애니메이션 엔진 (cutaway_shorts · 추가 비용 0원).
+"""v2.3.71 — 🎬 0원 9:16 단면도·기계장치 애니메이션 엔진 (cutaway_shorts · 추가 비용 0원).
+
+v2.3.71 — 성재님이 v2.3.70 6컷 시트를 보고 **"배경을밝게해"** · **"신비한건축같은 글씨체.영상수준으로"**:
+  · **밝은 건축·공학 단면도 배경(`_elev_bg`)** — 어두운 밤/네이비 승강로를 밝은 라이트 콘크리트·블루그레이 단면도 톤으로 교체.
+    승강로 내부 쿨화이트(#E5EAF2~#D5DDE9) · 콘크리트 벽·슬래브(#BCC6D6~#C9D2DF) · 건축선·볼트·층수 눈금(#24324A/#4A5A73)
+    · 메탈릭 스틸 가이드 레일(#7A899E~#A0AEC0) · 노랑/차콜 경고 줄무늬 · 벽면 그라데이션 셰이딩 · 치수 눈금(dimension ticks) · 소프트 조명.
+  · **카·부품 고대비** — 카 내부 크림 화이트(#FFF9EC) + 짙은 네이비/스틸 프레임(#2B3B55) · 불꽃/스파크 진한 아웃라인 + 글로우
+    · 초록 안전등(#10B981) · 빨간 경광등(#EF4444) · 속도선·와이어·균형추를 밝은 배경용으로 재조정.
+  · **타이포그래피 업그레이드(신비한 건축사전 결)** — OFL 번들 **Pretendard Bold / ExtraBold**(assets/fonts) 실제 굵은 웨이트 + 타이트 자간(tracking)
+    · 상단 타이틀 2톤(짙은 네이비 + 오렌지 강조 키워드) · 자막 핵심어 골드 하이라이트 · 콜아웃·치수 눈금·꺾임 지시선 에디토리얼 마감.
+  · **오버레이 대비** — 밝은 상단 쿨화이트 베일 + 다크네이비 타이틀 · 짙은 네이비 반투명 유리 HUD(262×116)·하단 캡슐 자막(38px · SUB_BOTTOM 1528) 유지.
+  · **1컷 `8가닥 와이어` 콜아웃 완전 분리** — 오른쪽 HUD 배지 열과 가로 40px+ · 세로 80px+ 여백(겹침 0) · 꺾임 지시선 + 원형 점.
+  · 품질 기준 유지 — 카메라 5샷(`camera_pose`) · PAD=M×SS · `draw_person` · 1440×2560(2K) · CRF 14 · `unsharp=3:3:0.55:3:3:0.0` · `-tune animation` · bt709 · AI 표시 문구 · 0원.
 
 v2.3.70 — 성재님이 v2.3.69 6컷 시트를 보고 **"화면좀줄이자"** → **③ 둘 다 조금씩 줄여서 시원하게 맞추기**를 고르셔서,
 카메라 줌을 한 단계씩 넓히고 HUD·자막·타이틀을 슬림하게 다듬은 **시원한 구도 리파인**:
@@ -136,27 +148,35 @@ PAPER = (245, 237, 222)
 PAPER_WARM = (251, 244, 231)
 INK = (25, 37, 58)
 INK_SOFT = (52, 68, 92)
-STEEL = (92, 110, 136)
-STEEL_L = (138, 155, 178)
+STEEL = (70, 88, 112)
+STEEL_L = (154, 169, 190)
 CREAM = (255, 250, 238)
 DEEP = (15, 24, 41)
 ORANGE = (231, 108, 38)
 AMBER = (243, 170, 62)
-RED = (206, 50, 42)
-GREEN = (42, 156, 108)
-# v2.3.69 — 고대비 풀블리드 팔레트
-NIGHT = (8, 14, 27)             # 승강로 깊은 네이비
-NIGHT_2 = (18, 28, 48)
-WALL_C = (46, 60, 86)           # 콘크리트 벽
-WALL_HI = (92, 110, 140)
-RAIL_C = (150, 168, 198)        # 가이드 레일(밝은 강철)
+RED = (239, 68, 68)             # v2.3.71 — 빨간 경광등 #EF4444
+GREEN = (16, 185, 129)          # v2.3.71 — 초록 안전등 #10B981
+# v2.3.71 — 밝은 건축·공학 단면도 팔레트 (성재님 "배경을밝게해")
+SHAFT_C = (229, 234, 242)       # #E5EAF2 승강로 내부(쿨화이트)
+SHAFT_C2 = (213, 221, 233)      # #D5DDE9 승강로 아래쪽
+WALL_C = (188, 198, 214)        # #BCC6D6 콘크리트 벽
+WALL_HI = (201, 210, 223)       # #C9D2DF 슬래브 띠
+WALL_DK = (163, 174, 192)       # 내벽 그늘
+LINE_NAVY = (36, 50, 74)        # #24324A 건축선·볼트·층수 눈금
+LINE_SOFT = (74, 90, 115)       # #4A5A73 보조선
+RAIL_C = (122, 137, 158)        # #7A899E 가이드 레일
+RAIL_MID = (160, 174, 192)      # #A0AEC0 레일 밝은 면
 RAIL_HI = (248, 251, 255)
-EDGE_DARK = (5, 9, 18)          # 굵은 외곽선
-GLASS = (9, 17, 33)             # 유리 HUD(다크 네이비)
-CAB_IN = (255, 240, 198)        # 카 내부(밝은 따뜻한 크림)
-CAB_HI = (255, 253, 240)
+EDGE_DARK = LINE_NAVY           # 굵은 외곽선 — 밝은 배경 위 다크네이비
+GLASS = (9, 17, 33)             # 유리 HUD(다크 네이비) 유지
+CAB_IN = (255, 249, 236)        # #FFF9EC 카 내부 크림 화이트
+CAB_HI = (255, 253, 244)
+CAB_FRAME = (43, 59, 85)        # #2B3B55 짙은 네이비/스틸 프레임
+CAB_OUT = (16, 25, 40)
 HOT = (255, 150, 40)            # 불꽃
 YELLOW = (250, 204, 64)
+NIGHT = SHAFT_C                 # (호환 이름) 예전 승강로 색 → 밝은 쿨화이트
+NIGHT_2 = SHAFT_C2
 
 # ---------------- geometry (elevator_safety_drop · v2.3.69 풀블리드 1080×1920) ----------------
 WORLD_Y0, WORLD_Y1 = -float(M), float(H + M)      # 카메라가 볼 수 있는 월드 세로 범위(-120 ~ 2040)
@@ -348,18 +368,41 @@ def voice_offsets(tl, lead=NARR_LEAD, first_lead=NARR_FIRST_LEAD):
 
 # ==================================================================== 글꼴
 _FONT_PATHS = None
+_FONT_BUNDLE = None
+
+
+def _bundle_font(name):
+    """v2.3.71 — 번들 Pretendard(OFL 1.1) 경로. assets/fonts/ 아래 실제 굵은 웨이트(Bold · ExtraBold)."""
+    global _FONT_BUNDLE
+    if _FONT_BUNDLE is None:
+        base = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                            "assets", "fonts")
+        _FONT_BUNDLE = {
+            "regular": os.path.join(base, "Pretendard-Bold.otf"),
+            "bold": os.path.join(base, "Pretendard-Bold.otf"),
+            "extrabold": os.path.join(base, "Pretendard-ExtraBold.otf"),
+            "black": os.path.join(base, "Pretendard-ExtraBold.otf"),
+        }
+    p = _FONT_BUNDLE.get(str(name or "").lower())
+    return p if (p and os.path.isfile(p)) else ""
+
+
+def font_display():
+    """v2.3.71 — 제목·값 글씨: 번들 Pretendard ExtraBold(실제 굵은 웨이트) → 없으면 시스템 고딕."""
+    return _bundle_font("extrabold") or font_regular()
 
 
 def font_paths():
-    """(한글 고딕, 숫자·영문 모노) — Windows(malgun/consola) · Linux(Noto) · macOS 공용."""
+    """(한글 고딕, 숫자·영문 모노) — v2.3.71 번들 Pretendard 우선 · Windows/Linux/macOS 공용."""
     global _FONT_PATHS
     if _FONT_PATHS is None:
-        reg = ""
-        try:
-            from . import thumbnail as thumb_mod
-            reg = thumb_mod.find_font(False) or thumb_mod.find_font(True) or ""
-        except Exception:
-            reg = ""
+        reg = _bundle_font("bold")
+        if not reg:
+            try:
+                from . import thumbnail as thumb_mod
+                reg = thumb_mod.find_font(False) or thumb_mod.find_font(True) or ""
+            except Exception:
+                reg = ""
         mono = ""
         for p in (r"C:\Windows\Fonts\consola.ttf", r"C:\Windows\Fonts\consolab.ttf",
                   "/usr/share/fonts/pickle-hwp/NotoSansMonoCJKkr-Regular.ttf",
@@ -458,8 +501,23 @@ class Dr:
                 self.fonts[key] = ImageFont.load_default()
         return self.fonts[key]
 
-    def text(self, x, y, s, size, fill, anchor="la", bold=0.0, font=None):
+    def text(self, x, y, s, size, fill, anchor="la", bold=0.0, font=None, track=0.0):
         path = font or font_regular()
+        if track and s:
+            # v2.3.71 — 자간(track, px) 적용: 글자별로 그려 전체 폭을 맞춘다(앵커 유지 · 타이트 트래킹)
+            ax = anchor[0]
+            ay = anchor[1] if len(anchor) > 1 else "a"
+            widths = [self.tlen(ch, size, font=path) for ch in s]
+            total = sum(widths) + track * (len(s) - 1)
+            cx = x
+            if ax == "m":
+                cx = x - total / 2.0
+            elif ax == "r":
+                cx = x - total
+            for ch, w in zip(s, widths):
+                self.text(cx, y, ch, size, fill, anchor="l" + ay, bold=bold, font=path)
+                cx += w + track
+            return
         a = fill[3] if len(fill) == 4 else 255
         f = self.font(path, size)
         sw = int(round(bold * self.scale))
@@ -493,6 +551,13 @@ class Dr:
     def tlen(self, s, size, font=None, bold=0.0):
         f = self.font(font or font_regular(), size)
         return f.getlength(s) / self.scale
+
+    def tlen_tracked(self, s, size, font=None, track=0.0):
+        """v2.3.71 — 자간(track) 포함 글자 폭(px, 1080 기준) — Dr.text(track=…) 와 같은 계산."""
+        f = font or font_regular()
+        if not track:
+            return self.tlen(s, size, font=f)
+        return sum(self.tlen(ch, size, font=f) for ch in s) + track * max(0, len(s) - 1)
 
     def glow(self, cx, cy, r, color, alpha=120, steps=8):
         for i in range(steps, 0, -1):
@@ -673,18 +738,19 @@ def _hazard_strip(img, x0, y0, x1, y1, step=56.0, slant=30.0, ca=YELLOW, cb=(14,
 
 
 def _elev_bg(scene=None):
-    """v2.3.69 — 풀블리드 9:16 승강로 단면 배경(한 번 만들어 모든 프레임에서 복사).
+    """v2.3.71 — 밝은 건축·공학 단면도 승강로 배경(한 번 만들어 모든 프레임에서 복사).
 
-    베이지 여백을 없애고 어두운 콘크리트·네이비 승강로가 캔버스 전체(-M..W+M, -M..H+M)를 채운다.
-    좌우 콘크리트 벽(층별 슬래브 띠·볼트) · 가이드 레일 · 층수 눈금(키 층 크게) · 균형추 채널 ·
-    기계실(제어반·모터·경고 줄무늬) · 착륙 도어 · 피트(완충기·사다리). 카메라가 움직여도 빈 곳이 없다.
+    성재님 "배경을밝게해" — 어두운 밤/네이비 승강로를 밝은 라이트 콘크리트·블루그레이 단면도 톤으로 교체:
+    승강로 내부 쿨화이트(#E5EAF2~#D5DDE9) · 콘크리트 벽·슬래브(#BCC6D6~#C9D2DF) · 다크네이비 건축선(#24324A)
+    · 메탈릭 스틸 가이드 레일(#7A899E~#A0AEC0) · 노랑/차콜 경고 줄무늬(기계실·피트) · 착륙 도어 · 층수 눈금
+    · 치수 눈금(dimension ticks) · 벽면 그라데이션 셰이딩 · 부드러운 조명. 카메라가 움직여도 빈 곳이 없다.
     """
     scene = scene or {}
-    # ---------- 0) 풀블리드 배경 그라데이션 (전체 캔버스)
+    # ---------- 0) 풀블리드 배경 그라데이션 (전체 캔버스) — 밝은 슬레이트/쿨화이트
     yv = (np.arange(CH, dtype=np.float32) / max(1, CH - 1))[:, None]
-    c_top = np.array((8, 13, 26), np.float32)
-    c_mid = np.array((17, 27, 47), np.float32)
-    c_bot = np.array((28, 44, 72), np.float32)
+    c_top = np.array(SHAFT_C, np.float32)      # #E5EAF2
+    c_mid = np.array((221, 228, 239), np.float32)
+    c_bot = np.array(SHAFT_C2, np.float32)     # #D5DDE9
     g = np.empty((CH, CW, 3), dtype=np.uint8)
     for i in range(3):
         col = np.where(yv < 0.5, c_top[i] + (c_mid[i] - c_top[i]) * (yv / 0.5),
@@ -696,172 +762,205 @@ def _elev_bg(scene=None):
     # ---------- 1) 승강로 먼쪽 벽 — 패널 이음 · 착륙 도어 · 바닥 긋기 · 큰 배경 층수
     for i in range(1, 9):
         x = IX0 + i * (IX1 - IX0) / 9.0
-        d.line([(x, BEAM_Y1), (x, SY1)], (180, 200, 235, 16), 1.8)
+        d.line([(x, BEAM_Y1), (x, SY1)], with_alpha(LINE_SOFT, 34), 1.8)
     for f in range(1, 16):
         y = yfloor(f)
-        d.text(540, y - 46, "%dF" % f, 108, (205, 224, 252, 14), anchor="mm", bold=0.45,
-               font=font_mono())
+        d.text(540, y - 46, "%dF" % f, 108, with_alpha(LINE_NAVY, 26), anchor="mm",
+               font=font_display())
         x0d, x1d = 286.0, 794.0
-        d.rect(x0d, y - 64, x1d, y - 4, fill=(255, 250, 238, 9), r=3)
-        d.rect(x0d, y - 64, x1d, y - 4, outline=(200, 218, 245, 52), width=1.8, r=3)
-        d.line([(540, y - 62), (540, y - 6)], (200, 218, 245, 34), 1.5)
-        d.rect(x0d + 8, y - 56, x0d + 12, y - 12, fill=(255, 250, 238, 24))
-        d.rect(x1d - 12, y - 56, x1d - 8, y - 12, fill=(255, 250, 238, 24))
+        # 착륙 도어 (밝은 패널 + 네이비 외곽)
+        d.rect(x0d, y - 64, x1d, y - 4, fill=(247, 250, 254, 205), r=3)
+        d.rect(x0d, y - 64, x1d, y - 4, outline=with_alpha(LINE_SOFT, 125), width=1.8, r=3)
+        d.line([(540, y - 62), (540, y - 6)], with_alpha(LINE_SOFT, 90), 1.5)
+        d.rect(x0d + 8, y - 56, x0d + 12, y - 12, fill=with_alpha(LINE_SOFT, 55))
+        d.rect(x1d - 12, y - 56, x1d - 8, y - 12, fill=with_alpha(LINE_SOFT, 55))
+        # 미세 치수 눈금 (dimension ticks) — 도어 폭 · 층고 라인
+        d.line([(x0d, y - 68), (x1d, y - 68)], with_alpha(LINE_SOFT, 70), 1.2)
+        for xt in (x0d, 540.0, x1d):
+            d.line([(xt, y - 74), (xt, y - 62)], with_alpha(LINE_SOFT, 105), 1.4)
         key = f in (1, 4, 5, 10, 15)
-        d.line([(IX0, y), (IX1, y)], (196, 216, 246, 110 if key else 46), 2.6 if key else 1.6)
+        d.line([(IX0, y), (IX1, y)], with_alpha(LINE_NAVY, 165 if key else 64), 2.6 if key else 1.6)
 
     # ---------- 2) 층수 눈금 (왼쪽 벽 안쪽 띠) — 키 층은 크고 굵게
-    d.line([(214, yfloor(15) - 16), (214, yfloor(1) + 16)], (206, 222, 246, 150), 2.8)
+    d.line([(214, yfloor(15) - 16), (214, yfloor(1) + 16)], with_alpha(LINE_NAVY, 150), 2.8)
     for f in range(1, 16):
         y = yfloor(f)
         key = f in (1, 4, 5, 10, 15)
-        d.line([(198, y), (214, y)], (255, 246, 226, 240 if key else 140), 3.4 if key else 1.8)
+        d.line([(198, y), (214, y)], with_alpha(LINE_NAVY, 235 if key else 135), 3.4 if key else 1.8)
         if key:
-            d.text(198, y - 1, "%d" % f, 44, (3, 6, 14, 240), anchor="rs", bold=0.6,
-                   font=font_mono())
-            d.text(196, y - 2, "%d" % f, 44, (255, 248, 228, 255), anchor="rs", bold=0.6,
-                   font=font_mono())
+            d.text(198, y - 1, "%d" % f, 44, (252, 253, 255, 240), anchor="rs",
+                   font=font_display())
+            d.text(196, y - 2, "%d" % f, 44, with_alpha(LINE_NAVY, 255), anchor="rs",
+                   font=font_display())
         else:
-            d.text(196, y - 1, "%d" % f, 23, (212, 226, 248, 195), anchor="rs", bold=0.32,
-                   font=font_mono())
+            d.text(196, y - 1, "%d" % f, 23, with_alpha(LINE_SOFT, 215), anchor="rs",
+                   font=font_regular())
 
-    # ---------- 3) 좌우 콘크리트 벽 (화면 밖으로 블리드 · 층별 슬래브 띠 + 볼트)
+    # ---------- 3) 좌우 콘크리트 벽 (화면 밖으로 블리드 · 그라데이션 셰이딩 + 층별 슬래브 띠 + 볼트)
     for side in (-1, 1):
         wx0, wx1 = (-float(M), IX0) if side < 0 else (IX1, W + float(M))
-        d.rect(wx0, -M, wx1, H + M, fill=WALL_C)
+        # 벽면 그라데이션 — 승강로 쪽은 밝게, 바깥은 살짝 어둡게 (부드러운 조명)
+        for k in range(10):
+            t0, t1 = k / 10.0, (k + 1) / 10.0
+            col = mix((168, 180, 199), (201, 211, 226), t0)
+            if side < 0:
+                xa, xb = wx0 + (wx1 - wx0) * t0, wx0 + (wx1 - wx0) * t1
+            else:
+                xa, xb = wx1 - (wx1 - wx0) * t1, wx1 - (wx1 - wx0) * t0
+            d.rect(xa, -M, xb, H + M, fill=col)
         if side < 0:
-            d.rect(IX0 - 14, -M, IX0, H + M, fill=(18, 27, 46, 150))
+            d.rect(IX0 - 14, -M, IX0, H + M, fill=WALL_DK)
             xs = wx0 + 34
             edges = (wx0 + 20, wx0 + 54)
         else:
-            d.rect(IX1, -M, IX1 + 14, H + M, fill=(18, 27, 46, 150))
+            d.rect(IX1, -M, IX1 + 14, H + M, fill=WALL_DK)
             xs = wx1 - 34
             edges = (wx1 - 20, wx1 - 54)
-        d.line([(xs, -M), (xs, H + M)], (16, 25, 42, 130), 2.2)
+        d.line([(xs, -M), (xs, H + M)], with_alpha(LINE_SOFT, 110), 2.2)
         for f in range(1, 16):
             y = yfloor(f)
             d.rect(wx0, y - 14, wx1, y + 14, fill=WALL_HI)
-            d.rect(wx0, y - 14, wx1, y - 9, fill=(200, 216, 242, 205))
-            d.rect(wx0, y + 9, wx1, y + 14, fill=(12, 19, 34, 190))
+            d.rect(wx0, y - 14, wx1, y - 9, fill=(232, 238, 247, 235))
+            d.rect(wx0, y + 9, wx1, y + 14, fill=(146, 159, 180, 215))
+            d.line([(wx0, y - 14), (wx1, y - 14)], with_alpha(LINE_NAVY, 95), 1.4)
+            d.line([(wx0, y + 14), (wx1, y + 14)], with_alpha(LINE_NAVY, 115), 1.4)
             for bx in edges:
-                d.ell(bx, y, 4.8, 4.8, fill=(22, 32, 52))
-                d.ell(bx - 1.3, y - 1.3, 1.7, 1.7, fill=(206, 222, 246, 200))
+                d.ell(bx, y, 4.8, 4.8, fill=LINE_NAVY)
+                d.ell(bx - 1.3, y - 1.3, 1.7, 1.7, fill=(236, 242, 250, 235))
         ex = IX0 if side < 0 else IX1
-        d.line([(ex, -M), (ex, H + M)], (232, 240, 254, 225), 3.6)
-        d.line([(ex + (5 if side < 0 else -5), -M), (ex + (5 if side < 0 else -5), H + M)],
-               (5, 9, 18, 230), 2.2)
+        d.line([(ex, -M), (ex, H + M)], with_alpha(LINE_NAVY, 235), 3.6)
+        d.line([(ex + (-5 if side < 0 else 5), -M), (ex + (-5 if side < 0 else 5), H + M)],
+               (245, 249, 255, 205), 2.0)
 
-    # ---------- 4) 가이드 레일 (양쪽 · 밝은 강철 + 굵은 외곽선 + 층별 브래킷)
+    # ---------- 4) 가이드 레일 (양쪽 · 메탈릭 스틸 + 밝은 엣지 하이라이트 + 층별 브래킷)
     for (rx0, rx1), bside in ((RAIL_L, -1), (RAIL_R, 1)):
         d.rect(rx0, BEAM_Y1, rx1, SY1 - 10, fill=RAIL_C, outline=EDGE_DARK, width=3.2)
         midx = (rx0 + rx1) / 2.0
-        d.line([(midx, BEAM_Y1 + 8), (midx, SY1 - 16)], (250, 252, 255, 235), 5.0)
-        d.line([(rx0 + 4.5, BEAM_Y1 + 8), (rx0 + 4.5, SY1 - 16)], (255, 255, 255, 95), 1.8)
-        d.line([(rx1 - 3.5, BEAM_Y1 + 8), (rx1 - 3.5, SY1 - 16)], (8, 14, 26, 150), 1.8)
+        d.line([(rx0 + 5.0, BEAM_Y1 + 8), (rx0 + 5.0, SY1 - 16)], with_alpha(RAIL_MID, 235), 6.0)
+        d.line([(midx, BEAM_Y1 + 8), (midx, SY1 - 16)], with_alpha(RAIL_HI, 240), 3.4)
+        d.line([(rx0 + 1.5, BEAM_Y1 + 8), (rx0 + 1.5, SY1 - 16)], with_alpha(RAIL_HI, 190), 1.6)
+        d.line([(rx1 - 2.5, BEAM_Y1 + 8), (rx1 - 2.5, SY1 - 16)], with_alpha(LINE_NAVY, 150), 1.8)
         for f in range(1, 16):
             y = yfloor(f) - 10
             if bside < 0:
-                d.rect(rx0 - 14, y - 16, rx0, y + 16, fill=(72, 90, 120), outline=EDGE_DARK,
+                d.rect(rx0 - 14, y - 16, rx0, y + 16, fill=(84, 100, 124), outline=EDGE_DARK,
                        width=2.0, r=2)
                 for bx in (rx0 - 9, rx0 - 4):
-                    d.ell(bx, y, 2.6, 2.6, fill=(236, 243, 255))
+                    d.ell(bx, y, 2.6, 2.6, fill=(240, 246, 253))
             else:
-                d.rect(rx1, y - 16, rx1 + 14, y + 16, fill=(72, 90, 120), outline=EDGE_DARK,
+                d.rect(rx1, y - 16, rx1 + 14, y + 16, fill=(84, 100, 124), outline=EDGE_DARK,
                        width=2.0, r=2)
                 for bx in (rx1 + 4, rx1 + 9):
-                    d.ell(bx, y, 2.6, 2.6, fill=(236, 243, 255))
-            d.line([(rx0, y + 40), (rx1, y + 40)], (8, 12, 22, 160), 2.2)
+                    d.ell(bx, y, 2.6, 2.6, fill=(240, 246, 253))
+            d.line([(rx0, y + 40), (rx1, y + 40)], with_alpha(LINE_NAVY, 120), 2.2)
 
-    # ---------- 5) 균형추 채널 (오른쪽 안쪽)
-    d.rect(CW_X0 - 18, BEAM_Y1, IX1, SY1 - 10, fill=(13, 21, 38, 150))
-    d.line([(CW_X0 - 18, BEAM_Y1), (CW_X0 - 18, SY1 - 10)], (200, 218, 245, 70), 2.0)
+    # ---------- 4b) 세로 치수선 (오른쪽 레일–균형추 사이) — 건축 단면도 느낌의 미세 눈금 · 화살표
+    dimx = 876.0
+    d.line([(dimx, yfloor(15)), (dimx, yfloor(1))], with_alpha(LINE_NAVY, 120), 1.6)
+    for f in range(1, 16):
+        y = yfloor(f)
+        d.line([(dimx - 7, y), (dimx + 7, y)], with_alpha(LINE_NAVY, 150), 1.8)
+    for yy, sgn in ((yfloor(15), 1), (yfloor(1), -1)):      # 양끝 화살표
+        d.line([(dimx - 5, yy + sgn * 12), (dimx, yy), (dimx + 5, yy + sgn * 12)],
+               with_alpha(LINE_NAVY, 170), 1.8)
+
+    # ---------- 5) 균형추 채널 (오른쪽 안쪽) — 밝은 슬레이트 패널
+    d.rect(CW_X0 - 18, BEAM_Y1, IX1, SY1 - 10, fill=(201, 211, 226, 235))
+    d.line([(CW_X0 - 18, BEAM_Y1), (CW_X0 - 18, SY1 - 10)], with_alpha(LINE_NAVY, 115), 2.0)
     for rx in (CW_X0 - 16, CW_X1 + 2):
-        d.rect(rx, BEAM_Y1 + 8, rx + 10, SY1 - 24, fill=(96, 114, 144), outline=EDGE_DARK, width=1.8)
-        d.line([(rx + 4, BEAM_Y1 + 14), (rx + 4, SY1 - 30)], (240, 246, 255, 190), 2.0)
+        d.rect(rx, BEAM_Y1 + 8, rx + 10, SY1 - 24, fill=RAIL_C, outline=EDGE_DARK, width=1.8)
+        d.line([(rx + 4, BEAM_Y1 + 14), (rx + 4, SY1 - 30)], with_alpha(RAIL_HI, 225), 2.0)
 
-    # ---------- 6) 기계실 (상단 풀블리드)
-    d.rect(-M, -M, W + M, MRY1, fill=(15, 23, 41))
+    # ---------- 6) 기계실 (상단 풀블리드 — 라이트 플레이트)
+    d.rect(-M, -M, W + M, MRY1, fill=(217, 225, 237))
     for i in range(1, 11):
         x = -M + i * (W + 2 * M) / 11.0
-        d.line([(x, 30), (x, BEAM_Y0)], (150, 175, 215, 24), 1.8)
+        d.line([(x, 30), (x, BEAM_Y0)], with_alpha(LINE_SOFT, 42), 1.8)
     # 천장 트러스
-    d.rect(-M, -M, W + M, 26, fill=(8, 13, 25))
-    d.line([(-M, 30), (W + M, 30)], (196, 214, 244, 80), 2.6)
+    d.rect(-M, -M, W + M, 26, fill=(198, 209, 224))
+    d.line([(-M, 30), (W + M, 30)], with_alpha(LINE_NAVY, 135), 2.6)
     for bx in range(-80, 1180, 96):
-        d.line([(bx, 30), (bx + 42, 2)], (150, 172, 206, 70), 2.4)
-        d.line([(bx + 42, 2), (bx + 84, 30)], (150, 172, 206, 70), 2.4)
+        d.line([(bx, 30), (bx + 42, 2)], with_alpha(LINE_SOFT, 105), 2.4)
+        d.line([(bx + 42, 2), (bx + 84, 30)], with_alpha(LINE_SOFT, 105), 2.4)
     # 바닥 빔 + 경고 줄무늬 + 굵은 윤곽
-    d.rect(-M, BEAM_Y0, W + M, BEAM_Y1, fill=(54, 70, 98))
-    d.line([(-M, BEAM_Y0), (W + M, BEAM_Y0)], (216, 230, 252, 210), 3.2)
+    d.rect(-M, BEAM_Y0, W + M, BEAM_Y1, fill=(154, 169, 189))
+    d.line([(-M, BEAM_Y0), (W + M, BEAM_Y0)], (244, 248, 254, 235), 3.2)
     _hazard_strip(img, -M, BEAM_Y1 - 18, W + M, BEAM_Y1 - 2)
     d.line([(-M, BEAM_Y1), (W + M, BEAM_Y1)], EDGE_DARK, 4.0)
-    # 제어반 (왼쪽)
-    d.rect(30, 84, 176, 304, fill=(24, 36, 58), outline=EDGE_DARK, width=2.6, r=10)
-    d.rect(36, 90, 170, 298, outline=(170, 192, 224, 90), width=1.4, r=8)
+    # 제어반 (왼쪽 — 짙은 네이비 패널 + 밝은 LED)
+    d.rect(30, 84, 176, 304, fill=(32, 47, 72), outline=EDGE_DARK, width=2.6, r=10)
+    d.rect(36, 90, 170, 298, outline=(190, 208, 234, 120), width=1.4, r=8)
     for i, c in enumerate(((86, 232, 164), (255, 188, 74), (116, 174, 240))):
         d.ell(58 + i * 30, 114, 6.2, 6.2, fill=c)
-        d.ell(58 + i * 30, 114, 9.0, 9.0, outline=with_alpha(c, 90), width=1.4)
-        d.rect(48 + i * 30, 134, 68 + i * 30, 142, fill=(210, 224, 246, 60), r=2)
-    d.rect(42, 160, 164, 230, fill=(12, 22, 40), outline=(150, 176, 214, 90), width=1.4, r=4)
+        d.ell(58 + i * 30, 114, 9.0, 9.0, outline=with_alpha(c, 110), width=1.4)
+        d.rect(48 + i * 30, 134, 68 + i * 30, 142, fill=(210, 224, 246, 90), r=2)
+    d.rect(42, 160, 164, 230, fill=(16, 27, 46), outline=(170, 194, 226, 120), width=1.4, r=4)
     for i in range(4):
         d.line([(52, 174 + i * 13), (52 + (70 - i * 10), 174 + i * 13)],
-               (120, 230, 180, 150), 2.2)
+               (120, 230, 180, 175), 2.2)
     for i in range(3):
-        d.rect(46, 248 + i * 15, 160, 258 + i * 15, fill=(200, 218, 246, 34), r=2)
-    # 모터 하우징
-    d.rect(198, 112, 438, 288, fill=(46, 62, 92), outline=EDGE_DARK, width=3.0, r=12)
-    d.rect(204, 118, 432, 282, outline=(176, 198, 230, 80), width=1.6, r=10)
+        d.rect(46, 248 + i * 15, 160, 258 + i * 15, fill=(206, 222, 246, 52), r=2)
+    # 모터 하우징 — 스틸 그레이
+    d.rect(198, 112, 438, 288, fill=(150, 164, 185), outline=EDGE_DARK, width=3.0, r=12)
+    d.rect(204, 118, 432, 282, outline=(236, 242, 250, 210), width=1.6, r=10)
     for i in range(9):
         x = 218 + i * 20
-        d.line([(x, 132), (x, 268)], (200, 218, 246, 62), 3.0)
-        d.line([(x + 3, 132), (x + 3, 268)], (4, 8, 16, 110), 1.6)
-    d.rect(438, 178, 478, 222, fill=(84, 104, 134), outline=EDGE_DARK, width=2.2, r=4)
-    d.line([(478, 200), (456, 200)], (236, 243, 255, 200), 4.0)
+        d.line([(x, 132), (x, 268)], with_alpha(LINE_SOFT, 125), 3.0)
+        d.line([(x + 3, 132), (x + 3, 268)], (240, 245, 252, 160), 1.6)
+    d.rect(438, 178, 478, 222, fill=(120, 136, 160), outline=EDGE_DARK, width=2.2, r=4)
+    d.line([(478, 200), (456, 200)], (244, 248, 254, 235), 4.0)
     for bx, by in ((212, 126), (424, 126), (212, 274), (424, 274)):
-        d.ell(bx, by, 4.6, 4.6, fill=(222, 232, 250))
+        d.ell(bx, by, 4.6, 4.6, fill=(240, 246, 254))
+        d.ell(bx, by, 4.6, 4.6, outline=EDGE_DARK, width=1.2)
     # 도르래 받침 브래킷 (도르래 자체는 draw_machine_dyn 이 회전하며 그린다)
-    d.rect(498, 60, 582, 88, fill=(64, 82, 112), outline=EDGE_DARK, width=2.2, r=3)
-    d.line([(540, 60), (540, 30)], (120, 140, 172), 9.0)
+    d.rect(498, 60, 582, 88, fill=(110, 126, 150), outline=EDGE_DARK, width=2.2, r=3)
+    d.line([(540, 60), (540, 30)], (110, 126, 150), 9.0)
     # 조속기 받침 + 라벨
-    d.rect(GOV_C[0] - 20, GOV_C[1] - 52, GOV_C[0] + 20, GOV_C[1] - 34, fill=(64, 82, 112),
+    d.rect(GOV_C[0] - 20, GOV_C[1] - 52, GOV_C[0] + 20, GOV_C[1] - 34, fill=(110, 126, 150),
            outline=EDGE_DARK, width=2.0, r=2)
-    d.text(GOV_C[0], BEAM_Y0 - 12, "조속기", 16, (214, 228, 250, 195), anchor="mm", bold=0.3)
+    d.text(GOV_C[0], BEAM_Y0 - 12, "조속기", 16, with_alpha(LINE_NAVY, 240), anchor="mm",
+           font=font_regular())
     # 디플렉터 받침
     d.rect(DEFL_C[0] - 18, DEFL_C[1] - DEFL_C[2] - 26, DEFL_C[0] + 18,
-           DEFL_C[1] - DEFL_C[2] - 4, fill=(64, 82, 112), outline=EDGE_DARK, width=2.0, r=2)
+           DEFL_C[1] - DEFL_C[2] - 4, fill=(110, 126, 150), outline=EDGE_DARK, width=2.0, r=2)
 
-    # ---------- 7) 피트 (1F 아래 · 완충기 · 사다리)
-    d.rect(IX0, FLOOR1, IX1, H + M, fill=(10, 17, 31))
+    # ---------- 7) 피트 (1F 아래 · 완충기 · 사다리) — 라이트 콘크리트
+    d.rect(IX0, FLOOR1, IX1, H + M, fill=(205, 214, 227))
     d.rect(-M, FLOOR1 - 14, W + M, FLOOR1 + 14, fill=WALL_HI)
-    d.rect(-M, FLOOR1 - 14, W + M, FLOOR1 - 9, fill=(200, 216, 242, 205))
-    d.rect(-M, FLOOR1 + 9, W + M, FLOOR1 + 14, fill=(12, 19, 34, 190))
+    d.rect(-M, FLOOR1 - 14, W + M, FLOOR1 - 9, fill=(232, 238, 247, 235))
+    d.rect(-M, FLOOR1 + 9, W + M, FLOOR1 + 14, fill=(146, 159, 180, 215))
     for fx in (432.0, 648.0):                       # 오일 완충기 2기
-        d.rect(fx - 20, PIT_Y - 18, fx + 20, PIT_Y, fill=(88, 106, 136), outline=EDGE_DARK,
+        d.rect(fx - 20, PIT_Y - 18, fx + 20, PIT_Y, fill=(122, 137, 158), outline=EDGE_DARK,
                width=2.2, r=3)
-        d.rect(fx - 15, PIT_Y - 62, fx + 15, PIT_Y - 20, fill=(60, 78, 106), outline=EDGE_DARK,
+        d.rect(fx - 15, PIT_Y - 62, fx + 15, PIT_Y - 20, fill=(94, 110, 134), outline=EDGE_DARK,
                width=2.0, r=3)
         for k in range(4):
             yy = PIT_Y - 58 + k * 10
-            d.line([(fx - 17, yy), (fx + 17, yy + 4)], (220, 232, 250, 190), 2.6)
-        d.rect(fx - 24, PIT_Y - 74, fx + 24, PIT_Y - 62, fill=(150, 168, 198), outline=EDGE_DARK,
+            d.line([(fx - 17, yy), (fx + 17, yy + 4)], (238, 244, 252, 225), 2.6)
+        d.rect(fx - 24, PIT_Y - 74, fx + 24, PIT_Y - 62, fill=(166, 179, 198), outline=EDGE_DARK,
                width=2.2, r=4)
-    d.rect(IX0, PIT_Y, IX1, H + M, fill=(34, 47, 70))
-    d.line([(IX0, PIT_Y), (IX1, PIT_Y)], (210, 226, 252, 200), 3.0)
+    d.rect(IX0, PIT_Y, IX1, H + M, fill=(170, 183, 202))
+    d.line([(IX0, PIT_Y), (IX1, PIT_Y)], with_alpha(LINE_NAVY, 220), 3.0)
     _hazard_strip(img, IX0 + 150, PIT_Y + 2, IX1 - 150, PIT_Y + 20)
     # 피트 사다리 (오른쪽 벽)
     for lx in (1026.0, 1062.0):
-        d.line([(lx, FLOOR1 + 24), (lx, PIT_Y - 16)], (170, 190, 222, 210), 3.4)
+        d.line([(lx, FLOOR1 + 24), (lx, PIT_Y - 16)], with_alpha(LINE_SOFT, 235), 3.4)
     for k in range(6):
         yy = FLOOR1 + 46 + k * 22
-        d.line([(1026, yy), (1062, yy)], (170, 190, 222, 190), 3.0)
-    d.text(IX0 + 16, PIT_Y - 44, "피트", 18, (204, 222, 248, 175), anchor="lm", bold=0.3)
+        d.line([(1026, yy), (1062, yy)], with_alpha(LINE_SOFT, 215), 3.0)
+    d.text(IX0 + 16, PIT_Y - 44, "피트", 18, with_alpha(LINE_NAVY, 235), anchor="lm",
+           font=font_regular())
 
-    # ---------- 8) 비네트 (가장자리 어둡게 — 중앙 집중)
+    # ---------- 8.5) 부드러운 조명 — 승강로 중앙 소프트 라이트 (밝은 배경 위 은은한 빛 번짐)
+    d.glow(540, 170, 420, (255, 255, 255), 54, 12)
+    d.glow(540, 980, 560, (255, 255, 255), 26, 12)
+
+    # ---------- 8) 비네트 (가장자리 살짝 쿨그레이 — 중앙 집중)
     vg = Image.new("L", (CW, CH), 0)
     vd = ImageDraw.Draw(vg)
     vd.ellipse([-CW * 0.14, -CH * 0.09, CW * 1.14, CH * 1.09], fill=255)
-    msk = Image.eval(vg.filter(ImageFilter.GaussianBlur(170)), lambda v: int((255 - v) * 0.30))
-    img.paste(Image.new("RGB", (CW, CH), (2, 4, 10)), (0, 0), msk)
+    msk = Image.eval(vg.filter(ImageFilter.GaussianBlur(170)), lambda v: int((255 - v) * 0.13))
+    img.paste(Image.new("RGB", (CW, CH), (84, 106, 138)), (0, 0), msk)
     return img
 
 
@@ -1060,137 +1159,138 @@ def draw_person(d, cx, ground, st, scale=1.0):
 
 # ==================================================================== 캡 · 표시창
 def draw_cab(d, t, top, glow_on=1.0):
-    """v2.3.69 — 풀블리드용 큰 카(486×280) · 밝은 크림 내부 · 굵은 어두운 윤곽 + 밝은 하이라이트."""
+    """v2.3.71 — 밝은 배경 위 고대비 카: 짙은 네이비/스틸 프레임(#2B3B55) + 크림 화이트 내부(#FFF9EC)."""
     bottom = top + CAB_H
     x0, x1 = CAB_X0, CAB_X1
-    # 바닥 그림자
-    d.rect(x0 + 6, bottom + 5, x1 + 6, bottom + 26, fill=(0, 0, 0, 95), r=10)
-    # 굵은 어두운 윤곽 → 스틸 프레임
-    d.rect(x0 - 6, top - 6, x1 + 6, bottom + 6, fill=EDGE_DARK, r=19)
-    d.rect(x0, top, x1, bottom, fill=(74, 92, 122), r=14)
-    d.rect(x0 + 3, top + 3, x1 - 3, bottom - 3, fill=(102, 122, 154), r=12)
+    # 바닥 그림자 — 밝은 배경 위에서도 카가 또렷이 서게
+    d.rect(x0 + 6, bottom + 5, x1 + 6, bottom + 26, fill=(22, 36, 60, 78), r=10)
+    # 굵은 짙은 네이비 외곽 → 스틸 프레임
+    d.rect(x0 - 6, top - 6, x1 + 6, bottom + 6, fill=CAB_OUT, r=19)
+    d.rect(x0, top, x1, bottom, fill=CAB_FRAME, r=14)
+    d.rect(x0 + 3, top + 3, x1 - 3, bottom - 3, fill=(58, 78, 108), r=12)
     # 상단 하이라이트
-    d.line([(x0 + 20, top + 5), (x1 - 20, top + 5)], (218, 230, 252, 235), 4.4, cap=True)
-    # 내부 — 밝은 따뜻한 크림(고대비)
+    d.line([(x0 + 20, top + 5), (x1 - 20, top + 5)], (190, 208, 234, 235), 4.4, cap=True)
+    # 내부 — 크림 화이트(#FFF9EC) · 밝은 배경에서도 프레임 대비 확실
     ix0, ix1, iy0, iy1 = x0 + 14, x1 - 14, top + 14, bottom - 12
-    d.rect(ix0 - 2, iy0 - 2, ix1 + 2, iy1 + 2, fill=(40, 30, 16), r=10)
+    d.rect(ix0 - 2, iy0 - 2, ix1 + 2, iy1 + 2, fill=(22, 33, 52), r=10)
     d.rect(ix0, iy0, ix1, iy1, fill=CAB_IN, r=8)
     for i in range(7):                                 # 천장 빛 그라데이션
         d.rect(ix0 + 2, iy0 + 2 + i * 13, ix1 - 2, iy0 + 2 + (i + 1) * 13,
-               fill=(255, 252, 238, int(130 * (1 - i / 7.0) ** 1.6)))
+               fill=(255, 253, 244, int(140 * (1 - i / 7.0) ** 1.6)))
     # 좌우 벽면 패널
-    d.rect(ix0 + 4, iy0 + 4, ix0 + 20, iy1 - 4, fill=(212, 168, 108, 125), r=4)
-    d.rect(ix1 - 20, iy0 + 4, ix1 - 4, iy1 - 4, fill=(212, 168, 108, 125), r=4)
+    d.rect(ix0 + 4, iy0 + 4, ix0 + 20, iy1 - 4, fill=(238, 216, 178, 165), r=4)
+    d.rect(ix1 - 20, iy0 + 4, ix1 - 4, iy1 - 4, fill=(238, 216, 178, 165), r=4)
     # 천장 LED 스트립
     d.rect(ix0 + 70, iy0 + 8, ix1 - 70, iy0 + 18, r=5,
-           fill=(255, 255, 246, int(255 * (0.72 + 0.28 * glow_on))))
+           fill=(255, 255, 250, int(255 * (0.72 + 0.28 * glow_on))))
     d.rect(ix0 + 70, iy0 + 18, ix1 - 70, iy0 + 50, r=6,
-           fill=(255, 250, 226, int(54 * glow_on)))
+           fill=(255, 246, 216, int(74 * glow_on)))
     # 손잡이 (양쪽 기둥)
     for hx in (ix0 + 30, ix1 - 30):
-        d.line([(hx, top + 120), (hx, bottom - 64)], (112, 88, 54), 9.0, cap=True)
-        d.line([(hx - 1.6, top + 122), (hx - 1.6, bottom - 66)], (255, 228, 174, 230), 3.2, cap=True)
+        d.line([(hx, top + 120), (hx, bottom - 64)], (88, 68, 44), 9.0, cap=True)
+        d.line([(hx - 1.6, top + 122), (hx - 1.6, bottom - 66)], (210, 186, 146, 235), 3.2, cap=True)
     # 바닥 · 문턱
-    d.rect(ix0, iy1 - 15, ix1, iy1, fill=(168, 132, 86), r=3)
-    d.rect(ix0, iy1 - 15, ix1, iy1 - 11, fill=(238, 208, 160), r=2)
-    d.line([(ix0, iy1), (ix1, iy1)], EDGE_DARK, 4.0)
+    d.rect(ix0, iy1 - 15, ix1, iy1, fill=(196, 166, 120), r=3)
+    d.rect(ix0, iy1 - 15, ix1, iy1 - 11, fill=(242, 222, 182), r=2)
+    d.line([(ix0, iy1), (ix1, iy1)], (22, 33, 52), 4.0)
     # 뒷벽 수평 손잡이 (충격 때 사람이 잡는 곳)
     ry_ = top + CAB_H * 0.43
-    d.rect(ix0 + 42, ry_ - 5, ix1 - 42, ry_ + 5, fill=EDGE_DARK, r=5)
-    d.rect(ix0 + 44, ry_ - 3, ix1 - 44, ry_ + 3, fill=(148, 122, 82), r=3)
-    d.line([(ix0 + 50, ry_ - 2.2), (ix1 - 50, ry_ - 2.2)], (255, 232, 184, 210), 2.2, cap=True)
+    d.rect(ix0 + 42, ry_ - 5, ix1 - 42, ry_ + 5, fill=(22, 33, 52), r=5)
+    d.rect(ix0 + 44, ry_ - 3, ix1 - 44, ry_ + 3, fill=(118, 98, 68), r=3)
+    d.line([(ix0 + 50, ry_ - 2.2), (ix1 - 50, ry_ - 2.2)], (234, 216, 180, 225), 2.2, cap=True)
     for bx_ in (ix0 + 54, ix1 - 54):
-        d.rect(bx_ - 4, ry_ - 8, bx_ + 4, ry_ + 8, fill=(92, 76, 52), outline=EDGE_DARK, width=1.8, r=2)
+        d.rect(bx_ - 4, ry_ - 8, bx_ + 4, ry_ + 8, fill=(84, 70, 48), outline=(22, 33, 52), width=1.8, r=2)
     # 도어 이음새(얇게)
-    d.line([(ix0 + 78, iy0 + 28), (ix0 + 78, iy1 - 18)], (170, 128, 80, 70), 2.0)
-    d.line([(ix1 - 78, iy0 + 28), (ix1 - 78, iy1 - 18)], (170, 128, 80, 70), 2.0)
+    d.line([(ix0 + 78, iy0 + 28), (ix0 + 78, iy1 - 18)], (196, 168, 126, 115), 2.0)
+    d.line([(ix1 - 78, iy0 + 28), (ix1 - 78, iy1 - 18)], (196, 168, 126, 115), 2.0)
     # 지붕 히치 (와이어 연결)
-    d.rect(CAB_CX - 52, top - 20, CAB_CX + 52, top + 4, fill=(88, 106, 136), outline=EDGE_DARK,
+    d.rect(CAB_CX - 52, top - 20, CAB_CX + 52, top + 4, fill=(78, 96, 124), outline=CAB_OUT,
            width=3.0, r=6)
-    d.line([(CAB_CX - 40, top - 14), (CAB_CX + 40, top - 14)], (220, 232, 252, 210), 2.6, cap=True)
+    d.line([(CAB_CX - 40, top - 14), (CAB_CX + 40, top - 14)], (214, 226, 244, 220), 2.6, cap=True)
     # 밝은 하이라이트 테두리
-    d.rect(x0, top, x1, bottom, outline=(228, 240, 255, 140), width=2.2, r=14)
+    d.rect(x0, top, x1, bottom, outline=(150, 172, 204, 165), width=2.2, r=14)
 
 
 def draw_led(d, cx, top, t, floor_txt, color, blink_on=True):
     w, h = 138, 44
     x0 = cx - w / 2
     y0 = top - 18 - h - 12
-    d.rect(x0 - 4, y0 - 4, x0 + w + 4, y0 + h + 4, fill=EDGE_DARK, r=11)
-    d.rect(x0, y0, x0 + w, y0 + h, fill=(9, 16, 30), r=8)
-    d.rect(x0, y0, x0 + w, y0 + h, outline=with_alpha(color, 240), width=2.8, r=8)
+    d.rect(x0 - 4, y0 - 4, x0 + w + 4, y0 + h + 4, fill=CAB_OUT, r=11)
+    d.rect(x0, y0, x0 + w, y0 + h, fill=(14, 24, 42), r=8)
+    d.rect(x0, y0, x0 + w, y0 + h, outline=with_alpha(color, 245), width=2.8, r=8)
     if blink_on:
-        d.text(cx, y0 + h / 2 + 2, floor_txt, 31, color, anchor="mm", bold=0.5, font=font_mono())
-    d.line([(cx - 24, y0 + h), (cx - 24, top - 20)], with_alpha(CREAM, 170), 3.2)
-    d.line([(cx + 24, y0 + h), (cx + 24, top - 20)], with_alpha(CREAM, 170), 3.2)
+        d.text(cx, y0 + h / 2 + 2, floor_txt, 30, color, anchor="mm", font=font_display())
+    d.line([(cx - 24, y0 + h), (cx - 24, top - 20)], with_alpha(EDGE_DARK, 220), 3.2)
+    d.line([(cx + 24, y0 + h), (cx + 24, top - 20)], with_alpha(EDGE_DARK, 220), 3.2)
 
 
 # ==================================================================== 기계 부품
 def draw_sheave(d, cx, cy, r, ang, speed):
     d.ell(cx, cy, r + 5, r + 5, fill=EDGE_DARK)
-    d.ell(cx, cy, r, r, fill=(78, 96, 126))
-    d.ell(cx, cy, r - 6, r - 6, fill=(52, 68, 96))
-    d.ell(cx, cy, r - 3, r - 3, outline=(232, 240, 255, 205), width=2.8)
+    d.ell(cx, cy, r, r, fill=RAIL_C)
+    d.ell(cx, cy, r - 6, r - 6, fill=(98, 114, 138))
+    d.ell(cx, cy, r - 3, r - 3, outline=(240, 246, 255, 225), width=2.8)
     for i in range(18):                                # 와이어 홈
         a = ang + i * math.pi / 9
         d.line([(cx + math.cos(a) * (r - 9), cy + math.sin(a) * (r - 9)),
                 (cx + math.cos(a) * (r - 2), cy + math.sin(a) * (r - 2))],
-               (196, 212, 238, 160), 2.4)
+               (242, 247, 255, 150), 2.4)
     for i in range(5):                                 # 스포크
         a = ang + i * 2 * math.pi / 5
         d.line([(cx + math.cos(a) * r * 0.28, cy + math.sin(a) * r * 0.28),
                 (cx + math.cos(a) * r * 0.86, cy + math.sin(a) * r * 0.86)],
-               (118, 138, 170), 9.0, cap=True)
+               (74, 90, 115), 9.0, cap=True)
         d.line([(cx + math.cos(a) * r * 0.30, cy + math.sin(a) * r * 0.30),
                 (cx + math.cos(a) * r * 0.84, cy + math.sin(a) * r * 0.84)],
-               (214, 228, 250, 200), 2.6, cap=True)
-    d.ell(cx, cy, r * 0.30, r * 0.30, fill=(112, 132, 164), outline=EDGE_DARK, width=3.2)
-    d.ell(cx, cy, 8.5, 8.5, fill=(26, 38, 60), outline=(210, 224, 248, 190), width=2.0)
+               (236, 243, 253, 220), 2.6, cap=True)
+    d.ell(cx, cy, r * 0.30, r * 0.30, fill=(166, 179, 198), outline=EDGE_DARK, width=3.2)
+    d.ell(cx, cy, 8.5, 8.5, fill=(36, 50, 74), outline=(240, 246, 255, 210), width=2.0)
     if speed > 3:
         for i in range(3):
             a0 = math.degrees(ang) - 26 - i * 30
             d.arc(cx, cy, r + 9 + i * 5, r + 9 + i * 5, a0, a0 + 28,
-                  with_alpha(CREAM, int(160 - i * 42)), 3.0)
+                  with_alpha(ORANGE, int(190 - i * 46)), 3.0)
 
 
 def draw_governor(d, cx, cy, r, ang, locked_amt, flash):
     d.ell(cx, cy, r + 5, r + 5, fill=EDGE_DARK)
-    d.ell(cx, cy, r, r, fill=(82, 100, 130), outline=mix(CREAM, RED, flash, 220, 255), width=3.6)
-    d.ell(cx, cy, r - 8, r - 8, fill=(30, 43, 66), outline=with_alpha(CREAM, 78), width=1.6)
+    ring_c = mix((244, 249, 255), RED, flash, 235, 255)
+    d.ell(cx, cy, r, r, fill=mix(STEEL_L, RED, flash * 0.55, 235, 255), outline=ring_c, width=4.0)
+    d.ell(cx, cy, r - 8, r - 8, fill=(96, 112, 136), outline=with_alpha((244, 249, 255), 130), width=1.6)
     for i in range(6):
         a = ang + i * math.pi / 3
         d.line([(cx + math.cos(a) * 7, cy + math.sin(a) * 7),
                 (cx + math.cos(a) * (r - 10), cy + math.sin(a) * (r - 10))],
-               with_alpha(CREAM, 125), 2.4)
-    d.ell(cx, cy, 5.6, 5.6, fill=(18, 28, 45))
+               with_alpha((244, 249, 255), 155), 2.4)
+    d.ell(cx, cy, 5.6, 5.6, fill=(30, 44, 68))
     for sgn in (-1, 1):
         a = ang + sgn * 0.9
         px = cx + math.cos(a) * (r - 6)
         py = cy + math.sin(a) * (r - 6)
-        d.ell(px, py, 6.0, 6.0, fill=mix(STEEL_L, RED, flash, 235, 255), outline=EDGE_DARK, width=1.8)
+        d.ell(px, py, 6.0, 6.0, fill=mix(STEEL_L, RED, flash, 240, 255), outline=EDGE_DARK, width=2.0)
     if flash > 0.02:
-        d.glow(cx, cy, r * 2.2, RED, int(190 * flash), 8)
+        d.glow(cx, cy, r * 2.4, RED, int(200 * flash), 9)
 
 
 def draw_counterweight(d, t, top, speed):
     x0, x1 = CW_X0, CW_X1
     y0, y1 = top, top + CW_H
     d.rect(x0 - 4, y0 - 4, x1 + 4, y1 + 4, fill=EDGE_DARK, r=9)
-    d.rect(x0, y0, x1, y1, fill=(88, 106, 136), r=5)
-    d.rect(x0 + 3, y0 + 3, x1 - 3, y1 - 3, outline=(208, 224, 248, 100), width=2.0, r=4)
+    d.rect(x0, y0, x1, y1, fill=RAIL_C, r=5)
+    d.rect(x0 + 3, y0 + 3, x1 - 3, y1 - 3, outline=(240, 246, 255, 150), width=2.0, r=4)
     for i in range(9):
         py = y0 + 14 + i * 23
-        d.rect(x0 + 6, py, x1 - 6, py + 16, fill=(134, 152, 182), r=3)
-        d.line([(x0 + 6, py + 1.5), (x1 - 6, py + 1.5)], (242, 248, 255, 210), 2.2)
-        d.line([(x0 + 6, py + 16), (x1 - 6, py + 16)], (8, 14, 26, 150), 1.8)
+        d.rect(x0 + 6, py, x1 - 6, py + 16, fill=(152, 166, 186), r=3)
+        d.line([(x0 + 6, py + 1.5), (x1 - 6, py + 1.5)], (242, 248, 255, 225), 2.2)
+        d.line([(x0 + 6, py + 16), (x1 - 6, py + 16)], with_alpha(LINE_NAVY, 150), 1.8)
     for yy in (y0 + 8, y1 - 44):
-        d.rect(x0 - 9, yy, x0 + 3, yy + 34, fill=(150, 168, 198), outline=EDGE_DARK, width=2.2, r=3)
-        d.rect(x1 - 3, yy, x1 + 9, yy + 34, fill=(150, 168, 198), outline=EDGE_DARK, width=2.2, r=3)
-    d.ell((x0 + x1) / 2, y1 - 11, 6.6, 6.6, fill=(214, 228, 250), outline=EDGE_DARK, width=1.8)
+        d.rect(x0 - 9, yy, x0 + 3, yy + 34, fill=(166, 179, 198), outline=EDGE_DARK, width=2.2, r=3)
+        d.rect(x1 - 3, yy, x1 + 9, yy + 34, fill=(166, 179, 198), outline=EDGE_DARK, width=2.2, r=3)
+    d.ell((x0 + x1) / 2, y1 - 11, 6.6, 6.6, fill=(236, 243, 252), outline=EDGE_DARK, width=1.8)
     if speed > 4:
         for i in range(3):
             d.line([(x0 - 15 - i * 10, y1 + 18 + i * 28), (x0 - 15 - i * 10, y1 + 66 + i * 28)],
-                   with_alpha(CREAM, 125 - i * 32), 3.2, cap=True)
+                   with_alpha(LINE_NAVY, 150 - i * 36), 3.2, cap=True)
 
 
 def draw_machine_dyn(d, t, f, v):
@@ -1211,24 +1311,24 @@ def draw_machine_dyn(d, t, f, v):
         band.append((dx_ + math.cos(a) * (dr_ + 2), dy_ + math.sin(a) * (dr_ + 2)))
     band.append((dx_ + dr_ + 2, dy_ + dr_ + 60))
     d.line(band, EDGE_DARK, 13.0, cap=True)
-    d.line(band, (92, 110, 140), 8.0, cap=True)
-    d.line(band, (198, 214, 240), 2.8, cap=True)
+    d.line(band, (96, 112, 138), 8.0, cap=True)
+    d.line(band, (224, 234, 248), 2.8, cap=True)
     # 3) 디플렉터
     d.ell(dx_, dy_, dr_ + 4, dr_ + 4, fill=EDGE_DARK)
-    d.ell(dx_, dy_, dr_, dr_, fill=(66, 84, 114), outline=(226, 238, 255, 195), width=2.6)
-    d.ell(dx_, dy_, dr_ - 9, dr_ - 9, fill=(36, 50, 78))
+    d.ell(dx_, dy_, dr_, dr_, fill=RAIL_C, outline=(244, 248, 255, 215), width=2.6)
+    d.ell(dx_, dy_, dr_ - 9, dr_ - 9, fill=(94, 110, 134))
     ang = -rot_a * 2.0
     for i in range(6):
         a = ang + i * math.pi / 3
         d.line([(dx_ + math.cos(a) * 6, dy_ + math.sin(a) * 6),
                 (dx_ + math.cos(a) * (dr_ - 10), dy_ + math.sin(a) * (dr_ - 10))],
-               (206, 222, 246, 175), 2.4)
-    d.ell(dx_, dy_, 5.4, 5.4, fill=(16, 26, 44), outline=(214, 228, 250, 185), width=1.8)
+               (240, 246, 255, 195), 2.4)
+    d.ell(dx_, dy_, 5.4, 5.4, fill=(36, 50, 74), outline=(240, 246, 255, 210), width=1.8)
     # 4) 균형추 로프 8가닥
     for i in range(8):
         xx = dx_ + (i - 3.5) * 5.0
-        d.line([(xx, dy_ + dr_ + 2), (xx, SY1 - 6)], (86, 104, 132), 3.4)
-        d.line([(xx - 0.9, dy_ + dr_ + 2), (xx - 0.9, SY1 - 6)], (206, 222, 246, 150), 1.2)
+        d.line([(xx, dy_ + dr_ + 2), (xx, SY1 - 6)], (52, 68, 92), 3.4)
+        d.line([(xx - 0.9, dy_ + dr_ + 2), (xx - 0.9, SY1 - 6)], (226, 236, 250, 190), 1.2)
     # 5) 조속기 (붉은 경고 점멸)
     gx, gy, gr = GOV_C
     flash = 0.0
@@ -1257,8 +1357,9 @@ def draw_cables(d, t, cab_top):
                 wob = (0.4 + 3.8 * ten) * math.sin(
                     2 * math.pi * (2.6 + 0.35 * i) * t + i * 0.8 + s_ * 1.8) * (s_ ** 1.3)
                 pts.append((x + wob, yy))
-            d.line(pts, (30, 42, 66), 4.8)
-            d.line(pts, (214, 228, 248, 220), 2.0)
+            d.line(pts, EDGE_DARK, 5.0)
+            d.line(pts, (104, 122, 150), 2.6)
+            d.line(pts, (232, 240, 252, 220), 1.2)
         d.rect(CAB_CX - 34, y_hitch - 8, CAB_CX + 34, y_hitch + 6, fill=(110, 128, 158),
                outline=EDGE_DARK, width=2.6, r=3)
         if ten > 0.55:
@@ -1277,21 +1378,22 @@ def draw_cables(d, t, cab_top):
                 yy = y_sh + (y_end - y_sh) * s_
                 lat = amp * math.sin(2 * math.pi * 1.8 * u - 1.5 + s_ * 3.4 + i * 0.3) * (s_ ** 2.1)
                 pts.append((x + lat, yy))
-            d.line(pts, (30, 42, 66), 4.4)
-            d.line(pts, (204, 220, 244, 160), 1.6)
+            d.line(pts, EDGE_DARK, 4.6)
+            d.line(pts, (110, 128, 156), 2.2)
         # 끊긴 위쪽 끝은 도르래 아래에서 타며 흔들린다
         if u < 1.2:
             for i, x in enumerate(xs):
                 ln = 36 * math.exp(-u / 0.22)
                 ex = x + 6 * math.sin(u * 22 + i)
-                d.line([(x, y_sh), (ex, y_sh + ln)], (30, 42, 66), 4.2)
+                d.line([(x, y_sh), (ex, y_sh + ln)], EDGE_DARK, 4.4)
                 d.line([(x, y_sh), (ex, y_sh + ln)],
-                       (255, 180, 90, int(230 * max(0.0, 1 - u / 1.2))), 2.0)
+                       (255, 156, 60, int(245 * max(0.0, 1 - u / 1.2))), 2.4)
 
 
 def sparks(d, t, birth, x, y, n, seed, spread=1.0, life=0.5, size=3.0,
            dir_lo=0.0, dir_hi=6.283, speed=(120, 380), grav=1000.0,
-           c0=(255, 244, 190), c1=(240, 96, 34)):
+           c0=(255, 230, 130), c1=(238, 88, 26)):
+    """v2.3.71 — 밝은 배경에서도 뭉개지지 않게 진한 아웃라인 + 강한 글로우."""
     for i in range(n):
         rng = random.Random(seed * 977 + i * 31)
         ang = rng.uniform(dir_lo, dir_hi)
@@ -1309,10 +1411,12 @@ def sparks(d, t, birth, x, y, n, seed, spread=1.0, life=0.5, size=3.0,
         col = mix(c0, c1, k ** 0.7)
         tx = px - vx * 0.010
         ty = py - (vy + grav * age) * 0.010
-        d.line([(tx, ty), (px, py)], with_alpha(col, int(a * 0.88)), max(1.2, r * 0.95))
+        d.line([(tx, ty), (px, py)], with_alpha((74, 30, 8), int(a * 0.80)), max(2.4, r * 0.95 + 1.8))
+        d.line([(tx, ty), (px, py)], with_alpha(col, int(a * 0.95)), max(1.2, r * 0.95))
+        d.ell(px, py, r + 1.5, r + 1.5, fill=with_alpha((74, 30, 8), int(a * 0.72)))
         d.ell(px, py, r, r, fill=with_alpha(col, a))
         if r > 2.2:
-            d.glow(px, py, r * 3.0, col, int(a * 0.30), 4)
+            d.glow(px, py, r * 4.2, col, int(a * 0.46), 5)
 
 
 def shock(d, t, birth, cx, cy, r0, r1, life=0.55, color=ORANGE, w=3.5):
@@ -1322,13 +1426,15 @@ def shock(d, t, birth, cx, cy, r0, r1, life=0.55, color=ORANGE, w=3.5):
     k = age / life
     r = r0 + (r1 - r0) * ease_out(k, 2.4)
     a = (1 - k) ** 1.7
-    d.ell(cx, cy, r, r, outline=with_alpha(color, int(230 * a)), width=w * (1 - 0.55 * k))
+    d.ell(cx, cy, r, r, outline=with_alpha((70, 32, 10), int(200 * a)), width=w * (1 - 0.55 * k) + 3.4)
+    d.ell(cx, cy, r, r, outline=with_alpha(color, int(248 * a)), width=w * (1 - 0.55 * k))
     if k < 0.5:
-        d.ell(cx, cy, r * 0.72, r * 0.72, outline=with_alpha(CREAM, int(150 * (1 - k * 2))),
-              width=2.0)
+        d.ell(cx, cy, r * 0.72, r * 0.72, outline=with_alpha((255, 244, 214), int(200 * (1 - k * 2))),
+              width=2.6)
 
 
 def speed_streaks(d, t, f, v):
+    """v2.3.71 — 밝은 배경용 짙은 슬레이트 속도선."""
     if v < 0.4:
         return
     base = (15.0 - f) * FH
@@ -1341,8 +1447,8 @@ def speed_streaks(d, t, f, v):
         y0 = rng.uniform(BEAM_Y1, SY1 - 60)
         y = BEAM_Y1 + ((y0 - BEAM_Y1 + base * 1.02 + t * 30) % span)
         ln = min(330.0, 18 + v * 17)
-        a = int(min(175, 26 + v * 7.5))
-        d.line([(xx, y), (xx, y + ln)], (255, 250, 236, a), 2.6, cap=True)
+        a = int(min(165, 28 + v * 6.5))
+        d.line([(xx, y), (xx, y + ln)], with_alpha(LINE_SOFT, a), 2.6, cap=True)
 
 
 # ==================================================================== HUD · 배지 · 오버레이 (v2.3.70)
@@ -1355,11 +1461,15 @@ HUD_BOX = (34.0, HUD_BADGE_Y, 1046.0, HUD_BADGE_Y + HUD_BADGE_H)   # (34, 262, 1
 TOP_OVER_Y = 142.0               # v2.3.70 — 164→142 (상단 여백 정리)
 TOP_TITLE_Y = 196.0              # v2.3.70 — 230→196 (52px 타이틀)
 HUD_MIN_GAP = 28.0               # v2.3.70 — HUD 아래끝과 콜아웃 사이 최소 수직 간격(화면 px)
-# v2.3.70 — 월드 콜아웃 태그 위치(월드 좌표) · 표시 구간(기준 시각) · 높이(부제 포함)
-CALL_OUT_1 = (622.0, 356.0)      # "8가닥 와이어"
+# v2.3.71 — 월드 콜아웃 태그 위치(월드 좌표) · 표시 구간(기준 시각) · 높이(부제 포함)
+CALL_OUT_1 = (250.0, 320.0)      # "8가닥 와이어" — HUD 아래·카 지붕 위 띠 · LED(467..)·와이어(522..558) 왼쪽
+CALL_OUT_1_RIGHT = 450.0         # 1컷 태그 오른쪽 끝(월드) — 카 LED 표시창(467~613)·와이어와도 겹치지 않게 비켜
 CALL_OUT_2 = (552.0, 1108.0)     # "쐐기 브레이크 작동"
 CALL_OUT_H = 74.0
 CALL_OUT_WINDOWS = ((0.45, 2.32), (6.42, 8.30))
+TITLE_NAVY = (14, 26, 45)        # v2.3.71 — 밝은 배경용 타이틀 짙은 네이비
+TITLE_TRACK = -1.4               # v2.3.71 — 타이트 자간(px)
+SUB_HL = (255, 198, 92)          # v2.3.71 — 자막 핵심어 골드 하이라이트
 
 
 def status_info(t):
@@ -1383,19 +1493,67 @@ def _glass_panel(d, x0, y0, w, h, r=24, alpha=205, edge_alpha=105):
 
 
 def draw_scrims(d):
-    """상단(타이틀·HUD) · 하단(자막) 가독성을 위한 부드러운 어둠 띠 — 1080×1920 화면 좌표."""
-    n_top, top_h = 22, 430.0                           # v2.3.70 — 480→430 (HUD 슬림에 맞춤)
+    """v2.3.71 — 밝은 배경 위 가독성 띠: 상·하단에 부드러운 쿨화이트 베일(다크네이비 타이틀·다크 캡슐 자막 대비 확보)."""
+    n_top, top_h = 20, 370.0
     for i in range(n_top):
         y0 = i * (top_h / n_top)
-        a = int(150 * (1.0 - i / float(n_top)) ** 1.5)
-        d.rect(0, y0, W, y0 + top_h / n_top + 0.5, fill=(3, 6, 14, a))
+        a = int(158 * (1.0 - i / float(n_top)) ** 1.5)
+        d.rect(0, y0, W, y0 + top_h / n_top + 0.5, fill=(241, 246, 253, a))
     for i in range(20):                                # 아래: y 1360 → 1920
-        a = int(96 * ((i + 1) / 20.0) ** 1.35)
-        d.rect(0, 1360.0 + i * 28.0, W, 1360.0 + (i + 1) * 28.5, fill=(3, 6, 14, a))
+        a = int(135 * ((i + 1) / 20.0) ** 1.35)
+        d.rect(0, 1360.0 + i * 28.0, W, 1360.0 + (i + 1) * 28.5, fill=(238, 244, 252, a))
+
+
+def _runs_width(d, runs, size, font, track=0.0):
+    """v2.3.71 — 색 구간(runs=[(text, color), ...]) 한 줄의 전체 폭(px, 1080 기준)."""
+    total = 0.0
+    for txt, _col in runs:
+        total += d.tlen_tracked(txt, size, font=font, track=track)
+    if len(runs) > 1 and track:
+        total += track * (len(runs) - 1)
+    return total
+
+
+def draw_text_runs(d, cx, y, runs, size, font, track=0.0, anchor="mm", halo=None,
+                   halo_off=(1.5, 2.5)):
+    """v2.3.71 — 여러 색 구간을 한 줄로 이어 그린다(2톤 타이틀 · 자막 핵심어 하이라이트)."""
+    runs = [(str(t), c) for t, c in (runs or []) if str(t or "")]
+    if not runs:
+        return 0.0
+    total = _runs_width(d, runs, size, font, track)
+    ax = anchor[0]
+    ay = anchor[1] if len(anchor) > 1 else "m"
+    x = cx - total / 2.0 if ax == "m" else (cx if ax == "l" else cx - total)
+    if halo is not None:
+        hx, hy = x + halo_off[0], y + halo_off[1]
+        for txt, _c in runs:
+            d.text(hx, hy, txt, size, halo, anchor="l" + ay, font=font, track=track)
+            hx += d.tlen_tracked(txt, size, font=font, track=track) + track
+    for txt, col in runs:
+        d.text(x, y, txt, size, col, anchor="l" + ay, font=font, track=track)
+        x += d.tlen_tracked(txt, size, font=font, track=track) + track
+    return total
+
+
+def _headline_runs(scene, headline):
+    """v2.3.71 — 타이틀 2톤: scene['headlineEmphasis'] 키워드만 오렌지 포인트, 나머지는 짙은 네이비."""
+    em = str((scene or {}).get("headlineEmphasis") or "")
+    navy = TITLE_NAVY + (255,)
+    orange = ORANGE + (255,)
+    if em and em in headline:
+        i = headline.index(em)
+        runs = []
+        if headline[:i]:
+            runs.append((headline[:i], navy))
+        runs.append((em, orange))
+        if headline[i + len(em):]:
+            runs.append((headline[i + len(em):], navy))
+        return runs
+    return [(headline, navy)]
 
 
 def draw_top_title(d, scene, tn=0.0):
-    """상단 심플·굵은 오버레이 타이틀 (화면 좌표 · 1080×1920 · v2.3.70 슬림 52px)."""
+    """v2.3.71 — 밝은 배경용 2톤 에디토리얼 타이틀(짙은 네이비 ExtraBold + 오렌지 키워드 · 타이트 자간 · 흰 헤일로)."""
     scene = scene or {}
     header = str(scene.get("header") or "승강기 안전 원리")
     episode = str(scene.get("episode") or "EP. 01")
@@ -1403,33 +1561,35 @@ def draw_top_title(d, scene, tn=0.0):
     k = smoothstep(0.0, 0.5, tn)
     dy = (1.0 - k) * -14.0
     over = "%s  ·  %s" % (header, episode)
-    tw = d.tlen(over, OVER_PX, bold=0.35)
+    tw = d.tlen_tracked(over, OVER_PX, font=font_regular(), track=1.2)
     bar_x = 540 - tw / 2.0 - 26
     d.rect(bar_x, TOP_OVER_Y + dy - 10, bar_x + 6, TOP_OVER_Y + dy + 10, fill=ORANGE, r=3)
-    d.text(540 + 6, TOP_OVER_Y + dy, over, OVER_PX, (214, 228, 250, 240), anchor="mm", bold=0.35)
-    d.text(540 + 2, TOP_TITLE_Y + dy + 3, headline, TITLE_PX, (2, 5, 12, 240), anchor="mm", bold=1.05)
-    d.text(540, TOP_TITLE_Y + dy, headline, TITLE_PX, (255, 252, 244, 255), anchor="mm", bold=1.05)
-    d.rect(540 - 32, TOP_TITLE_Y + dy + 28, 540 + 32, TOP_TITLE_Y + dy + 33, fill=ORANGE, r=3)
+    d.text(540, TOP_OVER_Y + dy, over, OVER_PX, (55, 74, 104, 250), anchor="mm",
+           font=font_regular(), track=1.2)
+    runs = _headline_runs(scene, headline)
+    draw_text_runs(d, 540, TOP_TITLE_Y + dy, runs, TITLE_PX, font_display(), track=TITLE_TRACK,
+                   anchor="mm", halo=(255, 255, 255, 215), halo_off=(1.5, 2.5))
+    d.rect(540 - 32, TOP_TITLE_Y + dy + 27, 540 + 32, TOP_TITLE_Y + dy + 32, fill=ORANGE, r=3)
 
 
 def draw_glass_hud(d, tn, f, v):
-    """v2.3.70 — 좌/우 상단 반투명 다크네이비 유리 HUD 배지(속도 · 층 · 상태) — 슬림 262×116.
+    """v2.3.71 — 좌/우 상단 반투명 다크네이비 유리 HUD 배지(속도 · 층 · 상태) — 슬림 262×116.
 
-    거대한 흰색 사이드 박스를 없애고 쇼츠 상단 안전 영역(제목 아래)에 컴팩트하게 배치한다.
+    밝은 배경 위에서 짙은 네이비 유리 + 밝은 글씨(Pretendard ExtraBold 값 · Bold 라벨)가 또렷하게 떠 보인다.
     """
     x0, y0 = HUD_LEFT_X, HUD_BADGE_Y
     bw, bh = HUD_BADGE_W, HUD_BADGE_H
     # ---- 왼쪽: 속도
     _glass_panel(d, x0, y0, bw, bh, r=20, alpha=205, edge_alpha=105)
     d.rect(x0 + 16, y0 + 13, x0 + 20, y0 + 31, fill=ORANGE, r=2)
-    d.text(x0 + 27, y0 + 22, "속도", 19, (198, 214, 238, 245), anchor="lm", bold=0.35)
+    d.text(x0 + 27, y0 + 22, "속도", 19, (198, 214, 238, 245), anchor="lm", font=font_regular(), track=0.6)
     d.text(x0 + bw - 16, y0 + 22, "SPEED", 12, (164, 186, 218, 210), anchor="rm",
-           bold=0.3, font=font_mono())
+           font=font_mono(), track=0.8)
     col = (130, 226, 255) if v < 8 else ((255, 180, 74) if v <= 14 else (255, 98, 84))
-    d.text(x0 + 15, y0 + 74, "%4.1f" % v, 46, (2, 5, 12, 210), anchor="ls", bold=0.35,
-           font=font_mono())
-    d.text(x0 + 13, y0 + 71, "%4.1f" % v, 46, col, anchor="ls", bold=0.35, font=font_mono())
-    d.text(x0 + bw - 16, y0 + 71, "m/s", 18, (206, 222, 246, 235), anchor="rs", bold=0.35)
+    d.text(x0 + 15, y0 + 74, "%4.1f" % v, 46, (2, 5, 12, 210), anchor="ls",
+           font=font_display())
+    d.text(x0 + 13, y0 + 71, "%4.1f" % v, 46, col, anchor="ls", font=font_display())
+    d.text(x0 + bw - 16, y0 + 71, "m/s", 18, (206, 222, 246, 235), anchor="rs", font=font_regular())
     gx0, gx1, gy = x0 + 14, x0 + bw - 14, y0 + 85
     d.rect(gx0, gy, gx1, gy + 9, fill=(42, 60, 92), r=4)
     frac = clamp(v / 26.0)
@@ -1445,19 +1605,20 @@ def draw_glass_hud(d, tn, f, v):
     _glass_panel(d, rx0, y0, bw, bh, r=20, alpha=205, edge_alpha=105)
     st, sc = status_info(tn)
     d.rect(rx0 + 16, y0 + 13, rx0 + 20, y0 + 31, fill=sc, r=2)
-    d.text(rx0 + 27, y0 + 22, "층 · 상태", 19, (198, 214, 238, 245), anchor="lm", bold=0.35)
+    d.text(rx0 + 27, y0 + 22, "층 · 상태", 19, (198, 214, 238, 245), anchor="lm", font=font_regular(),
+           track=0.6)
     d.text(rx0 + bw - 16, y0 + 22, "FLOOR", 12, (164, 186, 218, 210), anchor="rm",
-           bold=0.3, font=font_mono())
+           font=font_mono(), track=0.8)
     fl = int(round(clamp(f, 1, 15)))
     ftxt = "%dF" % fl
-    d.text(rx0 + 15, y0 + 74, ftxt, 46, (2, 5, 12, 210), anchor="ls", bold=0.4, font=font_mono())
-    d.text(rx0 + 13, y0 + 71, ftxt, 46, (255, 252, 244, 255), anchor="ls", bold=0.4, font=font_mono())
+    d.text(rx0 + 15, y0 + 74, ftxt, 46, (2, 5, 12, 210), anchor="ls", font=font_display())
+    d.text(rx0 + 13, y0 + 71, ftxt, 46, (255, 252, 244, 255), anchor="ls", font=font_display())
     pulse = 0.55 + 0.45 * math.sin(2 * math.pi * (2.4 if tn > 2.2 else 1.0) * tn)
     if tn > 8.2:
         pulse = 1.0
     d.ell(rx0 + 24, y0 + 97, 5.2, 5.2, fill=with_alpha(sc, int(255 * pulse)))
     d.ell(rx0 + 24, y0 + 97, 8.8, 8.8, outline=with_alpha(sc, int(140 * pulse)), width=1.6)
-    d.text(rx0 + 38, y0 + 97, st, 20, with_alpha(sc, 255), anchor="lm", bold=0.45)
+    d.text(rx0 + 38, y0 + 97, st, 20, with_alpha(sc, 255), anchor="lm", font=font_regular())
     if tn > 8.2:
         ck = rx0 + bw - 26
         d.line([(ck - 5, y0 + 97), (ck - 1, y0 + 102), (ck + 9, y0 + 90)],
@@ -1496,7 +1657,8 @@ def draw_badge(d, x0, y0, main, sub, alpha, accent=ORANGE, leader=None, size=26,
 
 def draw_world_tag(d, x0, y0, main, sub, alpha, accent=ORANGE, leader=None, size=30,
                    anchor_right=None):
-    """v2.3.69 — 월드 좌표용 다크 유리 기술 태그(밝은 글씨 + 굵은 외곽선 + 주황 강조)."""
+    """v2.3.71 — 밝은 배경 위 월드 기술 태그: 짙은 네이비 유리 패널 + Pretendard Bold 흰 글씨 + 주황 강조
+    + 꺾임 지시선(흰 테두리) + 원형 점."""
     if alpha <= 0.01:
         return
     w = badge_width(d, main, sub, size)
@@ -1504,18 +1666,23 @@ def draw_world_tag(d, x0, y0, main, sub, alpha, accent=ORANGE, leader=None, size
         x0 = anchor_right - w
     h = 74 if sub else 60
     if leader:
-        d.line(leader, with_alpha((240, 246, 255), int(225 * alpha)), 2.8)
-        d.ell(leader[-1][0], leader[-1][1], 5.4, 5.4, fill=with_alpha(accent, int(255 * alpha)))
-        d.ell(leader[-1][0], leader[-1][1], 12.0, 12.0, outline=with_alpha(accent, int(170 * alpha)),
-              width=2.4)
+        d.line(leader, with_alpha((255, 255, 255), int(210 * alpha)), 5.4, cap=True)
+        d.line(leader, with_alpha(accent, int(245 * alpha)), 2.6, cap=True)
+        ex, ey = leader[-1]
+        d.ell(ex, ey, 9.0, 9.0, fill=with_alpha(accent, int(255 * alpha)))
+        d.ell(ex, ey, 9.6, 9.6, outline=with_alpha((255, 255, 255), int(245 * alpha)), width=2.6)
+        d.ell(ex, ey, 16.0, 16.0, outline=with_alpha(accent, int(120 * alpha)), width=1.6)
+    d.rect(x0 - 3, y0 - 1, x0 + w + 3, y0 + h + 10, fill=(20, 36, 62, int(62 * alpha)), r=17)
     d.rect(x0 - 3, y0 - 3, x0 + w + 3, y0 + h + 3, fill=(2, 5, 12, int(215 * alpha)), r=17)
-    d.rect(x0, y0, x0 + w, y0 + h, fill=with_alpha(GLASS, int(232 * alpha)), r=14)
-    d.rect(x0, y0, x0 + w, y0 + h, outline=(242, 248, 255, int(135 * alpha)), width=2.6, r=14)
-    d.rect(x0 + 12, y0 + 16, x0 + 19, y0 + h - 16, fill=with_alpha(accent, int(255 * alpha)), r=3)
-    d.text(x0 + 33, y0 + (37 if sub else h / 2), main, size,
-           (255, 252, 244, int(255 * alpha)), anchor="lm", bold=0.45)
+    d.rect(x0, y0, x0 + w, y0 + h, fill=with_alpha(GLASS, int(236 * alpha)), r=14)
+    d.rect(x0 + 2, y0 + 2, x0 + w - 2, y0 + h * 0.42, fill=(255, 255, 255, int(18 * alpha)), r=12)
+    d.rect(x0, y0, x0 + w, y0 + h, outline=(242, 248, 255, int(140 * alpha)), width=2.4, r=14)
+    d.rect(x0 + 12, y0 + 15, x0 + 19, y0 + h - 15, fill=with_alpha(accent, int(255 * alpha)), r=3)
+    d.text(x0 + 32, y0 + (37 if sub else h / 2), main, size,
+           (255, 252, 244, int(255 * alpha)), anchor="lm", font=font_regular(), track=-0.4)
     if sub:
-        d.text(x0 + 33, y0 + 56, sub, 15, (190, 208, 234, int(235 * alpha)), anchor="lm", bold=0.22)
+        d.text(x0 + 33, y0 + 57, sub, 14, (186, 204, 232, int(235 * alpha)), anchor="lm",
+               font=font_regular(), track=0.6)
 
 
 # ==================================================================== 자막 · 진행바 (actual 타임라인)
@@ -1600,10 +1767,36 @@ def beat_sub_window(tl, scene, i):
     return s, e
 
 
+def _hl_runs(line, hl_words, base_col, hl_col):
+    """v2.3.71 — 자막 한 줄을 핵심어(hl_words) 기준으로 (text, color) 구간으로 나눈다."""
+    line = str(line)
+    words = sorted([str(w) for w in (hl_words or []) if str(w or "").strip()], key=len, reverse=True)
+    if not words:
+        return [(line, base_col)]
+    runs, i, n = [], 0, len(line)
+    while i < n:
+        hit = None
+        for w in words:
+            if line.startswith(w, i):
+                hit = w
+                break
+        if hit:
+            runs.append((hit, hl_col))
+            i += len(hit)
+        else:
+            j = i + 1
+            while j < n and not any(line.startswith(w, j) for w in words):
+                j += 1
+            runs.append((line[i:j], base_col))
+            i = j
+    return runs
+
+
 def draw_subs(d, t, tl, scene):
-    """v2.3.70 — 화면 하단 안전 영역(SUB_BOTTOM=1528) 슬림 반투명 유리 캡슐 자막(38px).
+    """v2.3.71 — 화면 하단 안전 영역(SUB_BOTTOM=1528) 슬림 유리 캡슐 자막(38px · Pretendard Bold · 핵심어 골드 하이라이트).
 
     유튜브 쇼츠 하단 UI(약 1580~1920)에 가리지 않는 높이 · 좌우 80 여백(우측 버튼 열 회피) · 글자 잘림 0.
+    자연스러운 페이드 + 아래에서 살짝 올라오는 슬라이드.
     """
     beats = (scene or {}).get("beats") or []
     for i, b in enumerate(beats):
@@ -1621,36 +1814,39 @@ def draw_subs(d, t, tl, scene):
         rise = (1 - ai) * 12.0
         lines, size = fit_subtitle_lines(lines, max_panel=SUB_MAX_PANEL - 6.0)
         lh = int(round(size * SUB_LINE_H))
-        wmax = max(d.tlen(x, size, bold=0.75) for x in lines)
+        wmax = max(d.tlen(x, size) for x in lines)
         pw = wmax + SUB_PAD_X
         ph = lh * len(lines) + SUB_PAD_Y
         px = 540.0 - pw / 2.0
         py = SUB_BOTTOM - ph + rise
-        d.rect(px + 3, py + 5, px + pw + 3, py + ph + 5, fill=(0, 0, 0, int(115 * al)), r=SUB_RADIUS)
-        d.rect(px, py, px + pw, py + ph, fill=(8, 16, 32, int(224 * al)), r=SUB_RADIUS)
+        d.rect(px + 3, py + 6, px + pw + 3, py + ph + 6, fill=(10, 22, 44, int(120 * al)), r=SUB_RADIUS)
+        d.rect(px, py, px + pw, py + ph, fill=(8, 16, 32, int(228 * al)), r=SUB_RADIUS)
         d.rect(px + 2, py + 2, px + pw - 2, py + ph * 0.42, fill=(255, 255, 255, int(16 * al)), r=SUB_RADIUS - 2)
-        d.rect(px, py, px + pw, py + ph, outline=(244, 249, 255, int(135 * al)), width=2.4, r=SUB_RADIUS)
+        d.rect(px, py, px + pw, py + ph, outline=(244, 249, 255, int(140 * al)), width=2.4, r=SUB_RADIUS)
         bar_h = min(34.0, ph * 0.56)
         d.rect(px + 15, py + ph / 2 - bar_h / 2, px + 20, py + ph / 2 + bar_h / 2,
                fill=with_alpha(ORANGE, int(255 * al)), r=2)
+        hl = [str(x) for x in (b.get("hl") or []) if str(x or "").strip()]
         for i2, sline in enumerate(lines):
             cy = py + SUB_PAD_Y / 2.0 + lh * i2 + lh / 2.0
-            d.text(546 + 2, cy + 2, sline, size, (2, 5, 12, int(215 * al)), anchor="mm", bold=0.78)
-            d.text(546, cy, sline, size, (255, 252, 244, int(255 * al)), anchor="mm", bold=0.78)
+            runs = _hl_runs(sline, hl, (255, 252, 244, int(255 * al)), with_alpha(SUB_HL, int(255 * al)))
+            runs_dark = [(txt, (2, 5, 12, int(215 * al))) for txt, _c in runs]
+            draw_text_runs(d, 546 + 2, cy + 2, runs_dark, size, font_regular(), anchor="mm")
+            draw_text_runs(d, 546, cy, runs, size, font_regular(), anchor="mm")
 
 
 def draw_progress(d, t, tl):
-    """자막 캡슐 아래(쇼츠 UI 위) 얇은 진행바."""
+    """자막 캡슐 아래(쇼츠 UI 위) 얇은 진행바 — 밝은 배경용 짙은 트랙."""
     y = 1566.0
     x0, x1 = 140.0, 940.0
-    d.line([(x0, y), (x1, y)], (255, 255, 255, 64), 4.0, cap=True)
+    d.line([(x0, y), (x1, y)], with_alpha(LINE_NAVY, 120), 4.0, cap=True)
     frac = clamp(t / max(tl.total, 1e-6))
     xw = (x1 - x0) * frac
     d.line([(x0, y), (x0 + xw, y)], with_alpha(ORANGE, 250), 4.0, cap=True)
     for i in range(1, tl.beats):
         bt = tl.actual_edges[i]
         x = x0 + (x1 - x0) * clamp(bt / max(tl.total, 1e-6))
-        d.line([(x, y - 7), (x, y + 7)], (255, 255, 255, 190 if t >= bt else 95), 2.4)
+        d.line([(x, y - 7), (x, y + 7)], with_alpha(LINE_NAVY, 220 if t >= bt else 110), 2.4)
     d.ell(x0 + xw, y, 6.0, 6.0, fill=ORANGE)
 
 
@@ -1670,10 +1866,10 @@ def draw_wedges(d, t, top):
             ix = CAB_X1 - 6
         hw = 34.0
         pts = [(ox, cy - hw), (ox, cy + hw), (ix, cy + hw * 0.60), (ix, cy - hw * 0.60)]
-        d.poly(pts, fill=(84, 100, 130))
+        d.poly(pts, fill=(146, 160, 182))
         d.poly(pts, outline=EDGE_DARK, width=3.2)
-        d.line([(ox + side * 2, cy - hw), (ix, cy - hw * 0.60)], (238, 244, 255, 225), 2.6)
-        fc = mix((200, 214, 238), (255, 192, 84), hot)
+        d.line([(ox + side * 2, cy - hw), (ix, cy - hw * 0.60)], (246, 250, 255, 235), 2.6)
+        fc = mix((222, 230, 242), (255, 192, 84), hot)
         d.line([(ox, cy - hw), (ox, cy + hw)], EDGE_DARK, 11.0, cap=True)
         d.line([(ox, cy - hw), (ox, cy + hw)], with_alpha(fc, 255), 7.0, cap=True)
         if hot > 0.05:
@@ -1772,13 +1968,15 @@ def _elev_frame(bg, t, tl, scene=None):
 
     draw_machine_dyn(d, tn, f, v)
 
-    # 안전 정지 — 카 뒤 초록 빛(강하게)
+    # 안전 정지 — 카 뒤 초록 빛(강하게 · 밝은 배경 위 에메랄드 #10B981)
     safe = smoothstep(8.2, 9.2, tn)
     if safe > 0:
-        d.glow(CAB_CX, cabcy, 340, GREEN, int(185 * safe), 12)
-        d.glow(CAB_CX, cabcy, 205, (160, 255, 212), int(110 * safe), 8)
+        d.glow(CAB_CX, cabcy, 340, GREEN, int(200 * safe), 12)
+        d.glow(CAB_CX, cabcy, 205, (110, 231, 183), int(120 * safe), 8)
         d.rect(CAB_X0 - 18, top - 18, CAB_X1 + 18, cabbot + 18,
-               outline=(120, 255, 192, int(160 * safe)), width=5.0, r=24)
+               outline=(16, 185, 129, int(225 * safe)), width=5.0, r=24)
+        d.rect(CAB_X0 - 24, top - 24, CAB_X1 + 24, cabbot + 24,
+               outline=(110, 231, 183, int(120 * safe)), width=2.4, r=28)
 
     cw_top = CW_TOP15 - (15.0 - f) * FH
     draw_counterweight(d, tn, cw_top, v)
@@ -1789,8 +1987,8 @@ def _elev_frame(bg, t, tl, scene=None):
     if v > 3:
         for k in (2, 1):
             off = min(110.0, v * 3.4) * k * 0.46
-            a = int(46 / (k + 1))
-            d.rect(CAB_X0 + 8, top - off, CAB_X1 - 8, cabbot - off, fill=(255, 236, 190, a), r=14)
+            a = int(64 / (k + 1))
+            d.rect(CAB_X0 + 8, top - off, CAB_X1 - 8, cabbot - off, fill=(255, 206, 140, a), r=14)
 
     flick = 1.0
     if T_SNAP - 0.7 < tn < T_SNAP + 0.25:
@@ -1825,13 +2023,20 @@ def _elev_frame(bg, t, tl, scene=None):
                int(80 * math.exp(-(tn - T_CLAMP) * 8.0)), 8)
 
     # ---------- 월드 기술 태그 (카메라와 함께 움직인다)
-    # v2.3.70 — HUD 아래끝(HUD_BOX[3])과 충분한 수직 간격을 두도록 위치를 정하고 CALL_OUT_* 로 고정한다
+    # v2.3.71 — 1컷 '8가닥 와이어'는 오른쪽 HUD 배지(784..1046)와 가로로 완전히 분리:
+    #   태그 오른쪽 끝을 CALL_OUT_1_RIGHT(714)에 고정 · 세로는 HUD 아래·카 지붕 위 빈 띠(CALL_OUT_1[1]=320).
     b1 = smoothstep(0.45, 0.95, tn) * (1 - smoothstep(2.05, 2.32, tn))
-    draw_world_tag(d, CALL_OUT_1[0], CALL_OUT_1[1], "8가닥 와이어", "SUSPENSION ROPES", b1,
-                   leader=[(CALL_OUT_1[0], CALL_OUT_1[1] + 32), (CAB_CX + 30, 300)], size=28)
+    w1 = badge_width(d, "8가닥 와이어", "SUSPENSION ROPES", 28)
+    c1x, c1y = CALL_OUT_1_RIGHT - w1, CALL_OUT_1[1]
+    lx1 = c1x + w1 - 40.0
+    draw_world_tag(d, c1x, c1y, "8가닥 와이어", "SUSPENSION ROPES", b1,
+                   leader=[(lx1, c1y), (lx1, 296.0), (CAB_CX + 24, 296.0)], size=28)
     b2 = smoothstep(6.42, 6.86, tn) * (1 - smoothstep(8.0, 8.3, tn))
+    w2 = badge_width(d, "쐐기 브레이크 작동", "GOVERNOR TRIP · 레일 고정", 28)
+    l2x = CALL_OUT_2[0] + w2
     draw_world_tag(d, CALL_OUT_2[0], CALL_OUT_2[1], "쐐기 브레이크 작동", "GOVERNOR TRIP · 레일 고정", b2,
-                   leader=[(756, 1160), (RAIL_R[1] - 2, yfloor(4) - CAB_H + CAB_H * 0.60)],
+                   leader=[(l2x, 1145.0), (l2x + 46.0, 1145.0), (l2x + 46.0, 1424.0),
+                           (RAIL_R[1] - 2, 1424.0)],
                    size=28, accent=ORANGE)
 
     # ---------- 카메라 (풀블리드 추적)
@@ -1860,7 +2065,7 @@ def _elev_frame(bg, t, tl, scene=None):
         sd.rect(0, 0, W, H, fill=(8, 14, 30, int(26 * k)))
     fl = smoothstep(6.23, 6.252, tn) * (1 - smoothstep(6.265, 6.40, tn))
     if fl > 0:
-        sd.rect(0, 0, W, H, fill=(255, 240, 214, int(26 * fl)))
+        sd.rect(0, 0, W, H, fill=(255, 252, 240, int(90 * fl)))
     if tn > 8.4:
         k = smoothstep(8.4, 9.6, tn)
         sd.rect(0, 0, W, H, fill=(255, 214, 160, int(14 * k)))
@@ -2273,22 +2478,27 @@ def render_frame(scene, bg, t, tl=None):
 _ELEV_BEATS = [
     {"id": "board", "start": 0.0, "end": 2.2,
      "sub": ["15층, 8가닥 와이어에", "매달린 엘리베이터"],
+     "hl": ["8가닥 와이어"],
      "say": "15층, 여덟 가닥 와이어에 매달린 엘리베이터.",
      "sub_pad": (0.20, 0.04)},
     {"id": "warn", "start": 2.2, "end": 3.5,
      "sub": ["갑자기 케이블이 흔들리고,", "경고등이 켜집니다"],
+     "hl": ["케이블", "경고등"],
      "say": "갑자기 케이블이 흔들리고, 경고등이 켜집니다.",
      "sub_pad": (0.04, 0.04)},
     {"id": "snap", "start": 3.5, "end": 6.2,
      "sub": ["와이어가 끊어지며,", "순식간에 추락합니다!"],
+     "hl": ["끊어지며", "추락"],
      "say": "와이어가 끊어지며, 순식간에 추락합니다!",
      "sub_pad": (0.04, 0.04)},
     {"id": "catch", "start": 6.2, "end": 8.2,
      "sub": ["바로 그때, 조속기와", "쐐기 브레이크가 레일을 콱 잡습니다!"],
+     "hl": ["조속기", "쐐기 브레이크"],
      "say": "바로 그때, 조속기와 쐐기 브레이크가 레일을 콱 잡습니다!",
      "sub_pad": (0.04, 0.04)},
     {"id": "safe", "start": 8.2, "end": 12.0,
      "sub": ["8가닥이 다 끊겨도,", "이렇게 안전하게 멈춥니다."],
+     "hl": ["8가닥", "안전하게"],
      "say": "여덟 가닥이 다 끊겨도, 이렇게 안전하게 멈춥니다.",
      "sub_pad": (0.04, 0.16)},
 ]
@@ -2299,6 +2509,7 @@ ELEVATOR_SCENE = register_scene({
     "header": "승강기 안전 원리",
     "episode": "EP. 01",
     "headline": "케이블이 끊어진 순간",
+    "headlineEmphasis": "끊어진 순간",
     "nominal": 12.0,
     "beats": _ELEV_BEATS,
     "make_bg": _elev_bg,
@@ -2529,9 +2740,11 @@ def report_markdown(rep):
              (r.get("video") or {}).get("bitrateKbps") or "-",
              (r.get("video") or {}).get("bytes") or 0),
          "- 구도: 풀블리드 9:16(여백 0 · 승강로 단면 90~100%%) · 비트 타임라인 추적 카메라(팬·줌 5샷 · v2.3.70 슬림 줌) · "
-         "상단 타이틀 %dpx · 유리 HUD %d×%d(속도·층·상태) · 하단 안전 캡슐 자막 %dpx(아래끝 %s) · 진행바" % (
+         "상단 타이틀 %dpx(2톤 · Pretendard ExtraBold) · 유리 HUD %d×%d(속도·층·상태) · 하단 안전 캡슐 자막 %dpx(아래끝 %s · 핵심어 골드 강조) · 진행바" % (
              int(TITLE_PX), int(HUD_BADGE_W), int(HUD_BADGE_H), int(SUB_SIZE),
              int((r.get("layout") or {}).get("subtitleSafeBottom") or SUB_BOTTOM)),
+         "- 배경: 밝은 건축·공학 단면도 팔레트(승강로 #E5EAF2~#D5DDE9 · 콘크리트 벽 #BCC6D6~#C9D2DF · 건축선 #24324A · 스틸 레일 #7A899E~#A0AEC0 · 카 크림 #FFF9EC / 프레임 #2B3B55) · "
+         "치수 눈금 · 그라데이션 셰이딩 · 글씨체 Pretendard Bold/ExtraBold(OFL 1.1 번들)",
          "- 성우: %s (%s) · 무료 Gemini TTS 풀(free_only) · 유료 API 0회" % (
              r.get("voiceEngine") or "none", r.get("voice") or "-"),
          "- 업로드: %s %s" % (up.get("url") or "(로컬만)", ("(%s)" % up.get("privacy")) if up.get("privacy") else ""),
@@ -2857,14 +3070,19 @@ def run(cmd, settings=None, base=None, ledger_path_=None, synth_fn=None,
         "paidApiCalls": 0, "paidWon": 0,
         "width": CUTAWAY_OUT_W, "height": CUTAWAY_OUT_H, "fps": FPS,
         "aiDisclosure": AI_DISCLOSURE,
-        "layout": {"style": "v2.3.70-slim-tracking",
+        "layout": {"style": "v2.3.71-bright-blueprint",
+                   "theme": "bright_architectural_cutaway", "palette": "light_concrete_bluegrey",
                    "fullBleed": True, "camera": "dynamic_tracking_5shot",
                    "zoom": "slim_v2370", "titlePx": TITLE_PX,
+                   "titleStyle": "two_tone_navy_orange", "titleTracking": TITLE_TRACK,
                    "hud": "glass_top_left_right",
                    "hudSize": [HUD_BADGE_W, HUD_BADGE_H], "hudBox": list(HUD_BOX),
                    "subtitleCapsule": True, "subtitlePx": SUB_SIZE,
+                   "subtitleHighlight": True,
                    "subtitleSafeBottom": SUB_BOTTOM, "subtitleBottomPx": round(SUB_BOTTOM * CUTAWAY_OUT_H / float(H), 1),
                    "calloutMinGap": HUD_MIN_GAP,
+                   "callout1Right": CALL_OUT_1_RIGHT, "callout1Y": CALL_OUT_1[1],
+                   "fonts": "Pretendard Bold/ExtraBold (OFL 1.1 bundled)",
                    "crf": str(video_info.get("crf") or CRF),
                    "sharpen": str(video_info.get("sharpen") or UNSHARP),
                    "person": "flat_illustration_v2369"},

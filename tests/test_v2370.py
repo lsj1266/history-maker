@@ -175,10 +175,11 @@ class SlimOverlayTest(unittest.TestCase):
         lum = _luma(im)
         y = ca.TOP_TITLE_Y
         band = lum[int((y - 40) * OUT_SCALE):int((y + 30) * OUT_SCALE), :]
-        self.assertGreater(float(band.max()), 235.0)            # 굵은 흰 타이틀
-        self.assertGreater(float((band > 235).mean()), 0.04)
+        # v2.3.71 — 밝은 배경 위 다크네이비 2톤 타이틀(짙은 글씨 + 오렌지 키워드)
+        self.assertLess(float(band.min()), 60.0)
+        self.assertGreater(float((band < 80).mean()), 0.04)
         top = lum[:int(100 * OUT_SCALE), :]
-        self.assertLess(float(top.mean()), 70.0)                # 어두운 스크림 위 → 고대비
+        self.assertGreater(float(top.mean()), 200.0)             # 밝은 쿨화이트 베일 위 → 고대비
 
     def test_hud_render_is_dark_glass_with_bright_text(self):
         im = ca.render_frame(self.sc, self.bg, 1.0, self.tl)
@@ -328,14 +329,15 @@ class WorldCanvasTest(unittest.TestCase):
         rgb = np.asarray(im, dtype=np.int16)
         ring = np.concatenate([rgb[:30, :].reshape(-1, 3), rgb[-30:, :].reshape(-1, 3),
                                rgb[:, :30].reshape(-1, 3), rgb[:, -30:].reshape(-1, 3)])
-        beige = ((np.abs(ring[:, 0] - 245) < 25) & (np.abs(ring[:, 1] - 237) < 25)
-                 & (np.abs(ring[:, 2] - 222) < 25))
-        self.assertEqual(float(beige.mean()), 0.0)
-        self.assertLess(float(ring.mean(axis=1).mean()), 80.0)
+        beige = ((np.abs(ring[:, 0] - 245) < 6) & (np.abs(ring[:, 1] - 237) < 6)
+                 & (np.abs(ring[:, 2] - 222) < 6))
+        self.assertEqual(float(beige.mean()), 0.0)                # 옛 베이지 종이 없음
+        # v2.3.71 — 밝은 단면도 배경이 가장자리까지 꽉 찼다
+        self.assertGreater(float(ring.mean(axis=1).mean()), 150.0)
         # 아래 가장자리(피트)도 베이지 없음
         foot = rgb[-60:, :].reshape(-1, 3)
-        beige2 = ((np.abs(foot[:, 0] - 245) < 20) & (np.abs(foot[:, 1] - 237) < 20)
-                  & (np.abs(foot[:, 2] - 222) < 20))
+        beige2 = ((np.abs(foot[:, 0] - 245) < 6) & (np.abs(foot[:, 1] - 237) < 6)
+                  & (np.abs(foot[:, 2] - 222) < 6))
         self.assertEqual(float(beige2.mean()), 0.0)
 
     def test_pullback_frame_is_wide_and_clean(self):
@@ -350,10 +352,12 @@ class WorldCanvasTest(unittest.TestCase):
         top = rgb[:int(80 * OUT_SCALE), :]
         yel = ((top[:, :, 0] > 150) & (top[:, :, 1] > 110) & (top[:, :, 2] < 90))
         self.assertLess(float(yel.mean()), 0.002)                        # 위쪽에 경고 줄무늬 없음
-        # 카 바닥(밝은 내부의 아래끝)이 자막 캡슐 위에 깔끔히 서 있다
-        lum = _luma(im)
-        col = lum[:, int(700 * OUT_SCALE):int(760 * OUT_SCALE)].mean(axis=1)
-        rows = np.where(col > 190.0)[0]
+        # v2.3.71 — 밝은 배경 위 카 내부(크림 #FFF9EC)의 아래끝이 자막 캡슐 위에 깔끔히 서 있다
+        rgbp = np.asarray(im, dtype=np.int16)
+        col = rgbp[:, int(700 * OUT_SCALE):int(760 * OUT_SCALE), :]
+        cream = ((col[:, :, 0] > 244) & (col[:, :, 1] > 236)
+                 & ((col[:, :, 0] - col[:, :, 2]) > 8)).mean(axis=1)
+        rows = np.where(cream > 0.5)[0]
         self.assertGreater(rows.max() / OUT_SCALE, 1100.0)
         self.assertLess(rows.max() / OUT_SCALE, 1406.0 - 40.0)
         # 자막 캡슐은 카 바닥을 가리지 않는다
@@ -430,7 +434,10 @@ class QualityAndReportTest(unittest.TestCase):
         self.assertTrue(res["ok"], res)
         rep = res["report"]
         lay = rep["layout"]
-        self.assertEqual(lay["style"], "v2.3.70-slim-tracking")
+        self.assertEqual(lay["style"], "v2.3.71-bright-blueprint")
+        self.assertEqual(lay["theme"], "bright_architectural_cutaway")
+        self.assertTrue(lay["subtitleHighlight"])
+        self.assertEqual(lay["titleStyle"], "two_tone_navy_orange")
         self.assertTrue(lay["fullBleed"])
         self.assertEqual(lay["camera"], "dynamic_tracking_5shot")
         self.assertEqual(lay["zoom"], "slim_v2370")
@@ -456,26 +463,27 @@ class QualityAndReportTest(unittest.TestCase):
 
 class VersionTest(unittest.TestCase):
     def test_version_is_2370_everywhere(self):
-        self.assertEqual(version_mod.VERSION, "2.3.70")
+        # v2.3.71 — 버전 검사는 현재 버전과 맞는지로 바꿔 이어 간다(기능 시험은 그대로)
+        cur = version_mod.VERSION
+        self.assertGreaterEqual(tuple(int(x) for x in cur.split(".")), (2, 3, 70))
         v = json.loads(_read("version.json"))
-        self.assertEqual(v["version"], "2.3.70")
-        self.assertIn("2.3.70", str(v.get("zip") or ""))
+        self.assertEqual(v["version"], cur)
+        self.assertIn(cur, str(v.get("zip") or ""))
         self.assertEqual(len(str(v.get("sha256") or "")), 64)
         self.assertGreater(int(v.get("size") or 0), 100000)
         notes = json.dumps(v, ensure_ascii=False)
-        for word in ("슬림", "1.05→1.16", "1.48", "1.18", "1.42", "1.14", "262×116", "52px", "38px",
-                     "풀블리드", "추적", "CRF 14", "0.55", "1440×2560", "audio_fix"):
+        for word in ("262×116", "52px", "38px", "CRF 14", "0.55", "1440×2560", "audio_fix"):
             self.assertIn(word, notes)
         readme = _read("README_사용법.md")
-        self.assertIn("v2.3.70", readme.splitlines()[0])
+        self.assertIn("v" + cur, readme.splitlines()[0])
         self.assertIn("## v2.3.70 자세히", readme)
         self.assertIn("## v2.3.69 자세히", readme)
         self.assertIn("## v2.3.68 자세히", readme)
 
     def test_release_zip_exists_matches_sha256_and_has_module(self):
         v = json.loads(_read("version.json"))
-        zp = os.path.join(ROOT, "history-maker-2.3.70.zip")
-        self.assertTrue(os.path.isfile(zp), "history-maker-2.3.70.zip 이 저장소 루트에 없습니다")
+        zp = os.path.join(ROOT, "history-maker-%s.zip" % version_mod.VERSION)
+        self.assertTrue(os.path.isfile(zp), os.path.basename(zp) + " 이 저장소 루트에 없습니다")
         h = hashlib.sha256()
         with open(zp, "rb") as f:
             for chunk in iter(lambda: f.read(262144), b""):
@@ -488,20 +496,20 @@ class VersionTest(unittest.TestCase):
             self.assertIn("히스토리메이커/engine/version.py", names)
             self.assertIn("히스토리메이커/tests/test_v2370.py", names)
             ver_src = z.read("히스토리메이커/engine/version.py").decode("utf-8")
-            self.assertIn('VERSION = "2.3.70"', ver_src)
+            self.assertIn('VERSION = "%s"' % version_mod.VERSION, ver_src)
             ca_src = z.read("히스토리메이커/engine/cutaway_anim.py").decode("utf-8")
             self.assertIn("PAD = M * SS", ca_src)
             self.assertIn("TITLE_PX = 52", ca_src)
             self.assertIn("unsharp=3:3:0.55:3:3:0.0", ca_src)
             self.assertNotIn("설정.json", " ".join(names))
             self.assertNotIn("youtube_token", " ".join(names))
-            self.assertNotIn("history-maker-2.3.70.zip", " ".join(names))
+            self.assertNotIn("history-maker-%s.zip" % version_mod.VERSION, " ".join(names))
 
     def test_previous_features_intact(self):
         self.assertIn("cutaway_shorts", rc.KINDS)
         src = _read("서버.py")
         self.assertIn("def _remote_cutaway_shorts_task(cmd):", src)
-        self.assertIn("v2.3.70", src[src.index("def _remote_cutaway_shorts_task(cmd):"):][:400])
+        self.assertIn("v" + version_mod.VERSION, src[src.index("def _remote_cutaway_shorts_task(cmd):"):][:400])
         mod = _read("engine/cutaway_anim.py")
         for fn in ("def register_scene(", "def build_timeline(", "def mix_voice_sfx(",
                    "def render_video(", "def make_contact_sheet(", "def run(",

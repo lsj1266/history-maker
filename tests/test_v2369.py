@@ -110,33 +110,35 @@ class FullBleedTest(unittest.TestCase):
         rgb = np.asarray(im, dtype=np.int16)
         ring = np.concatenate([rgb[:30, :].reshape(-1, 3), rgb[-30:, :].reshape(-1, 3),
                                rgb[:, :30].reshape(-1, 3), rgb[:, -30:].reshape(-1, 3)])
-        # 예전 베이지 종이(245,237,222) 가장자리 0
-        beige = ((np.abs(ring[:, 0] - 245) < 25) & (np.abs(ring[:, 1] - 237) < 25)
-                 & (np.abs(ring[:, 2] - 222) < 25))
+        # 예전 베이지 종이(245,237,222) 가장자리 0 (v2.3.71 밝은 배경은 종이 베이지가 아닌 쿨화이트/블루그레이)
+        beige = ((np.abs(ring[:, 0] - 245) < 6) & (np.abs(ring[:, 1] - 237) < 6)
+                 & (np.abs(ring[:, 2] - 222) < 6))
         self.assertEqual(float(beige.mean()), 0.0)
         ring_l = ring.mean(axis=1)
-        self.assertLess(float(ring_l.mean()), 80.0)          # 가장자리도 어두운 승강로·벽
+        self.assertGreater(float(ring_l.mean()), 150.0)        # v2.3.71 — 가장자리까지 밝은 단면도가 꽉 참
         # 승강로 단면이 화면 90% 이상을 채운다 — 바깥 8% 테두리에 '베이지 여백' 자체가 없다
         bh, bw = int(rgb.shape[0] * 0.08), int(rgb.shape[1] * 0.08)
         band = np.concatenate([rgb[:bh, :].reshape(-1, 3), rgb[-bh:, :].reshape(-1, 3),
                                rgb[:, :bw].reshape(-1, 3), rgb[:, -bw:].reshape(-1, 3)])
-        band_beige = ((np.abs(band[:, 0] - 245) < 18) & (np.abs(band[:, 1] - 237) < 18)
-                      & (np.abs(band[:, 2] - 222) < 18))
+        band_beige = ((np.abs(band[:, 0] - 245) < 5) & (np.abs(band[:, 1] - 237) < 5)
+                      & (np.abs(band[:, 2] - 222) < 5))
         self.assertLess(float(band_beige.mean()), 0.01)
 
     def test_background_fills_canvas_with_detailed_dark_shaft(self):
         arr = _luma(self.bg)
         self.assertEqual(self.bg.size, (ca.CW, ca.CH))
-        # 네 모서리까지 승강로(어둡다) — 빈 종이 없음
+        # v2.3.71 — 네 모서리까지 밝은 단면도(쿨화이트·콘크리트) — 밤 네이비가 아니다
         for v in (arr[2, 2], arr[2, -3], arr[-3, 2], arr[-3, -3]):
-            self.assertLess(float(v), 110.0)
-        # 배경 전체는 어두운 네이비 + 고대비 포인트(층수·경고 줄무늬)
+            self.assertGreater(float(v), 140.0)
+        # 배경 전체는 밝은 블루그레이 + 고대비 포인트(층수·경고 줄무늬·건축선)
         bgc = np.asarray(self.bg, dtype=np.int16)
         yellow = ((bgc[:, :, 0] > 225) & (bgc[:, :, 1] > 160) & (bgc[:, :, 2] < 120)).mean()
         self.assertGreater(float(yellow), 0.002)             # 노란 경고 줄무늬(기계실·피트)
-        self.assertGreater(float(arr.max()), 230.0)          # 밝은 층수 눈금·볼트
-        beige = ((np.abs(bgc[:, :, 0] - 245) < 18) & (np.abs(bgc[:, :, 1] - 237) < 18)
-                 & (np.abs(bgc[:, :, 2] - 222) < 18)).mean()
+        self.assertGreater(float(arr.max()), 230.0)          # 밝은 쿨화이트·하이라이트
+        self.assertLess(float(arr.min()), 70.0)              # 짙은 네이비 건축선·외곽선
+        self.assertGreater(float(arr.mean()), 170.0)         # 전체적으로 밝은 배경
+        beige = ((np.abs(bgc[:, :, 0] - 245) < 5) & (np.abs(bgc[:, :, 1] - 237) < 5)
+                 & (np.abs(bgc[:, :, 2] - 222) < 5)).mean()
         self.assertLess(float(beige), 0.01)                  # 베이지 바탕 제거
 
 
@@ -249,13 +251,14 @@ class OverlayUiTest(unittest.TestCase):
         self.assertGreater(int(((hud[:, :, 1] > 190) & (hud[:, :, 0] < 170)).sum()), 200)
 
     def test_top_title_is_bold_overlay(self):
+        # v2.3.71 — 밝은 배경 위 다크네이비 2톤 타이틀(짙은 글씨 + 오렌지 키워드) · 밝은 쿨화이트 베일
         im = ca.render_frame(self.sc, self.bg, 1.0, self.tl)
         lum = _luma(im)
         band = lum[int(120 * OUT_SCALE):int(280 * OUT_SCALE), :]
-        self.assertGreater(float(band.max()), 240.0)               # 굵은 흰 타이틀
-        self.assertGreater(float((band > 235).mean()), 0.02)
+        self.assertLess(float(band.min()), 60.0)                   # 짙은 다크네이비 타이틀
+        self.assertGreater(float((band < 80).mean()), 0.04)
         top = lum[:int(120 * OUT_SCALE), :]
-        self.assertLess(float(top.mean()), 70.0)                   # 어두운 스크림 위 → 분명한 고대비
+        self.assertGreater(float(top.mean()), 190.0)              # 밝은 베일 위 → 분명한 고대비
 
     def test_subtitle_capsule_in_lower_safe_zone_no_clipping(self):
         # 기본 비트 자막은 46px 그대로 — 축소·말줄임 없이 안전 영역 안에 들어온다
@@ -291,7 +294,7 @@ class OverlayUiTest(unittest.TestCase):
         self.assertEqual(sz, ca.SUB_MIN_SIZE)
         self.assertTrue(lines[0].endswith("…"))
         w = ca._measure_lines(lines, sz)[0]
-        self.assertLessEqual(w + 96.0, ca.SUB_MAX_PANEL)
+        self.assertLessEqual(w + ca.SUB_PAD_X, ca.SUB_MAX_PANEL)
         m = ca.subtitle_metrics(lines)
         self.assertTrue(m["fits"])
         self.assertGreaterEqual(m["left"], 0.0)
@@ -411,14 +414,13 @@ class ClarityEncodeTest(unittest.TestCase):
     def test_high_contrast_clear_frame(self):
         im = ca.render_frame(self.sc, self.bg, 1.0, self.tl)
         lum = _luma(im)
-        # 어두운 승강로 vs 밝은 카 내부 — 큰 명암 대비
+        # v2.3.69 의 명암 대비 계약 — v2.3.71 밝은 단면도에서도 짙은 선·글씨와 밝은 면의 대비가 크다
         self.assertGreater(float(np.percentile(lum, 99)), 225.0)
-        self.assertLess(float(np.percentile(lum, 5)), 45.0)
+        self.assertLess(float(np.percentile(lum, 5)), 70.0)
         self.assertGreater(float(np.percentile(lum, 95) - np.percentile(lum, 5)), 180.0)
-        # 밝은 카 내부가 실제로 화면 중앙에 크게 자리한다
-        self.assertGreater(float((lum > 210).mean()), 0.05)
-        # 어두운 승강로 배경도 충분히 넓다
-        self.assertGreater(float((lum < 70).mean()), 0.35)
+        # 밝은 승강로·콘크리트 면이 화면 대부분을 차지한다
+        self.assertGreater(float((lum > 180).mean()), 0.5)
+        self.assertGreater(float((lum > 210).mean()), 0.4)
         # 자막 글자 영역의 선명도(검정-흰색 가장자리)
         im2 = ca.render_frame(self.sc, self.bg, 2.8, self.tl)
         l2 = _luma(im2)
