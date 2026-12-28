@@ -252,8 +252,14 @@ def probe_audio(path, ffprobe):
     return info
 
 
-def decode_mono(path, ffmpeg, sr=DECODE_SR, max_sec=None):
-    """소리만 48kHz 모노 float32 로 읽는다 → (numpy 배열, 오류문)."""
+def decode_channels(path, ffmpeg, sr=DECODE_SR, max_sec=None, channels=None):
+    """소리만 48kHz float32 로 읽는다 → (numpy 배열 (n, ch), 오류문).
+
+    v2.3.64 — 예전엔 `-ac 1` 로 바로 모노로 줄였는데, ffmpeg 의 스테레오→모노 다운믹스는
+    계수가 1/√2 라서 **같은 소리(L≈R)가 +3 dB 로 부풀었다**(가짜 피크·가짜 클리핑).
+    이제는 채널 그대로 읽고(channels=스트림 채널 수), 피크·클리핑은 채널 기준,
+    소리 분석은 단순 평균((L+R)/2)을 쓴다.
+    """
     try:
         import numpy as np
     except Exception as ex:
@@ -261,7 +267,7 @@ def decode_mono(path, ffmpeg, sr=DECODE_SR, max_sec=None):
     cmd = [str(ffmpeg), "-v", "error", "-i", str(path), "-vn"]
     if max_sec:
         cmd += ["-t", "%.3f" % float(max_sec)]
-    cmd += ["-ac", "1", "-ar", str(int(sr)), "-f", "f32le", "-"]
+    cmd += ["-ar", str(int(sr)), "-f", "f32le", "-"]
     try:
         rc, out, err = _run_bytes(cmd, timeout=600)
     except Exception as ex:
@@ -269,7 +275,28 @@ def decode_mono(path, ffmpeg, sr=DECODE_SR, max_sec=None):
     if rc != 0 or not out:
         return None, (err or "decode_failed")[:200]
     x = np.frombuffer(out, dtype="<f4").astype("float64")
+    try:
+        ch = int(channels or 0)
+    except Exception:
+        ch = 0
+    if ch <= 0:
+        ch = 1
+    while ch > 1 and len(x) % ch != 0 and ch > 1:
+        ch -= 1
+    if ch > 1:
+        n = len(x) // ch
+        x = x[:n * ch].reshape(n, ch)
+    else:
+        x = x.reshape(-1, 1)
     return x, ""
+
+
+def decode_mono(path, ffmpeg, sr=DECODE_SR, max_sec=None):
+    """소리만 48kHz 모노(채널 단순 평균)로 읽는다 → (numpy 배열, 오류문)."""
+    arr, err = decode_channels(path, ffmpeg, sr=sr, max_sec=max_sec)
+    if arr is None:
+        return None, err
+    return (arr.mean(axis=1) if arr.shape[1] > 1 else arr[:, 0]), ""
 
 
 def stats_from_samples(x, sr=DECODE_SR):
@@ -355,15 +382,22 @@ def stats_from_samples(x, sr=DECODE_SR):
 
 
 def loudness_of_samples(x, sr, ffmpeg):
-    """표본 → -14 LUFS loudnorm 측정값 (input_i · input_tp · input_lra)."""
+    """표본(1차원 모노 또는 (n, ch) 배열) → loudnorm 측정값 (input_i · input_tp · input_lra).
+
+    v2.3.64 — 채널 수를 그대로 살려 wav 를 쓴다 (스테레오는 스테레오 loudness 로 재야 실제 음량).
+    """
     import wave
     import numpy as np
     td = tempfile.mkdtemp(prefix="hm_afix_")
     path = os.path.join(td, "meas.wav")
     try:
-        data = (np.clip(x, -1.0, 1.0) * 32767.0).astype("<i2")
+        arr = np.asarray(x, dtype="float64")
+        if arr.ndim == 1:
+            arr = arr.reshape(-1, 1)
+        ch = int(arr.shape[1]) if arr.ndim == 2 else 1
+        data = (np.clip(arr, -1.0, 1.0) * 32767.0).astype("<i2")
         with wave.open(path, "wb") as w:
-            w.setnchannels(1)
+            w.setnchannels(ch)
             w.setsampwidth(2)
             w.setframerate(int(sr))
             w.writeframes(data.tobytes())
@@ -375,19 +409,37 @@ def loudness_of_samples(x, sr, ffmpeg):
 
 
 def analyze_file(path, ffmpeg, ffprobe, max_sec=None):
-    """파일 한 개 → 재기 결과 dict (probe · stats · lufs/truePeak/lra)."""
+    """파일 한 개 → 재기 결과 dict (probe · stats · lufs/truePeak/lra).
+
+    v2.3.64 — 채널 그대로 읽어 피크·클리핑은 채널 기준, 소리 분석은 (L+R)/2 평균,
+    loudnorm 음량 측정은 채널 그대로(스테레오는 스테레오)로 잰다.
+    """
     out = {"path": str(path), "ok": False, "error": ""}
     try:
         out["probe"] = probe_audio(path, ffprobe)
     except Exception as ex:
         out["probe"] = {}
         out["error"] = "probe: %s" % str(ex)[:120]
-    x, err = decode_mono(path, ffmpeg, sr=DECODE_SR, max_sec=max_sec)
-    if x is None:
+    ch = int((out.get("probe") or {}).get("ch") or 1)
+    arr, err = decode_channels(path, ffmpeg, sr=DECODE_SR, max_sec=max_sec, channels=ch)
+    if arr is None:
         out["error"] = err or "decode_failed"
         return out
+    x = arr.mean(axis=1) if arr.shape[1] > 1 else arr[:, 0]
     out.update(stats_from_samples(x, DECODE_SR))
-    meas = loudness_of_samples(x, DECODE_SR, ffmpeg) or {}
+    out["channels"] = int(arr.shape[1])
+    if arr.shape[1] > 1:
+        # 채널별 실제 피크 — 모노 평균은 채널이 같을 때 −3 dB 낮게 보인다
+        import numpy as np
+        ax = np.abs(arr)
+        pk = float(ax.max())
+        clipped = int((ax >= 0.999).sum())
+        out.update({
+            "peak": round(pk, 4), "peakDb": _db(pk),
+            "clippedSamples": clipped, "nearClipSamples": int((ax >= 0.98).sum()),
+            "clipPct": round(100.0 * float(clipped) / float(arr.size), 4),
+        })
+    meas = loudness_of_samples(arr, DECODE_SR, ffmpeg) or {}
     out["lufs"] = _num(meas.get("input_i"))
     out["truePeak"] = _num(meas.get("input_tp"))
     out["lra"] = _num(meas.get("input_lra"))

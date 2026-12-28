@@ -1,9 +1,9 @@
 {
-  "version": "2.3.63",
+  "version": "2.3.64",
   "released": "2026-12-28",
-  "notes": "v2.3.63 — 🧼 BGM 직류(DC) 버그 수리 — 머니체크 쇼츠 eNTiJ63Bnu4 '지지직거리는소리' 의 진짜 원인: ① engine/music.py _note() 괄호 빠짐(440*(2**(semis-9)/12)) → 모든 음이 사실상 0Hz → 0원 합성 BGM 이 음악이 아니라 +0.45 직류 덩어리 → mix volume 0.11 → +0.05 · loudnorm 이 말 사이 조용한 틈에서 -26dB 까지 부풀려 초저역 펄스·단차(지지직) + TP +0.01 dBTP 로 찢어짐 — 고침: _note = 440*(2.0**((semis-9)/12.0)) (A4=440 · C2=65.4Hz) ② make_bgm·_write_loop_long DC 제거 · mix_filter highpass=f=30 (음성·BGM 양쪽) ③ audio_norm.final_af · audio_fix.choose_filter: loudnorm 뒤 aresample=48000 + alimiter=limit=0.891:level=0:latency=1 (자동 레벨이 피크를 0.94 로 도로 올리던 것 막음 · 실측 -14.3 LUFS · TP -1.5) ④ tests/test_v2363.py · README v2.3.63 요약·자세히 · README 회귀 검사 창 19500→21500/17500→19500",
-  "zip": "https://raw.githubusercontent.com/lsj1266/history-maker/dist/history-maker-2.3.63.zip",
-  "zipFallback": "https://github.com/lsj1266/history-maker/raw/refs/heads/dist/history-maker-2.3.63.zip",
-  "sha256": "acc34646afd8656aab25094cc0d9868def1d50177cbdc06f4213be88f6b01a92",
-  "size": 1697057
+  "notes": "v2.3.64 — 🧪 audio_fix 재기 채널 고침(스테레오 −3 dB 거짓 클리핑 제거): v2.3.63 수리 명령이 'not_improved — 고친 파일에서 클리핑이 1069개 늘었습니다' 로 멈춘 원인은 analyze_file 의 decode_mono 가 ffmpeg -ac 1 다운믹스(계수 1/√2)로 L≈R 스테레오를 +3 dB 부풀려 잰 것(원본 쇼츠의 TP +0.01·클리핑 2개도 사실 스테레오 피크 -2.85 dBFS·클리핑 0). ① decode_channels — 채널 그대로 읽어 피크·클리핑은 채널 기준 ② 소리 분석은 (L+R)/2 평균 ③ loudness_of_samples — 채널 수대로 wav 써서 스테레오는 스테레오 loudnorm ④ tests/test_v2362 갱신 · README v2.3.64",
+  "zip": "https://raw.githubusercontent.com/lsj1266/history-maker/dist/history-maker-2.3.64.zip",
+  "zipFallback": "https://github.com/lsj1266/history-maker/raw/refs/heads/dist/history-maker-2.3.64.zip",
+  "sha256": "cf12c415a2066181e9efc06ba017008d6b4d95a4b36d98d7dd48a521166da1ef",
+  "size": 1699105
 }

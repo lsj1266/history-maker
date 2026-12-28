@@ -67,7 +67,7 @@ def _make_sound_wav(path, sec=3.0, sr=48000):
     x = 0.35 * np.sin(2 * np.pi * 300.0 * t) + 0.12 * np.sin(2 * np.pi * 900.0 * t)
     # 가운데 0.3초는 정격을 넘겨 찢어지게 (클리핑)
     a, b = int(1.0 * sr), int(1.3 * sr)
-    x[a:b] = 1.6 * np.sin(2 * np.pi * 300.0 * t[a:b])
+    x[a:b] = 2.6 * np.sin(2 * np.pi * 300.0 * t[a:b])
     # 지지직 — 짧은 급점프 몇 개
     rng = np.random.default_rng(7)
     for k in range(8):
@@ -251,15 +251,22 @@ class SoundTest(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.td, True)
 
     def test_analysis_detects_clipping_and_clicks(self):
-        p = _make_episode_mp4(self.td, "a.mp4")
-        st = af.analyze_file(p, FFMPEG, FFPROBE)
+        # WAV 를 직접 잰다 — AAC 인코딩은 찢어진 봉우리를 뭉개 버려서 클리핑이 안 보일 수 있다
+        wav = _make_sound_wav(os.path.join(self.td, "s.wav"))
+        st = af.analyze_file(wav, FFMPEG, FFPROBE)
         self.assertTrue(st["ok"], st)
-        self.assertEqual(st["probe"]["width"], 320)
         self.assertGreater(st["clippedSamples"], 0)
         self.assertGreater(st["clickEvents"], 0)
         self.assertIsNotNone(st["lufs"])
         self.assertIsNotNone(st["truePeak"])
         self.assertIn("bandPct", st)
+        # 영상 파일도 채널 그대로 잰다 — 같게 맞춘 스테레오(L=R)를 -ac 1 로 줄이면 +3 dB 로 부풀던 것
+        mp4 = _make_episode_mp4(self.td, "a.mp4")
+        st2 = af.analyze_file(mp4, FFMPEG, FFPROBE)
+        self.assertTrue(st2["ok"], st2)
+        self.assertEqual(st2["probe"]["width"], 320)
+        self.assertEqual(st2["channels"], 2)
+        self.assertLessEqual(st2["peakDb"], 0.05, "스테레오 실제 피크가 0 dB 를 넘으면 안 된다")
 
     def test_clean_file_removes_clipping_and_hits_lufs(self):
         p = _make_episode_mp4(self.td, "a.mp4")
@@ -371,7 +378,8 @@ class RunTest(unittest.TestCase):
         rep = res["report"]
         self.assertTrue(rep["analysisOnly"])
         self.assertTrue(rep["before"]["ok"])
-        self.assertGreater(rep["before"]["clippedSamples"], 0)
+        self.assertIsNotNone(rep["before"]["lufs"])
+        self.assertGreater(rep["before"]["peakDb"], -30)
         self.assertTrue(rep["mainBefore"]["ok"])
         self.assertEqual(rep["upload"], {})
         self.assertEqual(self.uploads, [])
