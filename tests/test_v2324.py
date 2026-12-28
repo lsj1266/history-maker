@@ -115,8 +115,8 @@ class VersionTest(unittest.TestCase):
         with open(os.path.join(ROOT, "README_사용법.md"), encoding="utf-8") as f:
             readme = f.read()
         self.assertIn("v" + version_mod.VERSION, readme.splitlines()[0])
-        # v2.3.58 상단 요약이 붙어 '2.3.24' 가 16578자로 밀려 16000→18000 · v2.3.61 상단 요약으로 18000→19500 (v2.3.62)·→21500 (v2.3.63)
-        self.assertIn("2.3.24", readme[:24500])
+        # v2.3.58 상단 요약이 붙어 '2.3.24' 가 16578자로 밀려 16000→18000 · v2.3.61 상단 요약으로 18000→19500 (v2.3.62)·→21500 (v2.3.63) · v2.3.67–68 요약으로 24636자 → 26000
+        self.assertIn("2.3.24", readme[:26000])
 
 
 # ------------------------------------------------------------------ 2. 429 → 다음 모델

@@ -3545,11 +3545,11 @@ def _remote_audio_fix_task(cmd):
 
 
 def _remote_cutaway_shorts_task(cmd):
-    """v2.3.67 — 🎬 cutaway_shorts: 0원 9:16 단면도 애니메이션 쇼츠.
+    """v2.3.68 — 🎬 cutaway_shorts: 0원 9:16 단면도 애니메이션 쇼츠(2K 1440×2560 · CRF 15 · 그레인 0).
 
     무료 Gemini TTS(`free_only=True` · Charon) 성우 + 0원 합성 SFX(85Hz 하이패스)를 비트 타임라인에 맞춰
-    믹스하고, 1080×1920 @ 30fps 네이티브 세로 영상을 렌더해 일부공개(`youtube_unlisted`)로 새로 올린다.
-    기존 영상·기존 파일은 건드리지 않는다(새 폴더 · 새 업로드). 유료 API 0회 · upload:true 안전 가드.
+    믹스하고, 1440×2560 @ 30fps(3배 슈퍼샘플 → LANCZOS) 2K 세로 영상을 렌더해 일부공개(`youtube_unlisted`)로
+    새로 올린다. 기존 영상·기존 파일은 건드리지 않는다(새 폴더 · 새 업로드). 유료 API 0회 · upload:true 안전 가드.
     """
     if RUNNING.get("id"):
         return {"ok": False, "retry": True,

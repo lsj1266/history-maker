@@ -1,9 +1,9 @@
 {
-  "version": "2.3.67",
+  "version": "2.3.68",
   "released": "2026-12-28",
-  "notes": "v2.3.67 — 🎬 0원 9:16 단면도·기계장치 애니메이션 엔진 장착(engine/cutaway_anim.py · 원격 kind cutaway_shorts · 추가 비용 0원 · 유료 API 0회): ① 장면 등록부 SCENES — 첫 장면 elevator_safety_drop(탑승 미세 흔들림 → 장력 경고+조속기 붉은 점멸 → 와이어 절단+되감김+불꽃 → 자유낙하 물리+떠오르는 사람+균형추 → 쐐기 브레이크 마찰 불꽃·충격 링·반동 → 안전 정지 녹색등 · HUD 속도/층 · 한글 자막 · 진행바) · register_scene 으로 새 장면 추가 ② 네이티브 1080×1920 @ 30fps — 가로 영상을 자르지 않아 글자 잘림 0 · 자막은 넘치면 자동 축소→… 로 화면 안에 고정 ③ Timeline — 무료 Gemini TTS(free_only=True · Charon) 비트별 음성 길이에 맞춰 비트 경계·동작·자막·진행바·진행 눈금을 같은 비율로 스케일 ④ 0원 합성 SFX(numpy FFT 85Hz 4차 하이패스 · DC 0 · 피크 -4.15 dBFS · 클리핑 0) + 성우 말하는 동안 더킹 믹스(피크 0.62 · 클리핑 0) ⑤ 원격 cutaway_shorts(upload:true 안전 가드 · youtube_unlisted · 채널 OAuth 확인 · 원장 .remote_cutaway.json · 콘택트시트·보고서 → sync/history_previews/<id>_cutaway/) ⑥ 이전 기능(audio_fix · repack · reassemble · keepScenes · voice_sample · motion_gfx 등) 그대로 유지 · tests/test_v2367.py",
-  "zip": "https://raw.githubusercontent.com/lsj1266/history-maker/dist/history-maker-2.3.67.zip",
-  "zipFallback": "https://github.com/lsj1266/history-maker/raw/refs/heads/dist/history-maker-2.3.67.zip",
-  "sha256": "683768ff8cbc36dd55a2a87ec038c59b039837e6269bca77f1e7e6ce1435203f",
-  "size": 1808757
+  "notes": "v2.3.68 — 🔍 2K 칼선명 업그레이드(1440×2560 · CRF 15 · 필름 그레인 0 · 설명란 AI 합성 표시 · 추가 비용 0원 · 유료 API 0회): ① 좌표계 W,H=1080×1920 그대로 SS=3 슈퍼샘플(3420×5940) → LANCZOS 1440×2560 2K 출력(CUTAWAY_OUT_W, CUTAWAY_OUT_H = 1440, 2560 · 별칭 OUT_W/OUT_H) — 유튜브가 2K 세로 영상에 고선명 VP9 코덱 할당 ② make_grain() 0 · GRAIN=False — 배경 필름 노이즈 제거로 비트레이트를 선·글자에 집중 ③ render_video: CRF 15 · preset slow · -tune animation · -profile:v high -level 5.1 · yuv420p · -colorspace/-color_primaries/-color_trc bt709 · -color_range tv · -vf unsharp=3:3:0.35:3:3:0.0 · AAC 192k — 보고서에 bitrateKbps·tune·level·sharpen·supersample·grain·colorspace 기록 ④ AI_DISCLOSURE = '※ 본 영상은 자체 제작 2D 단면도 애니메이션과 AI 합성 음성으로 제작되었습니다.' — 기본 설명란 끝에 포함 · with_ai_disclosure() · 유튜브 가이드 경고 해소 ⑤ render_frame·render_video·보고서 width/height = 1440×2560 · tests/test_v2368.py(16시험) · tests/test_v2367.py 2K 기준 갱신 ⑥ 이전 기능(audio_fix · repack · reassemble · keepScenes · voice_sample · motion_gfx · cutaway_shorts) 그대로 유지",
+  "zip": "https://raw.githubusercontent.com/lsj1266/history-maker/dist/history-maker-2.3.68.zip",
+  "zipFallback": "https://github.com/lsj1266/history-maker/raw/refs/heads/dist/history-maker-2.3.68.zip",
+  "sha256": "8ead74170dd0275bd74a95e3061d9468a4dee2aa610924a41e81a799dd852ab1",
+  "size": 1818458
 }

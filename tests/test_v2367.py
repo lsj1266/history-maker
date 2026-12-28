@@ -244,11 +244,13 @@ class SubtitleAndFrameTest(unittest.TestCase):
         self.assertTrue(ca.subtitle_metrics(lines) ["fits"])
 
     def test_frame_is_native_1080x1920(self):
+        # v2.3.68 — 출력은 2K 1440×2560 (좌표계 1080×1920 유지 · 테스트 이름만 이전 것)
         im = ca.render_frame(self.sc, self.bg, 2.8, self.tl)
-        self.assertEqual(im.size, (1080, 1920))
+        self.assertEqual(im.size, (ca.CUTAWAY_OUT_W, ca.CUTAWAY_OUT_H))
+        self.assertEqual(im.size, (1440, 2560))
         self.assertEqual(im.mode, "RGB")
         im2 = ca.render_frame(self.sc, self.bg, 6.4, self.tl)
-        self.assertEqual(im2.size, (1080, 1920))
+        self.assertEqual(im2.size, (1440, 2560))
         self.assertNotEqual(im.tobytes()[:4000], im2.tobytes()[:4000])
 
     def test_subtitle_pixels_stay_inside_frame(self):
@@ -262,8 +264,9 @@ class SubtitleAndFrameTest(unittest.TestCase):
             bb = diff.getbbox()
             self.assertIsNotNone(bb, "t=%.1f 자막이 그려지지 않았다" % t)
             self.assertGreaterEqual(bb[0], 20, "왼쪽 넘침 t=%.1f %s" % (t, bb))
-            self.assertLessEqual(bb[2], 1060, "오른쪽 넘침 t=%.1f %s" % (t, bb))
-            self.assertLessEqual(bb[3], 1920)
+            self.assertLessEqual(bb[2], int(round(1060 * ca.CUTAWAY_OUT_W / float(ca.W))),
+                                 "오른쪽 넘침 t=%.1f %s" % (t, bb))
+            self.assertLessEqual(bb[3], ca.CUTAWAY_OUT_H)
             self.assertGreaterEqual(bb[1], 0)
 
     def test_hud_and_badge_inside_frame(self):
@@ -545,8 +548,8 @@ class RunTest(unittest.TestCase):
         self.assertIn("#Shorts", calls[0]["desc"])
         self.assertIn("엘리베이터", calls[0]["tags"])
         rep = res["report"]
-        self.assertEqual(rep["video"]["width"], 1080)
-        self.assertEqual(rep["video"]["height"], 1920)
+        self.assertEqual(rep["video"]["width"], ca.CUTAWAY_OUT_W)
+        self.assertEqual(rep["video"]["height"], ca.CUTAWAY_OUT_H)
         self.assertEqual(rep["video"]["frames"], int(round(tl.total * ca.FPS)))
         d = os.path.join(self.tmp, ca.OUT_SUBDIR, "test-cutaway-001")
         mp4 = os.path.join(d, ca.MP4_NAME)
@@ -556,7 +559,8 @@ class RunTest(unittest.TestCase):
         streams = info.get("streams") or []
         v = [s for s in streams if s.get("codec_type") == "video"][0]
         a = [s for s in streams if s.get("codec_type") == "audio"][0]
-        self.assertEqual((int(v["width"]), int(v["height"])), (1080, 1920))   # 네이티브 9:16
+        self.assertEqual((int(v["width"]), int(v["height"])),
+                         (ca.CUTAWAY_OUT_W, ca.CUTAWAY_OUT_H))                 # 2K 9:16 (v2.3.68)
         self.assertEqual(v["r_frame_rate"], "30/1")
         self.assertTrue(a)                                                     # 성우+SFX 소리 포함
         self.assertAlmostEqual(float(info["format"]["duration"]), tl.total, delta=0.15)
@@ -608,22 +612,24 @@ class RunTest(unittest.TestCase):
 # ================================================================ ⑦ 버전 2.3.67 · zip · 회귀 가드
 class VersionTest(unittest.TestCase):
     def test_version_is_2367_everywhere(self):
-        self.assertEqual(version_mod.VERSION, "2.3.67")
+        # v2.3.68 — 버전 검사는 현재 버전과 맞는지로 바꿔 이어 간다(기능 시험은 그대로)
+        cur = version_mod.VERSION
+        self.assertGreaterEqual(tuple(int(x) for x in cur.split(".")), (2, 3, 67))
         v = json.loads(_read("version.json"))
-        self.assertEqual(v["version"], "2.3.67")
-        self.assertIn("2.3.67", str(v.get("zip") or ""))
+        self.assertEqual(v["version"], cur)
+        self.assertIn(cur, str(v.get("zip") or ""))
         self.assertEqual(len(str(v.get("sha256") or "")), 64)
         self.assertGreater(int(v.get("size") or 0), 100000)
         readme = _read("README_사용법.md")
-        self.assertIn("v2.3.67", readme.splitlines()[0])
+        self.assertIn("v" + cur, readme.splitlines()[0])
         self.assertIn("## v2.3.67 자세히", readme)
         # 이전 버전 시험(test_v2362)이 version.json 에서 찾는 audio_fix 문구 유지
         self.assertIn("audio_fix", json.dumps(v, ensure_ascii=False))
 
     def test_release_zip_exists_matches_sha256_and_has_module(self):
         v = json.loads(_read("version.json"))
-        zp = os.path.join(ROOT, "history-maker-2.3.67.zip")
-        self.assertTrue(os.path.isfile(zp), "history-maker-2.3.67.zip 이 저장소 루트에 없습니다")
+        zp = os.path.join(ROOT, "history-maker-%s.zip" % version_mod.VERSION)
+        self.assertTrue(os.path.isfile(zp), os.path.basename(zp) + " 이 저장소 루트에 없습니다")
         h = hashlib.sha256()
         with open(zp, "rb") as f:
             for chunk in iter(lambda: f.read(262144), b""):
@@ -637,7 +643,7 @@ class VersionTest(unittest.TestCase):
             self.assertIn("히스토리메이커/engine/remote_cmd.py", names)
             self.assertIn("히스토리메이커/서버.py", names)
             ver_src = z.read("히스토리메이커/engine/version.py").decode("utf-8")
-            self.assertIn('VERSION = "2.3.67"', ver_src)
+            self.assertIn('VERSION = "%s"' % version_mod.VERSION, ver_src)
             self.assertNotIn("설정.json", " ".join(names))
             self.assertNotIn("youtube_token", " ".join(names))
 

@@ -181,8 +181,8 @@ class VersionTest(unittest.TestCase):
             self.assertIn(w, readme, w)
         self.assertIn("## v2.3.37 자세히", readme)
         # 앞선 회귀 검사 구간(README[:9000] · [:12000])을 밀지 않았는지 (v2.3.58 16000→18000 · v2.3.61 18000→19500 (v2.3.62)·→21500 (v2.3.63)·v2.3.65 21500→24500)
-        self.assertIn("2.3.30", readme[:24500])
-        self.assertIn("2.3.24", readme[:24500])
+        self.assertIn("2.3.30", readme[:26000])   # v2.3.67–68 상단 요약으로 24500→26000
+        self.assertIn("2.3.24", readme[:26000])
 
 
 # ---------------------------------------------------------------- ② 대본 입력 해석

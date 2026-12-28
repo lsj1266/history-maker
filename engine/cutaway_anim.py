@@ -1,9 +1,13 @@
 # -*- coding: utf-8 -*-
-"""v2.3.67 — 🎬 0원 9:16 단면도·기계장치 애니메이션 엔진 (cutaway_shorts · 추가 비용 0원).
+"""v2.3.68 — 🎬 0원 9:16 단면도·기계장치 애니메이션 엔진 (cutaway_shorts · 추가 비용 0원).
 
 성재님이 2026-12-28 엘리베이터 데모(`downloads/엘리베이터_추락브레이크_애니메이션_데모.mp4`)를 보고
 `"그래"` 로 승인한 **9:16 단면도 애니메이션 엔진**을 히스토리메이커에 장착한 것입니다.
-  · 그림: 순수 Pillow 벡터 드로잉(2배 슈퍼샘플 → LANCZOS) — 1080×1920 @ 30fps **네이티브 세로 화면**
+  · v2.3.68 — "화질이 별로야" · "선명해야지" 후속 2K 칼선명 업그레이드:
+    {W,H}=1080×1920 좌표계 그대로 **3배 슈퍼샘플(SS=3) → LANCZOS 1440×2560 (2K) 출력** · 필름 그레인 제거(0)
+    · libx264 **CRF 15 · preset slow · tune animation · High@5.1 · bt709** · ffmpeg `unsharp=3:3:0.35` 약한 샤프닝
+    · 유튜브가 2K 세로 영상에 고선명 VP9 코덱을 할당 · 기본 설명란 끝에 AI 합성 표시 문구.
+  · 그림: 순수 Pillow 벡터 드로잉(3배 슈퍼샘플 → LANCZOS) — **1440×2560 @ 30fps 네이티브 세로 화면**
     (가로 영상을 잘라내지 않으므로 `"5층 45…"` 처럼 글자가 잘리는 일이 없습니다).
   · 소리: 0원 합성 SFX(무료 numpy 필터 — 85Hz 4차 하이패스 · DC 0 · 피크 리미트 · 클리핑 0)
   · 성우: 무료 Gemini TTS 풀(`free_only=True` · `Charon`) — Typecast 등 유료 API 호출 0회.
@@ -21,11 +25,11 @@
     `sfx(sr)` 만 구현하면 타임라인·성우 합성·SFX 믹스·렌더·업로드·보고는 그대로 재사용됩니다.
 
 원격 명령 (cmd 브랜치 `remote_cmd.json`)
-    {"id": "2026-12-28-cutaway-elevator-shorts-v2367", "kind": "cutaway_shorts", "approved": true,
+    {"id": "2026-12-28-cutaway-elevator-shorts-v2368", "kind": "cutaway_shorts", "approved": true,
      "scene": "elevator_safety_drop", "channelId": "algobomyeon",
      "voiceEngine": "gemini", "geminiVoice": "Charon",
-     "publishMode": "youtube_unlisted", "upload": true, "minVersion": "2.3.67"}
-  → `컷어웨이/<id>/컷어웨이_쇼츠.mp4` (1080×1920 · 30fps · AAC 192k) + `컷어웨이.json`/`.md` + `콘택트시트.jpg`
+     "publishMode": "youtube_unlisted", "upload": true, "minVersion": "2.3.68"}
+  → `컷어웨이/<id>/컷어웨이_쇼츠.mp4` (1440×2560 · 30fps · CRF 15 · AAC 192k) + `컷어웨이.json`/`.md` + `콘택트시트.jpg`
   → 유튜브 일부공개 업로드(기존 영상 무접촉 · `upload:true` 안전 가드)
   → `sync/history_previews/<id>_cutaway/` 로 보고서·콘택트시트 배달(0원)
 """
@@ -44,16 +48,28 @@ from PIL import Image, ImageDraw, ImageFont, ImageFilter
 from . import util
 
 # ==================================================================== 상수
-W, H = 1080, 1920
+W, H = 1080, 1920                # 디자인 좌표계(기존 장면·시험 호환) — 최종 출력은 아래 2K
 FPS = 30
 DEFAULT_SR = 48000
-SS = 2
+# v2.3.68 — 2K 칼선명 업그레이드: 3배 슈퍼샘플(좌표 1080×1920 × SS=3) → LANCZOS 1440×2560
+#   · CRF 21 → 15 · preset slow · tune animation · High@5.1 · bt709 · 약한 unsharp
+#   · 유튜브는 1440×2560(2K) 세로 영상에 고선명 VP9 코덱을 할당
+SS = 3
 M = 90
 CW, CH = W * SS + 2 * M, H * SS + 2 * M
+CUTAWAY_OUT_W, CUTAWAY_OUT_H = 1440, 2560   # v2.3.68 — 최종 출력 2K (9:16)
+OUT_W, OUT_H = CUTAWAY_OUT_W, CUTAWAY_OUT_H
 
-CRF = "21"                       # libx264 화질(12초 ≈ 4MB · 선명)
-PRESET = "medium"
+CRF = "15"                       # libx264 화질(v2.3.68 — 21→15 · 선과 글자에 비트레이트 집중)
+PRESET = "slow"
+TUNE = "animation"               # v2.3.68 — 애니메이션용 디블로킹·참조 프레임
+X264_LEVEL = "5.1"               # 1440×2560@30 High 프로파일
+COLOR_TAGS = ("-colorspace", "bt709", "-color_primaries", "bt709",
+              "-color_trc", "bt709", "-color_range", "tv")
+UNSHARP = "unsharp=3:3:0.35:3:3:0.0"   # v2.3.68 — 아주 약한 luma 샤프닝(색번짐 0)
+GRAIN = False                    # v2.3.68 — 필름 그레인 제거(노이즈가 비트레이트를 먹고 뿌옇게 만듦)
 AUDIO_BITRATE = "192k"
+AI_DISCLOSURE = "※ 본 영상은 자체 제작 2D 단면도 애니메이션과 AI 합성 음성으로 제작되었습니다."
 
 KIND = "cutaway_shorts"
 DEFAULT_SCENE = "elevator_safety_drop"
@@ -510,6 +526,9 @@ def camera(t):
 
 # ==================================================================== 배경
 def make_grain():
+    """v2.3.68 — 그레인 0(제거). 호환을 위해 함수는 남기지만 노이즈를 만들지 않는다."""
+    if not GRAIN:
+        return np.zeros((CH, CW), dtype=np.int16)
     rng = np.random.default_rng(7)
     g = rng.normal(0, 6.5, (CH, CW))
     return np.clip(g, -20, 20).astype(np.int16)
@@ -680,12 +699,14 @@ def _elev_bg(scene=None):
     img.paste(tmp.convert("RGB"), (int((dx - 13) * SS + M - tmp.width / 2 + 2),
                                    int((y_top + y_bot) / 2 * SS + M - tmp.height / 2)), tmp)
 
-    # grain
-    g = make_grain()
-    arr = np.asarray(img).astype(np.int16)
-    for i in range(3):
-        arr[:, :, i] = np.clip(arr[:, :, i] + g, 0, 255)
-    return Image.fromarray(arr.astype(np.uint8))
+    # grain — v2.3.68 부터 끔(배경을 깨끗한 그라데이션으로 유지 → 비트레이트를 선·글자에 집중)
+    if GRAIN:
+        g = make_grain()
+        arr = np.asarray(img).astype(np.int16)
+        for i in range(3):
+            arr[:, :, i] = np.clip(arr[:, :, i] + g, 0, 255)
+        img = Image.fromarray(arr.astype(np.uint8))
+    return img
 
 
 # ==================================================================== 사람(스티커 스타일 실루엣)
@@ -1460,7 +1481,8 @@ def _elev_frame(bg, t, tl, scene=None):
     cx = M + dx * SS + (W * SS - cw_) / 2
     cy = M + dy * SS + (H * SS - ch_) / 2
     box = (int(round(cx)), int(round(cy)), int(round(cx + cw_)), int(round(cy + ch_)))
-    return img.crop(box).resize((W, H), Image.LANCZOS)
+    # v2.3.68 — SS=3 슈퍼샘플(3240×5760) → LANCZOS 1440×2560 (2K) : 글자 가장자리 계단·번짐 없음
+    return img.crop(box).resize((CUTAWAY_OUT_W, CUTAWAY_OUT_H), Image.LANCZOS)
 
 
 # ==================================================================== 소리 (0원 합성 SFX · numpy 필터)
@@ -1851,7 +1873,8 @@ def build_bg(scene):
 
 
 def render_frame(scene, bg, t, tl=None):
-    """actual t 초의 1080×1920 프레임(PIL RGB). tl 이 없으면 기준 타임라인 그대로."""
+    """actual t 초의 1440×2560 프레임(PIL RGB · v2.3.68 2K). tl 이 없으면 기준 타임라인 그대로."""
+    # 장면 frame() 은 SS=3 슈퍼샘플 캔버스에서 1080×1920 좌표로 그린 뒤 1440×2560 으로 내려 준다.
     if tl is None:
         e = nominal_edges(scene)
         tl = Timeline(e, e)
@@ -1898,7 +1921,7 @@ ELEVATOR_SCENE = register_scene({
         "15층 엘리베이터가 추락하는 순간, 8가닥 와이어가 모두 끊겨도 승객을 살리는 장치는 따로 있습니다.\n"
         "조속기가 과속을 감지해 레일을 움켜쥐는 '쐐기 브레이크'의 원리를 9:16 단면도 애니메이션으로 그렸습니다.\n\n"
         "구독과 좋아요는 더 좋은 원리 영상을 만드는 데 큰 힘이 됩니다.\n"
-        "#Shorts #엘리베이터 #승강기 #안전장치 #원리"
+        "#Shorts #엘리베이터 #승강기 #안전장치 #원리\n\n" + AI_DISCLOSURE
     ),
     "tags": ["엘리베이터", "승강기", "비상브레이크", "조속기", "쐐기 브레이크", "안전장치",
              "원리", "알고보면", "Shorts"],
@@ -1906,6 +1929,20 @@ ELEVATOR_SCENE = register_scene({
 
 
 # ==================================================================== 영상 렌더
+def with_ai_disclosure(desc):
+    """v2.3.68 — 설명란 끝에 AI 합성 표시 문구를 기본으로 붙인다(이미 있으면 그대로).
+
+    유튜브 가이드(변형/합성 콘텐츠 표시) + youtube_upload.validate_metadata 의
+    '설명란에 AI 그림·합성 사실 표시가 없습니다' 경고를 없앤다.
+    """
+    d = str(desc or "").strip()
+    if AI_DISCLOSURE in d or "AI 합성 음성" in d:
+        return d
+    if not d:
+        return AI_DISCLOSURE
+    return d + "\n\n" + AI_DISCLOSURE
+
+
 def _no_window_kwargs():
     kw = {}
     if os.name == "nt":
@@ -1914,19 +1951,26 @@ def _no_window_kwargs():
 
 
 def render_video(scene, bg, tl, mp4_path, wav_path, ffmpeg, fps=FPS, crf=CRF, preset=PRESET,
-                 total_seconds=None, log=None):
-    """프레임을 ffmpeg 파이프로 흘려 1080×1920 @ fps · AAC wav 포함 mp4 로 굽는다."""
+                 total_seconds=None, log=None, tune=TUNE, sharpen=UNSHARP):
+    """프레임을 ffmpeg 파이프로 흘려 1440×2560(2K) @ fps · AAC wav 포함 mp4 로 굽는다.
+
+    v2.3.68 — CRF 15 · preset slow · tune animation · High@5.1 · bt709 · unsharp 3:3:0.35 · yuv420p.
+    """
     log = log or (lambda *_: None)
     total = float(total_seconds if total_seconds is not None else tl.total)
     nframes = max(1, int(round(total * fps)))
     util.ensure_dir(os.path.dirname(os.path.abspath(mp4_path)))
     cmd = [
         ffmpeg, "-y", "-hide_banner", "-loglevel", "error",
-        "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", "%dx%d" % (W, H), "-r", str(fps),
+        "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", "%dx%d" % (CUTAWAY_OUT_W, CUTAWAY_OUT_H),
+        "-r", str(fps),
         "-i", "-",
         "-i", wav_path,
-        "-c:v", "libx264", "-preset", str(preset), "-crf", str(crf), "-pix_fmt", "yuv420p",
-        "-profile:v", "high", "-level", "4.2", "-g", str(int(fps) * 2), "-bf", "2",
+        "-vf", str(sharpen),
+        "-c:v", "libx264", "-preset", str(preset), "-tune", str(tune), "-crf", str(crf),
+        "-pix_fmt", "yuv420p", "-profile:v", "high", "-level", str(X264_LEVEL),
+        "-g", str(int(fps) * 2), "-bf", "2",
+    ] + list(COLOR_TAGS) + [
         "-c:a", "aac", "-b:a", AUDIO_BITRATE, "-ar", str(DEFAULT_SR),
         "-shortest", "-movflags", "+faststart", mp4_path,
     ]
@@ -1937,6 +1981,10 @@ def render_video(scene, bg, tl, mp4_path, wav_path, ffmpeg, fps=FPS, crf=CRF, pr
         for i in range(nframes):
             t = i / float(fps)
             im = render_frame(scene, bg, t, tl)
+            if im.size != (CUTAWAY_OUT_W, CUTAWAY_OUT_H):
+                im = im.resize((CUTAWAY_OUT_W, CUTAWAY_OUT_H), Image.LANCZOS)
+            if im.mode != "RGB":
+                im = im.convert("RGB")
             proc.stdin.write(im.tobytes())
             pct = int(100 * (i + 1) / nframes)
             if pct >= last_pct + 20 or i == nframes - 1:
@@ -1966,8 +2014,14 @@ def render_video(scene, bg, tl, mp4_path, wav_path, ffmpeg, fps=FPS, crf=CRF, pr
     if rc != 0:
         raise RuntimeError("ffmpeg 실패(rc=%s): %s" % (rc, err.strip()[:300]))
     size = os.path.getsize(mp4_path) if os.path.isfile(mp4_path) else 0
-    return {"frames": nframes, "seconds": round(nframes / float(fps), 3), "bytes": size,
-            "width": W, "height": H, "fps": fps, "crf": str(crf), "preset": str(preset)}
+    secs = round(nframes / float(fps), 3)
+    kbps = round((size * 8.0 / 1000.0 / secs), 1) if secs > 0 else 0.0
+    return {"frames": nframes, "seconds": secs, "bytes": size,
+            "bitrateKbps": kbps,
+            "width": CUTAWAY_OUT_W, "height": CUTAWAY_OUT_H, "fps": fps, "crf": str(crf),
+            "preset": str(preset), "tune": str(tune), "level": str(X264_LEVEL),
+            "pixFmt": "yuv420p", "sharpen": str(sharpen), "grain": bool(GRAIN),
+            "supersample": int(SS), "colorspace": "bt709"}
 
 
 def make_contact_sheet(scene, bg, tl, out_jpg, times=None, tile=(360, 640), cols=3, quality=85):
@@ -2075,9 +2129,17 @@ def report_markdown(rep):
     L = ["# 🎬 컷어웨이 쇼츠 — %s" % str(r.get("title") or r.get("id") or ""), "",
          "- 만든 때: %s · 버전 v%s · **추가 유료 비용 0원**" % (r.get("created") or "", r.get("version") or ""),
          "- 장면: `%s` (%s)" % (r.get("scene") or "", r.get("sceneLabel") or ""),
-         "- 화면: %d×%d @ %sfps · %.2f초 (네이티브 9:16 · 가로 자르기 0)" % (
-             int(r.get("width") or W), int(r.get("height") or H), r.get("fps") or FPS,
-             float(r.get("duration") or 0)),
+         "- 화면: %d×%d @ %sfps · %.2f초 (2K 9:16 · 3배 슈퍼샘플 → LANCZOS · 가로 자르기 0)" % (
+             int(r.get("width") or CUTAWAY_OUT_W), int(r.get("height") or CUTAWAY_OUT_H),
+             r.get("fps") or FPS, float(r.get("duration") or 0)),
+         "- 화질: CRF %s · preset %s · tune %s · High@%s · %s · 비트레이트 %s kbps · %s bytes" % (
+             (r.get("video") or {}).get("crf") or CRF,
+             (r.get("video") or {}).get("preset") or PRESET,
+             (r.get("video") or {}).get("tune") or TUNE,
+             (r.get("video") or {}).get("level") or X264_LEVEL,
+             (r.get("video") or {}).get("sharpen") or UNSHARP,
+             (r.get("video") or {}).get("bitrateKbps") or "-",
+             (r.get("video") or {}).get("bytes") or 0),
          "- 성우: %s (%s) · 무료 Gemini TTS 풀(free_only) · 유료 API 0회" % (
              r.get("voiceEngine") or "none", r.get("voice") or "-"),
          "- 업로드: %s %s" % (up.get("url") or "(로컬만)", ("(%s)" % up.get("privacy")) if up.get("privacy") else ""),
@@ -2320,7 +2382,7 @@ def run(cmd, settings=None, base=None, ledger_path_=None, synth_fn=None,
         _prog("배경 그리는 중")
         bg = build_bg(scene)
         opts = render_opts if isinstance(render_opts, dict) else {}
-        _prog("영상 렌더 중 (%dx%d · %dfps · %.2f초)" % (W, H, FPS, tl.total))
+        _prog("영상 렌더 중 (%dx%d · %dfps · %.2f초)" % (CUTAWAY_OUT_W, CUTAWAY_OUT_H, FPS, tl.total))
         try:
             video_info = render_video(scene, bg, tl, mp4_path, wav_path, ffmpeg,
                                       fps=int(opts.get("fps") or FPS),
@@ -2345,7 +2407,8 @@ def run(cmd, settings=None, base=None, ledger_path_=None, synth_fn=None,
 
     # ---------------- ⑤ 업로드
     up_title = str(cmd.get("title") or scene.get("default_title") or "").strip()[:100]
-    up_desc = str(cmd.get("description") or scene.get("default_description") or "").strip()[:4800]
+    # v2.3.68 — 설명란 끝에 AI 합성 표시 문구를 기본으로 포함(유튜브 가이드 경고 해소)
+    up_desc = with_ai_disclosure(cmd.get("description") or scene.get("default_description") or "")[:4800]
     up_tags = cmd.get("tags") if isinstance(cmd.get("tags"), list) and cmd.get("tags") else list(scene.get("tags") or [])
     privacy = "private" if action == "scheduled" else ("public" if action == "public" else "unlisted")
     upload_info = {"status": "local", "action": action, "videoId": "", "url": "",
@@ -2400,7 +2463,9 @@ def run(cmd, settings=None, base=None, ledger_path_=None, synth_fn=None,
         "voice": voice_name if used_voice else "",
         "voicePool": "free_only" if used_voice else "",
         "paidApiCalls": 0, "paidWon": 0,
-        "width": W, "height": H, "fps": FPS,
+        "width": CUTAWAY_OUT_W, "height": CUTAWAY_OUT_H, "fps": FPS,
+        "aiDisclosure": AI_DISCLOSURE,
+        "description": up_desc,
         "duration": round(tl.total, 3),
         "timeline": {"nominalEdges": [round(x, 4) for x in tl.nominal_edges],
                      "actualEdges": [round(x, 4) for x in tl.actual_edges],
