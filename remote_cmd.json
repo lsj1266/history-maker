@@ -2,7 +2,7 @@
   "approved": true,
   "commands": [
     {
-      "id": "2026-12-28-cutaway-elevator-shorts-v2367",
+      "id": "2026-12-28-cutaway-elevator-shorts-v2368",
       "kind": "cutaway_shorts",
       "approved": true,
       "scene": "elevator_safety_drop",
@@ -12,8 +12,8 @@
       "publishMode": "youtube_unlisted",
       "upload": true,
       "title": "8가닥 와이어가 다 끊겨도 엘리베이터는 왜 멈출까? #Shorts",
-      "minVersion": "2.3.67",
-      "note": "엘리베이터 추락·비상브레이크 9:16 단면도 애니메이션 쇼츠 · 0원(Gemini 무료 Charon 성우 + 합성 SFX 85Hz 하이패스) · 네이티브 1080×1920 · youtube_unlisted 일부공개 새 업로드 · 기존 영상(MhZrZGc6a-4·wdqM_mYcXhQ 등) 무접촉"
+      "minVersion": "2.3.68",
+      "note": "엘리베이터 추락·비상브레이크 9:16 단면도 애니메이션 쇼츠 재굽기 · 2K 1440×2560 · 3배 슈퍼샘플 LANCZOS · CRF 15 · preset slow · tune animation · High@5.1 · bt709 · 그레인 0 · unsharp 3:3:0.35 · 설명란 AI 합성 표시 기본 · 0원(Gemini 무료 Charon + 합성 SFX) · youtube_unlisted 일부공개 새 업로드(yMzn0jXyyiA 등 기존 영상 무접촉)"
     }
   ]
 }
