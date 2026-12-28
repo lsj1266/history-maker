@@ -2,25 +2,21 @@
   "schema": 1,
   "what": "히스토리메이커 실시간 상태 — 프로그램이 자동으로 씁니다 (로이가 바로 읽는 파일)",
   "version": "2.3.63",
-  "updatedAt": "2026-12-28 11:44:43",
-  "updatedAtIso": "2026-12-28T11:44:43+09:00",
+  "updatedAt": "2026-12-28 11:44:46",
+  "updatedAtIso": "2026-12-28T11:44:46+09:00",
   "device": "DESKTOP-JKR3KH6",
-  "status": "running",
-  "statusNote": "제작 중 — 🔊 오디오 잡음 수리 · 쇼츠 · 2026-12-26_1349_대한민국 제21대 대통령 선거 (youtube_unlisted) · 원격 명령",
-  "currentTask": {
+  "status": "idle",
+  "statusNote": "쉬는 중 — v2.3.63 로 업데이트됨 (2026-12-28 11:44:25)",
+  "currentTask": null,
+  "lastTask": {
     "id": "2026-12-28-audiofix-moneycheck-shorts-fix-v2363",
     "kind": "remote",
     "title": "🔊 오디오 잡음 수리 · 쇼츠 · 2026-12-26_1349_대한민국 제21대 대통령 선거 (youtube_unlisted)",
-    "step": 0,
     "stepName": "원격 명령",
-    "message": "잡음 지우는 중…",
     "overall": 0.0,
-    "percent": 0.0,
-    "stepPct": 0.0,
-    "elapsed": 0,
-    "count": 1
+    "count": 1,
+    "endedAt": "2026-12-28 11:44:43"
   },
-  "lastTask": null,
   "updater": {
     "enabled": true,
     "version": "2.3.63",
@@ -42,11 +38,11 @@
   "keySummary": "무료 Gemini 5개 · 유료 Gemini · Typecast · Pixabay · Hugging Face",
   "remote": {
     "lastCheck": "2026-12-28 11:44:36",
-    "lastResult": "running",
+    "lastResult": "failed",
     "lastId": "2026-12-28-audiofix-moneycheck-shorts-fix-v2363",
     "lastTitle": "🔊 오디오 잡음 수리 · 쇼츠 · 2026-12-26_1349_대한민국 제21대 대통령 선거 (youtube_unlisted)",
-    "current": "🔊 오디오 잡음 수리 · 쇼츠 · 2026-12-26_1349_대한민국 제21대 대통령 선거 (youtube_unlisted)",
-    "lastMessage": "잡음 지우는 중…",
+    "current": "",
+    "lastMessage": "not_improved — 고친 파일에서 클리핑이 1069개 늘었습니다",
     "lastError": ""
   },
   "lastError": "",
