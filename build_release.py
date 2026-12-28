@@ -33,6 +33,9 @@ SKIP_EXT = (".pyc", ".pyo", ".log", ".tmp")
 def wanted(rel, name):
     if name in SKIP_FILES or name.startswith(".upd_") or name.startswith(SKIP_PREFIXES):
         return False
+    # v2.3.69 — 배포 ZIP 파일 자체(history-maker-*.zip)는 다음 ZIP에 넣지 않는다(자기 자신을 포함하는 사고 방지)
+    if name.startswith("history-maker-") and name.endswith(".zip"):
+        return False
     if name.endswith(SKIP_EXT):
         return False
     parts = rel.split("/")

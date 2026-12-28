@@ -1,9 +1,9 @@
 {
-  "version": "2.3.68",
+  "version": "2.3.69",
   "released": "2026-12-28",
-  "notes": "v2.3.68 — 🔍 2K 칼선명 업그레이드(1440×2560 · CRF 15 · 필름 그레인 0 · 설명란 AI 합성 표시 · 추가 비용 0원 · 유료 API 0회): ① 좌표계 W,H=1080×1920 그대로 SS=3 슈퍼샘플(3420×5940) → LANCZOS 1440×2560 2K 출력(CUTAWAY_OUT_W, CUTAWAY_OUT_H = 1440, 2560 · 별칭 OUT_W/OUT_H) — 유튜브가 2K 세로 영상에 고선명 VP9 코덱 할당 ② make_grain() 0 · GRAIN=False — 배경 필름 노이즈 제거로 비트레이트를 선·글자에 집중 ③ render_video: CRF 15 · preset slow · -tune animation · -profile:v high -level 5.1 · yuv420p · -colorspace/-color_primaries/-color_trc bt709 · -color_range tv · -vf unsharp=3:3:0.35:3:3:0.0 · AAC 192k — 보고서에 bitrateKbps·tune·level·sharpen·supersample·grain·colorspace 기록 ④ AI_DISCLOSURE = '※ 본 영상은 자체 제작 2D 단면도 애니메이션과 AI 합성 음성으로 제작되었습니다.' — 기본 설명란 끝에 포함 · with_ai_disclosure() · 유튜브 가이드 경고 해소 ⑤ render_frame·render_video·보고서 width/height = 1440×2560 · tests/test_v2368.py(16시험) · tests/test_v2367.py 2K 기준 갱신 ⑥ 이전 기능(audio_fix · repack · reassemble · keepScenes · voice_sample · motion_gfx · cutaway_shorts) 그대로 유지",
-  "zip": "https://raw.githubusercontent.com/lsj1266/history-maker/dist/history-maker-2.3.68.zip",
-  "zipFallback": "https://github.com/lsj1266/history-maker/raw/refs/heads/dist/history-maker-2.3.68.zip",
-  "sha256": "8ead74170dd0275bd74a95e3061d9468a4dee2aa610924a41e81a799dd852ab1",
-  "size": 1818458
+  "notes": "v2.3.69 — 🎬 풀블리드·추적카메라 업그레이드(9:16 꽉 채움 · 동적 팬·줌 · 유리 HUD · 안전 캡슐 자막 · 자연스러운 사람 · 더 분명하게 CRF 14 · unsharp 0.55 · 추가 비용 0원 · 유료 API 0회): ① 풀블리드 9:16 — 베이지 여백 0, 어두운 콘크리트·네이비 승강로 단면(좌우 콘크리트 벽·층별 슬래브·양쪽 가이드 레일·층수 눈금·균형추 채널·기계실·착륙 도어·피트)이 화면을 가득 채움(M=120 블리드 · WORLD_Y0/Y1 = -120/2040) ② 동적 추적 카메라 camera_pose — 비트 타임라인 5샷: 15F 카+기계실 미디엄(z 1.18→1.32) → 절단 부위 줌인(z≈1.78) → 자유낙하 카 실시간 추적(z 1.36 · 층수·레일이 위로 흐름) → 4F 쐐기 브레이크 줌인+충격 반동(z 1.36→1.70) → 안전 정지 초록등 클로즈업(z 1.74)→안정 풀백(z 1.345) · camera_shake 충격 반동 ③ 쇼츠 네이티브 오버레이 — 상단 62px 굵은 타이틀+스크림 · 좌/우 상단 반투명 다크네이비 유리 HUD 배지(속도·층·상태 · HUD_BOX=(34,296,1046,446)) — 흰 사이드 박스 제거 · 하단 안전 영역(SUB_BOTTOM=1528 · 쇼츠 UI 위) 반투명 캡슐 자막(46px · 굵은 흰 글씨 · SUB_MAX_PANEL=920 · 글자 잘림 0 · 자동 축소→…) ④ 자연스러운 사람 draw_person 리뉴얼 — 부드러운 둥근 어깨·자연 비율 머리/헤어(뒤통수 묶음)·얇아지는 팔/다리·둥근 손발·재킷+바지 2톤+피부·머리·굵은 외곽선 · 2관절 다리 IK · 포즈(편안히 서기 → 양팔 균형(놀람, T-포즈 금지) → 무릎 굽힌 자유낙하 → 깊은 스쿼트 충격 흡수(뒷벽 손잡이 잡기) → 다시 일어서기) ⑤ 더 분명하게 — 고대비(어두운 승강로 vs 밝은 카 내부·불꽃·초록 안전등·노란 경고 줄무늬) · 굵은 윤곽/하이라이트 · CRF 14 · unsharp=3:3:0.55:3:3:0.0 · 1440×2560 · -tune animation · High@5.1 · bt709 · 그레인 0 ⑥ 보고서 layout(fullBleed·camera·subtitleSafeBottom·crf·sharpen) · tests/test_v2369.py · tests/test_v2368.py 갱신 ⑦ 이전 기능(audio_fix · repack · reassemble · keepScenes · voice_sample · motion_gfx · cutaway_shorts) 그대로",
+  "zip": "https://raw.githubusercontent.com/lsj1266/history-maker/dist/history-maker-2.3.69.zip",
+  "zipFallback": "https://github.com/lsj1266/history-maker/raw/refs/heads/dist/history-maker-2.3.69.zip",
+  "sha256": "bebf4d453b7d913a661992681db1e63aa78c9203d7009b3198cb560895d055b1",
+  "size": 1841669
 }

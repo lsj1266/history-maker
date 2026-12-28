@@ -118,12 +118,13 @@ class ResolutionAndQualityTest(unittest.TestCase):
         self.assertLess(int(arr.min()), 80)
 
     def test_encode_settings_are_crf15_slow_tune_animation(self):
-        self.assertEqual(ca.CRF, "15")
+        # v2.3.69 — 더 분명하게: CRF 14 · unsharp 0.55 (이 시험은 현재 인코딩 설정을 확인한다)
+        self.assertEqual(ca.CRF, "14")
         self.assertEqual(ca.PRESET, "slow")
         self.assertEqual(ca.TUNE, "animation")
         self.assertEqual(ca.X264_LEVEL, "5.1")
         src = _read("engine/cutaway_anim.py")
-        self.assertIn('"unsharp=3:3:0.35:3:3:0.0"', src)
+        self.assertIn('"unsharp=3:3:0.55:3:3:0.0"', src)
         self.assertIn('"-tune"', src)
         self.assertIn('"-profile:v", "high"', src)
         for tag in ("-colorspace", "bt709", "-color_primaries", "-color_trc", "-color_range"):
@@ -132,11 +133,11 @@ class ResolutionAndQualityTest(unittest.TestCase):
         self.assertIn("yuv420p", src)
 
     def test_subtitle_region_sharp_edges(self):
-        # 자막이 그려진 프레임에서 자막 글자 영역의 검정-종이 명암 차이가 크다(뭉개짐 없음)
+        # 자막이 그려진 프레임에서 자막 글자 영역의 어두운 캡슐-흰 글씨 명암 차이가 크다(뭉개짐 없음)
         im = ca.render_frame(self.sc, self.bg, 2.8, self.tl)
         a = np.asarray(im.convert("L"), dtype=np.float32)
-        # 자막 패널(화면 아래 중앙 · 좌표 1080×1920 의 y≈1650~1800 → 2K y≈2200~2400)
-        patch = a[int(2200):int(2400), int(250):int(1190)]
+        # v2.3.69 — 안전 영역 캡슐 자막(좌표 1080×1920 의 y≈1366~1528 → 2K y≈1820~2040)
+        patch = a[int(1840):int(2030), int(340):int(1100)]
         self.assertLess(float(patch.min()), 80.0)        # 진한 글자
         self.assertGreater(float(patch.max()), 220.0)    # 밝은 바탕
         # 글자 가장자리 기울기(선명도) — 10~90 백분위 차이가 충분히 큼
@@ -184,7 +185,7 @@ class Render2KTest(unittest.TestCase):
         self.assertEqual(self.info["width"], 1440)
         self.assertEqual(self.info["height"], 2560)
         self.assertEqual(self.info["frames"], int(round(self.tl.total * ca.FPS)))
-        self.assertEqual(self.info["crf"], "15")
+        self.assertEqual(self.info["crf"], "14")
         self.assertEqual(self.info["preset"], "slow")
         self.assertEqual(self.info["tune"], "animation")
         self.assertEqual(self.info["level"], "5.1")
@@ -257,7 +258,7 @@ class AiDisclosureTest(unittest.TestCase):
         self.assertEqual(rep["paidWon"], 0)
         md = ca.report_markdown(rep)
         self.assertIn("1440×2560", md)
-        self.assertIn("CRF 15", md)
+        self.assertIn("CRF 14", md)
 
     def test_run_default_description_has_disclosure(self):
         def fake_synth(text, out, voice):
@@ -276,25 +277,27 @@ class AiDisclosureTest(unittest.TestCase):
 # ================================================================ ④ 버전 2.3.68 · zip · 회귀 가드
 class VersionTest(unittest.TestCase):
     def test_version_is_2368_everywhere(self):
-        self.assertEqual(version_mod.VERSION, "2.3.68")
+        # v2.3.69 — 버전 검사는 현재 버전과 맞는지로 바꿔 이어 간다(기능 시험은 그대로)
+        cur = version_mod.VERSION
+        self.assertGreaterEqual(tuple(int(x) for x in cur.split(".")), (2, 3, 68))
         v = json.loads(_read("version.json"))
-        self.assertEqual(v["version"], "2.3.68")
-        self.assertIn("2.3.68", str(v.get("zip") or ""))
+        self.assertEqual(v["version"], cur)
+        self.assertIn(cur, str(v.get("zip") or ""))
         self.assertEqual(len(str(v.get("sha256") or "")), 64)
         self.assertGreater(int(v.get("size") or 0), 100000)
         notes = json.dumps(v, ensure_ascii=False)
         self.assertIn("1440×2560", notes)
-        self.assertIn("CRF 15", notes)
+        self.assertIn("CRF 14", notes)
         self.assertIn("audio_fix", notes)             # 이전 시험이 찾는 문구 유지
         readme = _read("README_사용법.md")
-        self.assertIn("v2.3.68", readme.splitlines()[0])
+        self.assertIn("v" + cur, readme.splitlines()[0])
         self.assertIn("## v2.3.68 자세히", readme)
         self.assertIn("## v2.3.67 자세히", readme)
 
     def test_release_zip_exists_matches_sha256_and_has_module(self):
         v = json.loads(_read("version.json"))
-        zp = os.path.join(ROOT, "history-maker-2.3.68.zip")
-        self.assertTrue(os.path.isfile(zp), "history-maker-2.3.68.zip 이 저장소 루트에 없습니다")
+        zp = os.path.join(ROOT, "history-maker-%s.zip" % version_mod.VERSION)
+        self.assertTrue(os.path.isfile(zp), os.path.basename(zp) + " 이 저장소 루트에 없습니다")
         h = hashlib.sha256()
         with open(zp, "rb") as f:
             for chunk in iter(lambda: f.read(262144), b""):
@@ -307,7 +310,7 @@ class VersionTest(unittest.TestCase):
             self.assertIn("히스토리메이커/engine/version.py", names)
             self.assertIn("히스토리메이커/tests/test_v2368.py", names)
             ver_src = z.read("히스토리메이커/engine/version.py").decode("utf-8")
-            self.assertIn('VERSION = "2.3.68"', ver_src)
+            self.assertIn('VERSION = "%s"' % version_mod.VERSION, ver_src)
             ca_src = z.read("히스토리메이커/engine/cutaway_anim.py").decode("utf-8")
             self.assertIn("CUTAWAY_OUT_W, CUTAWAY_OUT_H = 1440, 2560", ca_src)
             self.assertNotIn("설정.json", " ".join(names))

@@ -73,8 +73,8 @@ class VersionTest(unittest.TestCase):
             readme = f.read()
         self.assertIn("v" + version_mod.VERSION, readme.splitlines()[0])
         # v2.3.68 상단 요약이 길어져 '실사' 첫 위치가 8896자 → 10000
-        self.assertIn("건강창고", readme[:10000])
-        self.assertIn("실사", readme[:10000])
+        self.assertIn("건강창고", readme[:11000])
+        self.assertIn("실사", readme[:11000])
 
 
 # ----------------------------------------------------------------- G. 2. 모드
