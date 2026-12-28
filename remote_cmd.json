@@ -2,34 +2,18 @@
   "approved": true,
   "commands": [
     {
-      "id": "2026-12-28-algobomyeon-gyeongbokgung-v2364",
-      "kind": "auto_batch",
+      "id": "2026-12-28-cutaway-elevator-shorts-v2367",
+      "kind": "cutaway_shorts",
       "approved": true,
-      "channel_id": "algobomyeon",
+      "scene": "elevator_safety_drop",
       "channelId": "algobomyeon",
-      "mode": "health",
-      "preset": "curiosity",
-      "topic": "경복궁 돌마당은 평평해 보이는데 장대비에도 왜 절대 안 잠길까?",
-      "title": "경복궁 돌마당은 평평해 보이는데 장대비에도 왜 절대 안 잠길까?",
-      "minutes": 5,
-      "count": 1,
-      "voiceEngine": "typecast",
-      "typecastVoiceName": "Yongsik",
-      "typecastVoiceId": "tc_5feb2085cca1a479e73bac37",
-      "typecastModel": "ssfm-v30",
-      "typecastTempo": 0.9,
-      "typecastEmotion": "smart",
-      "explainImageEngine": "nano3",
-      "paidExplainCount": 28,
-      "noStockFallback": true,
-      "rate": "+0%",
-      "pitch": "+0Hz",
+      "voiceEngine": "gemini",
+      "geminiVoice": "Charon",
       "publishMode": "youtube_unlisted",
-      "shorts": true,
       "upload": true,
-      "oneShot": true,
-      "minVersion": "2.3.64",
-      "note": "월요일 큐 2순위(알고보면 TV) — 오해→반전: '평평한 돌마당' 오해 → 구역별 미세 기울기 + 박석 마찰 + 어도·집수정 배수 · 무료 스톡 0% · Nano Banana 3 28컷 · Yongsik · youtube_unlisted · 금지 오매칭: 현대 아파트·지하철·상수도관·침대·꽃·블랙홀"
+      "title": "8가닥 와이어가 다 끊겨도 엘리베이터는 왜 멈출까? #Shorts",
+      "minVersion": "2.3.67",
+      "note": "엘리베이터 추락·비상브레이크 9:16 단면도 애니메이션 쇼츠 · 0원(Gemini 무료 Charon 성우 + 합성 SFX 85Hz 하이패스) · 네이티브 1080×1920 · youtube_unlisted 일부공개 새 업로드 · 기존 영상(MhZrZGc6a-4·wdqM_mYcXhQ 등) 무접촉"
     }
   ]
 }
