@@ -143,15 +143,16 @@ class FullBleedTest(unittest.TestCase):
 # ================================================================ ② 동적 추적 카메라
 class CameraTest(unittest.TestCase):
     def test_five_shot_zoom_profile(self):
+        # v2.3.70 — 줌을 한 단계씩 완화(슬림)했지만 5샷 구조(미디엄→줌인→추적→줌인→클로즈업→풀백)는 그대로다
         z = lambda t: ca.camera_pose(t)[2]
-        self.assertTrue(1.10 <= z(1.0) <= 1.40, z(1.0))          # ① 15F 카+기계실 미디엄 샷
-        self.assertGreater(z(3.4), 1.70)                          # ② 경고/절단 부위 줌인
-        self.assertAlmostEqual(z(5.0), 1.36, delta=0.05)          # ③ 자유낙하 추적(레일·층수 흐름)
-        self.assertGreater(z(6.8), 1.65)                          # ④ 비상 제동 쐐기 브레이크 줌인
-        self.assertGreater(z(9.0), 1.70)                          # ⑤ 안전 정지 클로즈업
-        self.assertLess(z(11.6), 1.45)                            # ⑤ 안정 풀백
+        self.assertTrue(1.00 <= z(1.0) <= 1.25, z(1.0))          # ① 15F 카+기계실 미디엄 샷
+        self.assertGreater(z(3.4), 1.40)                          # ② 경고/절단 부위 줌인
+        self.assertAlmostEqual(z(5.0), 1.18, delta=0.05)          # ③ 자유낙하 추적(레일·층수 흐름)
+        self.assertGreater(z(6.8), 1.34)                          # ④ 비상 제동 쐐기 브레이크 줌인
+        self.assertGreater(z(9.0), 1.40)                          # ⑤ 안전 정지 클로즈업
+        self.assertLess(z(11.6), 1.20)                            # ⑤ 안정 풀백
         self.assertLess(z(3.4) - z(1.0), 1.0)
-        self.assertTrue(1.18 <= z(0.0) <= 1.30)                   # 시작은 조금 더 넓게
+        self.assertTrue(1.00 <= z(0.0) <= 1.10)                   # 시작은 조금 더 넓게
 
     def test_camera_follows_cab_down_during_free_fall(self):
         cen = []
@@ -215,12 +216,12 @@ class OverlayUiTest(unittest.TestCase):
         self.assertGreaterEqual(x0, 20.0)
         self.assertLessEqual(x1, ca.W - 20.0)
         self.assertLessEqual(y1, 470.0)                 # 상단 안전 영역(쇼츠 상단 UI 아래·타이틀 아래)
-        self.assertGreaterEqual(y0, 270.0)
+        self.assertGreaterEqual(y0, 240.0)              # v2.3.70 — 슬림 HUD(262)
         self.assertLess(sum(ca.GLASS), 120)             # 다크 네이비 유리
         im = ca.render_frame(self.sc, self.bg, 1.0, self.tl)
         lum = _luma(im)
-        left = lum[int(300 * OUT_SCALE):int(440 * OUT_SCALE),
-                   int(40 * OUT_SCALE):int(360 * OUT_SCALE)]
+        left = lum[int((y0 + 4) * OUT_SCALE):int((y1 - 4) * OUT_SCALE),
+                   int((x0 + 6) * OUT_SCALE):int((x0 + ca.HUD_BADGE_W - 6) * OUT_SCALE)]
         self.assertLess(float(left.mean()), 90.0)       # 예전 흰 사이드 박스(≈245)가 아니다
         # 유리 위에 밝은 글씨(속도·층·상태)가 또렷이 있다
         self.assertGreater(float(left.max()), 200.0)
@@ -499,24 +500,26 @@ class RenderReportTest(unittest.TestCase):
 # ================================================================ ⑦ 버전 2.3.69 · zip · 회귀 가드
 class VersionTest(unittest.TestCase):
     def test_version_is_2369_everywhere(self):
-        self.assertEqual(version_mod.VERSION, "2.3.69")
+        # v2.3.70 — 버전 검사는 현재 버전과 맞는지로 바꿔 이어 간다(기능 시험은 그대로)
+        cur = version_mod.VERSION
+        self.assertGreaterEqual(tuple(int(x) for x in cur.split(".")), (2, 3, 69))
         v = json.loads(_read("version.json"))
-        self.assertEqual(v["version"], "2.3.69")
-        self.assertIn("2.3.69", str(v.get("zip") or ""))
+        self.assertEqual(v["version"], cur)
+        self.assertIn(cur, str(v.get("zip") or ""))
         self.assertEqual(len(str(v.get("sha256") or "")), 64)
         self.assertGreater(int(v.get("size") or 0), 100000)
         notes = json.dumps(v, ensure_ascii=False)
         for word in ("풀블리드", "추적", "CRF 14", "0.55", "1440×2560", "audio_fix"):
             self.assertIn(word, notes)
         readme = _read("README_사용법.md")
-        self.assertIn("v2.3.69", readme.splitlines()[0])
+        self.assertIn("v" + cur, readme.splitlines()[0])
         self.assertIn("## v2.3.69 자세히", readme)
         self.assertIn("## v2.3.68 자세히", readme)
 
     def test_release_zip_exists_matches_sha256_and_has_module(self):
         v = json.loads(_read("version.json"))
-        zp = os.path.join(ROOT, "history-maker-2.3.69.zip")
-        self.assertTrue(os.path.isfile(zp), "history-maker-2.3.69.zip 이 저장소 루트에 없습니다")
+        zp = os.path.join(ROOT, "history-maker-%s.zip" % version_mod.VERSION)
+        self.assertTrue(os.path.isfile(zp), os.path.basename(zp) + " 이 저장소 루트에 없습니다")
         h = hashlib.sha256()
         with open(zp, "rb") as f:
             for chunk in iter(lambda: f.read(262144), b""):
@@ -529,7 +532,7 @@ class VersionTest(unittest.TestCase):
             self.assertIn("히스토리메이커/engine/version.py", names)
             self.assertIn("히스토리메이커/tests/test_v2369.py", names)
             ver_src = z.read("히스토리메이커/engine/version.py").decode("utf-8")
-            self.assertIn('VERSION = "2.3.69"', ver_src)
+            self.assertIn('VERSION = "%s"' % version_mod.VERSION, ver_src)
             ca_src = z.read("히스토리메이커/engine/cutaway_anim.py").decode("utf-8")
             self.assertIn("def camera_pose(", ca_src)
             self.assertIn("def draw_glass_hud(", ca_src)
@@ -541,7 +544,7 @@ class VersionTest(unittest.TestCase):
         self.assertIn("cutaway_shorts", rc.KINDS)
         src = _read("서버.py")
         self.assertIn("def _remote_cutaway_shorts_task(cmd):", src)
-        self.assertIn("v2.3.69", src[src.index("def _remote_cutaway_shorts_task(cmd):"):][:400])
+        self.assertIn("v" + version_mod.VERSION, src[src.index("def _remote_cutaway_shorts_task(cmd):"):][:400])
         mod = _read("engine/cutaway_anim.py")
         for fn in ("def register_scene(", "def build_timeline(", "def mix_voice_sfx(",
                    "def render_video(", "def make_contact_sheet(", "def run(",

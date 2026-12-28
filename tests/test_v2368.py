@@ -93,7 +93,7 @@ class ResolutionAndQualityTest(unittest.TestCase):
         self.assertEqual((ca.OUT_W, ca.OUT_H), (1440, 2560))
         self.assertEqual(ca.CUTAWAY_OUT_W * 16, ca.CUTAWAY_OUT_H * 9)   # 9:16
         self.assertGreaterEqual(ca.SS, 3)                               # 3배 슈퍼샘플
-        self.assertEqual((ca.CW, ca.CH), (ca.W * ca.SS + 2 * ca.M, ca.H * ca.SS + 2 * ca.M))
+        self.assertEqual((ca.CW, ca.CH), (ca.W * ca.SS + 2 * ca.PAD, ca.H * ca.SS + 2 * ca.PAD))
 
     def test_frame_is_2k_rgb(self):
         im = ca.render_frame(self.sc, self.bg, 2.8, self.tl)

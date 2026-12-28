@@ -1,7 +1,17 @@
 # -*- coding: utf-8 -*-
-"""v2.3.69 — 🎬 0원 9:16 단면도·기계장치 애니메이션 엔진 (cutaway_shorts · 추가 비용 0원).
+"""v2.3.70 — 🎬 0원 9:16 단면도·기계장치 애니메이션 엔진 (cutaway_shorts · 추가 비용 0원).
 
-성재님이 v2.3.68 6컷 시트를 보고 **"화면을 가득채울수없나?"** · **"누가찍은걸 다시 재생한느낌"** ·
+v2.3.70 — 성재님이 v2.3.69 6컷 시트를 보고 **"화면좀줄이자"** → **③ 둘 다 조금씩 줄여서 시원하게 맞추기**를 고르셔서,
+카메라 줌을 한 단계씩 넓히고 HUD·자막·타이틀을 슬림하게 다듬은 **시원한 구도 리파인**:
+  · **카메라 줌 완화(`camera_pose`)** — ① 15F 미디엄 z 1.05→1.16 · ② 절단 줌인 z≈1.48 · ③ 자유낙하 추적 z≈1.18 ·
+    ④ 4F 쐐기 브레이크 z≈1.42 → 반동 후 1.35 · ⑤ 안전 정지 z≈1.45 → 풀백 z≈1.14.
+    승강기 카·레일·균형추·층수 눈금이 넓게 보이고 풀블리드 9:16(베이지 여백 0)·월드 클램프·연속성은 그대로.
+  · **상단 타이틀·유리 HUD 슬림화** — 타이틀 62→52px · 상단 여백 정리 · 유리 HUD 330×150 → 262×114(폰트 비례 축소).
+  · **하단 자막 캡슐 슬림화** — 자막 46→38px · 패딩·캡슐 높이 축소 · `SUB_BOTTOM`(쇼츠 안전 영역 위) 유지 · 좌우 여백 넉넉(글자 잘림 0).
+  · **콜아웃 겹침 해소** — `8가닥 와이어` · `쐐기 브레이크 작동` 태그가 HUD 하단에 바짝 붙지 않도록 위치·오프셋 조정(수직 간격 확보).
+  · 품질 기준 유지 — `draw_person` 리뉴얼 · 고대비 · 1440×2560(2K) · CRF 14 · `unsharp=3:3:0.55:3:3:0.0` · `-tune animation` · bt709 · AI 표시 문구.
+
+v2.3.69 — 성재님이 v2.3.68 6컷 시트를 보고 **"화면을 가득채울수없나?"** · **"누가찍은걸 다시 재생한느낌"** ·
 **"사람이 이상해"** · **"더 분명하게"** 라고 짚으신 것을 반영한 **v2.3.69 풀블리드·추적카메라 업그레이드**:
   · **풀블리드 9:16** — 베이지 여백 0, 어두운 콘크리트·네이비 승강로 단면이 9:16 화면을 꽉 채운다
     (좌우 콘크리트 벽 · 양쪽 가이드 레일 · 층수 눈금 · 균형추 레일 · 기계실 · 피트 · 착륙 도어).
@@ -34,10 +44,10 @@
     `sfx(sr)` 만 구현하면 타임라인·성우 합성·SFX 믹스·렌더·업로드·보고는 그대로 재사용됩니다.
 
 원격 명령 (cmd 브랜치 `remote_cmd.json`)
-    {"id": "2026-12-28-cutaway-elevator-shorts-v2369", "kind": "cutaway_shorts", "approved": true,
+    {"id": "2026-12-29-cutaway-elevator-shorts-v2370", "kind": "cutaway_shorts", "approved": true,
      "scene": "elevator_safety_drop", "channelId": "algobomyeon",
      "voiceEngine": "gemini", "geminiVoice": "Charon",
-     "publishMode": "youtube_unlisted", "upload": true, "minVersion": "2.3.69"}
+     "publishMode": "youtube_unlisted", "upload": true, "minVersion": "2.3.70"}
   → `컷어웨이/<id>/컷어웨이_쇼츠.mp4` (1440×2560 · 30fps · CRF 14 · AAC 192k) + `컷어웨이.json`/`.md` + `콘택트시트.jpg`
   → 유튜브 일부공개 업로드(기존 영상 무접촉 · `upload:true` 안전 가드)
   → `sync/history_previews/<id>_cutaway/` 로 보고서·콘택트시트 배달(0원)
@@ -65,7 +75,8 @@ DEFAULT_SR = 48000
 #   · 유튜브는 1440×2560(2K) 세로 영상에 고선명 VP9 코덱을 할당
 SS = 3
 M = 120                          # v2.3.69 — 카메라가 화면 밖으로 블리드할 수 있는 월드 여백(논리 px)
-CW, CH = W * SS + 2 * M, H * SS + 2 * M
+PAD = M * SS                     # v2.3.70 — 월드 캔버스 가장자리 여백(px) — 월드 −120..2040 이 캔버스와 정확히 맞도록
+CW, CH = W * SS + 2 * PAD, H * SS + 2 * PAD
 CUTAWAY_OUT_W, CUTAWAY_OUT_H = 1440, 2560   # v2.3.68 — 최종 출력 2K (9:16)
 OUT_W, OUT_H = CUTAWAY_OUT_W, CUTAWAY_OUT_H
 
@@ -106,10 +117,17 @@ VOICE_RMS_TARGET = 0.14          # 성우 활성 구간 RMS(≈ -17 dBFS)
 VOICE_DUCK = 0.45                # 말하는 동안 SFX 를 최대 45% 더 낮춤
 PEAK_TARGET = 0.62               # 최종 피크(≈ -4.1 dBFS · 클리핑 0)
 
-SUB_SIZE = 46                    # v2.3.69 — 42→46 · 굵고 선명한 캡슐 자막
-SUB_MIN_SIZE = 32
+SUB_SIZE = 38                    # v2.3.70 — 46→38 · 슬림한 캡슐 자막(화면 덜 가리게)
+SUB_MIN_SIZE = 28
 SUB_BOTTOM = 1528.0              # 자막 캡슐 아래끝(1080×1920) — 유튜브 쇼츠 하단 UI(약 1580~1920) 위 안전선
 SUB_MAX_PANEL = 920.0            # 자막 캡슐 최대 폭(우측 쇼츠 버튼 열을 피해 좌우 80 여백)
+SUB_PAD_X = 84.0                 # v2.3.70 — 캡슐 좌우 패딩(96→84 · 슬림)
+SUB_PAD_Y = 26.0                 # v2.3.70 — 캡슐 위아래 패딩(42→26 · 슬림)
+SUB_LINE_H = 1.26                # v2.3.70 — 줄 간격(1.30→1.26)
+SUB_RADIUS = 22                  # v2.3.70 — 캡슐 모서리(28→22)
+# 상단 타이틀·유리 HUD 크기 (v2.3.70 슬림)
+TITLE_PX = 52                    # v2.3.70 — 62→52
+OVER_PX = 20                     # v2.3.70 — 24→20 (오버라인)
 # 콘택트시트에 뽑을 대표 시각(전체 길이에 대한 비율) — 6컷이 5가지 카메라 샷을 모두 보여 준다
 SHEET_FRACTIONS = (0.06, 0.24, 0.40, 0.54, 0.68, 0.88)
 
@@ -382,8 +400,8 @@ class Dr:
     def __init__(self, im, scale=None, ox=None, oy=None):
         self.im = im
         self.scale = float(SS if scale is None else scale)
-        self.ox = float(M if ox is None else ox)
-        self.oy = float(M if oy is None else oy)
+        self.ox = float(PAD if ox is None else ox)
+        self.oy = float(PAD if oy is None else oy)
         self.d = ImageDraw.Draw(im, "RGBA")
         self.fonts = {}
 
@@ -554,30 +572,31 @@ def _cam_frame(wy, z, sy=CAM_SAFE_SY, wx=540.0, sx=540.0):
 def camera_pose(tn):
     """기준(nominal) 시각 tn → (cx, cy, zoom) — 비트 타임라인을 따라 움직이는 9:16 풀블리드 추적 카메라.
 
-    ① 정상 운행(0~2.2)    15F 카 + 상부 기계실/8가닥 와이어 미디엄 샷 (천천히 푸시인)
-    ② 경고/절단(2.2~3.5)  기계실·와이어 절단 부위로 줌인 (z≈1.78)
-    ③ 자유낙하(3.5~6.23)  절단 클로즈업 유지 → 빠른 줌아웃 → 카를 실시간 추적 (층수·레일이 위로 흐름)
-    ④ 비상 제동(6.23~8.2) 4F 쐐기 브레이크·불꽃으로 강렬한 줌인 + 충격 반동
-    ⑤ 안전 정지(8.2~12)   카 + 초록 안전등을 화면 중앙에 꽉 차게 → 안정 풀백
+    v2.3.70 — 성재님 "화면좀줄이자" → 줌을 한 단계씩 완화(승강기 카·레일·균형추·층수 눈금이 넓게 보임):
+    ① 정상 운행(0~2.2)    15F 카 + 상부 기계실/8가닥 와이어 미디엄 샷 (z 1.05→1.16)
+    ② 경고/절단(2.2~3.5)  기계실·와이어 절단 부위로 줌인 (z≈1.48)
+    ③ 자유낙하(3.5~6.23)  절단 클로즈업 유지 → 빠른 줌아웃 → 카를 실시간 추적 (z≈1.18 — 층수·레일이 위로 흐름)
+    ④ 비상 제동(6.23~8.2) 4F 쐐기 브레이크·불꽃으로 줌인(z≈1.42) + 충격 반동 → 반동 후 z≈1.35
+    ⑤ 안전 정지(8.2~12)   카 + 초록 안전등 클로즈업(z≈1.45) → 안정 풀백(z≈1.14)
     """
     tn = float(tn)
     cab_y = yfloor(cab_floor(tn)) - CAB_H * 0.5
     if tn < 2.2:                                      # ① 정상 운행 — 미디엄 샷
         k = smoothstep(0.15, 2.05, tn)
-        z = lerp(1.18, 1.32, k)
+        z = lerp(1.05, 1.16, k)
         ly = lerp(640.0, 600.0, k)
         sy = lerp(905.0, 880.0, k)
         return _cam_frame(ly, z, sy=sy)
     if tn < T_SNAP:                                   # ② 경고 → 절단 부위로 줌인
         k = smoothstep(2.2, 3.30, tn)
-        z = lerp(1.32, 1.78, k)
+        z = lerp(1.16, 1.48, k)
         ly = lerp(600.0, 330.0, k)
         sy = lerp(880.0, 820.0, k)
         return _cam_frame(ly, z, sy=sy)
     if tn < T_CLAMP:                                  # ③ 자유낙하 — 카 실시간 추적
         k = smoothstep(T_SNAP + 0.16, T_SNAP + 0.62, tn)
         hold = 1.0 - k
-        z = lerp(1.78, 1.36, k)
+        z = lerp(1.48, 1.18, k)
         cam_snap = _cam_frame(330.0, z, sy=820.0)     # 절단 부위 클로즈업
         cam_fall = _cam_frame(cab_y, z, sy=835.0)     # 카 중심 → 화면 835(자막 위)
         return _cam_clamp(540.0, lerp(cam_fall[1], cam_snap[1], hold), z)
@@ -585,16 +604,16 @@ def camera_pose(tn):
         u = tn - T_CLAMP
         punch = smoothstep(0.0, 0.22, u)
         recoil = 0.045 * math.exp(-8.0 * u) * math.sin(2 * math.pi * 3.4 * u)
-        z = 1.36 + 0.34 * punch - 0.10 * smoothstep(0.55, 1.90, u) + recoil
+        z = 1.18 + 0.24 * punch - 0.07 * smoothstep(0.55, 1.90, u) + recoil
         ty = cab_y + 22.0 * punch
         sy = lerp(835.0, 880.0, punch)
         return _cam_frame(ty, z, sy=sy)
-    # ⑤ 안전 정지 — 초록 안전등 중앙 클로즈업 → 안정 풀백
+    # ⑤ 안전 정지 — 초록 안전등 클로즈업 → 안정 풀백
     k1 = smoothstep(8.2, 8.78, tn)
     k2 = smoothstep(8.78, 10.65, tn)
-    z = lerp(1.60, 1.74, k1)
-    z = lerp(z, 1.36, k2)
-    z = lerp(z, 1.345, smoothstep(10.8, 11.9, tn))
+    z = lerp(1.35, 1.45, k1)
+    z = lerp(z, 1.16, k2)
+    z = lerp(z, 1.14, smoothstep(10.8, 11.9, tn))
     ty = cab_y + 22.0 * (1.0 - k1)
     sy = lerp(880.0, 862.0, k2)
     return _cam_frame(ty, z, sy=sy)
@@ -650,7 +669,7 @@ def _hazard_strip(img, x0, y0, x1, y1, step=56.0, slant=30.0, ca=YELLOW, cb=(14,
     bw = max(2, int(round(step * 0.54 * SS)))
     for x in range(-h - sstep, w + h + sstep, sstep):
         sd.polygon([(x, h), (x + sslant, 0), (x + sslant + bw, 0), (x + bw, h)], fill=ca)
-    img.paste(strip, (int(round(x0 * SS + M)), int(round(y0 * SS + M))))
+    img.paste(strip, (int(round(x0 * SS + PAD)), int(round(y0 * SS + PAD))))
 
 
 def _elev_bg(scene=None):
@@ -1033,8 +1052,8 @@ def draw_person(d, cx, ground, st, scale=1.0):
     alpha = sprite.getchannel("A")
     outline = alpha.filter(ImageFilter.MaxFilter(size=int(round(3.2 * s * SS)) | 1))
     img = d.im
-    X = int(round(bx0 * SS + M))
-    Y = int(round(by0 * SS + M))
+    X = int(round(bx0 * SS + PAD))
+    Y = int(round(by0 * SS + PAD))
     img.paste(Image.new("RGB", sprite.size, P_OUT), (X, Y), outline)
     img.paste(sprite.convert("RGB"), (X, Y), alpha)
 
@@ -1326,15 +1345,21 @@ def speed_streaks(d, t, f, v):
         d.line([(xx, y), (xx, y + ln)], (255, 250, 236, a), 2.6, cap=True)
 
 
-# ==================================================================== HUD · 배지 · 오버레이 (v2.3.69)
-HUD_BOX = (34.0, 296.0, 1046.0, 446.0)    # 좌/우 상단 유리 HUD 배지 전체 영역(1080×1920 화면 좌표)
-HUD_BADGE_Y = 296.0
-HUD_BADGE_H = 150.0
-HUD_BADGE_W = 330.0
+# ==================================================================== HUD · 배지 · 오버레이 (v2.3.70)
+HUD_BADGE_W = 262.0              # v2.3.70 — 330→262 (가로 슬림)
+HUD_BADGE_H = 116.0              # v2.3.70 — 150→116 (세로 슬림)
+HUD_BADGE_Y = 262.0              # v2.3.70 — 296→262 (타이틀 슬림에 맞춰 위로)
 HUD_LEFT_X = 34.0
-HUD_RIGHT_X = W - 34.0 - HUD_BADGE_W       # 716
-TOP_OVER_Y = 164.0
-TOP_TITLE_Y = 230.0
+HUD_RIGHT_X = W - 34.0 - HUD_BADGE_W       # 784
+HUD_BOX = (34.0, HUD_BADGE_Y, 1046.0, HUD_BADGE_Y + HUD_BADGE_H)   # (34, 262, 1046, 376)
+TOP_OVER_Y = 142.0               # v2.3.70 — 164→142 (상단 여백 정리)
+TOP_TITLE_Y = 196.0              # v2.3.70 — 230→196 (52px 타이틀)
+HUD_MIN_GAP = 28.0               # v2.3.70 — HUD 아래끝과 콜아웃 사이 최소 수직 간격(화면 px)
+# v2.3.70 — 월드 콜아웃 태그 위치(월드 좌표) · 표시 구간(기준 시각) · 높이(부제 포함)
+CALL_OUT_1 = (622.0, 356.0)      # "8가닥 와이어"
+CALL_OUT_2 = (552.0, 1108.0)     # "쐐기 브레이크 작동"
+CALL_OUT_H = 74.0
+CALL_OUT_WINDOWS = ((0.45, 2.32), (6.42, 8.30))
 
 
 def status_info(t):
@@ -1359,17 +1384,18 @@ def _glass_panel(d, x0, y0, w, h, r=24, alpha=205, edge_alpha=105):
 
 def draw_scrims(d):
     """상단(타이틀·HUD) · 하단(자막) 가독성을 위한 부드러운 어둠 띠 — 1080×1920 화면 좌표."""
-    for i in range(24):                                # 위: y 0 → 480
-        y0 = i * 20.0
-        a = int(150 * (1.0 - i / 24.0) ** 1.5)
-        d.rect(0, y0, W, y0 + 20.5, fill=(3, 6, 14, a))
+    n_top, top_h = 22, 430.0                           # v2.3.70 — 480→430 (HUD 슬림에 맞춤)
+    for i in range(n_top):
+        y0 = i * (top_h / n_top)
+        a = int(150 * (1.0 - i / float(n_top)) ** 1.5)
+        d.rect(0, y0, W, y0 + top_h / n_top + 0.5, fill=(3, 6, 14, a))
     for i in range(20):                                # 아래: y 1360 → 1920
         a = int(96 * ((i + 1) / 20.0) ** 1.35)
         d.rect(0, 1360.0 + i * 28.0, W, 1360.0 + (i + 1) * 28.5, fill=(3, 6, 14, a))
 
 
 def draw_top_title(d, scene, tn=0.0):
-    """상단 심플·굵은 오버레이 타이틀 (화면 좌표 · 1080×1920)."""
+    """상단 심플·굵은 오버레이 타이틀 (화면 좌표 · 1080×1920 · v2.3.70 슬림 52px)."""
     scene = scene or {}
     header = str(scene.get("header") or "승강기 안전 원리")
     episode = str(scene.get("episode") or "EP. 01")
@@ -1377,64 +1403,65 @@ def draw_top_title(d, scene, tn=0.0):
     k = smoothstep(0.0, 0.5, tn)
     dy = (1.0 - k) * -14.0
     over = "%s  ·  %s" % (header, episode)
-    tw = d.tlen(over, 24, bold=0.35)
-    bar_x = 540 - tw / 2.0 - 30
-    d.rect(bar_x, TOP_OVER_Y + dy - 12, bar_x + 7, TOP_OVER_Y + dy + 12, fill=ORANGE, r=3)
-    d.text(540 + 8, TOP_OVER_Y + dy, over, 24, (214, 228, 250, 240), anchor="mm", bold=0.35)
-    d.text(540 + 2, TOP_TITLE_Y + dy + 4, headline, 62, (2, 5, 12, 240), anchor="mm", bold=1.05)
-    d.text(540, TOP_TITLE_Y + dy, headline, 62, (255, 252, 244, 255), anchor="mm", bold=1.05)
-    d.rect(540 - 38, TOP_TITLE_Y + dy + 40, 540 + 38, TOP_TITLE_Y + dy + 46, fill=ORANGE, r=3)
+    tw = d.tlen(over, OVER_PX, bold=0.35)
+    bar_x = 540 - tw / 2.0 - 26
+    d.rect(bar_x, TOP_OVER_Y + dy - 10, bar_x + 6, TOP_OVER_Y + dy + 10, fill=ORANGE, r=3)
+    d.text(540 + 6, TOP_OVER_Y + dy, over, OVER_PX, (214, 228, 250, 240), anchor="mm", bold=0.35)
+    d.text(540 + 2, TOP_TITLE_Y + dy + 3, headline, TITLE_PX, (2, 5, 12, 240), anchor="mm", bold=1.05)
+    d.text(540, TOP_TITLE_Y + dy, headline, TITLE_PX, (255, 252, 244, 255), anchor="mm", bold=1.05)
+    d.rect(540 - 32, TOP_TITLE_Y + dy + 28, 540 + 32, TOP_TITLE_Y + dy + 33, fill=ORANGE, r=3)
 
 
 def draw_glass_hud(d, tn, f, v):
-    """v2.3.69 — 좌/우 상단 반투명 다크네이비 유리 HUD 배지(속도 · 층 · 상태).
+    """v2.3.70 — 좌/우 상단 반투명 다크네이비 유리 HUD 배지(속도 · 층 · 상태) — 슬림 262×116.
 
     거대한 흰색 사이드 박스를 없애고 쇼츠 상단 안전 영역(제목 아래)에 컴팩트하게 배치한다.
     """
     x0, y0 = HUD_LEFT_X, HUD_BADGE_Y
+    bw, bh = HUD_BADGE_W, HUD_BADGE_H
     # ---- 왼쪽: 속도
-    _glass_panel(d, x0, y0, HUD_BADGE_W, HUD_BADGE_H, r=24, alpha=205, edge_alpha=105)
-    d.rect(x0 + 22, y0 + 21, x0 + 26, y0 + 41, fill=ORANGE, r=2)
-    d.text(x0 + 34, y0 + 31, "속도", 24, (198, 214, 238, 245), anchor="lm", bold=0.35)
-    d.text(x0 + HUD_BADGE_W - 22, y0 + 31, "SPEED", 16, (164, 186, 218, 210), anchor="rm",
+    _glass_panel(d, x0, y0, bw, bh, r=20, alpha=205, edge_alpha=105)
+    d.rect(x0 + 16, y0 + 13, x0 + 20, y0 + 31, fill=ORANGE, r=2)
+    d.text(x0 + 27, y0 + 22, "속도", 19, (198, 214, 238, 245), anchor="lm", bold=0.35)
+    d.text(x0 + bw - 16, y0 + 22, "SPEED", 12, (164, 186, 218, 210), anchor="rm",
            bold=0.3, font=font_mono())
     col = (130, 226, 255) if v < 8 else ((255, 180, 74) if v <= 14 else (255, 98, 84))
-    d.text(x0 + 21, y0 + 95, "%4.1f" % v, 62, (2, 5, 12, 210), anchor="ls", bold=0.35,
+    d.text(x0 + 15, y0 + 74, "%4.1f" % v, 46, (2, 5, 12, 210), anchor="ls", bold=0.35,
            font=font_mono())
-    d.text(x0 + 19, y0 + 92, "%4.1f" % v, 62, col, anchor="ls", bold=0.35, font=font_mono())
-    d.text(x0 + HUD_BADGE_W - 22, y0 + 92, "m/s", 24, (206, 222, 246, 235), anchor="rs", bold=0.35)
-    gx0, gx1, gy = x0 + 20, x0 + HUD_BADGE_W - 20, y0 + 107
-    d.rect(gx0, gy, gx1, gy + 13, fill=(42, 60, 92), r=6)
+    d.text(x0 + 13, y0 + 71, "%4.1f" % v, 46, col, anchor="ls", bold=0.35, font=font_mono())
+    d.text(x0 + bw - 16, y0 + 71, "m/s", 18, (206, 222, 246, 235), anchor="rs", bold=0.35)
+    gx0, gx1, gy = x0 + 14, x0 + bw - 14, y0 + 85
+    d.rect(gx0, gy, gx1, gy + 9, fill=(42, 60, 92), r=4)
     frac = clamp(v / 26.0)
     if frac > 0.01:
         colf = mix((120, 224, 162), (255, 180, 74), clamp(frac * 2.2))
         colf = mix(colf, (255, 88, 72), clamp((frac - 0.45) * 2.0))
-        d.rect(gx0, gy, gx0 + max(10, (gx1 - gx0) * frac), gy + 13, fill=with_alpha(colf, 250), r=6)
-        d.rect(gx0 + 2, gy + 2, gx0 + max(10, (gx1 - gx0) * frac) - 2, gy + 5,
-               fill=(255, 255, 255, 70), r=2)
+        d.rect(gx0, gy, gx0 + max(8, (gx1 - gx0) * frac), gy + 9, fill=with_alpha(colf, 250), r=4)
+        d.rect(gx0 + 2, gy + 2, gx0 + max(8, (gx1 - gx0) * frac) - 2, gy + 4,
+               fill=(255, 255, 255, 70), r=1)
 
     # ---- 오른쪽: 층 · 상태
     rx0 = HUD_RIGHT_X
-    _glass_panel(d, rx0, y0, HUD_BADGE_W, HUD_BADGE_H, r=24, alpha=205, edge_alpha=105)
+    _glass_panel(d, rx0, y0, bw, bh, r=20, alpha=205, edge_alpha=105)
     st, sc = status_info(tn)
-    d.rect(rx0 + 22, y0 + 21, rx0 + 26, y0 + 41, fill=sc, r=2)
-    d.text(rx0 + 34, y0 + 31, "층 · 상태", 24, (198, 214, 238, 245), anchor="lm", bold=0.35)
-    d.text(rx0 + HUD_BADGE_W - 22, y0 + 31, "FLOOR", 16, (164, 186, 218, 210), anchor="rm",
+    d.rect(rx0 + 16, y0 + 13, rx0 + 20, y0 + 31, fill=sc, r=2)
+    d.text(rx0 + 27, y0 + 22, "층 · 상태", 19, (198, 214, 238, 245), anchor="lm", bold=0.35)
+    d.text(rx0 + bw - 16, y0 + 22, "FLOOR", 12, (164, 186, 218, 210), anchor="rm",
            bold=0.3, font=font_mono())
     fl = int(round(clamp(f, 1, 15)))
     ftxt = "%dF" % fl
-    d.text(rx0 + 21, y0 + 95, ftxt, 60, (2, 5, 12, 210), anchor="ls", bold=0.4, font=font_mono())
-    d.text(rx0 + 19, y0 + 92, ftxt, 60, (255, 252, 244, 255), anchor="ls", bold=0.4, font=font_mono())
+    d.text(rx0 + 15, y0 + 74, ftxt, 46, (2, 5, 12, 210), anchor="ls", bold=0.4, font=font_mono())
+    d.text(rx0 + 13, y0 + 71, ftxt, 46, (255, 252, 244, 255), anchor="ls", bold=0.4, font=font_mono())
     pulse = 0.55 + 0.45 * math.sin(2 * math.pi * (2.4 if tn > 2.2 else 1.0) * tn)
     if tn > 8.2:
         pulse = 1.0
-    d.ell(rx0 + 31, y0 + 122, 6.4, 6.4, fill=with_alpha(sc, int(255 * pulse)))
-    d.ell(rx0 + 31, y0 + 122, 10.4, 10.4, outline=with_alpha(sc, int(140 * pulse)), width=1.8)
-    d.text(rx0 + 48, y0 + 122, st, 26, with_alpha(sc, 255), anchor="lm", bold=0.45)
+    d.ell(rx0 + 24, y0 + 97, 5.2, 5.2, fill=with_alpha(sc, int(255 * pulse)))
+    d.ell(rx0 + 24, y0 + 97, 8.8, 8.8, outline=with_alpha(sc, int(140 * pulse)), width=1.6)
+    d.text(rx0 + 38, y0 + 97, st, 20, with_alpha(sc, 255), anchor="lm", bold=0.45)
     if tn > 8.2:
-        ck = rx0 + HUD_BADGE_W - 40
-        d.line([(ck - 6, y0 + 122), (ck - 1, y0 + 128), (ck + 11, y0 + 114)],
-               with_alpha(GREEN, 255), 3.6, cap=True)
+        ck = rx0 + bw - 26
+        d.line([(ck - 5, y0 + 97), (ck - 1, y0 + 102), (ck + 9, y0 + 90)],
+               with_alpha(GREEN, 255), 3.2, cap=True)
 
 
 def badge_width(d, main, sub="", size=26):
@@ -1521,7 +1548,7 @@ def fit_subtitle_lines(lines, size=SUB_SIZE, min_size=SUB_MIN_SIZE, max_panel=10
     lines = [str(x) for x in (lines or []) if str(x or "").strip()]
     if not lines:
         return [], int(size)
-    max_w = float(max_panel) - 90.0          # 패널 좌우 여백 45 씩
+    max_w = float(max_panel) - SUB_PAD_X      # v2.3.70 — 패널 좌우 여백(SUB_PAD_X=84)
     sz = int(size)
     widths = _measure_lines(lines, sz)
     while sz > int(min_size) and max(widths) > max_w:
@@ -1548,7 +1575,7 @@ def subtitle_metrics(lines, size=None):
     else:
         fitted, sz = fit_subtitle_lines(raw)
     w = max(_measure_lines(fitted, sz)) if fitted else 0.0
-    pw = w + 90.0
+    pw = w + SUB_PAD_X
     left = 540.0 - pw / 2.0
     right = 540.0 + pw / 2.0
     return {"size": sz, "maxLineWidth": round(w, 2), "panelWidth": round(pw, 2),
@@ -1574,7 +1601,7 @@ def beat_sub_window(tl, scene, i):
 
 
 def draw_subs(d, t, tl, scene):
-    """v2.3.69 — 화면 하단 안전 영역(SUB_BOTTOM=1528) 굵고 선명한 반투명 유리 캡슐 자막.
+    """v2.3.70 — 화면 하단 안전 영역(SUB_BOTTOM=1528) 슬림 반투명 유리 캡슐 자막(38px).
 
     유튜브 쇼츠 하단 UI(약 1580~1920)에 가리지 않는 높이 · 좌우 80 여백(우측 버튼 열 회피) · 글자 잘림 0.
     """
@@ -1593,21 +1620,22 @@ def draw_subs(d, t, tl, scene):
         al = ai * ao
         rise = (1 - ai) * 12.0
         lines, size = fit_subtitle_lines(lines, max_panel=SUB_MAX_PANEL - 6.0)
-        lh = int(round(size * 1.30))
+        lh = int(round(size * SUB_LINE_H))
         wmax = max(d.tlen(x, size, bold=0.75) for x in lines)
-        pw = wmax + 96.0
-        ph = lh * len(lines) + 42.0
+        pw = wmax + SUB_PAD_X
+        ph = lh * len(lines) + SUB_PAD_Y
         px = 540.0 - pw / 2.0
         py = SUB_BOTTOM - ph + rise
-        d.rect(px + 3, py + 6, px + pw + 3, py + ph + 6, fill=(0, 0, 0, int(115 * al)), r=28)
-        d.rect(px, py, px + pw, py + ph, fill=(8, 16, 32, int(224 * al)), r=28)
-        d.rect(px + 2, py + 2, px + pw - 2, py + ph * 0.42, fill=(255, 255, 255, int(16 * al)), r=26)
-        d.rect(px, py, px + pw, py + ph, outline=(244, 249, 255, int(135 * al)), width=2.8, r=28)
-        d.rect(px + 20, py + ph / 2 - 22, px + 27, py + ph / 2 + 22,
-               fill=with_alpha(ORANGE, int(255 * al)), r=3)
+        d.rect(px + 3, py + 5, px + pw + 3, py + ph + 5, fill=(0, 0, 0, int(115 * al)), r=SUB_RADIUS)
+        d.rect(px, py, px + pw, py + ph, fill=(8, 16, 32, int(224 * al)), r=SUB_RADIUS)
+        d.rect(px + 2, py + 2, px + pw - 2, py + ph * 0.42, fill=(255, 255, 255, int(16 * al)), r=SUB_RADIUS - 2)
+        d.rect(px, py, px + pw, py + ph, outline=(244, 249, 255, int(135 * al)), width=2.4, r=SUB_RADIUS)
+        bar_h = min(34.0, ph * 0.56)
+        d.rect(px + 15, py + ph / 2 - bar_h / 2, px + 20, py + ph / 2 + bar_h / 2,
+               fill=with_alpha(ORANGE, int(255 * al)), r=2)
         for i2, sline in enumerate(lines):
-            cy = py + 21 + lh * i2 + lh / 2.0
-            d.text(546 + 3, cy + 3, sline, size, (2, 5, 12, int(215 * al)), anchor="mm", bold=0.78)
+            cy = py + SUB_PAD_Y / 2.0 + lh * i2 + lh / 2.0
+            d.text(546 + 2, cy + 2, sline, size, (2, 5, 12, int(215 * al)), anchor="mm", bold=0.78)
             d.text(546, cy, sline, size, (255, 252, 244, int(255 * al)), anchor="mm", bold=0.78)
 
 
@@ -1797,11 +1825,12 @@ def _elev_frame(bg, t, tl, scene=None):
                int(80 * math.exp(-(tn - T_CLAMP) * 8.0)), 8)
 
     # ---------- 월드 기술 태그 (카메라와 함께 움직인다)
+    # v2.3.70 — HUD 아래끝(HUD_BOX[3])과 충분한 수직 간격을 두도록 위치를 정하고 CALL_OUT_* 로 고정한다
     b1 = smoothstep(0.45, 0.95, tn) * (1 - smoothstep(2.05, 2.32, tn))
-    draw_world_tag(d, 622, 356, "8가닥 와이어", "SUSPENSION ROPES", b1,
-                   leader=[(622, 388), (CAB_CX + 30, 300)], size=28)
+    draw_world_tag(d, CALL_OUT_1[0], CALL_OUT_1[1], "8가닥 와이어", "SUSPENSION ROPES", b1,
+                   leader=[(CALL_OUT_1[0], CALL_OUT_1[1] + 32), (CAB_CX + 30, 300)], size=28)
     b2 = smoothstep(6.42, 6.86, tn) * (1 - smoothstep(8.0, 8.3, tn))
-    draw_world_tag(d, 552, 1108, "쐐기 브레이크 작동", "GOVERNOR TRIP · 레일 고정", b2,
+    draw_world_tag(d, CALL_OUT_2[0], CALL_OUT_2[1], "쐐기 브레이크 작동", "GOVERNOR TRIP · 레일 고정", b2,
                    leader=[(756, 1160), (RAIL_R[1] - 2, yfloor(4) - CAB_H + CAB_H * 0.60)],
                    size=28, accent=ORANGE)
 
@@ -1811,8 +1840,8 @@ def _elev_frame(bg, t, tl, scene=None):
     cx, cy, z = _cam_clamp(cx + shx, cy + shy, z)
     vw, vh = W / z, H / z
     px_w, px_h = int(round(vw * SS)), int(round(vh * SS))
-    x0 = int(round((cx - vw / 2.0) * SS + M))
-    y0 = int(round((cy - vh / 2.0) * SS + M))
+    x0 = int(round((cx - vw / 2.0) * SS + PAD))
+    y0 = int(round((cy - vh / 2.0) * SS + PAD))
     x0 = max(0, min(CW - px_w, x0))
     y0 = max(0, min(CH - px_h, y0))
     out = world.crop((x0, y0, x0 + px_w, y0 + px_h)).resize(
@@ -2499,8 +2528,9 @@ def report_markdown(rep):
              (r.get("video") or {}).get("sharpen") or UNSHARP,
              (r.get("video") or {}).get("bitrateKbps") or "-",
              (r.get("video") or {}).get("bytes") or 0),
-         "- 구도: 풀블리드 9:16(여백 0 · 승강로 단면 90~100%%) · 비트 타임라인 추적 카메라(팬·줌 5샷) · "
-         "상단 유리 HUD(속도·층·상태) · 하단 안전 캡슐 자막(아래끝 %s) · 진행바" % (
+         "- 구도: 풀블리드 9:16(여백 0 · 승강로 단면 90~100%%) · 비트 타임라인 추적 카메라(팬·줌 5샷 · v2.3.70 슬림 줌) · "
+         "상단 타이틀 %dpx · 유리 HUD %d×%d(속도·층·상태) · 하단 안전 캡슐 자막 %dpx(아래끝 %s) · 진행바" % (
+             int(TITLE_PX), int(HUD_BADGE_W), int(HUD_BADGE_H), int(SUB_SIZE),
              int((r.get("layout") or {}).get("subtitleSafeBottom") or SUB_BOTTOM)),
          "- 성우: %s (%s) · 무료 Gemini TTS 풀(free_only) · 유료 API 0회" % (
              r.get("voiceEngine") or "none", r.get("voice") or "-"),
@@ -2827,10 +2857,14 @@ def run(cmd, settings=None, base=None, ledger_path_=None, synth_fn=None,
         "paidApiCalls": 0, "paidWon": 0,
         "width": CUTAWAY_OUT_W, "height": CUTAWAY_OUT_H, "fps": FPS,
         "aiDisclosure": AI_DISCLOSURE,
-        "layout": {"style": "v2.3.69-fullbleed-tracking",
+        "layout": {"style": "v2.3.70-slim-tracking",
                    "fullBleed": True, "camera": "dynamic_tracking_5shot",
-                   "hud": "glass_top_left_right", "subtitleCapsule": True,
+                   "zoom": "slim_v2370", "titlePx": TITLE_PX,
+                   "hud": "glass_top_left_right",
+                   "hudSize": [HUD_BADGE_W, HUD_BADGE_H], "hudBox": list(HUD_BOX),
+                   "subtitleCapsule": True, "subtitlePx": SUB_SIZE,
                    "subtitleSafeBottom": SUB_BOTTOM, "subtitleBottomPx": round(SUB_BOTTOM * CUTAWAY_OUT_H / float(H), 1),
+                   "calloutMinGap": HUD_MIN_GAP,
                    "crf": str(video_info.get("crf") or CRF),
                    "sharpen": str(video_info.get("sharpen") or UNSHARP),
                    "person": "flat_illustration_v2369"},
