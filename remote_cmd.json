@@ -1,8 +1,9 @@
 {
-  "id": "2026-12-29-moneycheck-year-end-tax-v2370",
-  "kind": "auto",
-  "channel_id": "moneycheck",
+  "approved": true,
+  "id": "2026-12-29-moneycheck-year-end-tax-v2371",
+  "kind": "auto_batch",
   "channelId": "moneycheck",
+  "channel_id": "moneycheck",
   "mode": "health",
   "preset": "curiosity",
   "topic": "연말정산·종합소득세 1월 전에 안 챙기면 최대 132만원 날리는 공제 A vs B — 2026년 귀속 기준 (IRP vs 연금저축 세액공제 한도, 신용카드 vs 체크카드·전통시장, 월세 세액공제 vs 소득공제 비교)",
@@ -18,7 +19,6 @@
   "upload": true,
   "shorts": true,
   "oneShot": true,
-  "approved": true,
-  "minVersion": "2.3.70",
-  "note": "2026-12-29 화요일 새벽 교대 자동 제작 (v2.3.70 완료 후 안전 푸시 · Gemini Charon 0원 성우)"
+  "minVersion": "2.3.71",
+  "note": "2026-12-29 화요일 새벽 교대 자동 제작 (kind: auto_batch 수정 재푸시 · Gemini Charon 0원 성우)"
 }
