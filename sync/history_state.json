@@ -2,25 +2,21 @@
   "schema": 1,
   "what": "히스토리메이커 실시간 상태 — 프로그램이 자동으로 씁니다 (로이가 바로 읽는 파일)",
   "version": "2.3.62",
-  "updatedAt": "2026-12-28 11:14:11",
-  "updatedAtIso": "2026-12-28T11:14:11+09:00",
+  "updatedAt": "2026-12-28 11:14:16",
+  "updatedAtIso": "2026-12-28T11:14:16+09:00",
   "device": "DESKTOP-JKR3KH6",
-  "status": "running",
-  "statusNote": "제작 중 — 🔎 오디오 재기만 · 2026-12-26_1349_대한민국 제21대 대통령 선거 · 원격 명령",
-  "currentTask": {
+  "status": "idle",
+  "statusNote": "쉬는 중 — v2.3.62 로 업데이트됨 (2026-12-28 11:13:53)",
+  "currentTask": null,
+  "lastTask": {
     "id": "2026-12-28-audiofix-moneycheck-shorts-analyze-v2362",
     "kind": "remote",
     "title": "🔎 오디오 재기만 · 2026-12-26_1349_대한민국 제21대 대통령 선거",
-    "step": 0,
     "stepName": "원격 명령",
-    "message": "보고서·소리 표본 정리 중…",
     "overall": 0.0,
-    "percent": 0.0,
-    "stepPct": 0.0,
-    "elapsed": 0,
-    "count": 1
+    "count": 1,
+    "endedAt": "2026-12-28 11:14:11"
   },
-  "lastTask": null,
   "updater": {
     "enabled": true,
     "version": "2.3.62",
@@ -42,11 +38,11 @@
   "keySummary": "무료 Gemini 5개 · 유료 Gemini · Typecast · Pixabay · Hugging Face",
   "remote": {
     "lastCheck": "2026-12-28 11:14:04",
-    "lastResult": "running",
+    "lastResult": "ran",
     "lastId": "2026-12-28-audiofix-moneycheck-shorts-analyze-v2362",
     "lastTitle": "🔎 오디오 재기만 · 2026-12-26_1349_대한민국 제21대 대통령 선거",
-    "current": "🔎 오디오 재기만 · 2026-12-26_1349_대한민국 제21대 대통령 선거",
-    "lastMessage": "보고서·소리 표본 정리 중…",
+    "current": "",
+    "lastMessage": "오디오 분석만 · 2026-12-26_1349_대한민국 제21대 대통령 선거 · LUFS -14.38 · 트루피크 0.01 · 클리핑 2개 · 클릭 0건(분 0.0) · 8kHz 위 0.25% · 표본 2개",
     "lastError": ""
   },
   "lastError": "",
