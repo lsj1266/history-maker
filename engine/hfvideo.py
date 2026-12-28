@@ -38,9 +38,21 @@ RETRY_WAIT = 6.0
 BACKOFF = (6.0, 15.0, 30.0)    # 시도 사이 대기(초)
 TIMEOUT = 600                  # 한 장면 최대 10분
 TOTAL_BUDGET = 14 * 60         # 전체 움직임 작업 예산(초)
-MOTION_PROMPT = ("static camera, locked background, subtle natural character motion only "
-                 "(blinking eyes, slight head nod, breathing), no camera pan")
-NEGATIVE = ("blurry, ghosting, afterimage, camera shake, distorted, deformed, watermark")
+# v2.3.65 — 3D 단면·건축 그림(알고보면 TV curiosity)에 맞춘 안전 프롬프트.
+#   검증된 'static camera · locked background · no camera pan' 골격은 그대로 두고,
+#   사람(눈깜박·고개) 대신 '건축 부품의 아주 작은 기계 움직임'만 허용한다 — 형상 고정 · 잔상/뭉개짐 금지.
+#   (검증된 Gradio 서명 10인지 그대로 · hfvideo.motion_data 참조)
+MOTION_PROMPT = ("static camera, locked background, locked geometry, subtle natural mechanical motion only "
+                 "(faint dust motes drifting, tiny cable or rope sway, gentle glow on the illustrated parts), "
+                 "no camera pan, no morphing, no warping")
+MOTION_PROMPT_CUTAWAY = MOTION_PROMPT
+NEGATIVE = ("blurry, ghosting, afterimage, camera shake, distorted, deformed, watermark, "
+            "morphing, warping, extra objects, text, letters")
+
+
+def motion_prompt(kind="cutaway"):
+    """움직임 프롬프트 — 3D 단면·건축 그림 기본(잠금 형상 · 잔상 금지)."""
+    return MOTION_PROMPT
 
 
 class HFVideoError(RuntimeError):
@@ -164,6 +176,8 @@ def wait(event_id, token, timeout=TIMEOUT):
     `event: error / data: null`(메시지 없음)을 보낸다. 전판은 이 빈 오류를 그대로 실패로
     기록해 3장을 연동아 버렸다(제작로그: "Hugging Face Space 오류: null").
     지금은 원인을 한국어로 남기고, 재시도할 수 있는 오류(transient)와 한도 오류(fatal)를 나뉜다.
+    v2.3.65 — ZeroGPU 대기열이 길어 소켓 시간 초과(socket.timeout / TimeoutError)가 나도
+      예외로 튀지 않고 HFVideoError(비치명적) 로 돌려준다 — 부르는 쪽이 정지 그림으로 이어 간다.
     """
     req = urllib.request.Request(CALL_URL + "/" + str(event_id), headers=_headers(token))
     try:
@@ -171,36 +185,43 @@ def wait(event_id, token, timeout=TIMEOUT):
     except urllib.error.HTTPError as ex:
         raise HFVideoError("Hugging Face 진행 상태를 읽지 못했습니다 (%d)" % ex.code,
                            status=ex.code)
+    except Exception as ex:
+        raise HFVideoError("Hugging Face 응답 시간 초과·연결 실패 (%s)" % str(ex)[:90], status=0)
     event = ""
-    with resp:
-        for raw in resp:
-            line = raw.decode("utf-8", "replace").strip() if isinstance(raw, bytes) else str(raw).strip()
-            if not line:
-                continue
-            if line.startswith("event:"):
-                event = line.split(":", 1)[1].strip()
-                continue
-            if not line.startswith("data:"):
-                continue
-            payload = line.split(":", 1)[1].strip()
-            if event == "error":
-                msg = re.sub(r"\s+", " ", payload)[:160]
-                low = msg.lower()
-                if not msg or low in ("null", "none", "undefined"):
-                    raise HFVideoError("무료 AI 움직임 서버가 지금 GPU를 내어주지 않습니다 "
-                                       "(무료 GPU 대기열이 찼을 때 나오는 빈 응답)", status=503)
-                fatal = ("quota" in low or "exceeded" in low or "zerogpu" in low
-                         or "limit" in low or "too many" in low)
-                raise HFVideoError("Hugging Face Space 오류: " + msg, fatal=fatal, status=503)
-            if event not in ("complete", "generating", ""):
-                continue
-            try:
-                arr = json.loads(payload)
-            except Exception:
-                continue
-            url = _find_url(arr)
-            if url:
-                return url
+    try:
+        with resp:
+            for raw in resp:
+                line = raw.decode("utf-8", "replace").strip() if isinstance(raw, bytes) else str(raw).strip()
+                if not line:
+                    continue
+                if line.startswith("event:"):
+                    event = line.split(":", 1)[1].strip()
+                    continue
+                if not line.startswith("data:"):
+                    continue
+                payload = line.split(":", 1)[1].strip()
+                if event == "error":
+                    msg = re.sub(r"\s+", " ", payload)[:160]
+                    low = msg.lower()
+                    if not msg or low in ("null", "none", "undefined"):
+                        raise HFVideoError("무료 AI 움직임 서버가 지금 GPU를 내어주지 않습니다 "
+                                           "(무료 GPU 대기열이 찼을 때 나오는 빈 응답)", status=503)
+                    fatal = ("quota" in low or "exceeded" in low or "zerogpu" in low
+                             or "limit" in low or "too many" in low)
+                    raise HFVideoError("Hugging Face Space 오류: " + msg, fatal=fatal, status=503)
+                if event not in ("complete", "generating", ""):
+                    continue
+                try:
+                    arr = json.loads(payload)
+                except Exception:
+                    continue
+                url = _find_url(arr)
+                if url:
+                    return url
+    except HFVideoError:
+        raise
+    except Exception as ex:
+        raise HFVideoError("Hugging Face 응답 시간 초과 또는 연결 끊김 (%s)" % str(ex)[:90], status=0)
     raise HFVideoError("Hugging Face가 영상 주소를 주지 않았습니다 (event=%s)" % (event or "없음"))
 
 
@@ -237,10 +258,11 @@ def space_status(token="", timeout=20):
     return True, "정상"
 
 
-def make_clip(image_path, out_path, token, prompt=MOTION_PROMPT, tries=None, log=None):
+def make_clip(image_path, out_path, token, prompt=MOTION_PROMPT, tries=None, log=None, timeout=None):
     """그림 1장 → 짧은 mp4 (업로드→호출→SSE→다운로드).
 
     v2.3.11 — 빈 오류·대기 시간 초과처럼 다시 해 볼 수 있는 실패는 한 번 더 시도한다.
+    v2.3.65 — timeout(남은 예산)을 넘기면 wait 가 그 안에서 끊는다 · 시간 초과도 HFVideoError 로.
     """
     import time
     tries = max(1, int(tries or CLIP_TRIES))
@@ -251,8 +273,8 @@ def make_clip(image_path, out_path, token, prompt=MOTION_PROMPT, tries=None, log
             if not uploaded:
                 raise HFVideoError("Hugging Face 업로드 경로가 비었습니다")
             event_id = submit(uploaded, token, prompt)
-            url = wait(event_id, token)
-            return download(url, out_path, token)
+            url = wait(event_id, token, timeout=float(timeout or TIMEOUT))
+            return download(url, out_path, token, timeout=float(timeout or TIMEOUT))
         except HFVideoError as ex:
             last = ex
             if ex.fatal or k >= tries - 1:
@@ -260,23 +282,39 @@ def make_clip(image_path, out_path, token, prompt=MOTION_PROMPT, tries=None, log
             if log:
                 log("무료 AI 움직임 다시 시도합니다 (%d/%d): %s" % (k + 2, tries, str(ex)[:70]))
             time.sleep(BACKOFF[min(k, len(BACKOFF) - 1)])
+        except Exception as ex:
+            # v2.3.65 — 소켓 시간 초과·연결 끊김 같은 주변 오류도 재시도 가능한 HFVideoError 로
+            last = HFVideoError("무료 AI 움직임 연결 오류: %s" % str(ex)[:90], status=0)
+            if k >= tries - 1:
+                raise last
+            if log:
+                log("무료 AI 움직임 다시 시도합니다 (%d/%d): %s" % (k + 2, tries, str(ex)[:70]))
+            time.sleep(BACKOFF[min(k, len(BACKOFF) - 1)])
     raise last or HFVideoError("무료 AI 움직임을 만들지 못했습니다")
 
 
 def make_clips(scene_images, folder, token, max_scenes=MAX_SCENES, log=print,
-               should_stop=None, budget=TOTAL_BUDGET, stats=None):
+               should_stop=None, budget=TOTAL_BUDGET, stats=None, prompt=None):
     """앞 1~max_scenes 장만 움직이는 영상으로 → {장면 인덱스: mp4 경로}.
 
     실패·한도 초과·시간 초과는 조용히 건너뛴다(부르는 쪽은 정지 이미지로 계속).
     v2.3.11 — stats['errors'] 에 원인을 모아 둔다(검수보고에 '왜 0초다'를 남기기 위해서).
+    v2.3.65 — stats['attempted'] · stats['succeeded'] · stats['seconds'] 를 함께 남긴다
+      → 검수보고.json 의 hfVideoClipsAttempted · hfVideoClipsSucceeded · hfVideoSeconds.
     """
     import time
     out = {}
     stats = stats if stats is not None else {}
     stats.setdefault("errors", [])
-    stats.setdefault("tried", 0)
+    stats["tried"] = int(stats.get("tried") or 0)
+    stats["succeeded"] = 0
+    stats["seconds"] = 0.0
+    stats["attempted"] = 0
+    stats["maxScenes"] = int(max_scenes or 0)
     if not str(token or "").strip():
+        stats["attempted"] = 0
         return out
+    prompt = prompt or MOTION_PROMPT
     ok, why = space_status(token)
     if not ok:
         # 연결이 잠간 불안정할 수도 있으니 바로 포기하지 않고 한 장은 시도한다
@@ -295,9 +333,11 @@ def make_clips(scene_images, folder, token, max_scenes=MAX_SCENES, log=print,
             continue
         dest = os.path.join(clip_dir, "motion_%03d.mp4" % (i + 1))
         stats["tried"] = stats.get("tried", 0) + 1
+        stats["attempted"] = stats["attempted"] + 1
+        remain = max(30.0, budget - (time.time() - started))
         try:
             log("무료 AI 움직임 %d장째 만드는 중… (Wan 2.2 · 0원 · 1~3분)" % (i + 1))
-            make_clip(path, dest, token, log=log)
+            make_clip(path, dest, token, prompt=prompt, log=log, timeout=min(float(TIMEOUT), remain))
             if os.path.isfile(dest) and os.path.getsize(dest) > 5000:
                 out[i] = dest
                 log("무료 AI 움직임 %d장 완성" % (i + 1))
@@ -312,4 +352,16 @@ def make_clips(scene_images, folder, token, max_scenes=MAX_SCENES, log=print,
             stats["errors"].append(str(ex)[:160])
             log("무료 AI 움직임 %d장 실패 (%s) — 정지 이미지로 계속합니다"
                 % (i + 1, str(ex)[:90]))
+    stats["succeeded"] = len(out)
+    stats["seconds"] = round(len(out) * float(DURATION_FRAMES), 1)
     return out
+
+
+def motion_summary(stats=None, clips=None):
+    """검수보고용 요약 — 시도·성공·초를 한 곳에서 (hfVideoClipsAttempted 등)."""
+    st = stats if isinstance(stats, dict) else {}
+    got = len(clips or {}) if clips is not None else int(st.get("succeeded") or 0)
+    return {"attempted": int(st.get("attempted") if st.get("attempted") is not None
+                               else st.get("tried") or 0),
+            "succeeded": int(got),
+            "seconds": round(got * float(DURATION_FRAMES), 1)}

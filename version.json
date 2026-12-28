@@ -1,9 +1,9 @@
 {
-  "version": "2.3.64",
+  "version": "2.3.65",
   "released": "2026-12-28",
-  "notes": "v2.3.64 — 🧪 audio_fix 재기 채널 고침(스테레오 −3 dB 거짓 클리핑 제거): v2.3.63 수리 명령이 'not_improved — 고친 파일에서 클리핑이 1069개 늘었습니다' 로 멈춘 원인은 analyze_file 의 decode_mono 가 ffmpeg -ac 1 다운믹스(계수 1/√2)로 L≈R 스테레오를 +3 dB 부풀려 잰 것(원본 쇼츠의 TP +0.01·클리핑 2개도 사실 스테레오 피크 -2.85 dBFS·클리핑 0). ① decode_channels — 채널 그대로 읽어 피크·클리핑은 채널 기준 ② 소리 분석은 (L+R)/2 평균 ③ loudness_of_samples — 채널 수대로 wav 써서 스테레오는 스테레오 loudnorm ④ tests/test_v2362 갱신 · README v2.3.64",
-  "zip": "https://raw.githubusercontent.com/lsj1266/history-maker/dist/history-maker-2.3.64.zip",
-  "zipFallback": "https://github.com/lsj1266/history-maker/raw/refs/heads/dist/history-maker-2.3.64.zip",
-  "sha256": "cf12c415a2066181e9efc06ba017008d6b4d95a4b36d98d7dd48a521166da1ef",
-  "size": 1699105
+  "notes": "v2.3.65 — 🏙 장면 그림 우선(고밀도) + 무료 Wan 2.2 움직임 + 지각 해시(dHash/aHash) 반복 차단 + 자기 댓글 답글 금지 + 🎤 보이스 비교 샘플(voice_sample) + Qwen3-TTS 로컬 어댑터 + 머니체크 정지화면 금지: ① no_stock curiosity 기본 화면을 AI 3D 단면 그림 1장 = 1컷(켄번즈 방향 순환 · 문장은 그림 위 콜아웃 배지 · 글자 카드는 그림 없는 장면 챕터 카드만 ≤15% — 엘리베이터 5:11 99컷→22컷(그림 20+카드 2)) ② 무료 Wan 2.2 움직이는 오프닝(앞 3컷, 0원)을 curiosity·moneycheck 에 실제 연결(health 모드에서 빠지던 원인 수정 · 3D 단면용 MOTION_PROMPT · ZeroGPU 시간 초과 폴백 · 검수보고 hfVideoClipsAttempted/Succeeded/Seconds · 글자·표·차트 컷은 건너뜀) ③ 지각 해시(dHash/aHash)로 바이트가 달라도 비슷하게 생긴 그림은 같은 원본으로 세고 차단 · AI 그림 앵글 변주 ④ comment_reply 가 자기 채널(ID·핸들·이름)과 고정 댓글(📌 저장용…)에 절대 답글 달지 않음 ⑤ 원격 kind voice_sample(같은 ~15초 문장을 Gemini 무료 Flash TTS · Typecast 용식 캐시 · 로컬 Qwen3-TTS 로 비교 · 0원) + gemini 성우 원격 선택 확인 + engine/qwen3_tts.py 어댑터 훅(가중치 0바이트) ⑥ curiosityDense 2~3분 고밀도 프로필 옵션(165초 · 14장면 · 28장이 ~5.9초마다) · tests/test_v2365.py · 이전 기능(audio_fix · repack · reassemble · keepScenes 등) 그대로 유지",
+  "zip": "https://raw.githubusercontent.com/lsj1266/history-maker/dist/history-maker-2.3.65.zip",
+  "zipFallback": "https://github.com/lsj1266/history-maker/raw/refs/heads/dist/history-maker-2.3.65.zip",
+  "sha256": "e5e73a0e24375f0975cc4e51ab1233e9bce85daf81853301179274ce2714d1e5",
+  "size": 1738572
 }

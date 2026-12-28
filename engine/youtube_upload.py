@@ -1081,8 +1081,11 @@ def list_comments(video_id, max_results=20, token=None, log=None, mode=None, cha
     for it in (d.get("items") or []):
         sn = ((it.get("snippet") or {}).get("topLevelComment") or {}).get("snippet") or {}
         cid = (it.get("snippet") or {}).get("topLevelComment", {}).get("id") or it.get("id") or ""
+        # v2.3.65 — 자기 채널·고정 댓글 판별용 작성자 정보 (authorDisplayName · authorChannelUrl) 도 싣는다
         out.append({"id": str(cid), "text": str(sn.get("textDisplay") or sn.get("textOriginal") or ""),
                     "authorChannelId": str((sn.get("authorChannelId") or {}).get("value") or ""),
+                    "authorDisplayName": str(sn.get("authorDisplayName") or ""),
+                    "authorChannelUrl": str(sn.get("authorChannelUrl") or ""),
                     "likeCount": int(sn.get("likeCount") or 0),
                     "publishedAt": str(sn.get("publishedAt") or "")})
     return out

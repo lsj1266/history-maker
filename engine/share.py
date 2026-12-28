@@ -635,6 +635,16 @@ def build_report(result=None, folder=None, upload=None, logs=None, settings=None
         "subsNote": subs_note,
         "chapterCards": card_n,
         "motion": motion,
+        # v2.3.65 — 🤗 무료 Wan 2.2 움직임 클립 시도·성공·초 (HF ZeroGPU 시간 초과·실패면 0 으로 남는다)
+        "hfVideoClipsAttempted": int(result.get("hfVideoClipsAttempted") or 0),
+        "hfVideoClipsSucceeded": int(result.get("hfVideoClipsSucceeded") or int(motion.get("freeClips") or 0)),
+        "hfVideoSeconds": float(result.get("hfVideoSeconds") or 0.0),
+        # v2.3.65 — 장면 그림 우선(고밀도) · 지각 해시(dHash·aHash) 중복 점검 결과
+        "imageLed": (_hc.get("imageLed") if isinstance(_hc.get("imageLed"), dict) else {}),
+        "perceptualDuplicateCount": int(((qfile.get("qualityGate") or {}).get("perceptualDuplicateCount")) or
+                                        result.get("perceptualDuplicateCount") or 0),
+        "perceptualPairs": list(((qfile.get("qualityGate") or {}).get("perceptualPairs")) or
+                                 result.get("perceptualPairs") or []),
         # v2.3.15 — 품질 게이트 기록(중복 그림 자동 차단/경고 · 실제 성우 · 렌더 방식)
         "uniqueImageCount": int(img_uni.get("unique") or 0),
         "totalSceneCount": total_scene,
@@ -741,6 +751,12 @@ def build_report(result=None, folder=None, upload=None, logs=None, settings=None
     if rep.get("sourceImageBlocked"):
         _sr = "[자동 문지기] 원본 그림 반복 — " + " · ".join(rep.get("sourceImageReasons") or [])
         rep["warnings"] = ([_sr] + list(rep.get("warnings") or []))[:30]
+    # v2.3.65 — 지각 해시(dHash·aHash)로 잡힌 '비슷하게 생긴 그림' 경고
+    if int(rep.get("perceptualDuplicateCount") or 0) > 0:
+        _pd = "[검수] 지각 해시 유사 그림 %d컷 (컷 %s)" % (
+            int(rep.get("perceptualDuplicateCount") or 0),
+            ", ".join(str(x.get("cut")) for x in (rep.get("perceptualPairs") or [])[:8]) or "?")
+        rep["warnings"] = ([_pd] + list(rep.get("warnings") or []))[:30]
     return rep
 
 

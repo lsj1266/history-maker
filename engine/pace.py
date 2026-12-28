@@ -176,13 +176,59 @@ CURIOSITY_CHARS_MAX = 2630         # 360초 × 7.3 ≈ 2,628자
 CURIOSITY_SCENE_SEC = 12.7         # 330초 ÷ 26장면
 CURIOSITY_PROFILE_LABEL = "5~6분 (일상·도시 원리 기본 · AI 그림 28장 1:1)"
 
+# ================================================================ v2.3.65 — curiosity 2~3분 고밀도 프로필(선택)
+# 성재님 2026-12-28 — `"벤치마킹영상처럼"` · 28장 AI 3D 그림이 말하는 문장 거의 다 덮게 — 그림 간격 ~6초.
+#   · 기본(5~6분)은 그대로 두고, 설정 curiosityDense=true(또는 원격 명령 curiosityDense: true) 일 때만.
+#   · 165초(2분 45초) × 7.3자/초 ≈ 1,200자 · 장면 14개 · AI 그림 28장 → ~5.9초마다 다른 3D 그림.
+CURIOSITY_DENSE_SETTING = "curiosityDense"
+CURIOSITY_DENSE_TARGET_SEC = 165
+CURIOSITY_DENSE_MIN_SEC = 120
+CURIOSITY_DENSE_MAX_SEC = 195
+CURIOSITY_DENSE_SCENES = 14
+CURIOSITY_DENSE_SCENES_MIN = 12
+CURIOSITY_DENSE_SCENES_MAX = 16
+CURIOSITY_DENSE_CHARS_TARGET = 1200
+CURIOSITY_DENSE_CHARS_MIN = 950
+CURIOSITY_DENSE_CHARS_MAX = 1420
+CURIOSITY_DENSE_SCENE_SEC = 11.8
+CURIOSITY_DENSE_PROFILE_LABEL = "2~3분 고밀도 (일상·도시 원리 · AI 그림 28장이 ~6초마다)"
 
-def curiosity_spec():
-    """v2.3.60 — 알고보면 TV(일상·도시 원리) 5~6분 프로필 한 묶음."""
+
+def curiosity_dense(settings=None):
+    """curiosity 2~3분 고밀도 프로필인가 — 설정 curiosityDense(기본 꺼짐)."""
+    if not isinstance(settings, dict):
+        return False
+    v = settings.get(CURIOSITY_DENSE_SETTING)
+    if v is None:
+        v = settings.get("curiosityTarget") in (2, 2.5, 3, "2", "2.5", "3", "2~3분", "2-3분")
+    if isinstance(v, str):
+        return v.strip().lower() not in ("", "0", "false", "off", "no", "n")
+    return bool(v)
+
+
+def curiosity_dense_spec():
+    """v2.3.65 — 알고보면 TV 2~3분 고밀도 프로필 한 묶음."""
+    return {"minutes": 3, "profile": "2~3분", "label": CURIOSITY_DENSE_PROFILE_LABEL,
+            "dense": True, "targetSec": CURIOSITY_DENSE_TARGET_SEC,
+            "minSec": CURIOSITY_DENSE_MIN_SEC, "maxSec": CURIOSITY_DENSE_MAX_SEC,
+            "scenes": CURIOSITY_DENSE_SCENES, "scenesMin": CURIOSITY_DENSE_SCENES_MIN,
+            "scenesMax": CURIOSITY_DENSE_SCENES_MAX,
+            "chars": CURIOSITY_DENSE_CHARS_TARGET, "charsMin": CURIOSITY_DENSE_CHARS_MIN,
+            "charsMax": CURIOSITY_DENSE_CHARS_MAX, "charsPerSec": CURIOSITY_CHARS_PER_SEC,
+            "sceneSec": CURIOSITY_DENSE_SCENE_SEC}
+
+
+def curiosity_spec(settings=None):
+    """v2.3.60 — 알고보면 TV(일상·도시 원리) 5~6분 프로필 한 묶음.
+
+    v2.3.65 — settings 에 curiosityDense 가 켜져 있으면 2~3분 고밀도 프로필을 돌려준다.
+    """
+    if curiosity_dense(settings):
+        return curiosity_dense_spec()
     return {"minutes": CURIOSITY_MINUTES, "profile": "5~6분", "label": CURIOSITY_PROFILE_LABEL,
-            "targetSec": CURIOSITY_TARGET_SEC, "minSec": CURIOSITY_MIN_SEC, "maxSec": CURIOSITY_MAX_SEC,
-            "scenes": CURIOSITY_SCENES_TARGET, "scenesMin": CURIOSITY_SCENES_MIN,
-            "scenesMax": CURIOSITY_SCENES_MAX,
+            "dense": False, "targetSec": CURIOSITY_TARGET_SEC, "minSec": CURIOSITY_MIN_SEC,
+            "maxSec": CURIOSITY_MAX_SEC, "scenes": CURIOSITY_SCENES_TARGET,
+            "scenesMin": CURIOSITY_SCENES_MIN, "scenesMax": CURIOSITY_SCENES_MAX,
             "chars": CURIOSITY_CHARS_TARGET, "charsMin": CURIOSITY_CHARS_MIN,
             "charsMax": CURIOSITY_CHARS_MAX, "charsPerSec": CURIOSITY_CHARS_PER_SEC,
             "sceneSec": CURIOSITY_SCENE_SEC}
@@ -193,7 +239,12 @@ def curiosity_budget(minutes=None, settings=None):
 
     장면 26개 × 92자 = 2,392자 → Typecast 용식(초당 7.3자) 약 328초 = 5분 28초.
     장면 26개 ≈ AI 설명 그림 28장 → 장면마다 1장(1:1) · 그림 간격 약 12초.
+    v2.3.65 — curiosityDense(2~3분 고밀도)면 14장면 × 86자 = 1,204자(약 165초) → 28장이 ~5.9초마다.
     """
+    if curiosity_dense(settings):
+        n = int(CURIOSITY_DENSE_SCENES)
+        per = max(40, min(160, int(round(float(CURIOSITY_DENSE_CHARS_TARGET) / n))))
+        return n, per
     n = int(CURIOSITY_SCENES_TARGET)
     per = max(40, min(160, int(round(float(CURIOSITY_CHARS_TARGET) / n))))
     return n, per

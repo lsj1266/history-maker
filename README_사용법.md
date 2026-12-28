@@ -1,9 +1,10 @@
-# 영상공장 v2.3.64 (히스토리메이커) — 역사 다큐 + 웹툰·실화 + 스틱맨 + 🌙 수면 낭독 + 📊 랭킹 차트 + 📋 인포그래픽 다큐 + 💪 알고보면 TV 스튜디오 + 📚 교양·철학 만화 정리 + 🛠 원리·공학 교대 쇼츠 + 🔥 헬마드 공식·다채널·수익화 + 📤 원격 업로드(upload_task) + 📺 채널 프로필 유튜브 연결 + 🔁 쇼츠만 재굽기(reshorts_task) + 🏙 일상·도시 원리(curiosity · 신비한 건축사전 결) + 🛠 화질·썸네일 매칭 수리(1080p 고화질·주제 일치 썸네일) + 🏙 핵심 원리 AI 설명 그림(단면도·작동) + 💰 수익화 완전체 14종(채널 포맷 자동 고정 + 자체 AI 눈 검수·AI 댓글 답글·첫 15초 게이트·A/B 3세트·예산 상한·주간 성적표·황금 시간 예약·-14 LUFS·벤치마킹 구조 로테이션·재생목록·챕터·RPM 점수) + 🧩 무료 스톡 0% 재조립(noStockFallback·reassemble) + 📦 검수 패키지 새로 만들기(repack · 옛 판 프레임 재사용 차단) + 🛠 5~6분 기본·원본 그림 반복 0·AI 그림 주제 앵커(오매칭 차단) + 🔊 오디오 잡음(지지직) 제거·수리(audio_fix · 말소리 잡음 필터) + 🧼 BGM 직류(DC) 버그 수리(music._note · 지지직 잡음 원인) + 🧪 audio_fix 재기 채널 고침(스테레오 −3dB 거짓 클리핑 제거)
+# 영상공장 v2.3.65 (히스토리메이커) — 역사 다큐 + 웹툰·실화 + 스틱맨 + 🌙 수면 낭독 + 📊 랭킹 차트 + 📋 인포그래픽 다큐 + 💪 알고보면 TV 스튜디오 + 📚 교양·철학 만화 정리 + 🛠 원리·공학 교대 쇼츠 + 🔥 헬마드 공식·다채널·수익화 + 📤 원격 업로드(upload_task) + 📺 채널 프로필 유튜브 연결 + 🔁 쇼츠만 재굽기(reshorts_task) + 🏙 일상·도시 원리(curiosity · 신비한 건축사전 결) + 🛠 화질·썸네일 매칭 수리(1080p 고화질·주제 일치 썸네일) + 🏙 핵심 원리 AI 설명 그림(단면도·작동) + 💰 수익화 완전체 14종(채널 포맷 자동 고정 + 자체 AI 눈 검수·AI 댓글 답글·첫 15초 게이트·A/B 3세트·예산 상한·주간 성적표·황금 시간 예약·-14 LUFS·벤치마킹 구조 로테이션·재생목록·챕터·RPM 점수) + 🧩 무료 스톡 0% 재조립(noStockFallback·reassemble) + 📦 검수 패키지 새로 만들기(repack · 옛 판 프레임 재사용 차단) + 🛠 5~6분 기본·원본 그림 반복 0·AI 그림 주제 앵커(오매칭 차단) + 🔊 오디오 잡음(지지직) 제거·수리(audio_fix · 말소리 잡음 필터) + 🧼 BGM 직류(DC) 버그 수리(music._note · 지지직 잡음 원인) + 🧪 audio_fix 재기 채널 고침(스테레오 −3dB 거짓 클리핑 제거 + 🏙 장면 그림 우선(고밀도·그림 위 콜아웃·무료 Wan 2.2 움직임 앞 3컷)·지각 해시(dHash/aHash) 반복 차단·자기 댓글 답글 금지·🎤 보이스 비교 샘플·Qwen3-TTS 로컬 어댑터)
 클릭 몇 번으로 **자료 수집 → 대본 → 시네마틱 그림 → 성우·BGM → 영상 조립 → 유튜브 제목·썸네일**까지
 만들어 주는 프로그램입니다. (로이창고와 별개로 도는 독립 프로그램 · 로이창고는 건드리지 않습니다)
 
 지원 모드: 역사 다큐 · 웹툰·실화 스토리 · 스틱맨(경제·심리·생활) · 🌙 수면 낭독 · 📊 랭킹 차트 · 🔭 우주·심해 미스터리 · 💼 기업·재벌·경제사 · 📋 인포그래픽 다큐 · 💪 건강창고 도표 · 📚 교양·철학 만화 정리
 
+v2.3.65 (2026-12-28) — 🏙 **장면 그림 우선(고밀도) + 무료 Wan 2.2 움직임 + 지각 해시(dHash/aHash) 반복 차단 + 자기 댓글 답글 금지 + 🎤 보이스 비교 샘플(voice_sample) + Qwen3-TTS 어댑터** — 엘리베이터 5:11(`KbHbb8q5WUg`)을 보고 성재님이 `"같은사진이 너무반복돼"` · `"벤치마킹영상처럼"` · `"움직이잖아"` 라고 하셔서: ① `no_stock` curiosity 기본 화면을 **AI 3D 단면 그림 1장 = 1컷**으로 — 그림이 화면 전체를 켄번즈(줌/패닝 방향을 컷마다 돌림)로 움직이고, 장면 속 문장들은 그림 위 **짧은 콜아웃 배지**로 얹는다. 글자 카드는 그림 없는 장면의 챕터 카드뿐(≤15%) — 5:11 엘리베이터는 99컷(그림 20 + 카드 79) → **22컷(그림 20 + 카드 2)**. ② **무료 Wan 2.2 움직이는 오프닝(0원)** — curiosity·moneycheck 모두 **앞 3컷(우선 AI 그림)** 이 실제로 움직인다(health 모드에서 빠지던 원인 수정 · `MOTION_PROMPT` 3D 단면용 · ZeroGPU 시간 초과도 조용히 정지 그림 폴백 · 검수보고 `hfVideoClipsAttempted`/`hfVideoClipsSucceeded`/`hfVideoSeconds`). ③ **지각 해시(dHash·aHash)** — 바이트가 달라도 비슷하게 생긴 그림은 같은 원본으로 세고(uniqueSourceImageCount) 유사하면 차단 · AI 그림 프롬프트 앵글 변주(variant 0 고정 수정). ④ **머니체크 TV도 정지 화면 금지** — 도표·글자 컷마다 켄번즈 방향 순환 + 무료 Wan 2.2 오프닝(글자·표·차트 컷은 휘어짐 방지를 위해 건너뜀). ⑤ **자기 댓글 답글 금지** — `comment_reply` 가 우리 채널 ID·핸들·이름·고정 댓글(`📌 저장용…`)에는 절대 답글을 달지 않는다. ⑥ **🎤 보이스 비교 샘플 원격 명령 `kind: "voice_sample"`** — 같은 ~15초 문장을 Gemini 무료 Flash TTS · Typecast 용식 캐시 · 로컬 Qwen3-TTS 어댑터로 나란히 만들어 미리보기로 배달(추가 유료 0원) + `gemini` 성우 원격 선택 확인 + `engine/qwen3_tts.py` 어댑터 훅(가중치 0바이트 · 없으면 GPU 요구 사항만 안내) ⑦ curiosity **2~3분 고밀도 프로필 옵션**(`curiosityDense: true` · 165초 · 14장면 · 28장이 ~5.9초마다) · `tests/test_v2365.py`.
 v2.3.64 (2026-12-28) — 🧪 **audio_fix 재기 채널 고침 — 거짓 클리핑(+3 dB 부풀림) 제거** — v2.3.63 수리 명령이 `not_improved — 고친 파일에서 클리핑이 1069개 늘었습니다` 로 멈춘 원인: `decode_mono` 가 ffmpeg `-ac 1` 다운믹스(계수 1/√2)로 같은 소리(L≈R) 스테레오를 **+3 dB 부풀려** 재고 있었습니다(원본 쇼츠의 'TP +0.01 dBTP·클리핑 2개' 도 사실 스테레오 피크 -2.85 dBFS·클리핑 0 의 착시). ① 채널 그대로 읽어(`decode_channels`) 피크·클리핑은 채널 기준 ② 소리 분석은 단순 평균 (L+R)/2 ③ loudnorm 음량은 채널 그대로(스테레오는 스테레오) 재기 → 고친 파일 스테레오 피크 -1.5 dBFS·LUFS -14.3. ／ 「v2.3.64 자세히」
 
 v2.3.63 (2026-12-28) — 🧼 **BGM 직류(DC) 버그 수리 — '지지직' 잡음의 진짜 원인** — 머니체크 TV 쇼츠 `eNTiJ63Bnu4` "지지직거리는소리" 를 재어 보니 쇼츠 소리 = 본편 앞 28초 그대로(TP +0.01 dBTP·클리핑 2개·DC +0.02·70~300Hz 53%). 원인은 `engine/music.py` `_note()` 괄호 빠짐 — `440 * (2 ** (semis-9) / 12)` 로 모든 음이 사실상 0 Hz 가 되어 0원 합성 BGM 이 음악이 아니라 **+0.45 짜리 직류(초저역) 덩어리**였고, loudnorm 이 말 사이 조용한 틈에서 +0.05(-26 dB)까지 부풀려 초저역 펄스·단차를 만들었습니다. ① `_note` 괄호 고침(A4=440 · C2=65.4Hz) ② `make_bgm`·`_write_loop_long` DC 제거 ③ `mix_filter` highpass=f=30 ④ `final_af`/`choose_filter` loudnorm 뒤 aresample=48000 + `alimiter=limit=0.891:level=0:latency=1` ／ 「v2.3.63 자세히」
@@ -1227,6 +1228,38 @@ v2.3.27 (2026-12-18) — **🎙️ Gemini 성우(유료) 정상 동작 · 🖼�
 · 🖼 **이전 스타일 기본값** — 본편 실사 컷은 밝은 전체 실사 사진 + 작은 좌상단 채널명 배지 + 작은 우상단 번호 칩 + 하단 자막 박스(1~2줄)만. 우상단 워터마크 문구·가운데 노란 키워드는 찍지 않습니다(`PHOTO_TEXT_DEFAULT=False` 유지). 썸네일은 `make_photo_thumbnail` — 밝은 전체 실사 사진 위 좌상단 채널 배지 + 안전 여백(좌우·상하 5.5%) 안의 1~2줄 제목만, 분할 검은 반쪽·반쪽 스틱맨·경계 잘림 없음.
 · ✅ v2.3.44 유지 — 하드 컷(`XFADE_CUT=0`), `TOPIC_KO_EN` 대사↔사진 매칭, `fullHD` 고해상도·선명화, `used_media.json` 편 간 사진 중복 방지.
 · 🧪 `tests/test_v2345.py` — 비운동 3주제 `stick_compare` 0개·운동 상투어 0건, 운동 2주제 기존 자세 도표·루틴 허용, 머니체크 채널명 0건 검증, 새 스타일 기본값.
+
+## v2.3.65 자세히 — 🏙 장면 그림 우선(고밀도) + 무료 Wan 2.2 움직임 + 지각 해시(dHash/aHash) + 자기 댓글 답글 금지 + 보이스 비교 샘플
+
+성재님 2026-12-28 — 올린 엘리베이터 5:11(`KbHbb8q5WUg`)을 보시고 `"근데 엘리베이터 영상이 대사만큼은 안돼네"` · `"벤치마킹영상처럼 만들어주면좋을텐데"` · `"움직이잖아"` · `"올린영상 반복사진이 있어"` · `"사진만보여주면 안봐. 요즘시대에. 머니체크도 너무사진만보여주면안돼"` · `"그래서 영상창고에장착해"`.
+콘택트시트 12칸을 열어 보니 **11칸이 똑같은 남색/크림 글자 카드 템플릿**이었고 AI 3D 단면 그림은 12칸 중 1칸(65/99)뿐이었습니다 — 원인은 `no_stock`(무료 스톡 0%) 모드가 99컷 중 79컷을 같은 템플릿의 `key_card_slide` 글자 카드로 채운 것이었고, 검수는 렌더된 카드 PNG와 원본 해시만 세어 통과시켰습니다. 또 curiosity 는 `mode="health"` 로 돌아 `health_on=True` → v2.3.1 무료 Wan 2.2 움직임 블록이 `not health_on` 조건에 걸려 **한 번도 돌지 않았습니다**(그래서 늘 `움직이는 장면 0초`).
+
+· 🖼 **장면 그림 우선(고밀도, image-led)** — `engine/health.py` `_curiosity_image_led()` · `render_callout_png()`
+  - `no_stock` curiosity 에서 AI 설명 그림이 있으면 **그림 1장 = 1컷**: 그 그림이 덮는 문장 구간 전체를 한 컷이 덮고(내레이션 시간 그대로), 그 구간의 문장들은 그림 위 **짧은 콜아웃 배지**(남색 반투명 둥근 판 · 금색 큰 숫자/키워드 + 흰 한 줄, 상단 왼쪽)로 타이밍 맞춰 얹습니다. 하단 자막과 겹치지 않습니다.
+  - 글자 카드 컷은 **AI 그림이 없는 장면의 챕터/하이라이트 카드 1컷**만 남깁니다(예: 엘리베이터 5:11 = 99컷(그림 20 + 카드 79) → **22컷(그림 20 + 카드 2 = 9%)**).
+  - 켄번즈 카메라 방향을 컷 순서로 돌립니다(`_ai_camera = ai_camera_for(cut_no)`: zoom_in → pan_right → zoom_out → pan_left) — 이어지는 컷이 같은 방향이 아닙니다. 챕터 카드 컷에도 방향을 줘 정지 화면이 없습니다.
+  - `aiExplain.cuts` 컷 번호를 새 컷 번호로 맞추고, `검수보고.json` 에 `imageLed`(imageCuts · cardCuts · cardRatio · callouts · mergedCuts)를 남깁니다.
+· 🤗 **무료 Wan 2.2 움직이는 오프닝(0원)을 curiosity·moneycheck 에 실제로 연결** — `engine/hfvideo.py` · `engine/video.py` · `서버.py`
+  - 원인 수정: 컷이 정해진 **뒤**(`expand_cuts` 다음) **앞 3컷(우선 AI 설명 그림 컷)** 을 `hfvideo_mod.make_clips` 로 움직입니다(최대 3컷 × 5초 = 약 15초, HF 토큰·0원).
+  - 클립이 컷보다 짧으면 최대 0.5배로 천천히 재생하고, 남은 시간은 **같은 그림의 느린 켄번즈 꼬리**로 디졸브 이어받습니다(하드 컷 렌더에서도 `clip_tail` 옵트인 컷만 `_tail_crossfade` 허용 · 기존 계약 유지).
+  - `MOTION_PROMPT` 를 3D 단면·건축 그림용으로: `static camera, locked background, locked geometry, subtle natural mechanical motion only (…), no camera pan, no morphing, no warping` + `NEGATIVE` 에 `morphing, warping, extra objects, text, letters` 추가(검증된 10인자 Gradio 서명 그대로).
+  - ZeroGPU 대기열 시간 초과(socket.timeout 등)·실패는 조용히 정지 그림 + 느린 켄번즈로 되돌리고, `검수보고.json` 에 **`hfVideoClipsAttempted` · `hfVideoClipsSucceeded` · `hfVideoSeconds`** 를 정직하게 기록합니다(시간 초과면 0).
+  - 머니체크 TV(`fmt == "moneycheck"`)도 같은 오프닝을 쓰되, **글자·표·차트 컷(`kind=diagram`)은 휘어짐이 가독성을 해쳐 건너뜁니다**(사진·AI 그림 컷만). 머니체크 도표 컷에도 켄번즈 방향 순환 적용.
+· 🔍 **지각 해시(dHash · aHash) 반복 차단** — `engine/quality_guard.py`
+  - `perceptual_info()` · `perceptual_distance()` · `perceptual_same()` · `perceptual_duplicate_report()` — stdlib + Pillow 만으로 64비트 dHash·aHash 계산(단색·빈 그림 제외 · 0원).
+  - `source_image_report` 가 해밍거리 dHash ≤ 8 또는 aHash ≤ 4 인 원본을 **같은 그림으로 묶어** `uniqueSourceImageCount` 에서 빼고 `repeatedSourceImageCount` 에 더합니다 · `perceptualDuplicateCount`/`perceptualPairs` 기록 · `no_stock` curiosity 면 사유에 넣어 업로드 차단.
+  - AI 설명 그림 프롬프트 앵글 변주 수정(`variant=0` 고정 → 컷 번호 % 4) — 근접 중복 그림이 나오지 않게.
+· 💬 **자기 채널 댓글·고정 댓글에는 절대 답글 금지** — `engine/comment_reply.py`
+  - `rKXzPlhUKFo` 에서 `@algobomyeon_tv` 가 단 고정 댓글(`📌 저장용 5줄 체크표…`)에 봇이 `"알차게 정리해 주셨네요!"` 로 자기 답글을 달았습니다.
+  - `self_comment_reason()` · `is_own_comment()` — ① `authorChannelId` == 우리 채널 ID(`UCDzu0AlMNMF4VlOR70bCafA` · 설정 channels) ② `authorChannelUrl` 이 우리 핸들(`/@algobomyeon_tv` · `/@moneycheck_tv`) ③ `authorDisplayName` 이 우리 채널 이름·핸들 ④ `isChannelOwner`/`isPinned` ⑤ 본문 `📌`/`저장용 5줄 체크표`/`뒷원리는 아래 관련 동영상` 이면 건너뜀(`skippedSelf` 로 집계).
+  - `youtube_upload.list_comments()` 가 `authorDisplayName` · `authorChannelUrl` 도 싣습니다.
+· 🎤 **보이스 비교 샘플 원격 명령 `kind: "voice_sample"`** — `engine/voice_sample.py` · `engine/qwen3_tts.py` · `engine/remote_cmd.py`
+  - 같은 ~15초 문장을 ① **Gemini 무료 Flash TTS**(`free_only=True` · 무료 키 풀만 · 0원) ② **Typecast 용식 기존 캐시 복사**(새 Typecast 호출 0회) ③ **로컬 Qwen3-TTS 어댑터**(있을 때만) 로 만들어 `영상/보이스샘플/<id>/` + `sync/history_previews/<id>_voicesample/`(깃허브 cmd 브랜치)로 배달합니다. 유튜브 업로드 없음 · 유료 API 0원. 선택 `text` 로 읽을 문장 지정.
+  - `gemini` 성우는 `remote_cmd.json` 의 `voiceEngine: "gemini"` 로 이미 고를 수 있음(`clamp_voice_engine` → `_voice_override` → `_apply_voice_choice`) — 시험으로 고정.
+  - `engine/qwen3_tts.py` — 모델 가중치 0바이트 · 설치 안 돼 있으면 `status()` 가 "로컬 CUDA GPU(VRAM 6GB+ 권장)" 요구 사항만 알려 주고 `synthesize()` 는 `{"ok": False}` (제작 실패 0). `qwen3TtsUrl`/`QWEN3_TTS_URL` 호환 HTTP 서버(`127.0.0.1:9880`) · `qwen3-tts` CLI · `qwen3_tts` 파이썬 모듈을 탐지.
+· ⏱ **curiosity 2~3분 고밀도 프로필(선택)** — `engine/pace.py` `curiosity_spec(settings)` / `curiosity_budget(..., settings)` / `curiosity_dense_spec()`
+  - 기본 5~6분 프로필은 그대로. `curiosityDense: true`(원격 명령·설정)면 165초 · 14장면 · 1,200자 → AI 그림 28장이 ~5.9초마다 바뀝니다. 원격 필드 `curiosityDense` · `hfMotion` 추가.
+· 🧪 `tests/test_v2365.py` — 위 전부 회귀 시험(장면 그림 우선 · 콜아웃 · 카메라 변주 · Wan 움직임 프롬프트/시도·성공·초 보고 · 지각 해시 중복 차단 · 자기 댓글 금지 · voice_sample · qwen3 어댑터 · dense 프로필 · 머니체크 카메라/움직임).
 
 ## v2.3.64 자세히 — 🧪 audio_fix 재기 채널 고침 (스테레오 −3 dB 거짓 클리핑 제거)
 

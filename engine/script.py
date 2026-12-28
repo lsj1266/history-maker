@@ -1063,7 +1063,7 @@ def _plan_fill(g, scenes, facts, keyword, minutes, n_scenes, log=print, cat="",
 
 
 def plan_scenes(g: Gemini, facts, keyword, minutes, n_scenes, log=print, category="",
-                extra_rules="", mode="", preset="", folder="", axis="", channel=""):
+                extra_rules="", mode="", preset="", folder="", axis="", channel="", settings=None):
     """장면 설계도. extra_rules에는 v2.2.6 참고 자료 재창작 규칙이 들어온다.
 
     mode="story"면 1인칭 스토리·웹툰 화풍 설계도(v2.3.0), 그 밖에는 역사 다큐 설계도.
@@ -1081,7 +1081,7 @@ def plan_scenes(g: Gemini, facts, keyword, minutes, n_scenes, log=print, categor
         log("이미 만든 설계도를 그대로 씁니다 — 장면 %d개" % len(cached.get("scenes") or []))
         return cached
     prompt = _plan_prompt(facts, keyword, minutes, n_scenes, cat, extra_rules, mode, preset, axis=axis,
-                          channel=channel)
+                          channel=channel, settings=settings)
     chart_mode = story_mod.is_chart(mode)
     health_mode = story_mod.is_health(mode)
     essay_mode = story_mod.is_essay(mode)
@@ -1392,7 +1392,8 @@ def _plan_from_lines_safe(g, facts, keyword, minutes, n_scenes, log=print, cat="
     raise GeminiError("장면 설계를 만들지 못했습니다. (%s)" % str(last)[:120])
 
 
-def _plan_prompt(facts, keyword, minutes, n_scenes, cat, extra_rules, mode, preset, axis="", channel=""):
+def _plan_prompt(facts, keyword, minutes, n_scenes, cat, extra_rules, mode, preset, axis="", channel="",
+                 settings=None):
     """설계도 프롬프트 — 역사 다큐 / 웹툰·실화 스토리(v2.3.0) / 스틱맨 / 수면 낭독 / 랭킹 차트."""
     ctone = topics_mod.category_tone(cat)
     tone = ("\n" + ctone + "\n") if ctone else ""
@@ -1417,7 +1418,8 @@ def _plan_prompt(facts, keyword, minutes, n_scenes, cat, extra_rules, mode, pres
         extra = (str(extra_rules).strip() + tone.strip()) if (extra_rules or tone) else ""
         # v2.3.50 — 🏙️ 일상·도시 원리: 전 장면 실사 컷 설계도(숫자+질문 제목 · A→B→C 추리)
         if curiosity_mod.is_curiosity_preset(preset):
-            return curiosity_mod.plan_prompt(facts, keyword, minutes, n_scenes, extra_rules=extra)
+            return curiosity_mod.plan_prompt(facts, keyword, minutes, n_scenes, extra_rules=extra,
+                                             settings=settings)
         # v2.3.41 — 헬마드 공식 내장: 연금·생활비·생활상식 축은 전용 설계도 프롬프트(스틱맨 자세 없음)
         if not helmand_mod.is_health_axis(axis):
             return helmand_mod.plan_prompt(facts, keyword, minutes, n_scenes, preset=preset,
@@ -2660,7 +2662,7 @@ def ensure_dialogue(g, plan, scenes, facts, chars_per_scene, log=print, should_s
     return scenes
 
 
-def script_health(scenes, minutes=5, n_scenes=None, check_chars=True, mode="", preset=""):
+def script_health(scenes, minutes=5, n_scenes=None, check_chars=True, mode="", preset="", settings=None):
 
     """대본이 '완성된 요청 분량'인지 점검한다 (v2.3.3 렌더 전 관문 · v2.3.11 상한 추가).
 
@@ -2686,7 +2688,8 @@ def script_health(scenes, minutes=5, n_scenes=None, check_chars=True, mode="", p
         curio = False
     midroll = bool(story_mod.is_health(mode) and pace_mod.is_midroll_minutes(minutes) and not curio)
     if curio:
-        spec = pace_mod.curiosity_spec()
+        # v2.3.65 — settings 에 curiosityDense 가 켜져 있으면 2~3분 고밀도 프로필
+        spec = pace_mod.curiosity_spec(settings) if settings else pace_mod.curiosity_spec()
         target = int(spec["chars"])
         min_chars = int(spec["charsMin"])
         max_chars = int(spec["charsMax"])

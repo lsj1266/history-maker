@@ -307,7 +307,7 @@ def _midroll_block(keyword=""):
             "- sub·title 에 그 장면의 구체 사물·장소를 넣는다(예: '강철 케이블 8가닥', '비상정지장치 레일', '하수관 1.2m').\n")
 
 
-def plan_prompt(facts, keyword, minutes, n_scenes, extra_rules=""):
+def plan_prompt(facts, keyword, minutes, n_scenes, extra_rules="", settings=None):
     """일상·도시 원리 설계도 — slides 전부 실사 컷(hook·big_number·photo)으로 받는다."""
     n = max(4, int(n_scenes or 5))
     mid = _midroll_block(keyword) if pace_mod.is_midroll_minutes(minutes) else ""
@@ -316,11 +316,13 @@ def plan_prompt(facts, keyword, minutes, n_scenes, extra_rules=""):
         len_line = "약 %s분 → slides 는 정확히 %d개, 각 slide 가 한 장면(약 18초 호흡)이다." % (minutes, n)
     else:
         # v2.3.60 — 기본 5~6분(300~360초 · 24~28장면) — AI 설명 그림 28장이 장면마다 1:1
-        _cs = pace_mod.curiosity_spec()
+        # v2.3.65 — curiosityDense면 2~3분 고밀도(165초 · 14장면) — 28장이 ~5.9초마다
+        _cs = pace_mod.curiosity_spec(settings)
+        _span = ("AI 그림 28장이 ~5.9초마다" if _cs.get("dense") else "AI 설명 그림 28장과 1:1")
         len_line = ("%s 대본(약 %d~%d초 · %s~%s자) → slides 는 정확히 %d개, 각 slide 가 한 장면"
-                    "(약 12~13초 호흡 · AI 설명 그림 28장과 1:1)이다."
+                    "(약 12~13초 호흡 · %s)이다."
                     % (_cs["profile"], _cs["minSec"], _cs["maxSec"],
-                       format(_cs["charsMin"], ","), format(_cs["charsMax"], ","), n))
+                       format(_cs["charsMin"], ","), format(_cs["charsMax"], ","), n, _span))
     return script_rules(minutes, topic=keyword) + """
 [임무] 아래 자료로 유튜브 '일상·도시 원리' 영상의 설계도를 만든다. 주제는 **%s** 하나다.
 [영상 길이] %s

@@ -414,6 +414,136 @@ def _source_image_key(rec):
     return ("name:" + base) if base else ""
 
 
+# ================================================================== v2.3.65 — 지각 해시(dHash · aHash)
+# 성재님 2026-12-28 `"올린영상 반복사진이 있어"` — 바이트(SHA1)가 조금 달라도 '같은 그림처럼 보이는'
+#   AI 설명 그림·실사 사진이 서로 다른 그림으로 세어져 반복 가드를 통과했다.
+#   → 표준 라이브러리 + Pillow 만으로 64비트 dHash(차이 해시) · aHash(평균 해시) 를 계산해
+#      해밍거리가 가까우면(같은 그림처럼 보임) 같은 원본으로 묶는다(유료 API 0원).
+PERCEPTUAL_DHASH_MAX = 8       # 64비트 dHash 다른 비트 수 이하 → 시각적으로 같은 그림
+PERCEPTUAL_AHASH_MAX = 2       # 64비트 aHash 다른 비트 수 이하 → 시각적으로 같은 그림
+_PHASH_MEMO = {}
+
+
+def _phash_raw(path):
+    """파일 → (dhash_hex16, ahash_hex16, std) — 단색·읽기 실패면 ('', '', std)."""
+    try:
+        from PIL import Image
+        import math
+        with Image.open(path) as im:
+            g8 = im.convert("L").resize((8, 8), Image.BILINEAR)
+            vals = list(g8.get_flattened_data() if hasattr(g8, "get_flattened_data") else g8.getdata())
+            if len(vals) != 64:
+                return "", "", 0.0
+            mean = sum(vals) / 64.0
+            var = sum((v - mean) ** 2 for v in vals) / 64.0
+            std = math.sqrt(max(0.0, var))
+            if std < FLAT_STD:
+                return "", "", round(std, 2)          # 단색(빈 카드·시험용 고체)은 지각 비교 제외
+            ah = 0
+            for v in vals:
+                ah = (ah << 1) | (1 if v >= mean else 0)
+            g9 = im.convert("L").resize((9, 8), Image.LANCZOS)
+            px = list(g9.get_flattened_data() if hasattr(g9, "get_flattened_data") else g9.getdata())
+            dh = 0
+            for y in range(8):
+                row = px[y * 9:(y + 1) * 9]
+                for x in range(8):
+                    dh = (dh << 1) | (1 if row[x] > row[x + 1] else 0)
+            return "%016x" % dh, "%016x" % ah, round(std, 2)
+    except Exception:
+        return "", "", 0.0
+
+
+def perceptual_info(path):
+    """파일 → {dhash, ahash, std, flat, path} — 64비트 지각 해시(메모 캐시). 실패면 {}."""
+    p = str(path or "")
+    if not p or not os.path.isfile(p):
+        return {}
+    try:
+        st = os.stat(p)
+        memo_key = (os.path.abspath(p), int(st.st_mtime), int(st.st_size))
+    except Exception:
+        memo_key = (os.path.abspath(p), 0, 0)
+    if memo_key in _PHASH_MEMO:
+        return dict(_PHASH_MEMO[memo_key])
+    dh, ah, std = _phash_raw(p)
+    out = {"dhash": dh, "ahash": ah, "std": std, "flat": not (dh and ah), "path": p}
+    if len(_PHASH_MEMO) > 4000:
+        _PHASH_MEMO.clear()
+    _PHASH_MEMO[memo_key] = dict(out)
+    return out
+
+
+def _hex_ham(a, b):
+    try:
+        return bin(int(str(a), 16) ^ int(str(b), 16)).count("1")
+    except Exception:
+        return 99
+
+
+def perceptual_distance(a, b):
+    """두 perceptual_info → (dHash 해밍거리, aHash 해밍거리). 없으면 (99, 99)."""
+    a = a or {}
+    b = b or {}
+    if not a.get("dhash") or not b.get("dhash"):
+        return 99, 99
+    return _hex_ham(a.get("dhash"), b.get("dhash")), _hex_ham(a.get("ahash"), b.get("ahash"))
+
+
+def perceptual_same(a, b, dhash_max=None, ahash_max=None):
+    """두 perceptual_info 가 시각적으로 같은 그림인가 (dHash ≤ 8 또는 aHash ≤ 4 · 단색 제외)."""
+    a = a or {}
+    b = b or {}
+    if a.get("flat") or b.get("flat"):
+        return False
+    if not a.get("dhash") or not b.get("dhash"):
+        return False
+    dm = PERCEPTUAL_DHASH_MAX if dhash_max is None else int(dhash_max)
+    am = PERCEPTUAL_AHASH_MAX if ahash_max is None else int(ahash_max)
+    dh, ah = perceptual_distance(a, b)
+    return dh <= dm or ah <= am
+
+
+def perceptual_duplicate_report(records, key="photo_path", dhash_max=None, ahash_max=None):
+    """컷 목록 → 지각 해시가 같은(비슷하게 생긴) 원본 그림 그룹.
+
+    반환: {checked, groups: [{first, cuts: [..], dHash, aHash, path}], duplicateCuts: [..], count}
+    단색·빈 그림·읽기 실패는 세지 않는다.
+    """
+    rows = [r for r in (records or []) if isinstance(r, dict)]
+    seen = {}                      # (path abs) → info
+    groups = []                    # [{first_cut, info, path, cuts: [{cut, dHash, aHash}]}]
+    dup_cuts = []
+    checked = 0
+    for i, r in enumerate(rows):
+        p = str(r.get(key) or r.get("ai_path") or r.get("source_path") or "")
+        if not p:
+            p = str(r.get("photo_path") or "")
+        if not p or not os.path.isfile(p):
+            continue
+        cut_no = int(r.get("cut_no") or (i + 1)) if str(r.get("cut_no") or "").isdigit() or r.get("cut_no") else (i + 1)
+        info = seen.get(p) or perceptual_info(p)
+        seen[p] = info
+        if info.get("flat"):
+            continue
+        checked += 1
+        hit = None
+        for g in groups:
+            if perceptual_same(info, g["info"], dhash_max=dhash_max, ahash_max=ahash_max):
+                hit = g
+                break
+        if hit is None:
+            groups.append({"first": cut_no, "info": info, "path": p, "cuts": []})
+        else:
+            dh, ah = perceptual_distance(info, hit["info"])
+            hit["cuts"].append({"cut": cut_no, "dHash": dh, "aHash": ah})
+            dup_cuts.append({"cut": cut_no, "first": hit["first"], "dHash": dh, "aHash": ah})
+    out_groups = [{"first": g["first"], "cuts": g["cuts"], "path": g["path"]}
+                  for g in groups if g["cuts"]]
+    return {"checked": checked, "groups": out_groups, "duplicateCuts": dup_cuts,
+            "count": len(dup_cuts)}
+
+
 def source_image_report(records, scene_count=None, no_stock=False, curiosity=None):
     """컷 목록 → '밑에 깔린 실제 원본 그림' 기준 반복·커버리지 점검 (v2.3.60).
 
@@ -434,31 +564,66 @@ def source_image_report(records, scene_count=None, no_stock=False, curiosity=Non
             rows = sorted(rows, key=lambda r: int(r.get("cut_no") or 0))
     except Exception:
         pass
-    keys = []                              # (cut_no, scene, key)
+    keys = []                              # (cut_no, scene, key, path)
     for i, r in enumerate(rows):
         k = _source_image_key(r)
         if not k:
             continue
         cno = int(r.get("cut_no") or (i + 1)) if str(r.get("cut_no") or "").isdigit() else (i + 1)
         sc = r.get("scene")
-        keys.append((cno, sc, k))
+        p = ""
+        for kk in SOURCE_PATH_KEYS:
+            v = str(r.get(kk) or "").strip()
+            if v and os.path.isfile(v):
+                p = v
+                break
+        keys.append((cno, sc, k, p))
     uniq = []
     seen = {}
     repeats = []
-    for cno, sc, k in keys:
+    first_path = {}
+    for cno, sc, k, p in keys:
         if k in seen:
             repeats.append({"cut": int(cno), "first": int(seen[k]),
                             "scene": (int(sc) + 1) if isinstance(sc, int) else sc})
         else:
             seen[k] = cno
             uniq.append(k)
+        if k not in first_path and p and os.path.isfile(p):
+            first_path[k] = p
+    # v2.3.65 — 지각 해시(dHash · aHash): 바이트·파일명이 달라도 '같은 그림처럼 보이는' 원본은
+    #   같은 원본으로 묶는다(uniqueSourceImageCount 에서 빠짐 · repeatedSourceImageCount 에 더해짐).
+    cluster_of = {}
+    reps = []                              # [{cluster, cut, key, info}]
+    perceptual_pairs = []
+    n_clusters = 0
+    for cno, sc, k, _p in keys:
+        if k in cluster_of:
+            continue
+        info = perceptual_info(first_path.get(k, "")) if first_path.get(k) else {}
+        hit = None
+        if info and not info.get("flat"):
+            for rp in reps:
+                if rp.get("info") and perceptual_same(info, rp["info"]):
+                    hit = rp
+                    break
+        if hit is not None:
+            dh, ah = perceptual_distance(info, hit["info"])
+            cluster_of[k] = hit["cluster"]
+            perceptual_pairs.append({"cut": int(cno), "first": int(hit["cut"]),
+                                     "dHash": int(dh), "aHash": int(ah)})
+        else:
+            cluster_of[k] = "c%d" % n_clusters
+            n_clusters += 1
+            reps.append({"cluster": cluster_of[k], "cut": cno, "key": k, "info": info})
     max_run = 0
     run_key, run_len = None, 0
-    for _cno, _sc, k in keys:
-        if k == run_key:
+    for _cno, _sc, k, _p in keys:
+        ck = cluster_of.get(k, k)
+        if ck == run_key:
             run_len += 1
         else:
-            run_key, run_len = k, 1
+            run_key, run_len = ck, 1
         if run_len > max_run:
             max_run = run_len
     if scene_count is None:
@@ -473,16 +638,20 @@ def source_image_report(records, scene_count=None, no_stock=False, curiosity=Non
         scene_count = len(scs)
     scene_count = int(scene_count or 0)
     src_scenes = set()
-    for _cno, sc, _k in keys:
+    for _cno, sc, _k, _p in keys:
         if isinstance(sc, (int, float)) or (isinstance(sc, str) and str(sc).isdigit()):
             src_scenes.add(int(sc))
-    unique_n = len(uniq)
+    unique_n = int(n_clusters)              # 시각적으로 서로 다른 원본 그림 수 (v2.3.65 지각 해시 반영)
     cut_n = len(keys)
     coverage = round(len(src_scenes) / float(scene_count), 3) if scene_count > 0 else 0.0
     ratio = round(unique_n / float(scene_count), 3) if scene_count > 0 else 0.0
     reasons = []
     if max_run > 2:
         reasons.append("같은 원본 그림이 연속 %d컷 반복 (허용 2컷)" % max_run)
+    if perceptual_pairs and no_stock and curiosity is not False:
+        reasons.append("비슷하게 생긴 원본 그림 %d컷 (지각 해시 유사 — 컷 %s)"
+                       % (len(perceptual_pairs),
+                          ", ".join(str(x["cut"]) for x in perceptual_pairs[:8])))
     if no_stock and curiosity is not False and scene_count > 0:
         if unique_n < scene_count * 0.8:
             reasons.append("원본 그림 %d장 < 장면 %d×80%% (%.1f장 필요)"
@@ -499,13 +668,15 @@ def source_image_report(records, scene_count=None, no_stock=False, curiosity=Non
         "sceneCount": int(scene_count),
         "sourceSceneCoverage": float(coverage),
         "sourceImageRatio": float(ratio),
+        "perceptualDuplicateCount": int(len(perceptual_pairs)),
+        "perceptualPairs": perceptual_pairs[:20],
         "noStock": bool(no_stock),
         "blocked": bool(reasons),
         "reasons": reasons,
         "repeats": repeats[:20],
     }
-    out["line"] = ("원본 그림 %d장(사진 컷 %d · 재사용 %d컷 · 최대 연속 %d · 그림 있는 장면 %d/%d%s)"
+    out["line"] = ("원본 그림 %d장(사진 컷 %d · 재사용 %d컷 · 최대 연속 %d · 그림 있는 장면 %d/%d · 지각 중복 %d컷%s)"
                    % (unique_n, cut_n, out["repeatedSourceImageCount"], max_run,
-                      len(src_scenes), scene_count,
+                      len(src_scenes), scene_count, len(perceptual_pairs),
                       (" · 차단: " + " · ".join(reasons)) if reasons else ""))
     return out

@@ -471,15 +471,18 @@ def _infographic_budget(minutes):
     return n, max(40, min(160, int(round(float(chars) / n))))
 
 
-def _health_budget(minutes, preset=""):
+def _health_budget(minutes, preset="", settings=None):
     """v2.3.29 — 건강창고 도표 분량: 한 장면 약 18초 호흡.
 
     v2.3.32 — 5분(기본)이면 페이스 기본값 '5~7분 풀 대본 2,000~2,400자'로 잡는다
     (2,200자 → 24장면 · 장면당 약 92자). 15·30분은 기존 호흡 그대로.
     v2.3.39 — 8~9분(중간광고) 본편이면 28장면 · 장면당 약 164자 = 약 4,600자.
     v2.3.60 — 일상·도시 원리(curiosity)는 5~6분 · 26장면 · 장면당 92자(2,400자) — AI 설명 그림 28장과 1:1.
+    v2.3.65 — curiosityDense(2~3분 고밀도)면 14장면 · 1,200자(약 165초) — AI 그림 28장이 ~5.9초마다.
     """
     if curiosity_mod.is_curiosity_preset(preset):
+        if settings and pace_mod.curiosity_dense(settings):
+            return pace_mod.curiosity_budget(minutes, settings)
         return pace_mod.curiosity_budget(minutes)
     if pace_mod.is_midroll_minutes(minutes):
         return pace_mod.midroll_budget()
@@ -899,9 +902,9 @@ def run_pipeline(job, plan_override=None, script_override=None):
                 job.log("인포그래픽 다큐 분량: 약 %d분 · 장면 %d개 · 장면당 약 %d자 (노란 핵심라벨·요약카드가 머물 20초 호흡)"
                         % (job.minutes, n_scenes, per))
             elif story_mod.is_health(mode):
-                n_scenes, per = _health_budget(job.minutes, preset)
+                n_scenes, per = _health_budget(job.minutes, preset, settings=s)
                 if _curio:
-                    _cs0 = pace_mod.curiosity_spec()
+                    _cs0 = pace_mod.curiosity_spec(s)
                     job.log("알고보면 TV(일상·도시 원리) 분량: %s · 약 %d~%d초 · 목표 %s자 · 장면 %d개 · 장면당 약 %d자 (AI 설명 그림 %d장과 1:1)"
                             % (_cs0["profile"], _cs0["minSec"], _cs0["maxSec"],
                                format(_cs0["chars"], ","), n_scenes, per,
@@ -954,7 +957,7 @@ def run_pipeline(job, plan_override=None, script_override=None):
             plan = script_mod.plan_scenes(g, facts, topic_text, job.minutes, n_scenes,
                                           log=job.log, category=cat, extra_rules=extra_rules,
                                           mode=mode, preset=preset, folder=job.folder, axis=_axis,
-                                          channel=_ch_name)
+                                          channel=_ch_name, settings=s)
             plan["_data"] = data
             plan["_folder"] = job.folder
             job.log("제목: %s · 장면 %d개" % (plan["title"], len(plan["scenes"])))
@@ -984,7 +987,8 @@ def run_pipeline(job, plan_override=None, script_override=None):
                            _ms["chars"] * 100.0 / float(typecast_mod.MONTHLY_CAP)))
             elif _curio:
                 # v2.3.60 — 일상·도시 원리: 5~6분(300~360초) · 약 2,400자 · 장면 26개 · AI 그림 28장 1:1
-                _cs = pace_mod.curiosity_spec()
+                # v2.3.65 — curiosityDense면 2~3분 고밀도(165초 · 1,200자 · 14장면 · ~5.9초마다)
+                _cs = pace_mod.curiosity_spec(s)
                 per = max(25, min(per_cap, int(round(float(_cs["chars"]) / max(1, len(plan["scenes"]))))))
                 job.log("알고보면 TV(일상·도시 원리) 페이스: %s · 목표 %s자(%s~%s자 · 약 %d~%d초) · 장면 %d개 · 장면당 약 %d자"
                         % (_cs["profile"], format(_cs["chars"], ","), format(_cs["charsMin"], ","),
@@ -1024,7 +1028,7 @@ def run_pipeline(job, plan_override=None, script_override=None):
                 scenes,
                 _essay_effective_minutes(job.minutes) if story_mod.is_essay(mode) else job.minutes,
                 len(plan["scenes"]),
-                check_chars=not story_mod.is_stickman(mode), mode=mode, preset=preset)
+                check_chars=not story_mod.is_stickman(mode), mode=mode, preset=preset, settings=s)
             job.log(script_mod.health_text(health))
             if health.get("over"):
                 secs = int(round(float(health.get("seconds") or 0)))
@@ -1592,6 +1596,75 @@ def run_pipeline(job, plan_override=None, script_override=None):
                                         % (_added, used_media_mod.FILENAME))
                         except Exception as ex:
                             job.log("실사 사진 사용 기록을 남기지 못했습니다: %s" % str(ex)[:80])
+                    # ============================================== v2.3.65 — 🤗 무료 AI 움직임(Wan 2.2 · 0원)
+                    #   원인: curiosity(일상·도시 원리)는 mode='health' 로 돌아 health_on=True →
+                    #   위의 v2.3.1 움직임 블록이 health_on 때문에 건너뛰어졌다(그래서 늘 0초).
+                    #   여기서 컷이 정해진 뒤 **앞 3컷(우선 AI 설명 그림)** 을 Wan 2.2 로 움직인다.
+                    #   실패·ZeroGPU 시간 초과는 조용히 정지 그림 + 느린 켄번즈로 되돌린다(0원).
+                    if (_curio or str(_fmt or "") == "moneycheck") and cut_images and cut_plan:
+                        try:
+                            _hf_on = bool(str(s.get("hfToken") or "").strip()) and bool(
+                                (job.base or {}).get("hfMotion", s.get("hfMotion", True)))
+                            if _hf_on:
+                                _pick = []
+                                for _ci, _rec in enumerate(scene_images):
+                                    # v2.3.65 — 글자·표·차트 컷(diagram)은 휘어짐이 가독성을 해쳐 건너뛴다(사진·AI 그림 컷만)
+                                    if str(_rec.get("kind") or "") != "photo":
+                                        continue
+                                    _pp = str(_rec.get("photo_path") or _rec.get("path") or "")
+                                    if not _pp or not os.path.isfile(_pp):
+                                        continue
+                                    _pick.append((0 if _rec.get("ai_explain") else 1, _ci, _pp))
+                                _pick.sort(key=lambda t: (t[0], t[1]))
+                                _pick = _pick[:3]
+                                if _pick:
+                                    job.set_step(3, 86, "무료 AI 움직임(Wan 2.2 · 앞 3컷 · 0원) 만드는 중…")
+                                    motion_clips = hfvideo_mod.make_clips(
+                                        [{"path": p} for _a, _c, p in _pick], job.folder,
+                                        s.get("hfToken"), max_scenes=3, log=job.log,
+                                        should_stop=job.stop.is_set, stats=motion_stats)
+                                    _clip_map = {}
+                                    for _k, _cp in (motion_clips or {}).items():
+                                        try:
+                                            _ki = int(_k)
+                                        except Exception:
+                                            continue
+                                        if 0 <= _ki < len(_pick):
+                                            _clip_map[_pick[_ki][1]] = _cp
+                                    if _clip_map:
+                                        try:
+                                            _ffx, _ffp = util.find_ffmpeg(lambda *_: None)
+                                        except Exception:
+                                            _ffx, _ffp = "", ""
+                                        for _ci, _cp in _clip_map.items():
+                                            _it = cut_plan[_ci]
+                                            _D = float(_it.get("duration") or 0.0)
+                                            try:
+                                                _cd = float(util.probe_duration(_cp, _ffp) or 0.0)
+                                            except Exception:
+                                                _cd = 0.0
+                                            if _cd <= 0.2:
+                                                _cd = float(hfvideo_mod.DURATION_FRAMES)
+                                            _it["video"] = _cp
+                                            _it["clip_tail"] = 0.8      # 같은 그림의 느린 켄번즈 꼬리로 이어받기
+                                            if _D > _cd + 0.05:
+                                                _sp = max(0.5, round(_cd / _D, 3))
+                                                if _sp < 0.999:
+                                                    _it["video_speed"] = _sp
+                                        motion_sec = round(len(_clip_map) * float(hfvideo_mod.DURATION_FRAMES) + paid_sec, 1)
+                                        job.log("무료 AI 움직임 %d컷 적용 (Wan 2.2 · 0원 · 앞 3컷 우선 AI 그림 · 나머지는 느린 켄번즈)"
+                                                % len(_clip_map))
+                                    else:
+                                        _err = " · ".join(str(x) for x in (motion_stats.get("errors") or [])[:2])
+                                        job.log("무료 AI 움직임 0컷 — 정지 그림 + 느린 켄번즈로 계속합니다%s"
+                                                % ((" (" + _err[:120] + ")") if _err else ""))
+                                    _hf_sum = hfvideo_mod.motion_summary(motion_stats, motion_clips)
+                                    job.stats["hfVideo"] = _hf_sum
+                                    job.result["hfVideoClipsAttempted"] = int(_hf_sum.get("attempted") or 0)
+                                    job.result["hfVideoClipsSucceeded"] = int(_hf_sum.get("succeeded") or 0)
+                                    job.result["hfVideoSeconds"] = float(_hf_sum.get("seconds") or 0.0)
+                        except Exception as ex:
+                            job.log("무료 AI 움직임을 건너뜁니다: %s" % str(ex)[:120])
             except Exception as ex:
                 job.log("건강창고 다중 컷을 만들지 못해 장면당 1컷으로 계속합니다: %s" % str(ex)[:160])
         elif info_on:
@@ -1957,6 +2030,11 @@ def run_pipeline(job, plan_override=None, script_override=None):
             "motionSeconds": motion_sec,
             "motionFreeClips": len(motion_clips),
             "motionFreeErrors": [str(e)[:120] for e in (motion_stats.get("errors") or [])][:3],
+            # v2.3.65 — 무료 Wan 2.2 움직임 시도·성공·초 (HF ZeroGPU 실패면 0 으로 정직하게 남는다)
+            "hfVideoClipsAttempted": int(job.result.get("hfVideoClipsAttempted") or motion_stats.get("attempted") or 0),
+            "hfVideoClipsSucceeded": int(job.result.get("hfVideoClipsSucceeded") or len(motion_clips or {})),
+            "hfVideoSeconds": float(job.result.get("hfVideoSeconds") if job.result.get("hfVideoSeconds") is not None
+                                     else round(len(motion_clips or {}) * float(hfvideo_mod.DURATION_FRAMES), 1)),
             "chapterCards": len(chapters or []),
             "narrationSubs": bool(scene_subs),
             "aiNotice": AI_NOTICE,
@@ -2014,6 +2092,8 @@ def run_pipeline(job, plan_override=None, script_override=None):
             "repeatedSourceImageCount": int(qgate.get("repeatedSourceImageCount") or 0),
             "maxConsecutiveSameSource": int(qgate.get("maxConsecutiveSameSource") or 0),
             "sourceImageBlocked": bool(qgate.get("sourceImageBlocked")),
+            "perceptualDuplicateCount": int(qgate.get("perceptualDuplicateCount") or 0),
+            "perceptualPairs": list(qgate.get("perceptualPairs") or []),
             "whisperSync": job.result.get("whisperSync") or {},
         }
         # v2.3.15 — 품질 기록 파일(검수보고 백필·재전송 때도 읽는다)
@@ -2476,6 +2556,18 @@ def _apply_paid_explain(settings, req=None, mode="", preset=""):
     return eng
 
 
+def _apply_curiosity_opts(settings, req=None, mode="", preset=""):
+    """v2.3.65 — 일상·도시 원리 2~3분 고밀도(curiosityDense) · 무료 Wan 2.2 움직임(hfMotion) 설정 반영."""
+    s = settings if isinstance(settings, dict) else {}
+    b = req if isinstance(req, dict) else {}
+    if story_mod.is_health(mode) and curiosity_mod.is_curiosity_preset(preset):
+        if b.get("curiosityDense") is not None:
+            s["curiosityDense"] = bool(b.get("curiosityDense"))
+    if b.get("hfMotion") is not None:
+        s["hfMotion"] = bool(b.get("hfMotion"))
+    return s
+
+
 def _apply_no_stock(settings, req=None, mode=""):
     """v2.3.58 — 무료 스톡 0% 모드 (noStockFallback) — health 모드 전용.
 
@@ -2629,6 +2721,7 @@ def start_auto_batch(b):
     _paid_explain = _apply_paid_explain(s, b, mode, preset)
     # v2.3.58 — 무료 스톡 0% 모드 (Pixabay 실사 스톡 차단 · AI 설명 그림 + 핵심 문구 카드)
     _no_stock = _apply_no_stock(s, b, mode)
+    _apply_curiosity_opts(s, b, mode, preset)
     if b.get("voiceEngine") is not None or str(b.get("geminiVoice") or "").strip():
         _apply_voice_choice(s, _voice_override(s, b), b.get("geminiVoice"))
     if b.get("imageLook"):                      # v2.3.16 — 화풍(cinematic | editorial)
@@ -2897,7 +2990,8 @@ def start_auto_batch(b):
     if story_mod.is_health(mode):
         if _curio_b:
             # v2.3.60 — 일상·도시 원리 5~6분 고정 (AI 설명 그림 28장 1:1 · 11분 반복 차단)
-            _cs_b = pace_mod.curiosity_spec()
+            # v2.3.65 — curiosityDense면 2~3분 고밀도(28장이 ~5.9초마다)
+            _cs_b = pace_mod.curiosity_spec(s)
             batch.log("알고보면 TV(일상·도시 원리) 페이스: %s · %s~%s초 · 목표 %s자(%s~%s자) · 장면 %d개 · AI 설명 그림 28장 1:1"
                       % (_cs_b["profile"], _cs_b["minSec"], _cs_b["maxSec"],
                          format(_cs_b["chars"], ","), format(_cs_b["charsMin"], ","),
@@ -3357,6 +3451,34 @@ def _remote_repack_task(cmd):
     return res
 
 
+def _remote_voice_sample_task(cmd):
+    """v2.3.65 — 🎤 보이스 비교 샘플(voice_sample): 같은 문장을 Gemini 무료 TTS · Typecast 용식 캐시 ·
+    로컬 Qwen3-TTS 어댑터로 나란히 만들어 미리보기로 배달한다. 추가 유료 비용 0원 · 업로드 없음.
+    """
+    from engine import voice_sample as vs_mod
+
+    def _progress(msg):
+        try:
+            remote_mod.set_progress(msg)
+        except Exception:
+            pass
+        try:
+            _hb_event("보이스 비교 샘플 만드는 중")
+        except Exception:
+            pass
+        print("[보이스 샘플] " + str(msg)[:200], flush=True)
+
+    _hb_event("보이스 비교 샘플 시작")
+    try:
+        res = vs_mod.run(cmd, settings=util.load_settings(), log=_progress)
+    except Exception as ex:
+        msg = "voice_sample_error — %s" % str(ex)[:160]
+        res = {"ok": False, "code": "voice_sample_error", "error": msg, "message": msg}
+    _hb_event("보이스 비교 샘플 끝")
+    print("[원격] 보이스 비교 샘플: %s" % str((res or {}).get("message") or (res or {}).get("error") or "")[:200], flush=True)
+    return res
+
+
 def _remote_audio_fix_task(cmd):
     """v2.3.62 — audio_fix: 기존 쇼츠의 지지직 잡음을 지우고 -14 LUFS 로 보정해 일부공개로 새로 올린다.
 
@@ -3440,6 +3562,9 @@ def _remote_execute(cmd):
     if kind == "audio_fix":
         # v2.3.62 — 기존 쇼츠 소리의 잡음(지지직) 제거 + 음량 보정 · 새 파일 · 일부공개 재업로드
         return _remote_audio_fix_task(cmd)
+    if kind == "voice_sample":
+        # v2.3.65 — 🎤 보이스 비교 샘플 (Gemini 무료 TTS · Typecast 용식 캐시 · 로컬 Qwen3-TTS · 0원)
+        return _remote_voice_sample_task(cmd)
     if kind in ("stop", "cancel"):
         # v2.3.20 — 지금 도는 제작을 원격으로 즉시 멈춘다
         try:
@@ -3757,6 +3882,12 @@ def _quality_gate(job, scene_images, narration):
             q["sourceImageBlocked"] = bool(_sr.get("blocked"))
             q["sourceImageReasons"] = list(_sr.get("reasons") or [])
             q["sourceImageRepeats"] = list(_sr.get("repeats") or [])
+            q["perceptualDuplicateCount"] = int(_sr.get("perceptualDuplicateCount") or 0)
+            q["perceptualPairs"] = list(_sr.get("perceptualPairs") or [])
+            if q["perceptualDuplicateCount"] > 0:
+                job.log("[자동 문지기] 지각 해시(dHash·aHash) 유사 그림 %d컷 — 컷 %s"
+                        % (q["perceptualDuplicateCount"],
+                           ", ".join(str(x.get("cut")) for x in q["perceptualPairs"][:8]) or "?"))
             if _sr.get("blocked"):
                 q["ok"] = False
                 msg = ("[자동 문지기] 원본 그림 반복 — " + " · ".join(_sr.get("reasons") or [])

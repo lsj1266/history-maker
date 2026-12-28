@@ -4294,6 +4294,167 @@ def _attach_photo(sl, rec, query="", segment_idx=None):
         sl["segment_idx"] = int(segment_idx)
 
 
+# ================================================================== v2.3.65 — 장면 그림 우선(image-led) + 콜아웃
+# 성재님 2026-12-28 — 엘리베이터 5:11(v2.3.61) 콘택트시트 12칸 중 11칸이 똑같은 남색/크림 글자 카드.
+#   `"같은사진이 너무반복돼"` · `"신비한건축처럼 만들어봐"`
+#   → no_stock curiosity 에서 AI 3D 단면 그림이 있을 때의 기본 화면을 **그림 1장 = 1컷**으로 바꾼다.
+CALLOUT_X = 110
+CALLOUT_Y = 100
+
+
+def render_callout_png(big="", title="", path="", w=W, h=H, accent=(255, 204, 64)):
+    """v2.3.65 — AI 3D 그림 위 '짧은 콜아웃 배지' (1920×1080 투명 PNG · 0원 Pillow).
+
+    상단 왼쪽(채널 배지 아래 · 하단 자막과 안 겹침)에 큰 강조 숫자/키워드와 짧은 한 줄을
+    남색 반투명 둥근 판 위에 굵게 얹는다 — 전체 화면 글자 카드를 대신하는 캡션.
+    반환: (path, {x, y, w, h})
+    """
+    from PIL import Image, ImageDraw
+    ensure_dir(os.path.dirname(os.path.abspath(path)))
+    big = re.sub(r"\s+", " ", str(big or "")).strip()[:14]
+    if big in ("?", "·", "-"):
+        big = ""
+    title = re.sub(r"\s+", " ", str(title or "")).strip()[:26]
+    if not big and not title:
+        Image.new("RGBA", (8, 8), (0, 0, 0, 0)).save(path, "PNG")
+        return path, {"x": 0, "y": 0, "w": 8, "h": 8}
+    im = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    probe = _probe()
+    max_w = int(w * 0.72)
+
+    def _fit_size(text, size, min_size=24):
+        f = _font(size, True)
+        while f is not None and probe is not None and probe.textlength(text, font=f) > max_w \
+                and size > min_size:
+            size -= 4
+            f = _font(size, True)
+        return f, size
+
+    f_big, _sb = _fit_size(big, 92) if big else (None, 0)
+    f_title, _st = _fit_size(title, 54) if title else (None, 0)
+    tb = int(probe.textlength(big, font=f_big)) if (probe is not None and big and f_big) else 0
+    tt = int(probe.textlength(title, font=f_title)) if (probe is not None and title and f_title) else 0
+    asc_b = sum(f_big.getmetrics()) if f_big else 0
+    asc_t = sum(f_title.getmetrics()) if f_title else 0
+    pad_x, pad_y, gap = 40, 24, 10
+    bw = int(max(tb, tt) + pad_x * 2 + 20)
+    bh = int(pad_y * 2 + (asc_b if big else 0) + (gap if (big and title) else 0) + (asc_t if title else 0))
+    x0, y0 = int(CALLOUT_X), int(CALLOUT_Y)
+    acc = tuple(int(c) for c in (accent or (255, 204, 64))[:3])
+    d.rounded_rectangle([x0 + 3, y0 + 5, x0 + bw + 3, y0 + bh + 5], radius=26, fill=(0, 0, 0, 70))
+    d.rounded_rectangle([x0, y0, x0 + bw, y0 + bh], radius=26, fill=(12, 20, 34, 210),
+                        outline=(255, 196, 64, 235), width=4)
+    d.rounded_rectangle([x0 + 14, y0 + 16, x0 + 24, y0 + bh - 16], radius=5, fill=acc + (255,))
+    tx = x0 + pad_x + 14
+    y = y0 + pad_y
+    if big and f_big is not None:
+        d.text((tx, y), big, font=f_big, fill=acc + (255,), stroke_width=5,
+               stroke_fill=(8, 12, 20, 255))
+        y += asc_b + gap
+    if title and f_title is not None:
+        d.text((tx, y), title, font=f_title, fill=(255, 255, 255, 255), stroke_width=3,
+               stroke_fill=(8, 12, 20, 255))
+    im.save(path, "PNG")
+    return path, {"x": x0, "y": y0, "w": bw, "h": bh}
+
+
+def _is_ai_cut_spec(spec):
+    """v2.3.65 — 이 컷의 슬라이드가 AI 설명 그림(파일 있음)인가."""
+    slv = spec.get("slide") if isinstance(spec.get("slide"), dict) else {}
+    return bool(spec.get("kind") == "photo" and slv.get("ai_explain") and slv.get("photo")
+                and os.path.isfile(str(slv.get("photo"))))
+
+
+def _curiosity_image_led(plan_specs):
+    """v2.3.65 — no_stock curiosity: AI 그림 1장 = 1컷(장면 그림 우선)으로 묶는다.
+
+    · AI 설명 그림이 있는 장면: 그림마다 컷 1개 — 그 그림이 덮는 문장 구간 전체를 덮고,
+      그 구간의 문장들은 그림 위 '콜아웃 배지'(`_callouts`)로 얹는다. 글자 카드 컷 0.
+    · AI 그림이 없는 장면: 장면 전체를 1장짜리 챕터/하이라이트 카드 1컷으로 묶는다(≤15%).
+    반환: (new_plan_specs, report)
+    """
+    out = []
+    report = {"enabled": True, "imageCuts": 0, "cardCuts": 0, "callouts": 0,
+              "mergedCuts": 0, "scenes": len(plan_specs or []), "cardRatio": 0.0, "cuts": 0}
+    for specs in plan_specs or []:
+        specs = list(specs or [])
+        if not specs:
+            out.append([])
+            continue
+        scene_out = []                      # 장면 하나 → 접은 컷 목록(1~k개 · scene_plan 과 1:1)
+        anchors = [j for j, sp in enumerate(specs) if _is_ai_cut_spec(sp)]
+        if not anchors:
+            grp = specs
+            base = dict(grp[0])
+            s0 = grp[0].get("seg") or {}
+            s1 = grp[-1].get("seg") or {}
+            total = round(sum(float((g.get("seg") or {}).get("seg") or 0.0) for g in grp), 3)
+            txt = " ".join(str(g.get("text") or "") for g in grp).strip()
+            base["seg"] = {"index": 0, "start": s0.get("start", 0.0), "end": s1.get("end", total),
+                           "seg": total, "text": txt}
+            base["text"] = txt
+            base["slide"] = dict(base.get("slide") or {})
+            base["_callouts"] = []
+            base["_image_led"] = True
+            base["_ai_orig_idx"] = None
+            scene_out.append(base)
+            report["cardCuts"] += 1
+            report["mergedCuts"] += max(0, len(grp) - 1)
+            out.append(scene_out)
+            continue
+        starts = [0] + list(anchors[1:])       # 첫 그림이 0번이 아니면 장면 앞머리도 첫 그림이 덮는다
+        for k, a in enumerate(anchors):
+            g0 = starts[k]
+            g1 = anchors[k + 1] if k + 1 < len(anchors) else len(specs)
+            grp = specs[g0:g1]
+            if not grp:
+                continue
+            aidx = max(0, min(len(grp) - 1, a - g0))
+            base = dict(grp[aidx])
+            base["slide"] = dict(base.get("slide") or {})
+            seg_start = float((grp[0].get("seg") or {}).get("start") or 0.0)
+            seg_end = float((grp[-1].get("seg") or {}).get("end") or 0.0)
+            total = round(sum(float((g.get("seg") or {}).get("seg") or 0.0) for g in grp), 3)
+            callouts = []
+            for g in grp:
+                gs = g.get("seg") or {}
+                st = max(0.0, round(float(gs.get("start") or 0.0) - seg_start, 3))
+                en = max(st + 0.05, round(float(gs.get("end") or st + 1.0) - seg_start, 3))
+                gsl = g.get("slide") if isinstance(g.get("slide"), dict) else {}
+                txt = str(g.get("text") or "")
+                big = str(gsl.get("big") or gsl.get("number") or "").strip()
+                if big in ("?", "·", "-"):
+                    big = ""
+                if not big:
+                    m = _KEY_CARD_NUM_RE.search(txt)
+                    big = m.group(0) if m else ""
+                title = str(gsl.get("title") or gsl.get("label") or "").strip() or _sentence_title(txt, "")
+                if not (big or title):
+                    continue
+                callouts.append({"start": st, "end": en, "big": _s(big, 14),
+                                 "title": _s(title, 26), "text": txt[:80]})
+            txt = " ".join(str(g.get("text") or "") for g in grp).strip()
+            base["seg"] = {"index": 0, "start": seg_start, "end": seg_end, "seg": total, "text": txt}
+            base["text"] = txt
+            base["_callouts"] = callouts
+            base["_image_led"] = True
+            try:
+                base["_ai_orig_idx"] = int(base.get("_seg_idx"))
+            except Exception:
+                base["_ai_orig_idx"] = None
+            scene_out.append(base)
+            report["imageCuts"] += 1
+            report["callouts"] += len(callouts)
+            report["mergedCuts"] += max(0, len(grp) - 1)
+        out.append(scene_out)
+    total_cuts = max(1, sum(len(x) for x in out))
+    report["cuts"] = int(sum(len(x) for x in out))
+    report["cardRatio"] = round(report["cardCuts"] / float(total_cuts), 3)
+    return out, report
+
+
+
 def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folder, gap=0.8,
                 settings=None, log=print, progress=None, watermark=DEFAULT_CHANNEL_NAME,
                 searcher=None, max_seg=None, min_seg=None, videos=True,
@@ -4737,8 +4898,10 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
                     slv = spec["slide"]
                     idx = int(pick.get("index"))
                     # v2.3.60 — 프롬프트 맨 앞에 영상 주제(VIDEO SUBJECT)를 못 박는다 (딴 주제 그림 차단)
+                    # v2.3.65 — 컷마다 앵글 변주를 돌린다(variant 0 고정 → 근접 중복 그림 방지)
+                    _v_n = int(idx) % len(getattr(_cu, "AI_ANGLE_VARIANTS", ("",)) or ("",))
                     prompt = _cu.ai_prompt_for_cut(spec.get("text") or "", topic=topic_txt,
-                                                     index=idx, variant=0)
+                                                     index=idx, variant=_v_n)
                     try:
                         if _img_mod is not None and hasattr(_img_mod, "anchor_subject_prompt"):
                             prompt = _img_mod.anchor_subject_prompt(prompt, topic_txt)
@@ -4839,6 +5002,47 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
         try:
             log("무료 스톡 0%% 모드: AI 설명 그림 %d컷 + 핵심 문구 카드 %d컷 — 실사 스톡 0컷 · Pixabay 검색 0회"
                 % (int(ai_report.get("generated") or 0), n_cards))
+        except Exception:
+            pass
+    # ============================================================== v2.3.65 — 장면 그림 우선(image-led) 고밀도
+    #   성재님 2026-12-28 — 엘리베이터 5:11 검수 콘택트시트 12칸 중 11칸이 똑같은 남색/크림 글자 카드.
+    #   no_stock curiosity 에서 AI 3D 단면 그림이 있을 때: 그림 1장 = 1컷(그림이 화면 기본) + 문장은 그림 위 콜아웃,
+    #   글자 카드는 그림 없는 장면의 챕터/하이라이트 카드뿐(≤15%).
+    image_led = {"enabled": False, "cuts": int(len(plan_specs)), "imageCuts": 0, "cardCuts": 0,
+                 "callouts": 0, "mergedCuts": 0, "cardRatio": 0.0, "scenes": len(plan_specs)}
+    if no_stock and curio is not None and int(ai_report.get("generated") or 0) > 0:
+        plan_specs, image_led = _curiosity_image_led(plan_specs)
+        seg_counter = 0
+        for _specs in plan_specs:
+            for _sp in _specs:
+                _sp["_seg_idx"] = seg_counter
+                seg_counter += 1
+        total_cuts = seg_counter
+        # AI 컷 카메라 방향을 컷 순서로 돌린다 — 이어지는 컷끼리 절대 같은 방향이 아니다(켄번즈 방향 변주)
+        for _specs in plan_specs:
+            for _sp in _specs:
+                _sl = _sp.get("slide") if isinstance(_sp.get("slide"), dict) else None
+                if _sl is not None:
+                    _sl["_ai_camera"] = curio.ai_camera_for(int(_sp.get("_seg_idx") or 0))
+        # aiExplain.cuts 컷 번호를 새 컷 번호로 맞춘다
+        _old2new = {}
+        for _specs in plan_specs:
+            for _sp in _specs:
+                if _sp.get("_ai_orig_idx") is not None:
+                    _old2new[int(_sp["_ai_orig_idx"]) + 1] = int(_sp.get("_seg_idx") or 0) + 1
+        for _row in (ai_report.get("cuts") or []):
+            try:
+                _oc = int(_row.get("cut") or 0)
+                if _oc in _old2new:
+                    _row["cut"] = _old2new[_oc]
+            except Exception:
+                pass
+        ai_report["cuts"].sort(key=lambda r: int(r.get("cut") or 0))
+        try:
+            log("장면 그림 우선(고밀도): %d장면 → %d컷 (AI 그림 %d컷 · 챕터 카드 %d컷(%.0f%%) · 그림 위 콜아웃 %d개 · 문장 %d컷을 그림에 합침)"
+                % (image_led.get("scenes", 0), total_cuts, image_led.get("imageCuts", 0),
+                   image_led.get("cardCuts", 0), float(image_led.get("cardRatio") or 0.0) * 100.0,
+                   image_led.get("callouts", 0), image_led.get("mergedCuts", 0)))
         except Exception:
             pass
     # v2.3.39 — 동작 문장은 즉시 영상 클립 · 나머지 정기 혼합으로 전체 약 30%(25~35%)까지
@@ -5102,8 +5306,34 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
             if not item:
                 continue
             item["image"] = out_path
-            item["camera"] = (str(slv.get("_ai_camera") or "") if is_ai else "")
+            item["camera"] = (str(slv.get("_ai_camera") or "") if (is_ai or spec.get("_image_led")) else "")
+            # v2.3.65 — 머니체크 TV(지원금·절세·연금)도 정지 화면 금지: 도표·글자 컷마다 줌/패닝 방향을 돌린다
+            #   (이어지는 컷끼리 같은 방향이 겹치지 않게 AI_EXPLAIN_CAMERAS 4방향 순환)
+            if not item.get("camera") and curio is None and str(fmt or "") == "moneycheck":
+                item["camera"] = curiosity_mod.ai_camera_for(cut_no - 1)
             item.pop("video", None)
+            # v2.3.65 — 그림 우선 모드: 그 컷이 덮는 문장들을 그림 위 '짧은 콜아웃 배지'로 얹는다
+            _callouts = spec.get("_callouts") or []
+            if _callouts:
+                _cdir = ensure_dir(os.path.join(folder, "callouts"))
+                _cl_cues = []
+                _item_dur = float(item.get("duration") or 0.0)
+                for _ci, _co in enumerate(_callouts):
+                    _cpath = os.path.join(_cdir, "callout_%03d_%02d.png" % (cut_no, _ci + 1))
+                    try:
+                        _cp, _pos = render_callout_png(_co.get("big") or "", _co.get("title") or "",
+                                                       _cpath)
+                    except Exception:
+                        continue
+                    _st = max(0.0, float(_co.get("start") or 0.0))
+                    _en = min(max(0.1, _item_dur - 0.05), float(_co.get("end") or (_st + 1.0)))
+                    if _en - _st < 0.25 or _item_dur <= 0.0:
+                        continue
+                    _cl_cues.append({"png": _cpath, "start": round(_st, 3), "end": round(_en, 3),
+                                     "x": _pos["x"], "y": _pos["y"]})
+                if _cl_cues:
+                    item["cues"] = list(item.get("cues") or []) + _cl_cues
+                    rec["calloutCount"] = len(_cl_cues)
             if video_rec:
                 item["video"] = video_rec["path"]
                 try:
@@ -5232,6 +5462,9 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
             "repeatedSourceImageCount": int(src_image.get("repeatedSourceImageCount") or 0),
             "maxConsecutiveSameSource": int(src_image.get("maxConsecutiveSameSource") or 0),
             "sourceImageBlocked": bool(src_image.get("blocked")),
+            "perceptualDuplicateCount": int(src_image.get("perceptualDuplicateCount") or 0),
+            "perceptualPairs": list(src_image.get("perceptualPairs") or []),
+            "imageLed": image_led,
             "sourceImage": src_image,
             "aiExplain": ai_report}
     board["cuts"] = {"count": len(cut_plan), "maxSeg": rep["maxSeg"], "avgSeg": rep["avgSeg"],
@@ -5262,6 +5495,11 @@ def cut_summary(info):
                 % (int(info.get("scenes") or 0), int(info.get("cuts") or 0),
                    float(info.get("avgSeg") or 0.0), float(info.get("maxSeg") or 0.0),
                    _n_ai, int(_ai.get("reused") or 0), _n_cards, int(info.get("dupes") or 0)))
+        _led = info.get("imageLed") or {}
+        if _led.get("enabled"):
+            base += (" · 장면 그림 우선: AI 그림 %d컷 · 챕터 카드 %d컷(%.0f%%) · 그림 위 콜아웃 %d개"
+                     % (int(_led.get("imageCuts") or 0), int(_led.get("cardCuts") or 0),
+                        float(_led.get("cardRatio") or 0.0) * 100.0, int(_led.get("callouts") or 0)))
         return base
     base = ("%d장면 → %d컷 (평균 %.1f초 · 최대 %.1f초 · 실사 %d컷 · 도표 %d컷 · 연속 중복 %d건)"
             % (int(info.get("scenes") or 0), int(info.get("cuts") or 0),

@@ -330,7 +330,7 @@ def _input_slots(inputs, idxs, stills=None):
 
 def _scene_graph(inputs, durs, idxs, w=W, h=H, sw=SW, sh=SH, grade=GRADE, motion=True,
                  sweeps=None, cams=None, stills=None, clip_durs=None, first_boost=False,
-                 clip_speeds=None, xfade=XFADE):
+                 clip_speeds=None, xfade=XFADE, tail_xfade=None):
     """묶음 하나의 필터 그래프 문자열(한 줄) + 마지막 라벨 + 길이.
 
     sweeps: {전체 장면 번호: 흑백→컬러 살아나는 시간(초)} — v2.3.7 옛 사진 복원 연출.
@@ -338,11 +338,14 @@ def _scene_graph(inputs, durs, idxs, w=W, h=H, sw=SW, sh=SH, grade=GRADE, motion
     stills / clip_durs — v2.3.21: 짧은 동영상 클립이 끝나면(stills[장면]=정지그림)으로
         클립 끝 무렵 디졸브해 정지 그림 슬로우 줌이 이어받는다. 반복 재생은 하지 않는다.
     first_boost — v2.3.33: 첫 장면(gi==0)에 밝기·채도 보정을 더한다(첫 화면 밝게).
+    tail_xfade — v2.3.65: {장면 번호: 디졸브 초}. 컷 전환이 하드 컷(xfade=0)이어도
+        클립→정지 그림 꼬리만은 이 값으로 부드럽게 잇는다(clip_tail 옵트인 컷).
     """
     sweeps = sweeps or {}
     cams = cams or {}
     clip_durs = clip_durs or {}
     clip_speeds = clip_speeds or {}
+    tail_xfade = tail_xfade or {}
     parts = []
     for k, (gi, main_i, extra_i) in enumerate(_input_slots(inputs, idxs, stills)):
         D = durs[gi]
@@ -354,7 +357,7 @@ def _scene_graph(inputs, durs, idxs, w=W, h=H, sw=SW, sh=SH, grade=GRADE, motion
             cd = clip_durs.get(gi)
             spd = float(clip_speeds.get(gi) or 1.0)
             if extra_i is not None and cd:
-                mix = _tail_crossfade(cd, D, xfade=xfade)
+                mix = _tail_crossfade(cd, D, xfade=tail_xfade.get(gi, xfade))
             if mix:
                 clen, rem, vx, off = mix
                 parts.append(_video_filter(main_i, clen, w, h, sw, sh, g,
@@ -483,7 +486,7 @@ def _encode_group(ffmpeg, ffprobe, work, inputs, durs, idxs, tag, log, progress,
                   crf=ENCODE_CRF, maxrate=ENCODE_MAXRATE, bufsize=ENCODE_BUFSIZE, depth=0,
                   w=W, h=H, sw=SW, sh=SH, grade=GRADE, motion=True, sweeps=None, cams=None,
                   stills=None, clip_durs=None, first_boost=False, clip_speeds=None,
-                  xfade=XFADE):
+                  xfade=XFADE, tail_xfade=None):
     """장면 묶음 하나를 mp4로 굽는다.
 
     · 필터는 인라인 -filter_complex (모든 ffmpeg 빌드에 있음)
@@ -497,7 +500,7 @@ def _encode_group(ffmpeg, ffprobe, work, inputs, durs, idxs, tag, log, progress,
     text, last, total = _scene_graph(inputs, durs, idxs, w=w, h=h, sw=sw, sh=sh,
                                      grade=grade, motion=motion, sweeps=sweeps, cams=cams,
                                      stills=stills, clip_durs=clip_durs, first_boost=first_boost,
-                                     clip_speeds=clip_speeds, xfade=xfade)
+                                     clip_speeds=clip_speeds, xfade=xfade, tail_xfade=tail_xfade)
     cmd = _encode_cmd(ffmpeg, inputs, idxs, text, last, total, out,
                       crf=crf, maxrate=maxrate, bufsize=bufsize, stills=stills)
     if len(idxs) > 1 and cmd_length(cmd) > MAX_CMD:
@@ -507,7 +510,8 @@ def _encode_group(ffmpeg, ffprobe, work, inputs, durs, idxs, tag, log, progress,
                              should_stop, base_pct, span_pct, crf, maxrate, bufsize, depth,
                              w=w, h=h, sw=sw, sh=sh, grade=grade, motion=motion,
                              sweeps=sweeps, cams=cams, stills=stills, clip_durs=clip_durs,
-                             first_boost=first_boost, clip_speeds=clip_speeds, xfade=xfade)
+                             first_boost=first_boost, clip_speeds=clip_speeds, xfade=xfade,
+                             tail_xfade=tail_xfade)
     try:
         _run_ffmpeg(cmd, work, total, log, progress, should_stop, base_pct, span_pct, ffmpeg)
         return out
@@ -519,25 +523,28 @@ def _encode_group(ffmpeg, ffprobe, work, inputs, durs, idxs, tag, log, progress,
                              should_stop, base_pct, span_pct, crf, maxrate, bufsize, depth,
                              w=w, h=h, sw=sw, sh=sh, grade=grade, motion=motion,
                              sweeps=sweeps, cams=cams, stills=stills, clip_durs=clip_durs,
-                             first_boost=first_boost, clip_speeds=clip_speeds, xfade=xfade)
+                             first_boost=first_boost, clip_speeds=clip_speeds, xfade=xfade,
+                             tail_xfade=tail_xfade)
 
 
 def _encode_split(ffmpeg, ffprobe, work, inputs, durs, idxs, tag, log, progress,
                   should_stop, base_pct, span_pct, crf, maxrate, bufsize, depth=0,
                   w=W, h=H, sw=SW, sh=SH, grade=GRADE, motion=True, sweeps=None, cams=None,
                   stills=None, clip_durs=None, first_boost=False, clip_speeds=None,
-                  xfade=XFADE):
+                  xfade=XFADE, tail_xfade=None):
     a, b = _split2(idxs)
     fa = _encode_group(ffmpeg, ffprobe, work, inputs, durs, a, tag + "a", log, progress,
                        should_stop, base_pct, span_pct, crf, maxrate, bufsize, depth + 1,
                        w=w, h=h, sw=sw, sh=sh, grade=grade, motion=motion,
                        sweeps=sweeps, cams=cams, stills=stills, clip_durs=clip_durs,
-                       first_boost=first_boost, clip_speeds=clip_speeds, xfade=xfade)
+                       first_boost=first_boost, clip_speeds=clip_speeds, xfade=xfade,
+                       tail_xfade=tail_xfade)
     fb = _encode_group(ffmpeg, ffprobe, work, inputs, durs, b, tag + "b", log, progress,
                        should_stop, base_pct, span_pct, crf, maxrate, bufsize, depth + 1,
                        w=w, h=h, sw=sw, sh=sh, grade=grade, motion=motion,
                        sweeps=sweeps, cams=cams, stills=stills, clip_durs=clip_durs,
-                       first_boost=first_boost, clip_speeds=clip_speeds, xfade=xfade)
+                       first_boost=first_boost, clip_speeds=clip_speeds, xfade=xfade,
+                       tail_xfade=tail_xfade)
     return _xfade_merge(ffmpeg, ffprobe, work, [fa, fb], tag + ".mp4", log, progress,
                         should_stop, base_pct, span_pct * 0.2, xfade=xfade)
 
@@ -915,6 +922,7 @@ def _render_main(scene_plan, workdir, audio_wav, log=print, progress=None, shoul
     stills = {}          # v2.3.21 — 짧은 움직임 클립 뒤에 이어받을 정지 그림(장면 번호 → 상대경로)
     clip_durs = {}        # v2.3.21 — 장면별 동영상 클립 실제 길이(초)
     clip_speeds = {}      # v2.3.39 — 짧은 클립을 천천히 재생할 때의 속도 계수(setpts=PTS/speed)
+    tail_xfade = {}       # v2.3.65 — 클립→정지그림 꼬리 디졸브(하드 컷이어도 clip_tail 컷만)
     for i, s in enumerate(scene_plan):
         if s.get("video"):
             vpath = s["video"]
@@ -933,8 +941,18 @@ def _render_main(scene_plan, workdir, audio_wav, log=print, progress=None, shoul
             if cd > 0.2:
                 clip_durs[i] = cd
             img = s.get("image") or s.get("img") or ""
-            if img and os.path.isfile(img) and _tail_crossfade(cd, durs[i], xfade=xf):
+            xf_i = xf
+            if xf <= 0.0 and s.get("clip_tail"):
+                # v2.3.65 — 하드 컷 편에서도 이 컷만은 클립 뒤를 같은 그림의 느린 줌으로 부드럽게 잇는다
+                try:
+                    xf_i = float(s.get("clip_tail") if not isinstance(s.get("clip_tail"), bool) else 0.8)
+                except Exception:
+                    xf_i = 0.8
+                if xf_i <= 0.0:
+                    xf_i = 0.8
+            if img and os.path.isfile(img) and _tail_crossfade(cd, durs[i], xfade=xf_i):
                 stills[i] = os.path.relpath(img, work).replace("\\", "/")
+                tail_xfade[i] = xf_i
         else:
             inputs.append(("image", os.path.relpath(s["image"], work).replace("\\", "/")))
     if stills:
@@ -979,7 +997,8 @@ def _render_main(scene_plan, workdir, audio_wav, log=print, progress=None, shoul
                             log, progress, should_stop, base, span,
                             w=w, h=h, sw=sw, sh=sh, grade=grade, motion=motion,
                             sweeps=sweeps, cams=cams, stills=stills, clip_durs=clip_durs,
-                            first_boost=first_boost, clip_speeds=clip_speeds, xfade=xf)
+                            first_boost=first_boost, clip_speeds=clip_speeds, xfade=xf,
+                            tail_xfade=tail_xfade)
         # 이 묶음에 속한 자막을 묶음 시작 기준 시간으로 옮겨 얹는다
         cue_rows, acc = [], 0.0
         for gi in idxs:

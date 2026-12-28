@@ -11,6 +11,16 @@
 · YouTube `youtube.force-ssl` 권한이 없으면 친절한 안내만 남기고 안전하게 건너뛴다(네트워크 호출 0).
 · 스위치: 설정 `autoCommentReply`(기본 True) / 1회 최대 답글 `commentReplyMaxPerRun`(기본 3).
 · 이미 답글 단 댓글은 `.comment_reply_state.json` 에 기억해 두 번 답하지 않는다.
+
+v2.3.65 — 🙅 자기 채널 댓글·고정 댓글에는 절대 답글을 달지 않는다.
+  성재님 2026-12-28 `rKXzPlhUKFo` 댓글 캡처 — `@algobomyeon_tv` 가 단 고정 댓글
+  (`📌 저장용 5줄 체크표…`)에 우리 봇이 자기 자신에게 `"알차게 정리해 주셨네요!"` 라고 답했다.
+  → `is_own_comment()` / `self_comment_reason()` 이 아래를 하나라도 만족하면 답글을 건너뛴다.
+    ① `authorChannelId` == 우리 채널 ID (`UCDzu0AlMNMF4VlOR70bCafA` · 설정 channels youtube_channel_id)
+    ② `authorChannelUrl` 이 우리 핸들(`/@algobomyeon_tv` · `/@moneycheck_tv`) 또는 채널 주소
+    ③ `authorDisplayName` 이 우리 채널 이름·핸들(`알고보면 TV` · `@algobomyeon_tv` …)
+    ④ `isChannelOwner` / `authorIsOwner` / `isPinned` / `pinned` 가 참
+    ⑤ 본문이 고정 댓글 표식(`📌` · `저장용 5줄 체크표` · `뒷원리는 아래 관련 동영상`)으로 시작/포함
 """
 import json
 import os
@@ -19,6 +29,16 @@ import re
 import time
 
 from . import util
+
+# v2.3.65 — 우리 채널(자기 자신) 판별 상수
+DEFAULT_OWN_CHANNEL_IDS = ("UCDzu0AlMNMF4VlOR70bCafA",)          # 1호 알고보면 TV
+DEFAULT_OWN_HANDLES = ("@algobomyeon_tv", "@moneycheck_tv", "@algobomyeon", "@moneycheck")
+DEFAULT_OWN_NAMES = ("알고보면 TV", "알고보면TV", "머니체크 TV", "머니체크TV", "알고보면 tv", "머니체크 tv")
+OWN_CHANNEL_IDS = DEFAULT_OWN_CHANNEL_IDS
+OWN_HANDLES = DEFAULT_OWN_HANDLES
+OWN_NAMES = DEFAULT_OWN_NAMES
+# 우리 채널이 쓰는 고정 댓글 표식 (helmand.PINNED_HEADER · shorts_funnel 문구)
+OWN_PINNED_MARKERS = ("📌", "저장용 5줄 체크표", "뒷원리는 아래 관련 동영상")
 
 ENABLED_KEY = "autoCommentReply"
 MAX_PER_RUN_KEY = "commentReplyMaxPerRun"
@@ -63,9 +83,132 @@ def max_per_run(settings=None):
     return max(0, min(20, n))
 
 
+def _norm_handle(v):
+    s = str(v or "").strip().lower()
+    s = re.sub(r"^https?://(?:www\.)?youtube\.com/?", "", s).strip("/")
+    return s.lstrip("@")
+
+
+def own_channel_ids(settings=None, channel=None):
+    """우리 채널 ID 집합 — 기본값 + 설정 channels 프로필의 youtube_channel_id."""
+    ids = set(str(x).strip() for x in DEFAULT_OWN_CHANNEL_IDS if str(x).strip())
+    try:
+        from . import channels as ch_mod
+        s = settings if isinstance(settings, dict) else {}
+        profs = list(s.get("channels") or []) if isinstance(s.get("channels"), list) else []
+        for base in (ch_mod.ALGOBOMYEON, ch_mod.MONEY_TAX):
+            profs.append(base)
+        for p in profs:
+            if isinstance(p, dict) and str(p.get("youtube_channel_id") or "").strip():
+                ids.add(str(p.get("youtube_channel_id")).strip())
+    except Exception:
+        pass
+    return ids
+
+
+def own_handles(settings=None, channel=None):
+    """우리 채널 핸들 집합 (소문자 · @ 없이)."""
+    out = set(_norm_handle(x) for x in DEFAULT_OWN_HANDLES if _norm_handle(x))
+    try:
+        from . import channels as ch_mod
+        s = settings if isinstance(settings, dict) else {}
+        profs = list(s.get("channels") or []) if isinstance(s.get("channels"), list) else []
+        for base in (ch_mod.ALGOBOMYEON, ch_mod.MONEY_TAX):
+            profs.append(base)
+        for p in profs:
+            if isinstance(p, dict) and str(p.get("handle") or "").strip():
+                h = _norm_handle(p.get("handle"))
+                if h:
+                    out.add(h)
+    except Exception:
+        pass
+    return out
+
+
+def own_names(settings=None, channel=None):
+    """우리 채널 표시 이름 집합 (공백 제거 · 소문자)."""
+    out = set(re.sub(r"\s+", "", x).lower() for x in DEFAULT_OWN_NAMES)
+    try:
+        from . import channels as ch_mod
+        s = settings if isinstance(settings, dict) else {}
+        profs = list(s.get("channels") or []) if isinstance(s.get("channels"), list) else []
+        for base in (ch_mod.ALGOBOMYEON, ch_mod.MONEY_TAX):
+            profs.append(base)
+        for p in profs:
+            if isinstance(p, dict) and str(p.get("name") or "").strip():
+                out.add(re.sub(r"\s+", "", str(p.get("name"))).lower())
+    except Exception:
+        pass
+    out.discard("")
+    return out
+
+
+def self_comment_reason(comment, settings=None, channel=None, own_ids=None, own_handles_=None,
+                        own_names_=None):
+    """우리 채널(자기 자신)이 쓴 댓글·고정 댓글이면 이유 문자열, 아니면 ''.
+
+    comment: dict(list_comments 항목) 또는 댓글 본문 문자열.
+    반환: 'own-channel' | 'own-pinned' | ''
+    """
+    txt = ""
+    c = {}
+    if isinstance(comment, dict):
+        c = comment
+        txt = str(c.get("text") or c.get("textOriginal") or c.get("textDisplay") or "").strip()
+    else:
+        txt = str(comment or "").strip()
+    ids = set(str(x).strip() for x in (own_ids if own_ids is not None else own_channel_ids(settings, channel))
+              if str(x).strip())
+    hs = set(_norm_handle(x) for x in (own_handles_ if own_handles_ is not None else own_handles(settings, channel))
+             if _norm_handle(x))
+    ns = set(re.sub(r"\s+", "", str(x)).lower() for x in
+             (own_names_ if own_names_ is not None else own_names(settings, channel)) if str(x).strip())
+    # ① 채널 ID
+    aid = c.get("authorChannelId")
+    if isinstance(aid, dict):
+        aid = aid.get("value") or ""
+    if str(aid or "").strip() and str(aid).strip() in ids:
+        return "own-channel"
+    # ② 채널 주소(핸들/채널 ID)
+    aurl = str(c.get("authorChannelUrl") or "").strip()
+    if aurl:
+        low = aurl.lower()
+        for h in hs:
+            if h and (("/@" + h) in low or low.endswith("/" + h)):
+                return "own-channel"
+        for i in ids:
+            if i and (("/channel/" + i.lower()) in low):
+                return "own-channel"
+    # ③ 표시 이름
+    aname = str(c.get("authorDisplayName") or c.get("authorName") or "").strip()
+    if aname:
+        key = re.sub(r"\s+", "", aname).lower()
+        if key in ns or _norm_handle(aname) in hs:
+            return "own-channel"
+    # ④ 소유자·고정 표식
+    for k in ("isChannelOwner", "authorIsOwner", "isOwner", "isPinned", "pinned", "ownerPinned"):
+        if c.get(k) is True:
+            return "own-pinned"
+    # ⑤ 고정 댓글 본문 표식 (우리 채널이 쓰는 📌 저장용 체크표·쇼츠 유입 문구)
+    t = re.sub(r"\s+", " ", txt)
+    if t.startswith("📌") or any(m and m in t for m in OWN_PINNED_MARKERS):
+        return "own-pinned"
+    return ""
+
+
+def is_own_comment(comment, settings=None, channel=None, own_ids=None, own_handles_=None,
+                   own_names_=None):
+    """우리 채널이 쓴 댓글·고정 댓글인가 (절대 답글 금지)."""
+    return bool(self_comment_reason(comment, settings=settings, channel=channel, own_ids=own_ids,
+                                    own_handles_=own_handles_, own_names_=own_names_))
+
+
 def skip_reason(text):
     """악플·스팸·광고면 이유 문자열, 아니면 ''."""
     t = re.sub(r"\s+", " ", str(text or "")).strip()
+    # v2.3.65 — 고정 댓글 표식(📌 · 저장용 5줄 체크표 …)은 절대 답글하지 않는다
+    if t.startswith("📌") or any(m and m in t for m in OWN_PINNED_MARKERS):
+        return "own-pinned"
     if len(t) < 2:
         return "too-short"
     low = t.lower()
@@ -214,7 +357,7 @@ def _default_replier(video_id, comment_id, text, mode=None, channel=None):
 
 def process_video(video_id, title="", settings=None, mode=None, channel=None, fetcher=None,
                   replier=None, generator=None, rng=None, sleep=None, state_path_arg=None,
-                  log=None, max_replies=None):
+                  log=None, max_replies=None, own_ids=None, own_handles_=None):
     """한 영상의 새 댓글에 AI 자동 답글 → 요약 dict.
 
     fetcher(video_id) · replier(video_id, comment_id, text) · generator(prompt) · sleep(sec) ·
@@ -268,6 +411,17 @@ def process_video(video_id, title="", settings=None, mode=None, channel=None, fe
             continue
         key = "%s:%s" % (video_id, cid)
         if key in seen:
+            continue
+        # v2.3.65 — 🙅 자기 채널(우리 채널 ID·핸들·이름) 댓글과 고정 댓글(📌 저장용…)에는 절대 답글 금지
+        _self_why = self_comment_reason(c, settings=settings, channel=channel,
+                                        own_ids=own_ids, own_handles_=own_handles_)
+        if _self_why:
+            out["skippedComments"] += 1
+            out["skippedSelf"] = int(out.get("skippedSelf") or 0) + 1
+            out.setdefault("selfSkipped", []).append({"commentId": cid, "reason": _self_why})
+            seen.add(key)
+            log("AI 자동 댓글 답글: 자기 채널·고정 댓글이라 건너뜀 (%s · %s)"
+                % (cid, _self_why))
             continue
         d = draft_reply(text, title=title, settings=settings, generator=generator, log=log)
         if d.get("skipped"):

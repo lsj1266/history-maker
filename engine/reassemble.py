@@ -903,6 +903,11 @@ def run(cmd, settings=None, base=None, pipeline_fn=None, upload_fn=None, log=Non
                 "noStockFallback": True, "ttsReuseOnly": True, "reuseAi": True,
                 "reassemble": True, "deferShare": True, "shorts": True, "subs": True,
                 "axis": str(plan.get("axis") or "")}
+    # v2.3.65 — 무료 Wan 2.2 움직임(hfMotion) · curiosityDense 옵션을 명령에서 그대로 잡 페이스로 넘긴다
+    if cmd.get("hfMotion") is not None:
+        job_base["hfMotion"] = bool(cmd.get("hfMotion"))
+    if cmd.get("curiosityDense") is not None:
+        job_base["curiosityDense"] = bool(cmd.get("curiosityDense"))
     try:
         job = pipeline_fn(plan, scenes, folder, ep["minutes"], job_base, _log, _prog)
     except Exception as ex:
