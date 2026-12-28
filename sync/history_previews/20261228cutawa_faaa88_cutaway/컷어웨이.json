@@ -1,0 +1,195 @@
+{
+  "kind": "히스토리메이커 컷어웨이 쇼츠",
+  "version": "2.3.67",
+  "id": "2026-12-28-cutaway-elevator-shorts-v2367",
+  "created": "2026-12-28 20:04:39",
+  "title": "8가닥 와이어가 다 끊겨도 엘리베이터는 왜 멈출까? #Shorts",
+  "scene": "elevator_safety_drop",
+  "sceneLabel": "엘리베이터 추락 · 비상브레이크",
+  "channelId": "algobomyeon",
+  "channelName": "알고보면 TV",
+  "voiceEngine": "gemini",
+  "voice": "Charon",
+  "voicePool": "free_only",
+  "paidApiCalls": 0,
+  "paidWon": 0,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "duration": 20.91,
+  "timeline": {
+    "nominalEdges": [
+      0.0,
+      2.2,
+      3.5,
+      6.2,
+      8.2,
+      12.0
+    ],
+    "actualEdges": [
+      0.0,
+      3.85,
+      7.85,
+      11.21,
+      15.9,
+      20.91
+    ],
+    "total": 20.91
+  },
+  "beats": [
+    {
+      "id": "board",
+      "start": 0.0,
+      "end": 3.85,
+      "nominalStart": 0.0,
+      "nominalEnd": 2.2,
+      "say": "15층, 여덟 가닥 와이어에 매달린 엘리베이터.",
+      "sub": [
+        "15층, 8가닥 와이어에",
+        "매달린 엘리베이터"
+      ],
+      "voiceSeconds": 3.35
+    },
+    {
+      "id": "warn",
+      "start": 3.85,
+      "end": 7.85,
+      "nominalStart": 2.2,
+      "nominalEnd": 3.5,
+      "say": "갑자기 케이블이 흔들리고, 경고등이 켜집니다.",
+      "sub": [
+        "갑자기 케이블이 흔들리고,",
+        "경고등이 켜집니다"
+      ],
+      "voiceSeconds": 3.5
+    },
+    {
+      "id": "snap",
+      "start": 7.85,
+      "end": 11.21,
+      "nominalStart": 3.5,
+      "nominalEnd": 6.2,
+      "say": "와이어가 끊어지며, 순식간에 추락합니다!",
+      "sub": [
+        "와이어가 끊어지며,",
+        "순식간에 추락합니다!"
+      ],
+      "voiceSeconds": 2.86
+    },
+    {
+      "id": "catch",
+      "start": 11.21,
+      "end": 15.9,
+      "nominalStart": 6.2,
+      "nominalEnd": 8.2,
+      "say": "바로 그때, 조속기와 쐐기 브레이크가 레일을 콱 잡습니다!",
+      "sub": [
+        "바로 그때, 조속기와",
+        "쐐기 브레이크가 레일을 콱 잡습니다!"
+      ],
+      "voiceSeconds": 4.19
+    },
+    {
+      "id": "safe",
+      "start": 15.9,
+      "end": 20.91,
+      "nominalStart": 8.2,
+      "nominalEnd": 12.0,
+      "say": "여덟 가닥이 다 끊겨도, 이렇게 안전하게 멈춥니다.",
+      "sub": [
+        "8가닥이 다 끊겨도,",
+        "이렇게 안전하게 멈춥니다."
+      ],
+      "voiceSeconds": 4.04
+    }
+  ],
+  "sfxNominal": {
+    "peak": 0.62,
+    "peakDbfs": -4.15,
+    "rmsDbfs": -25.67,
+    "dc": 8.5e-07,
+    "lf80Ratio": 0.000644,
+    "clipped": 0,
+    "seconds": 12.0,
+    "sr": 48000
+  },
+  "audio": {
+    "peak": 0.62,
+    "peakDbfs": -4.15,
+    "rmsDbfs": -21.39,
+    "dc": -0.0,
+    "lf80Ratio": 0.01096,
+    "clipped": 0,
+    "seconds": 20.91,
+    "sr": 48000,
+    "voiceRmsDbfs": -21.57,
+    "sfxBedRmsDbfs": -33.55,
+    "sfxGain": 0.55,
+    "duck": 0.45,
+    "highpassHz": 85.0
+  },
+  "video": {
+    "frames": 627,
+    "seconds": 20.9,
+    "bytes": 9326050,
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
+    "crf": "21",
+    "preset": "medium",
+    "file": "컷어웨이_쇼츠.mp4"
+  },
+  "sheet": {
+    "path": "C:\\히스토리메이커_설치\\히스토리메이커\\컷어웨이\\2026-12-28-cutaway-elevator-shorts-v2367\\콘택트시트.jpg",
+    "times": [
+      1.255,
+      5.018,
+      8.364,
+      11.291,
+      14.219,
+      18.401
+    ],
+    "width": 1080,
+    "height": 1280,
+    "bytes": 178785
+  },
+  "upload": {
+    "status": "done",
+    "action": "unlisted",
+    "videoId": "yMzn0jXyyiA",
+    "url": "https://youtu.be/yMzn0jXyyiA",
+    "privacy": "unlisted",
+    "publishAt": "",
+    "title": "8가닥 와이어가 다 끊겨도 엘리베이터는 왜 멈출까? #Shorts"
+  },
+  "logTail": [
+    "20:00:55  성우 합성 1/5 (Gemini Charon · 무료 0원)",
+    "20:00:58  비트 1(board) 성우 3.35초 · 15층, 여덟 가닥 와이어에 매달린 엘리베이터.",
+    "20:00:58  성우 합성 2/5 (Gemini Charon · 무료 0원)",
+    "20:01:01  비트 2(warn) 성우 3.50초 · 갑자기 케이블이 흔들리고, 경고등이 켜집니다.",
+    "20:01:01  성우 합성 3/5 (Gemini Charon · 무료 0원)",
+    "20:01:04  비트 3(snap) 성우 2.86초 · 와이어가 끊어지며, 순식간에 추락합니다!",
+    "20:01:04  성우 합성 4/5 (Gemini Charon · 무료 0원)",
+    "20:01:08  비트 4(catch) 성우 4.19초 · 바로 그때, 조속기와 쐐기 브레이크가 레일을 콱 잡습니다!",
+    "20:01:08  성우 합성 5/5 (Gemini Charon · 무료 0원)",
+    "20:01:11  비트 5(safe) 성우 4.04초 · 여덟 가닥이 다 끊겨도, 이렇게 안전하게 멈춥니다.",
+    "20:01:11  소리 합성·믹스 중 (85Hz 하이패스 · 0원)",
+    "20:01:14  배경 그리는 중",
+    "20:01:15  영상 렌더 중 (1080x1920 · 30fps · 20.91초)",
+    "20:01:49  그리는 중 19% (120/627 프레임)",
+    "20:02:28  그리는 중 39% (245/627 프레임)",
+    "20:03:09  그리는 중 59% (370/627 프레임)",
+    "20:03:45  그리는 중 79% (496/627 프레임)",
+    "20:04:25  그리는 중 99% (621/627 프레임)",
+    "20:04:27  그리는 중 100% (627/627 프레임)",
+    "20:04:33  영상 완성: 컷어웨이_쇼츠.mp4 · 627프레임 20.90초 · 8.89 MB",
+    "20:04:35  콘택트시트: 콘택트시트.jpg",
+    "20:04:35  유튜브 업로드 중 (unlisted · 8가닥 와이어가 다 끊겨도 엘리베이터는 왜 멈출까? #Shorts)",
+    "20:04:35  메타데이터 확인: 설명란에 AI 그림·합성 사실 표시가 없습니다(유튜브 가이드)",
+    "20:04:37  업로드 시작: 8가닥 와이어가 다 끊겨도 엘리베이터는 왜 멈출까? #Shorts (8.9MB)",
+    "20:04:38  업로드 89% (8/8MB)",
+    "20:04:39  업로드 100% 완료",
+    "20:04:39  업로드 완료: https://youtu.be/yMzn0jXyyiA (unlisted)",
+    "20:04:39  올림: https://youtu.be/yMzn0jXyyiA (unlisted)"
+  ]
+}
