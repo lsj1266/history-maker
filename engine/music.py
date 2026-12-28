@@ -17,9 +17,15 @@ NOTES = {"C": 0, "C#": 1, "Db": 1, "D": 2, "D#": 3, "Eb": 3, "E": 4, "F": 5,
 
 
 def _note(n, octave=3):
-    """음이름 → 주파수 (A4=440)."""
+    """음이름 → 주파수 (A4=440).
+
+    v2.3.63 — 고침: 예전엔 `2 ** (semis - 9) / 12.0` 로 괄호가 빠져 있어 모든 음의 주파수가
+    사실상 0 Hz(예: C2 = 4.3e-9 Hz)가 됐다. 그러면 셀료·드론 오실레이터가 신호 대신 **DC(직류)**
+    덩어리를 만들고, 그게 mix_audio 의 -14 LUFS loudnorm 을 타고 조용한 틈에서 +0.05(-26 dB)까지
+    부풀어 초저역 펄스·단차(지지직·퉁 하는 소리)를 만들었다.
+    """
     semis = NOTES[n] + (octave - 4) * 12
-    return 440.0 * (2 ** (semis - 9) / 12.0)
+    return 440.0 * (2.0 ** ((semis - 9) / 12.0))
 
 
 def _lowpass(x, fc, order=4):
@@ -145,10 +151,12 @@ def make_bgm(path, seconds, volume=0.11, style="doc", seed=7):
 
     reps = int(math.ceil(max(1.0, seconds) / loop_s)) + 1
     full = np.tile(mix, reps)[:int(seconds * SR)]
+    full = full - float(np.mean(full))        # v2.3.63 — DC(직류) 제거
     peak = float(np.max(np.abs(full))) or 1.0
     full = full / peak * 0.55
 
     stereo = np.stack([full, np.roll(full, 337) * 0.97], axis=1)
+    stereo = stereo - np.mean(stereo, axis=0, keepdims=True)   # v2.3.63 — DC 제거
     data = (np.clip(stereo, -1, 1) * 32767).astype("<i2")
     with wave.open(path, "wb") as w:
         w.setnchannels(2)
@@ -247,6 +255,8 @@ def _make_sleep_loop(variant="rain", seed=7):
 def _write_loop_long(path, loop, seconds):
     """반복 루프를 seconds 길이로 30초씩 나눠 스테레오 WAV로 쓴다(긴 수면 영상에서도 메모리 안전)."""
     sr = SR
+    loop = np.asarray(loop, dtype=np.float64)
+    loop = loop - float(np.mean(loop))          # v2.3.63 — DC(직류) 제거
     L = len(loop)
     n_total = int(max(1.0, float(seconds)) * sr)
     chunk = 30 * sr
@@ -275,12 +285,13 @@ def mix_filter(volume=0.11, ducking=True, threshold=0.03, ratio=8.0,
     """
     v = max(0.02, min(0.5, float(volume)))
     if not ducking:
-        return ("[1:a]volume=%.3f,afade=t=in:st=0:d=3[a1];"
-                "[0:a][a1]amix=inputs=2:duration=first:dropout_transition=0:normalize=0,"
+        return ("[0:a]highpass=f=30,aresample=48000[a0];"
+                "[1:a]highpass=f=30,aresample=48000,volume=%.3f,afade=t=in:st=0:d=3[a1];"
+                "[a0][a1]amix=inputs=2:duration=first:dropout_transition=0:normalize=0,"
                 "loudnorm=I=-14:TP=-1.5:LRA=11[a]" % v)
     return (
-        "[0:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,asplit=2[voice][key];"
-        "[1:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,"
+        "[0:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,highpass=f=30,asplit=2[voice][key];"
+        "[1:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,highpass=f=30,"
         "volume=%.3f,afade=t=in:st=0:d=3[bgm];"
         "[bgm][key]sidechaincompress=threshold=%.4f:ratio=%.1f:attack=%.0f:release=%.0f:makeup=1[duck];"
         "[voice][duck]amix=inputs=2:duration=first:dropout_transition=0:normalize=0,"

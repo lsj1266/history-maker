@@ -216,7 +216,11 @@ def cleanup_filter(hp=CLEANUP_HP, lp=CLEANUP_LP, denoise=True):
 
 def final_af(base_af="", target=TARGET_LUFS, tp=FINAL_TP, lra=TARGET_LRA,
              denoise=True, limit=CLEANUP_LIMIT, cleanup=True):
-    """v2.3.62 — 최종 합성 -af: 기존 페이드 → 잡음 제거 → loudnorm(-14 LUFS) → alimiter."""
+    """v2.3.62 — 최종 합성 -af: 기존 페이드 → 잡음 제거 → loudnorm(-14 LUFS) → alimiter.
+
+    v2.3.63 — loudnorm 뒤에 `aresample=48000` 으로 내리고 리미터는 `level=0:latency=1`
+    (자동 레벨로 다시 올라가는 것을 막고, 리미터 지연 보상) — 피크가 -1 dB 아래로 진짜 잡힌다.
+    """
     parts = []
     base = str(base_af or "").strip()
     if base and base != "anull":
@@ -226,11 +230,9 @@ def final_af(base_af="", target=TARGET_LUFS, tp=FINAL_TP, lra=TARGET_LRA,
         if c:
             parts.append(c)
     parts.append(loudnorm_filter(target, tp, lra))
-    try:
-        if limit and float(limit) > 0:
-            parts.append("alimiter=limit=%.3f" % float(limit))
-    except Exception:
-        pass
+    if limit and float(limit) > 0:
+        parts.append("aresample=%d" % SAMPLE_RATE)
+        parts.append("alimiter=limit=%.3f:level=0:latency=1" % float(limit))
     return ",".join(parts)
 
 

@@ -426,7 +426,9 @@ def choose_filter(before=None, override=""):
     parts.append(str(an_mod.CLEANUP_DENOISE))
     parts.append("loudnorm=I=%.1f:TP=%.1f:LRA=%.0f" % (an_mod.TARGET_LUFS, an_mod.FINAL_TP,
                                                       an_mod.TARGET_LRA))
-    parts.append("alimiter=limit=%.3f" % an_mod.CLEANUP_LIMIT)
+    # v2.3.63 — resample 뒤 리미터(자동 레벨 0 · 지연 보상) — 피크가 -1 dB 아래로 잡힌다
+    parts.append("aresample=48000")
+    parts.append("alimiter=limit=%.3f:level=0:latency=1" % an_mod.CLEANUP_LIMIT)
     return ",".join(parts)
 
 

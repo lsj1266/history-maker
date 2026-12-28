@@ -118,7 +118,7 @@ class VersionTest(unittest.TestCase):
         self.assertIn("v" + version_mod.VERSION, readme.splitlines()[0])
         # v2.3.48 README 상단 절이 길어져 9000→12000
         # v2.3.57 상단 요약(14종 기능)이 붙어 '200,000' 이 12084자로 밀려 12000→14000
-        head = readme[:17500]   # v2.3.60 14000→16000 · v2.3.61 상단 요약으로 16000→17500
+        head = readme[:19500]   # v2.3.60 14000→16000 · v2.3.61 상단 요약으로 16000→17500
         for w in ("2.3.32", "Typecast", "용식", "200,000", "페이스", "밝게", "upload: false"):
             self.assertIn(w, head, w)
 

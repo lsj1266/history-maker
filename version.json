@@ -1,9 +1,9 @@
 {
-  "version": "2.3.62",
+  "version": "2.3.63",
   "released": "2026-12-28",
-  "notes": "v2.3.62 — 🔊 오디오 잡음(지지직) 제거 + 음량 보정 원격 수리 (kind audio_fix): ① engine/audio_fix.py — 기존 쇼츠 eNTiJ63Bnu4 '지지직거리는소리' 같은 잡음을 소리만 다시 구워 고친다 · 기존 파일·기존 공개 영상 무접촉(옆에 쇼츠_예고편_오디오수리.mp4) · 영상 스트림 그대로 복사(-c:v copy) · 소리만 새로 인코딩 · 재기(before/after: LUFS·트루피크·클리핑·급점프·대역 비율) · analysisOnly 로 재기만 · upload:true 가드 · youtube_unlisted 새 영상 · 표본 mp3 + 오디오수리.json/md 를 sync/history_previews/<…>_audiofix/ 에 배달 · 원장 .remote_audiofix.json 중복 차단 · 본편(target main)은 분석만 ② engine/audio_norm.py — cleanup_filter(highpass=f=70,lowpass=f=14000,afftdn=nr=12:nf=-25:tn=0) · final_af(기존 페이드 + 잡음 제거 + loudnorm=I=-14:TP=-1.5:LRA=11 + alimiter=limit=0.891) — video._mux_audio 최종 합성과 쇼츠 굽기(make_shorts·make_card_shorts·_shorts_with_card)에 적용 · mux_af(v2.3.57) 계약은 그대로 ③ 잡음 통계로 필터를 고른다(choose_filter) — 클리핑이면 adeclip, 급점프면 adeclick 추가 · filter 로 직접 지정 가능 ④ remote_cmd — kind audio_fix · KINDS · 별칭 · normalize(target·analysisOnly·filter) · command_label · target:shorts 가 folder 로 새지 않게 수정 ⑤ 서버 _remote_audio_fix_task + _remote_execute 분기 (지정 채널 토큰만 — 다른 채널 폴백 없음) ⑥ tests/test_v2362.py (24개) · 수리 뒤 클리핑 0 · 트루피크 -1 dB 아래 · -14 LUFS 확인",
-  "zip": "https://raw.githubusercontent.com/lsj1266/history-maker/dist/history-maker-2.3.62.zip",
-  "zipFallback": "https://github.com/lsj1266/history-maker/raw/refs/heads/dist/history-maker-2.3.62.zip",
-  "sha256": "3aa1427812eae0eb6c61e385c454990a992ed80342093ad6e1650a0666e30b3a",
-  "size": 1691179
+  "notes": "v2.3.63 — 🧼 BGM 직류(DC) 버그 수리 — 머니체크 쇼츠 eNTiJ63Bnu4 '지지직거리는소리' 의 진짜 원인: ① engine/music.py _note() 괄호 빠짐(440*(2**(semis-9)/12)) → 모든 음이 사실상 0Hz → 0원 합성 BGM 이 음악이 아니라 +0.45 직류 덩어리 → mix volume 0.11 → +0.05 · loudnorm 이 말 사이 조용한 틈에서 -26dB 까지 부풀려 초저역 펄스·단차(지지직) + TP +0.01 dBTP 로 찢어짐 — 고침: _note = 440*(2.0**((semis-9)/12.0)) (A4=440 · C2=65.4Hz) ② make_bgm·_write_loop_long DC 제거 · mix_filter highpass=f=30 (음성·BGM 양쪽) ③ audio_norm.final_af · audio_fix.choose_filter: loudnorm 뒤 aresample=48000 + alimiter=limit=0.891:level=0:latency=1 (자동 레벨이 피크를 0.94 로 도로 올리던 것 막음 · 실측 -14.3 LUFS · TP -1.5) ④ tests/test_v2363.py · README v2.3.63 요약·자세히 · README 회귀 검사 창 19500→21500/17500→19500",
+  "zip": "https://raw.githubusercontent.com/lsj1266/history-maker/dist/history-maker-2.3.63.zip",
+  "zipFallback": "https://github.com/lsj1266/history-maker/raw/refs/heads/dist/history-maker-2.3.63.zip",
+  "sha256": "acc34646afd8656aab25094cc0d9868def1d50177cbdc06f4213be88f6b01a92",
+  "size": 1697057
 }
