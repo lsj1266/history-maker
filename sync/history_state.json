@@ -2,11 +2,11 @@
   "schema": 1,
   "what": "히스토리메이커 실시간 상태 — 프로그램이 자동으로 씁니다 (로이가 바로 읽는 파일)",
   "version": "2.3.70",
-  "updatedAt": "2026-12-29 02:32:54",
-  "updatedAtIso": "2026-12-29T02:32:54+09:00",
+  "updatedAt": "2026-12-29 02:42:57",
+  "updatedAtIso": "2026-12-29T02:42:57+09:00",
   "device": "DESKTOP-JKR3KH6",
   "status": "idle",
-  "statusNote": "쉬는 중 — 최신 버전 확인됨 (2026-12-29 02:22:58)",
+  "statusNote": "쉬는 중 — 최신 버전 확인됨 (2026-12-29 02:32:59)",
   "currentTask": null,
   "lastTask": {
     "id": "2026-12-29-cutaway-elevator-shorts-v2370",
@@ -20,7 +20,7 @@
   "updater": {
     "enabled": true,
     "version": "2.3.70",
-    "lastCheck": "2026-12-29 02:22:58",
+    "lastCheck": "2026-12-29 02:32:59",
     "lastResult": "uptodate",
     "latest": "2.3.70",
     "applied": "",
@@ -37,7 +37,7 @@
   "voiceResolved": "typecast",
   "keySummary": "무료 Gemini 5개 · 유료 Gemini · Typecast · Pixabay · Hugging Face",
   "remote": {
-    "lastCheck": "2026-12-29 02:32:49",
+    "lastCheck": "2026-12-29 02:42:51",
     "lastResult": "ignored",
     "lastId": "2026-12-29-moneycheck-year-end-tax-v2370",
     "lastTitle": "[건강 도표] 연말정산·종합소득세 1월 전에 안 챙기면 최",
