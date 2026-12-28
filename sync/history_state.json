@@ -2,25 +2,21 @@
   "schema": 1,
   "what": "히스토리메이커 실시간 상태 — 프로그램이 자동으로 씁니다 (로이가 바로 읽는 파일)",
   "version": "2.3.61",
-  "updatedAt": "2026-12-28 09:10:49",
-  "updatedAtIso": "2026-12-28T09:10:49+09:00",
+  "updatedAt": "2026-12-28 09:10:55",
+  "updatedAtIso": "2026-12-28T09:10:55+09:00",
   "device": "DESKTOP-JKR3KH6",
-  "status": "running",
-  "statusNote": "제작 중 — 🧩 무료 스톡 0% 재조립 · 14장면만 · 2026-12-27_1911_아파트 15층 엘리베이터, 케이블이  (youtube_unlisted) · 원격 명령",
-  "currentTask": {
+  "status": "idle",
+  "statusNote": "쉬는 중 — 최신 버전 확인됨 (2026-12-28 09:10:12)",
+  "currentTask": null,
+  "lastTask": {
     "id": "2026-12-28-trim-elevator-5m11-v2361",
     "kind": "remote",
     "title": "🧩 무료 스톡 0% 재조립 · 14장면만 · 2026-12-27_1911_아파트 15층 엘리베이터, 케이블이  (youtube_unlisted)",
-    "step": 0,
     "stepName": "원격 명령",
-    "message": "검수 패키지 이 PC 보관: C:\\히스토리메이커_설치\\히스토리메이커\\영상\\건강창고\\2026-12-27_1911_아파트 15층 엘리베이터, 케이블이 끊어지면 정말 그대로 떨어질까_5m11_trim\\검수\\패키지",
     "overall": 0.0,
-    "percent": 0.0,
-    "stepPct": 0.0,
-    "elapsed": 0,
-    "count": 1
+    "count": 1,
+    "endedAt": "2026-12-28 09:10:49"
   },
-  "lastTask": null,
   "updater": {
     "enabled": true,
     "version": "2.3.61",
@@ -42,11 +38,11 @@
   "keySummary": "무료 Gemini 5개 · 유료 Gemini · Typecast · Pixabay · Hugging Face",
   "remote": {
     "lastCheck": "2026-12-28 08:54:34",
-    "lastResult": "running",
+    "lastResult": "ran",
     "lastId": "2026-12-28-trim-elevator-5m11-v2361",
     "lastTitle": "🧩 무료 스톡 0% 재조립 · 14장면만 · 2026-12-27_1911_아파트 15층 엘리베이터, 케이블이  (youtube_unlisted)",
-    "current": "🧩 무료 스톡 0% 재조립 · 14장면만 · 2026-12-27_1911_아파트 15층 엘리베이터, 케이블이  (youtube_unlisted)",
-    "lastMessage": "검수 패키지 이 PC 보관: C:\\히스토리메이커_설치\\히스토리메이커\\영상\\건강창고\\2026-12-27_1911_아파트 15층 엘리베이터, 케이블이 끊어지면 정말 그대로 떨어질까_5m11_trim\\검수\\패키지",
+    "current": "",
+    "lastMessage": "무료 스톡 0% 재조립 완료 (장면 14개 · 5m11) · https://youtu.be/KbHbb8q5WUg · unlisted · https://youtu.be/MhZrZGc6a-4",
     "lastError": ""
   },
   "lastError": "",
