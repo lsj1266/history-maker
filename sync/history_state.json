@@ -2,11 +2,11 @@
   "schema": 1,
   "what": "히스토리메이커 실시간 상태 — 프로그램이 자동으로 씁니다 (로이가 바로 읽는 파일)",
   "version": "2.3.75",
-  "updatedAt": "2026-12-29 22:09:03",
-  "updatedAtIso": "2026-12-29T22:09:03+09:00",
+  "updatedAt": "2026-12-29 22:19:06",
+  "updatedAtIso": "2026-12-29T22:19:06+09:00",
   "device": "DESKTOP-JKR3KH6",
   "status": "idle",
-  "statusNote": "쉬는 중 — 최신 버전 확인됨 (2026-12-29 22:08:55)",
+  "statusNote": "쉬는 중 — 최신 버전 확인됨 (2026-12-29 22:18:56)",
   "currentTask": null,
   "lastTask": {
     "id": "auto261229-202319-41",
@@ -20,7 +20,7 @@
   "updater": {
     "enabled": true,
     "version": "2.3.75",
-    "lastCheck": "2026-12-29 22:08:55",
+    "lastCheck": "2026-12-29 22:18:56",
     "lastResult": "uptodate",
     "latest": "2.3.75",
     "applied": "",
@@ -37,7 +37,7 @@
   "voiceResolved": "gemini",
   "keySummary": "무료 Gemini 5개 · 유료 Gemini · Typecast · Pixabay · Hugging Face",
   "remote": {
-    "lastCheck": "2026-12-29 22:08:54",
+    "lastCheck": "2026-12-29 22:18:56",
     "lastResult": "ran",
     "lastId": "2026-12-29-algobomyeon-car-height-v2375",
     "lastTitle": "평범한 승용차는 왜 스포츠카처럼 낮고 넓게 안 만들까?",
