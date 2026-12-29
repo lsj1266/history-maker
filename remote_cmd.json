@@ -1,11 +1,10 @@
 {
-  "id": "2026-12-29-algobomyeon-fence-wind-v2371",
+  "id": "2026-12-29-algobomyeon-car-height-v2372",
   "kind": "auto_batch",
-  "approved": true,
   "channelId": "algobomyeon",
-  "topic": "높이 3m 공사장 철판 가림막, 태풍이 불면 왜 종이처럼 안 쓰러질까?",
-  "style": "curiosity",
-  "format": "main",
+  "topic": "평범한 승용차는 왜 스포츠카처럼 낮고 넓게 안 만들까?",
+  "storyPreset": "curiosity",
+  "preset": "curiosity",
   "targetMinutes": 5,
   "voiceEngine": "gemini",
   "geminiVoice": "Charon",
@@ -14,6 +13,6 @@
   "noStockFallback": true,
   "publishMode": "youtube_unlisted",
   "upload": true,
-  "minVersion": "2.3.71",
-  "note": "2026-12-29 성재님 지시(카테고리 맞춰 호기심 자극 주제로 직접 선정·제작) — 주간 벤치마킹 큐 #1 · A→B→C 원리 해부(버팀대→방진망→살수 장치) · 무료 Gemini Charon 성우(0원) · 무료 스톡 0% · 일부공개 우선 검수"
+  "minVersion": "2.3.72",
+  "note": "v2.3.72 첫 실전 검증 (8종 앵글 강제 분산 · 후반 30% 75%↑ · 대사 동기화 0원 모션 오버레이 · 엄격 차단 게이트)"
 }
