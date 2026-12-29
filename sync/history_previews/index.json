@@ -1,9 +1,19 @@
 {
-  "updated": "2026-12-28 16:01:14",
-  "version": "2.3.66",
+  "updated": "2026-12-29 12:12:23",
+  "version": "2.3.71",
   "count": 20,
   "note": "히스토리메이커가 만든 영상의 검수 패키지 목록 (최신이 앞)",
   "videos": [
+    {
+      "id": "2026-12-29_1146_높이 3m 공사장 철판 가림막, 태풍이 불면 왜 종이처럼 안 ",
+      "title": "높이 3m 공사장 철판 가림막, 태풍이 불면 왜 종이처럼 안 쓰러질까?",
+      "at": "2026-12-29 12:12:02",
+      "duration": 385,
+      "mode": "health",
+      "youtubeUrl": "https://youtu.be/ytsFIvWMPmk",
+      "shortsUrl": "https://youtu.be/4gJtFi-oesc",
+      "folder": "C:\\히스토리메이커_설치\\히스토리메이커\\영상\\건강창고\\2026-12-29_1146_높이 3m 공사장 철판 가림막, 태풍이 불면 왜 종이처럼 안 쓰러질까"
+    },
     {
       "id": "2026-12-27_1911_아파트 15층 엘리베이터, 케이블이 끊어지면 정말 그대로 떨어",
       "title": "아파트 15층 엘리베이터, 케이블이 끊어지면 정말 그대로 떨어질까?",
@@ -193,16 +203,6 @@
       "youtubeUrl": "https://youtu.be/3YucQYVoeIs",
       "shortsUrl": "https://youtu.be/sI1OPXesOhY",
       "folder": "C:\\히스토리메이커_설치\\히스토리메이커\\영상\\2026-12-19_0630_인경궁"
-    },
-    {
-      "id": "2026-12-19_0409_인경궁",
-      "title": "임금도 거처 못한 3천 칸의 유령 궁궐, 인경궁의 비극",
-      "at": "2026-12-19 05:00:13",
-      "duration": 256,
-      "mode": "history",
-      "youtubeUrl": "https://youtu.be/zFtjUPGXGdE",
-      "shortsUrl": "https://youtu.be/h7BtJ-IRyCM",
-      "folder": "C:\\히스토리메이커_설치\\히스토리메이커\\영상\\2026-12-19_0409_인경궁"
     }
   ]
 }
