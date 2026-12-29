@@ -557,8 +557,8 @@ def _run_how_it_works_pipeline(job, s):
     """
     mode = story_mod.normalize_mode((job.base or {}).get("mode") or s.get("mode"))
     preset = story_mod.normalize_preset((job.base or {}).get("storyPreset") or s.get("storyPreset"), mode)
-    job.log("제작 모드: %s%s" % (story_mod.MODE_LABEL[mode],
-                              (" · " + story_mod.preset_label(preset, mode)) if story_mod.has_presets(mode) else ""))
+    job.log("제작 모드: " + _mode_log_line(mode, preset, settings=s,
+                                          channel_id=str((job.base or {}).get("channelId") or "")))
     job.log("원리·공학 쇼츠 독립 렌더 경로: 본편(5~7분)과 하이라이트 잘라내기 없이 60~72초 세로 쇼츠(720×1280)만 만듭니다")
     payload = _how_it_works_payload(job)
     script = how_mod.resolve_script(payload)
@@ -748,7 +748,8 @@ def run_pipeline(job, plan_override=None, script_override=None):
         _axis = ""
         if story_mod.is_health(mode):
             _axis = helmand_mod.normalize_axis((job.base or {}).get("axis") or "", default="")
-            if not _axis:
+            # v2.3.73 — 일상·도시 원리(curiosity) 주제는 옛 '황금 3축(중장년 건강)'을 붙이지 않는다
+            if not _axis and not curiosity_mod.is_curiosity_preset(preset):
                 _axis = helmand_mod.axis_of(job.input, default="health")
         subs_on = story_mod.is_text_mode(mode) and bool((job.base or {}).get(
             "subs", s.get("storySubs", True)))
@@ -759,8 +760,7 @@ def run_pipeline(job, plan_override=None, script_override=None):
             _fmt = formats_mod.detect(mode, preset, _axis, _ch_id, _ch_name, job.input or "")
         except Exception:
             _fmt = ""
-        job.log("제작 모드: %s%s" % (story_mod.MODE_LABEL[mode],
-                                  (" · " + story_mod.preset_label(preset, mode)) if story_mod.has_presets(mode) else ""))
+        job.log("제작 모드: " + _mode_log_line(mode, preset, channel=_ch, settings=s, channel_id=_ch_id))
         # v2.3.58 — 무료 스톡 0% 모드 (job.base 우선 · 없으면 저장 설정) + 재조립 자산 재사용 플래그
         _ns_flag = (job.base or {}).get(NO_STOCK_SETTING)
         if _ns_flag is None:
@@ -1747,8 +1747,20 @@ def run_pipeline(job, plan_override=None, script_override=None):
             if qgate.get("strictGateBlocked"):
                 _blocked.append("엄격 품질 게이트 — " + " · ".join(qgate.get("strictGateReasons") or [])[:180])
             if _blocked:
-                raise RuntimeError("[자동 문지기] 업로드 차단 — " + " · ".join(_blocked)
-                                   + " (검수보고를 보고 판단해 주세요)")
+                # v2.3.73 — 차단은 유지하되 제작 전체를 실패로 끝내지 않는다:
+                #   유튜브 업로드만 막고(uploadBlocked) 사람이 눈으로 볼 수 있게
+                #   검수 미리보기(콘택트시트.jpg·검수보고.md)를 sync/history_previews 로 배달한다.
+                _qblk_q = ("[자동 문지기] 업로드 차단 — " + " · ".join(_blocked)
+                           + " (검수보고를 보고 판단해 주세요)")
+                qgate["ok"] = False
+                qgate["uploadBlocked"] = _qblk_q
+                job.log(_qblk_q)
+                job.log("자동 문지기 차단 — 유튜브 업로드만 막고 검수 미리보기(콘택트시트·검수보고)를 배달합니다")
+                try:
+                    _hb_failure(_qblk_q, job.logs,
+                                task={"id": job.id, "title": job.input or plan.get("title") or ""})
+                except Exception:
+                    pass
 
         # v2.3.57 — ④ 첫 15초 이탈 방지 게이트: 질문 + 반전 훅 + 대표 단면·핵심 컷 자동 점검·경고
         try:
@@ -2094,7 +2106,7 @@ def run_pipeline(job, plan_override=None, script_override=None):
             # v2.3.60 — 심각한 주제 오매칭이면 자동 업로드 차단 사유를 결과에 남긴다
             "selfQaBlocked": bool(qgate.get("selfQaBlocked")),
             "selfQaBlockReason": str(qgate.get("selfQaBlockReason") or ""),
-            "uploadBlocked": str(qgate.get("selfQaBlockReason") or ""),
+            "uploadBlocked": str(qgate.get("selfQaBlockReason") or qgate.get("uploadBlocked") or ""),
             # v2.3.60 — 밑에 깔린 실제 원본 그림 기준 반복 지표
             "uniqueSourceImageCount": int(qgate.get("uniqueSourceImageCount") or 0),
             "repeatedSourceImageCount": int(qgate.get("repeatedSourceImageCount") or 0),
@@ -2216,23 +2228,24 @@ def run_batch(batch):
     except Exception:
         pass
     _ch_arg = "" if _ch_id in ("", channels_mod.ALGOBOMYEON["id"]) else _ch_id
+    # v2.3.73 — 로그에는 실제 channelId 프로필 이름(알고보면 TV · 머니체크 TV)으로 — 옛 '건강 도표 전용 채널' 라벨 제거
+    _ch_log = _channel_log_label(mode, _ch_id)
     yt_ready = False
-    _blocked_notes = []          # v2.3.60 — 자체 검수 주제 오매칭으로 자동 업로드를 건너뛴 편의 사유
+    _blocked_notes = []          # v2.3.60 — 자체 검수 주제 오매칭 · v2.3.73 — 자동 문지기 차단으로 업로드를 건너뛴 사유
     try:
         if action != "local":
             yt_ready = _yt_connected(mode, _ch_id or None)
             if yt_ready:
-                batch.log("유튜브 연결 확인 ✓ (%s 전용 채널) — 편마다 자동 업로드합니다"
-                          % story_mod.MODE_SHORT[mode])
+                batch.log("유튜브 연결 확인 ✓ (%s 전용 채널) — 편마다 자동 업로드합니다" % _ch_log)
             else:
                 st = yt_mod.status(mode)
                 if st.get("needsReconnect"):
                     batch.log("%s 유튜브 연결이 만료되었거나 댓글 권한이 없어 재연결이 필요합니다 — "
                               "업로드를 건너뛰고 내 PC에만 저장합니다. (%s)"
-                              % (story_mod.MODE_SHORT[mode], st.get("reason") or ""))
+                              % (_ch_log, st.get("reason") or ""))
                 else:
                     batch.log("%s 전용 유튜브 채널이 연결되어 있지 않아 업로드를 건너뛰고 내 PC에만 저장합니다"
-                              % story_mod.MODE_SHORT[mode])
+                              % _ch_log)
         for i, ep in enumerate(batch.episodes):
             if batch.stop_ev.is_set():
                 batch.status = "cancelled"
@@ -2307,12 +2320,16 @@ def run_batch(batch):
                 up = {"status": "skipped", "reason": "원리·공학 독립 쇼츠 — upload:false 기본값 (내 PC에만 저장)"}
                 batch.log("원리·공학 독립 쇼츠 — upload:false 기본값이라 업로드하지 않고 내 PC에만 저장합니다")
             elif str(job.result.get("uploadBlocked") or ""):
-                # v2.3.60 — 자체 AI 눈 검수가 주제 오매칭을 잡으면 저절로 승인하지 않고 업로드를 건너뛴다
+                # v2.3.60 — 자체 AI 눈 검수 주제 오매칭 / v2.3.73 — 자동 문지기 품질 게이트:
+                #   저절로 승인하지 않고 업로드를 건너뛴다(검수 미리보기는 그대로 배달).
                 _blk_msg = str(job.result.get("uploadBlocked") or "")
+                _qgate_blk = _blk_msg.startswith("[자동 문지기]")
                 up = {"status": "skipped", "code": "self_qa_blocked",
-                      "reason": "자체 검수 차단 — " + _blk_msg}
+                      "reason": ("품질 게이트 차단 — " if _qgate_blk else "자체 검수 차단 — ") + _blk_msg}
                 _blocked_notes.append(_blk_msg)
-                batch.log("⚠ 자체 검수 주제 오매칭으로 자동 업로드를 건너뜁니다 — " + _blk_msg)
+                batch.log(("⚠ 자동 문지기 차단 — 유튜브 업로드를 건너뛰고 검수 미리보기를 배달합니다 — "
+                           if _qgate_blk else
+                           "⚠ 자체 검수 주제 오매칭으로 자동 업로드를 건너뜁니다 — ") + _blk_msg)
             elif action == "local":
                 up = {"status": "skipped", "reason": "내 PC에만 저장"}
             elif not yt_ready:
@@ -2398,7 +2415,7 @@ def run_batch(batch):
                 batch.status = "error"
                 batch.message = "제작에 실패했습니다"
             if _blocked_notes:
-                batch.message += " · 자체 검수 차단 %d편" % len(_blocked_notes)
+                batch.message += " · 업로드 차단 %d편" % len(_blocked_notes)
                 # clear_failure 뒤에도 상태 파일 lastError 에 차단 사유가 남게
                 try:
                     _hb_failure(" · ".join(_blocked_notes)[:300],
@@ -2757,13 +2774,14 @@ def start_auto_batch(b):
     yt_warn = ""
     if action != "local" and not _yt_connected(mode, _ch_id or None):
         yt_st = yt_mod.status(mode)
+        _ch_log_b = _channel_log_label(mode, _ch_id, settings=s, channel=_ch)
         if yt_st.get("needsReconnect"):
             yt_warn = ("%s 유튜브 연결이 만료되어(또는 댓글 권한이 없어) 재연결이 필요합니다 — "
                        "업로드를 건너뛰고 내 PC에만 저장합니다. 설정 ④에서 다시 연결해 주세요. (%s)"
-                       % (story_mod.MODE_SHORT[mode], yt_st.get("reason") or ""))
+                       % (_ch_log_b, yt_st.get("reason") or ""))
         else:
             yt_warn = ("%s 전용 유튜브 채널이 연결되어 있지 않아 업로드를 건너뛰고 내 PC에만 저장합니다."
-                       % story_mod.MODE_SHORT[mode])
+                       % _ch_log_b)
         action = "local"
     interval = auto_mod.clamp_interval(b.get("intervalDays"))
     hour = auto_mod.clamp_hour(b.get("hour"))
@@ -2931,12 +2949,18 @@ def start_auto_batch(b):
         pass
     _given_item = {"title": given, "hook": ""} if given else None
     if _given_item is not None and story_mod.is_health(mode):
-        # v2.3.41 — 직접 준 주제도 축 자동 판별 + 헬마드 사실검증 표시(연금·생활비 축)
-        try:
-            _ga = helmand_mod.axis_of(given, default="health")
-            _given_item = axes_mod._axis_item(_ga, given, "", axes_mod.normalize(s))
-        except Exception:
-            _given_item = {"title": given, "hook": "", "axis": helmand_mod.axis_of(given)}
+        # v2.3.73 — 일상·도시 원리(curiosity · 알고보면 TV)에 직접 준 주제는 옛 '황금 3축'
+        #   (중장년 건강·몸 신호 50%)을 붙이지 않는다 — 실제 프리셋 이름으로 표시한다.
+        if _curio_b:
+            _given_item.update({"axis": "", "preset": "curiosity",
+                                "presetLabel": curiosity_mod.LABEL})
+        else:
+            # v2.3.41 — 직접 준 주제도 축 자동 판별 + 헬마드 사실검증 표시(연금·생활비 축)
+            try:
+                _ga = helmand_mod.axis_of(given, default="health")
+                _given_item = axes_mod._axis_item(_ga, given, "", axes_mod.normalize(s))
+            except Exception:
+                _given_item = {"title": given, "hook": "", "axis": helmand_mod.axis_of(given)}
     topics = yt_topics or (([_given_item] if _given_item else []) + picked)
     # v2.3.57 — ⑬ 고단가 RPM 키워드 우선 점수제 (머니체크 TV: 연금·건보료·절세·보험·대출 가점)
     try:
@@ -3033,8 +3057,10 @@ def start_auto_batch(b):
                       % (format(pace_mod.MAIN_CHARS_MIN, ","), format(pace_mod.MAIN_CHARS_MAX, ",")))
         batch.log("채널: " + channels_mod.channel_line(_ch) + (" · " + str(_ch.get("axesNote") or "")
                                                           if (_ch and _ch.get("axesNote")) else ""))
-        batch.log("황금 3축 주제 로테이션: " + axes_mod.ratio_line(s))
-        batch.log(axes_mod.how_line(s))
+        if not _curio_b:
+            # v2.3.73 — 일상·도시 원리 편에는 옛 '황금 3축(중장년 건강·몸 신호 50% …)' 라벨을 찍지 않는다
+            batch.log("황금 3축 주제 로테이션: " + axes_mod.ratio_line(s))
+            batch.log(axes_mod.how_line(s))
         if _curio_b:
             # v2.3.50 — 🏙️ 일상·도시 원리 프리셋 로그
             batch.log("일상·도시 원리: " + curiosity_mod.FORMULA_LINE)
@@ -3050,14 +3076,14 @@ def start_auto_batch(b):
             # v2.3.58 — 무료 스톡 0% 모드
             batch.log("무료 스톡 0% 모드: Pixabay 실사 사진·동영상 스톡 0컷 — AI 설명 그림 + 깔끔한 핵심 문구 카드 + 켄번즈로만 구성합니다")
         try:
-            batch.log("황금 3축 " + axes_mod.rotation_line(s, channel=_ch_arg))
+            if not _curio_b:
+                batch.log("황금 3축 " + axes_mod.rotation_line(s, channel=_ch_arg))
         except Exception:
             pass
         if _axes_on:
             batch.log("생활상식 축 회차 교대: 누적 offset %d → %d · 생활상식 %d편 중 원리·공학 %d편"
                       % (_how_off, _how_next, _home_slots, _how_picked))
-    batch.log("제작 모드: %s%s" % (story_mod.MODE_LABEL[mode],
-                                  (" · " + story_mod.preset_label(preset, mode)) if story_mod.has_presets(mode) else ""))
+    batch.log("제작 모드: " + _mode_log_line(mode, preset, channel=_ch, settings=s, channel_id=_ch_id))
     if b.get("veoOpening") is not None or b.get("openingClips") is not None:
         # v2.3.12 — 원격·화면에서 넘어온 오프닝 설정을 로그에 그대로 남긴다
         batch.log("오프닝 움직이는 영상: %s" % (
@@ -3107,8 +3133,13 @@ def start_auto_batch(b):
     if yt_info.get("url"):
         batch.log("유튜브 스토리 자료: %s" % (yt_info.get("title") or yt_info["url"])[:80])
     for i, t in enumerate(topics, 1):
-        _axl = (" [%s %s %d%%]" % (t.get("axisEmoji") or "", t.get("axisLabel") or "",
-                                    int(t.get("ratio") or 0))) if t.get("axis") else ""
+        _axl = ""
+        if t.get("presetLabel"):
+            # v2.3.73 — 일상·도시 원리 등 프리셋 주제는 옛 황금 3축 라벨 대신 프리셋 이름으로
+            _axl = " [%s]" % t.get("presetLabel")
+        elif t.get("axis"):
+            _axl = " [%s %s %d%%]" % (t.get("axisEmoji") or "", t.get("axisLabel") or "",
+                                        int(t.get("ratio") or 0))
         _fml = (" [%s %s]" % (t.get("formatEmoji") or "", t.get("formatLabel") or "")
                 if t.get("format") == how_mod.FORMAT else "")
         batch.log("  %d편 주제: %s%s%s%s" % (i, t["title"], _axl, _fml,
@@ -3202,16 +3233,16 @@ def _remote_upload_task(cmd):
         return yt_mod._bearer(mode, channel=ch_arg or None)
 
     def _upload_fn(result, action, publish_at, log, token, mode, comment):
-        # v2.3.60 — 자체 검수 주제 오매칭(자동 업로드 차단)으로 막힌 편은 upload_task 로도 저절로 올리지 않는다
+        # v2.3.60 — 자체 검수 주제 오매칭 · v2.3.73 — 자동 문지기 품질 게이트로 막힌 편은 upload_task 로도 저절로 올리지 않는다
         #   (명령에 ignoreSelfQa:true 를 따로 주면 사람의 명시 승인으로 보고 진행)
         _blk = str((result or {}).get("uploadBlocked") or "")
         if _blk and (cmd or {}).get("ignoreSelfQa") is not True:
             try:
-                log("자체 검수 차단 편이라 업로드를 건너뜁니다: " + _blk)
+                log("업로드 차단 편이라 업로드를 건너뜁니다: " + _blk)
             except Exception:
                 pass
             return {"status": "skipped", "code": "self_qa_blocked",
-                    "reason": "자체 검수 차단 — " + _blk}
+                    "reason": "업로드 차단 — " + _blk}
         _up = auto_mod.upload_episode(result, action, publish_at, log=log, token=token,
                                       comment=comment, mode=mode)
         try:
@@ -3568,7 +3599,8 @@ def _remote_audio_fix_task(cmd):
 
 
 def _remote_cutaway_shorts_task(cmd):
-    """v2.3.72 — 🎬 cutaway_shorts: 0원 9:16 단면도 애니메이션 쇼츠(밝은 건축 단면도 배경 · 2K 1440×2560 · 추적 카메라 · Pretendard 타이포 · CRF 14).
+    """v2.3.73 — 🛠 연속 유사 구도 자동 수리(engine/health.py repair_similar_shots · 0원 재구도 크롭·도면 교체) · 차단 시 검수 미리보기 배달 · channelId/preset 라벨 수리 — cutaway_shorts 단면도 애니메이션 쇼츠 렌더는 그대로(0원).
+    v2.3.72 — 🎬 cutaway_shorts: 0원 9:16 단면도 애니메이션 쇼츠(밝은 건축 단면도 배경 · 2K 1440×2560 · 추적 카메라 · Pretendard 타이포 · CRF 14).
     v2.3.72 — 같은 판의 반복 구도·글자 카드·모션 개선은 본편 파이프라인(engine/curiosity.py AI_SHOT_ANGLES · quality_guard.strict_visual_report · narration_motion)에 적용.
 
     v2.3.71 — 성재님 "배경을밝게해" · "신비한건축같은 글씨체.영상수준으로":
@@ -3790,9 +3822,9 @@ def _manual_upload(job, action, publish_at, mode=None):
         _chj = str((job.base or {}).get("channelId") or job.result.get("channelId") or "")
         _chj_arg = "" if _chj in ("", channels_mod.ALGOBOMYEON["id"]) else _chj
         _mus = util.load_settings()
-        # v2.3.60 — 자체 검수 주제 오매칭으로 자동 차단된 편이다 — 사람이 버튼으로 올리는 경우에는 경고만 남기고 진행
+        # v2.3.60 — 자체 검수 주제 오매칭 · v2.3.73 — 자동 문지기로 자동 차단된 편이다 — 사람이 버튼으로 올리는 경우에는 경고만 남기고 진행
         if str(job.result.get("uploadBlocked") or ""):
-            job.log("⚠ 자체 검수 주제 오매칭이 잡힌 편입니다 (사람이 직접 올리는 경우에만 진행): "
+            job.log("⚠ 업로드 차단 사유가 기록된 편입니다 (사람이 직접 올리는 경우에만 진행): "
                     + str(job.result.get("uploadBlocked") or "")[:160])
         up = _call_upload_episode(job.result, action, publish_at, log=job.log, mode=mode,
                                   token=_yt_token(mode, _chj_arg or None),
@@ -4937,6 +4969,49 @@ def _health_channel_name(settings=None):
     return v
 
 
+def _resolved_channel(settings=None, channel_id="", channel=None):
+    """v2.3.73 — 이번 작업의 채널 프로필 (인자 우선 · 없으면 channelId → 활성)."""
+    if isinstance(channel, dict) and channel:
+        return channel
+    try:
+        s2 = settings if isinstance(settings, dict) else util.load_settings()
+        return channels_mod.resolve(s2, str(channel_id or ""))
+    except Exception:
+        return None
+
+
+def _channel_log_label(mode, channel_id="", settings=None, channel=None):
+    """v2.3.73 — 로그용 채널 이름 — 실제 channelId 프로필 이름을 우선한다.
+
+    health 모드에는 모든 채널이 mode='health' 로 들어와(알고보면 TV · 머니체크 TV 둘 다),
+    로그가 옛 health 라벨('건강 도표 전용 채널')로 찍히던 혼선을 막는다.
+    """
+    m = story_mod.normalize_mode(mode)
+    if story_mod.is_health(m):
+        prof = _resolved_channel(settings, channel_id, channel)
+        nm = str((prof or {}).get("name") or "").strip()
+        if nm:
+            return nm
+    return story_mod.MODE_SHORT.get(m, str(mode))
+
+
+def _mode_log_line(mode, preset="", channel=None, settings=None, channel_id=""):
+    """v2.3.73 — '제작 모드:' 한 줄 — 실제 채널 이름 · 프리셋 이름으로 (옛 '건강·운동 도표' 고정 라벨 제거)."""
+    m = story_mod.normalize_mode(mode)
+    pl = ""
+    try:
+        if story_mod.has_presets(m):
+            pl = story_mod.preset_label(preset, m)
+    except Exception:
+        pl = ""
+    if story_mod.is_health(m):
+        prof = _resolved_channel(settings, channel_id, channel)
+        nm = str((prof or {}).get("name") or "").strip() or story_mod.MODE_SHORT.get(m, m)
+        return ("%s · %s" % (nm, pl)) if pl else nm
+    base = story_mod.MODE_LABEL.get(m, str(mode))
+    return (base + " · " + pl) if pl else base
+
+
 def _channel_display_name(settings=None, channel=None):
     """v2.3.45 — 이번 작업 채널의 표시명(배지·워터마크·설명란).
 
@@ -5805,7 +5880,7 @@ class Handler(BaseHTTPRequestHandler):
                 _chu_arg = "" if _chu in ("", channels_mod.ALGOBOMYEON["id"]) else _chu
                 if not _yt_connected(mode, _chu or None):
                     return self._json({"error": "%s 전용 유튜브 채널을 먼저 연결해 주세요. (⚙ 설정 → ④)"
-                                                % story_mod.MODE_SHORT[mode]}, 400)
+                                                % _channel_log_label(mode, _chu)}, 400)
                 action = auto_mod.clamp_action(b.get("action") or "unlisted")
                 if action == "local":
                     action = "unlisted"

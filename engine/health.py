@@ -4480,6 +4480,214 @@ def _curiosity_image_led(plan_specs):
 
 
 
+# ================================================================== v2.3.73 — 연속 유사 구도 자동 수리 (0원)
+# 성재님 2026-12-29 — v2.3.72 승용차 편(25장면 · AI 그림 18컷 + 0원 도면 7컷 · 381초)이 엄격 품질 게이트
+#   "연속 유사 구도(같은 앵글) 2컷 — 컷 4, 7, 10, 13, 16, 18, 21, 24" 로 업로드 차단(37분 소모).
+#   · AI 그림 18컷은 8앵글 로테이션을 그대로 탔고 이웃한 컷의 앵글 id 도 서로 달랐지만,
+#     0원 도면 7컷을 건너뛴 자리(컷 2↔4 · 5↔7 · 8↔10 …)에서 이웃한 AI 그림 끼리 지각 해시
+#     (dHash ≤ 8 · aHash ≤ 2)가 같다고 판정됐다 — 앵글 순서쌍 (low_front→joint_closeup),
+#     (ground_section→top_down), (force_view→human_scale), (contrast→street_wide) 가 규칙적으로 반복.
+#   → 문지기 기준은 느슨하게 풀지 않는다. 대신 렌더 조립 전(plan_specs 확정 직후)에 게이트와 **같은**
+#     strict_visual_report 를 먼저 돌려, 걸리는 컷을 0원으로 바꿔 다시 검사하는 루프를 둔다:
+#       ① 0원 재구도 — 배율·초점을 바꾼 크롭으로 다른 화면 구성의 새 그림 파일을 만든다
+#          (가로 뒤집기는 aHash 가 그대로라 소용없다 — 평균 해시는 좌우 대칭에 둔감)
+#       ② 그래도 이웃과 같으면 0원 도면·시각화 그래픽(narration_motion.graphic_slide)으로 교체
+SIMILAR_REPAIR_ROUNDS = 6
+_REFRAME_PLAN = ((1.26, 0.5, 0.5), (1.34, 0.38, 0.42), (1.42, 0.62, 0.58),
+                 (1.32, 0.3, 0.62), (1.48, 0.68, 0.34), (1.56, 0.5, 0.5))
+
+
+def _plan_visual_records(plan_specs):
+    """plan_specs → strict_visual_report 가 읽는 것과 같은 모양의 컷 기록(렌더 전 점검용)."""
+    rows = []
+    cno = 0
+    for i, specs in enumerate(plan_specs or []):
+        for spec in specs:
+            cno += 1
+            slv = spec.get("slide") if isinstance(spec.get("slide"), dict) else {}
+            p = str(slv.get("photo") or "")
+            is_photo = bool(spec.get("kind") == "photo" and p and os.path.isfile(p))
+            is_ai = bool(is_photo and slv.get("ai_explain"))
+            is_graph = bool(not is_ai and (spec.get("_narration_graphic") or slv.get("narration_graphic")))
+            seg = spec.get("seg") if isinstance(spec.get("seg"), dict) else {}
+            try:
+                dur = float(seg.get("seg") or 1.0)
+            except Exception:
+                dur = 1.0
+            rec = {"cut_no": cno, "scene": i, "text": str(spec.get("text") or ""), "seg": dur,
+                   "kind": "photo" if is_photo else "diagram", "photo": is_photo,
+                   "ai_explain": is_ai, "asset_kind": "ai_explain" if is_ai else "",
+                   "photo_path": p if is_photo else "",
+                   "ai_shot": str(slv.get("ai_shot") or "") if is_ai else ""}
+            if is_graph:
+                rec.update({"narration_graphic": True, "graphic_path": p,
+                            "graphic_kind": str(slv.get("graphic_kind") or "")})
+            rows.append(rec)
+    return rows
+
+
+def reframe_picture(src, dst, variant=0):
+    """v2.3.73 — 0원 재구도: 배율·초점을 바꾼 크롭으로 '다른 화면 구성'의 그림을 새로 저장.
+
+    원본은 그대로 두고 새 파일(dst)을 만든다. 가로 뒤집기는 aHash 가 그대로라 쓰지 않는다.
+    반환: {"ok", "path", "zoom", "focus", "box"} | {"ok": False, "error"}
+    """
+    try:
+        from PIL import Image
+        with Image.open(src) as im:
+            im = im.convert("RGB")
+            w, h = im.size
+            if w < 16 or h < 16:
+                return {"ok": False, "error": "small"}
+            z, fx, fy = _REFRAME_PLAN[int(variant or 0) % len(_REFRAME_PLAN)]
+            cw, ch = max(8, int(w / z)), max(8, int(h / z))
+            x0 = int(round(max(0, min(w - cw, (w - cw) * fx))))
+            y0 = int(round(max(0, min(h - ch, (h - ch) * fy))))
+            out = im.crop((x0, y0, x0 + cw, y0 + ch)).resize((w, h), Image.LANCZOS)
+            ensure_dir(os.path.dirname(os.path.abspath(dst)))
+            out.save(dst, "JPEG", quality=92)
+        return {"ok": True, "path": dst, "zoom": z, "focus": [fx, fy],
+                "box": [x0, y0, x0 + cw, y0 + ch]}
+    except Exception as ex:
+        return {"ok": False, "error": str(ex)[:120]}
+
+
+def repair_similar_shots(plan_specs, folder, topic="", log=print, graphic_report=None):
+    """v2.3.73 — 렌더 조립 전 연속 유사 구도 자동 수리 루프(0원 · 문지기 기준 그대로).
+
+    strict_visual_report 로 지금 plan_specs 를 먼저 검사해 '연속 유사 구도'에 걸린 뒤 컷을
+    ① 0원 재구도 크롭 → ② 0원 도면·시각화 그래픽 순으로 바꿔 교체하고 다시 검사한다.
+    다른 컷(도면 그래픽 제외)과 지각 해시가 겹치지 않는 후보만 채택한다.
+    반환: {"enabled", "rounds", "reframed": [...], "toGraphic": [...], "unresolved": [...],
+           "before": {...}, "after": {...}, "line"}
+    """
+    rep = {"enabled": False, "rounds": 0, "reframed": [], "toGraphic": [],
+           "unresolved": [], "before": None, "after": None, "line": ""}
+    try:
+        from . import quality_guard as qg
+    except Exception:
+        return rep
+    specs_by_cut = {}
+    cno = 0
+    for i, specs in enumerate(plan_specs or []):
+        for spec in specs:
+            cno += 1
+            specs_by_cut[cno] = spec
+    n_scenes = len([s for s in (plan_specs or []) if s])
+    reframe_dir = ensure_dir(os.path.join(folder, "ai_explain", "reframe"))
+    gdir = ensure_dir(os.path.join(folder, "graphics"))
+
+    def _report():
+        return qg.strict_visual_report(_plan_visual_records(plan_specs), scene_count=n_scenes)
+
+    def _distinct(path, skip_cut):
+        """새 그림이 다른 그림(도면 제외)과 지각적으로 다르고 빈 그림이 아닌가."""
+        info = qg.perceptual_info(path)
+        if not info or info.get("flat"):
+            return False
+        for r in _plan_visual_records(plan_specs):
+            if int(r.get("cut_no") or 0) == int(skip_cut):
+                continue
+            if r.get("narration_graphic") or not r.get("photo_path"):
+                continue
+            oi = qg.perceptual_info(str(r.get("photo_path")))
+            if oi and not oi.get("flat") and qg.perceptual_same(info, oi):
+                return False
+        return True
+
+    before = _report()
+    rep["before"] = before
+    rep["enabled"] = True
+    if not (before.get("similarPairs") or []):
+        rep["after"] = before
+        rep["line"] = "연속 유사 구도 자동 수리: 걸린 컷 0 (그대로 진행)"
+        return rep
+    for rnd in range(int(SIMILAR_REPAIR_ROUNDS)):
+        cur = _report()
+        pairs = list(cur.get("similarPairs") or [])
+        if not pairs:
+            break
+        rep["rounds"] = rnd + 1
+        did = False
+        for pair in pairs[:12]:
+            cut = int(pair.get("cut") or 0)
+            spec = specs_by_cut.get(cut)
+            if not isinstance(spec, dict):
+                continue
+            slv = spec.get("slide") if isinstance(spec.get("slide"), dict) else {}
+            p = str(slv.get("photo") or "")
+            if not p or not os.path.isfile(p):
+                continue
+            how = str(pair.get("how") or "")
+            done_this = False
+            for k in range(len(_REFRAME_PLAN)):
+                dst = os.path.join(reframe_dir, "cut_%03d_r%d.jpg" % (cut, k + 1))
+                res = reframe_picture(p, dst, variant=k)
+                if not res.get("ok"):
+                    continue
+                if not _distinct(dst, cut):
+                    continue
+                base_shot = str(slv.get("ai_shot") or "")
+                slv["ai_shot_base"] = base_shot
+                slv["ai_shot"] = ((base_shot + "_r%d" % (k + 1)) if base_shot
+                                  else ("reframe_r%d" % (k + 1)))
+                slv["ai_reframe"] = {"from": os.path.basename(p), "to": os.path.basename(dst),
+                                     "zoom": res.get("zoom"), "focus": res.get("focus"),
+                                     "round": rnd + 1}
+                slv["photo"] = dst
+                rep["reframed"].append({"cut": cut, "from": os.path.basename(p),
+                                        "to": os.path.basename(dst), "shot": slv["ai_shot"],
+                                        "zoom": res.get("zoom"), "how": how})
+                try:
+                    log("유사 구도 자동 수리 %d회차: 컷 %d (%s) → 0원 재구도 크롭 %.2f× · 앵글 %s"
+                        % (rnd + 1, cut, how or "?", float(res.get("zoom") or 0.0),
+                           slv["ai_shot"]))
+                except Exception:
+                    pass
+                done_this, did = True, True
+                break
+            if done_this:
+                continue
+            gp = os.path.join(gdir, "repair_%03d.png" % cut)
+            try:
+                gsl = narration_motion_mod.graphic_slide(spec.get("text") or "", gp,
+                                                         topic=str(topic or ""), variant=cut + rnd)
+                spec["slide"] = gsl
+                spec["_narration_graphic"] = True
+                spec["kind"] = "diagram"
+                rep["toGraphic"].append({"cut": cut, "graphic": os.path.basename(gp), "how": how})
+                if isinstance(graphic_report, dict):
+                    graphic_report["enabled"] = True
+                    graphic_report["rendered"] = int(graphic_report.get("rendered") or 0) + 1
+                    gk = str(gsl.get("graphic_kind") or "")
+                    if gk:
+                        kinds = graphic_report.get("kinds")
+                        if not isinstance(kinds, dict):
+                            kinds = {}
+                            graphic_report["kinds"] = kinds
+                        kinds[gk] = int(kinds.get(gk) or 0) + 1
+                try:
+                    log("유사 구도 자동 수리 %d회차: 컷 %d (%s) → 0원 도면 그래픽으로 교체 (%s)"
+                        % (rnd + 1, cut, how or "?", str(gsl.get("graphic_kind") or "")))
+                except Exception:
+                    pass
+                did = True
+            except Exception as ex:
+                try:
+                    log("유사 구도 수리: 컷 %d 를 도면 그래픽으로 바꾸지 못했습니다: %s" % (cut, str(ex)[:80]))
+                except Exception:
+                    pass
+        if not did:
+            break
+    after = _report()
+    rep["after"] = after
+    rep["unresolved"] = list(after.get("similarPairs") or [])
+    rep["line"] = ("연속 유사 구도 자동 수리: %d회차 · 재구도 %d컷 · 도면 교체 %d컷 · 남은 유사 %d쌍"
+                   % (int(rep.get("rounds") or 0), len(rep["reframed"]), len(rep["toGraphic"]),
+                      len(rep["unresolved"])))
+    return rep
+
+
 def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folder, gap=0.8,
                 settings=None, log=print, progress=None, watermark=DEFAULT_CHANNEL_NAME,
                 searcher=None, max_seg=None, min_seg=None, videos=True,
@@ -5152,6 +5360,25 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
                    image_led.get("callouts", 0), image_led.get("mergedCuts", 0)))
         except Exception:
             pass
+    # ============================================================== v2.3.73 — 연속 유사 구도 자동 수리 (렌더 조립 전 · 0원)
+    #   문지기 기준은 그대로 두고, 렌더 전에 같은 검사(strict_visual_report)를 먼저 돌려 걸리는 컷을
+    #   다른 구도(0원 재구도 크롭) · 0원 도면 그래픽으로 바꿔 다시 검사한다.
+    similar_repair_rep = {"enabled": False, "rounds": 0, "reframed": [], "toGraphic": [],
+                          "unresolved": [], "line": ""}
+    if no_stock and curio is not None:
+        try:
+            similar_repair_rep = repair_similar_shots(
+                plan_specs, folder, topic=str(board.get("title") or ""), log=log,
+                graphic_report=graphic_report)
+            if similar_repair_rep.get("enabled"):
+                log(str(similar_repair_rep.get("line") or ""))
+        except InterruptedError:
+            raise
+        except Exception as ex:
+            try:
+                log("연속 유사 구도 자동 수리를 건너뜁니다: %s" % str(ex)[:100])
+            except Exception:
+                pass
     # v2.3.39 — 동작 문장은 즉시 영상 클립 · 나머지 정기 혼합으로 전체 약 30%(25~35%)까지
     photo_flags = []
     for specs in plan_specs:
@@ -5380,6 +5607,9 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
                                 "ai_usd": float(slv.get("ai_usd") or 0.0),
                                 "ai_prompt": str(slv.get("ai_prompt") or ""),
                                 "ai_shot": str(slv.get("ai_shot") or ""),
+                                # v2.3.73 — 연속 유사 구도 자동 수리로 0원 재구도 크롭한 컷이면 그 내역을 남긴다
+                                "ai_shot_base": str(slv.get("ai_shot_base") or ""),
+                                "ai_reframe": (dict(slv.get("ai_reframe")) if isinstance(slv.get("ai_reframe"), dict) else None),
                                 "match_ok": True, "relevance": 1.0})
             else:
                 rec.update({"asset_id": "", "asset_kind": "", "asset_url": "",
@@ -5691,6 +5921,7 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
             "motionGfx": motion_gfx_rep,
             "motionOverlay": motion_overlay_rep,
             "narrationGraphics": graphic_report,
+            "similarRepair": similar_repair_rep,
             "aiExplain": ai_report}
     board["cuts"] = {"count": len(cut_plan), "maxSeg": rep["maxSeg"], "avgSeg": rep["avgSeg"],
                      "photos": n_photo, "diagrams": n_diagram, "videos": n_video,
@@ -5701,6 +5932,7 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
                      "motionGfx": motion_gfx_rep,
                      "motionOverlay": motion_overlay_rep,
                      "narrationGraphics": graphic_report,
+                     "similarRepair": similar_repair_rep,
                      "uniqueSourceImageCount": int(src_image.get("uniqueSourceImageCount") or 0),
                      "repeatedSourceImageCount": int(src_image.get("repeatedSourceImageCount") or 0),
                      "maxConsecutiveSameSource": int(src_image.get("maxConsecutiveSameSource") or 0)}

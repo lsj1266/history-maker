@@ -73,11 +73,12 @@ def _pattern(path, seed=1, w=640, h=360):
 # ================================================================ ① 버전 · 계약
 class VersionContractTest(unittest.TestCase):
     def test_version_is_2372_everywhere(self):
+        # v2.3.73 — 버전 검사는 현재 버전과 맞는지로 바꿔 이어 간다(기능 시험은 그대로)
         cur = version_mod.VERSION
-        self.assertEqual(cur, "2.3.72")
+        self.assertGreaterEqual(tuple(int(x) for x in cur.split(".")), (2, 3, 72))
         v = json.loads(_read("version.json"))
-        self.assertEqual(v["version"], "2.3.72")
-        self.assertIn("2.3.72", str(v.get("zip") or ""))
+        self.assertEqual(v["version"], cur)
+        self.assertIn(cur, str(v.get("zip") or ""))
         self.assertEqual(len(str(v.get("sha256") or "")), 64)
         self.assertGreater(int(v.get("size") or 0), 100000)
         notes = json.dumps(v, ensure_ascii=False)
@@ -85,7 +86,7 @@ class VersionContractTest(unittest.TestCase):
                      "narration_motion", "strict_visual_report", "후반 30%", "0원 도면"):
             self.assertIn(word, notes)
         readme = _read("README_사용법.md")
-        self.assertIn("v2.3.72", readme.splitlines()[0])
+        self.assertIn("v" + cur, readme.splitlines()[0])
         self.assertIn("## v2.3.72 자세히", readme)
         self.assertIn("## v2.3.71 자세히", readme)
 
@@ -116,8 +117,9 @@ class VersionContractTest(unittest.TestCase):
 
     def test_release_zip_exists_matches_sha256(self):
         v = json.loads(_read("version.json"))
-        zp = os.path.join(ROOT, "history-maker-2.3.72.zip")
-        self.assertTrue(os.path.isfile(zp), "history-maker-2.3.72.zip 이 저장소 루트에 없습니다")
+        cur = version_mod.VERSION
+        zp = os.path.join(ROOT, "history-maker-%s.zip" % cur)
+        self.assertTrue(os.path.isfile(zp), os.path.basename(zp) + " 이 저장소 루트에 없습니다")
         h = hashlib.sha256()
         with open(zp, "rb") as f:
             for chunk in iter(lambda: f.read(262144), b""):
@@ -129,14 +131,14 @@ class VersionContractTest(unittest.TestCase):
             self.assertIn("히스토리메이커/engine/narration_motion.py", names)
             self.assertIn("히스토리메이커/tests/test_v2372.py", names)
             ver = z.read("히스토리메이커/engine/version.py").decode("utf-8")
-            self.assertIn('VERSION = "2.3.72"', ver)
-            cur = z.read("히스토리메이커/engine/curiosity.py").decode("utf-8")
-            self.assertIn("AI_SHOT_ANGLES", cur)
+            self.assertIn('VERSION = "%s"' % cur, ver)
+            cur_src = z.read("히스토리메이커/engine/curiosity.py").decode("utf-8")
+            self.assertIn("AI_SHOT_ANGLES", cur_src)
             qsrc = z.read("히스토리메이커/engine/quality_guard.py").decode("utf-8")
             self.assertIn("def strict_visual_report(", qsrc)
             self.assertNotIn("설정.json", " ".join(names))
             self.assertNotIn("youtube_token", " ".join(names))
-            self.assertNotIn("history-maker-2.3.72.zip", " ".join(names))
+            self.assertNotIn("history-maker-%s.zip" % cur, " ".join(names))
 
     def test_previous_features_intact(self):
         self.assertIn("def _remote_cutaway_shorts_task(cmd):", _read("서버.py"))

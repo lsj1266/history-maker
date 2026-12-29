@@ -820,7 +820,9 @@ def strict_visual_report(records, scene_count=None):
         if run > max_run:
             max_run = run
         prev_cno = cno
-        prev_shot = shot or (prev_shot if not same else "")
+        # v2.3.73 — 앵글 id 가 없는 컷(실사·0원 도면)은 앞 컷의 앵글 id 를 물려받지 않는다
+        #   (전에는 shot 이 빈 컷 뒤에서도 앞의 앵글 id 가 남아, 사이에 다른 그림이 끼어도 '같은 앵글'로 오탐)
+        prev_shot = shot
         prev_info = info or {}
     # ④ 후반 30% 구간(시간 기준) 그림 커버리지
     total = sum(durs) or 0.0
@@ -843,8 +845,17 @@ def strict_visual_report(records, scene_count=None):
         reasons.append("단색 글자만 있는 카드 %d컷(%.0f%%) > 15%%"
                        % (len(blank_cuts), blank_ratio * 100.0))
     if max_run > STRICT_SIMILAR_RUN_MAX:
-        reasons.append("연속 유사 구도(같은 앵글) %d컷 — 컷 %s"
-                       % (max_run, ", ".join(str(x["cut"]) for x in similar_pairs[:8])))
+        # v2.3.73 — 원인을 구분해 남긴다: 앵글 id 가 같은 쌍(shot) vs 지각 해시가 겹친 쌍(dHash/aHash)
+        _how_shot = sum(1 for x in similar_pairs if str(x.get("how") or "").startswith("shot:"))
+        _how_ph = len(similar_pairs) - _how_shot
+        _cause = []
+        if _how_shot:
+            _cause.append("같은 앵글 %d쌍" % _how_shot)
+        if _how_ph:
+            _cause.append("지각 유사(dHash·aHash) %d쌍" % _how_ph)
+        reasons.append("연속 유사 구도(같은 앵글) %d컷 — 컷 %s%s"
+                       % (max_run, ", ".join(str(x["cut"]) for x in similar_pairs[:8]),
+                          (" · 원인 " + " · ".join(_cause)) if _cause else ""))
     if scene_count and tail_cov < STRICT_TAIL30_COVERAGE_MIN:
         reasons.append("후반 30%% 구간 그림 커버리지 %.0f%% < 75%%" % (tail_cov * 100.0))
     out.update({
