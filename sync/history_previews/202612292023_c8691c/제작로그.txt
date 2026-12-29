@@ -1,0 +1,300 @@
+20:30:55  AI 설명 그림: HF FLUX 실패 (Hugging Face Space 오류: null) — 무료 Pollinations로
+20:31:01  핵심 원리 AI 설명 그림 컷 11 유료 실패 (이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepa) → 0원 무료 재시도 성공 (다른 앵글 ground_section)
+20:31:01  핵심 원리 AI 설명 그림 2/18 — 컷 11 · Pollinations FLUX (키 없이 무료 0원) · 앵글 ground_section · 77.3s · 0원
+20:31:02  Z-Image-Turbo (2) 혼잡 (Space 접수 실패 (404)) — 4초 뒤 다시
+20:31:07  Z-Image-Turbo (2) 혼잡 (Space 접수 실패 (404)) — 8초 뒤 다시
+20:31:15  Qwen-Image 혼잡 (Space 접수 실패 (404)) — 4초 뒤 다시
+20:31:20  Qwen-Image 혼잡 (Space 접수 실패 (404)) — 8초 뒤 다시
+20:31:28  AI 설명 그림: 무료 고화질 Space 실패 (Space 접수 실패 (404)) — 다음 무료 엔진으로
+20:31:29  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 4초 뒤 다시 시도
+20:31:34  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 8초 뒤 다시 시도
+20:31:43  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 12초 뒤 다시 시도
+20:31:57  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 16초 뒤 다시 시도
+20:32:13  AI 설명 그림: HF FLUX 실패 (Hugging Face Space 오류: null) — 무료 Pollinations로
+20:32:20  핵심 원리 AI 설명 그림 컷 15 유료 실패 (이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepa) → 0원 무료 재시도 성공 (다른 앵글 ground_section)
+20:32:20  핵심 원리 AI 설명 그림 3/18 — 컷 15 · Pollinations FLUX (키 없이 무료 0원) · 앵글 ground_section · 77.9s · 0원
+20:32:20  Z-Image-Turbo (2) 혼잡 (Space 접수 실패 (404)) — 4초 뒤 다시
+20:32:25  Z-Image-Turbo (2) 혼잡 (Space 접수 실패 (404)) — 8초 뒤 다시
+20:32:34  Qwen-Image 혼잡 (Space 접수 실패 (404)) — 4초 뒤 다시
+20:32:39  Qwen-Image 혼잡 (Space 접수 실패 (404)) — 8초 뒤 다시
+20:32:47  AI 설명 그림: 무료 고화질 Space 실패 (Space 접수 실패 (404)) — 다음 무료 엔진으로
+20:32:48  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 4초 뒤 다시 시도
+20:32:53  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 8초 뒤 다시 시도
+20:33:02  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 12초 뒤 다시 시도
+20:33:15  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 16초 뒤 다시 시도
+20:33:31  AI 설명 그림: HF FLUX 실패 (Hugging Face Space 오류: null) — 무료 Pollinations로
+20:33:34  무료 AI 한도 — 13초 쉬고 turbo 모델로 다시 (그림 ai_cut_024.jpg)
+20:33:48  무료 AI 한도 — 48초 쉬고 flux 모델로 다시 (그림 ai_cut_024.jpg)
+20:34:42  핵심 원리 AI 설명 그림 컷 24 유료 실패 (이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepa) → 0원 무료 재시도 성공 (다른 앵글 force_view)
+20:34:42  핵심 원리 AI 설명 그림 4/18 — 컷 24 · Pollinations FLUX (키 없이 무료 0원) · 앵글 force_view · 142.0s · 0원
+20:34:43  Z-Image-Turbo (2) 혼잡 (Space 접수 실패 (404)) — 4초 뒤 다시
+20:34:47  Z-Image-Turbo (2) 혼잡 (Space 접수 실패 (404)) — 8초 뒤 다시
+20:34:56  Qwen-Image 혼잡 (Space 접수 실패 (404)) — 4초 뒤 다시
+20:35:00  Qwen-Image 혼잡 (Space 접수 실패 (404)) — 8초 뒤 다시
+20:35:08  AI 설명 그림: 무료 고화질 Space 실패 (Space 접수 실패 (404)) — 다음 무료 엔진으로
+20:35:10  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 4초 뒤 다시 시도
+20:35:15  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 8초 뒤 다시 시도
+20:35:24  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 12초 뒤 다시 시도
+20:35:37  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 16초 뒤 다시 시도
+20:35:53  AI 설명 그림: HF FLUX 실패 (Hugging Face Space 오류: null) — 무료 Pollinations로
+20:36:00  핵심 원리 AI 설명 그림 컷 30 유료 실패 (이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepa) → 0원 무료 재시도 성공 (다른 앵글 force_view)
+20:36:00  핵심 원리 AI 설명 그림 5/18 — 컷 30 · Pollinations FLUX (키 없이 무료 0원) · 앵글 force_view · 77.5s · 0원
+20:36:00  Z-Image-Turbo (2) 혼잡 (Space 접수 실패 (404)) — 4초 뒤 다시
+20:36:05  Z-Image-Turbo (2) 혼잡 (Space 접수 실패 (404)) — 8초 뒤 다시
+20:36:14  Qwen-Image 혼잡 (Space 접수 실패 (404)) — 4초 뒤 다시
+20:36:18  Qwen-Image 혼잡 (Space 접수 실패 (404)) — 8초 뒤 다시
+20:36:26  AI 설명 그림: 무료 고화질 Space 실패 (Space 접수 실패 (404)) — 다음 무료 엔진으로
+20:36:27  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 4초 뒤 다시 시도
+20:36:32  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 8초 뒤 다시 시도
+20:36:42  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 12초 뒤 다시 시도
+20:36:55  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 16초 뒤 다시 시도
+20:37:11  AI 설명 그림: HF FLUX 실패 (Hugging Face Space 오류: null) — 무료 Pollinations로
+20:37:17  핵심 원리 AI 설명 그림 컷 41 유료 실패 (이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepa) → 0원 무료 재시도 성공 (다른 앵글 contrast)
+20:37:17  핵심 원리 AI 설명 그림 6/18 — 컷 41 · Pollinations FLUX (키 없이 무료 0원) · 앵글 contrast · 77.5s · 0원
+20:37:18  Z-Image-Turbo (2) 혼잡 (Space 접수 실패 (404)) — 4초 뒤 다시
+20:37:23  Z-Image-Turbo (2) 혼잡 (Space 접수 실패 (404)) — 8초 뒤 다시
+20:37:31  Qwen-Image 혼잡 (Space 접수 실패 (404)) — 4초 뒤 다시
+20:37:36  Qwen-Image 혼잡 (Space 접수 실패 (404)) — 8초 뒤 다시
+20:37:44  AI 설명 그림: 무료 고화질 Space 실패 (Space 접수 실패 (404)) — 다음 무료 엔진으로
+20:37:45  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 4초 뒤 다시 시도
+20:37:50  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 8초 뒤 다시 시도
+20:37:59  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 12초 뒤 다시 시도
+20:38:13  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 16초 뒤 다시 시도
+20:38:29  AI 설명 그림: HF FLUX 실패 (Hugging Face Space 오류: null) — 무료 Pollinations로
+20:38:36  핵심 원리 AI 설명 그림 컷 47 유료 실패 (이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepa) → 0원 무료 재시도 성공 (다른 앵글 contrast)
+20:38:36  핵심 원리 AI 설명 그림 7/18 — 컷 47 · Pollinations FLUX (키 없이 무료 0원) · 앵글 contrast · 78.7s · 0원
+20:38:37  Z-Image-Turbo (2) 혼잡 (Space 접수 실패 (404)) — 4초 뒤 다시
+20:38:42  Z-Image-Turbo (2) 혼잡 (Space 접수 실패 (404)) — 8초 뒤 다시
+20:38:50  Qwen-Image 혼잡 (Space 접수 실패 (404)) — 4초 뒤 다시
+20:38:55  Qwen-Image 혼잡 (Space 접수 실패 (404)) — 8초 뒤 다시
+20:39:03  AI 설명 그림: 무료 고화질 Space 실패 (Space 접수 실패 (404)) — 다음 무료 엔진으로
+20:39:04  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 4초 뒤 다시 시도
+20:39:09  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 8초 뒤 다시 시도
+20:39:18  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 12초 뒤 다시 시도
+20:39:32  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 16초 뒤 다시 시도
+20:39:48  AI 설명 그림: HF FLUX 실패 (Hugging Face Space 오류: null) — 무료 Pollinations로
+20:39:54  핵심 원리 AI 설명 그림 컷 56 유료 실패 (이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepa) → 0원 무료 재시도 성공 (다른 앵글 low_front)
+20:39:54  핵심 원리 AI 설명 그림 8/18 — 컷 56 · Pollinations FLUX (키 없이 무료 0원) · 앵글 low_front · 77.6s · 0원
+20:39:55  Z-Image-Turbo (2) 혼잡 (Space 접수 실패 (404)) — 4초 뒤 다시
+20:40:00  Z-Image-Turbo (2) 혼잡 (Space 접수 실패 (404)) — 8초 뒤 다시
+20:40:08  Qwen-Image 혼잡 (Space 접수 실패 (404)) — 4초 뒤 다시
+20:40:13  Qwen-Image 혼잡 (Space 접수 실패 (404)) — 8초 뒤 다시
+20:40:21  AI 설명 그림: 무료 고화질 Space 실패 (Space 접수 실패 (404)) — 다음 무료 엔진으로
+20:40:22  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 4초 뒤 다시 시도
+20:40:27  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 8초 뒤 다시 시도
+20:40:36  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 12초 뒤 다시 시도
+20:40:49  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 16초 뒤 다시 시도
+20:41:05  AI 설명 그림: HF FLUX 실패 (Hugging Face Space 오류: null) — 무료 Pollinations로
+20:41:12  핵심 원리 AI 설명 그림 컷 62 유료 실패 (이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepa) → 0원 무료 재시도 성공 (다른 앵글 low_front)
+20:41:12  핵심 원리 AI 설명 그림 9/18 — 컷 62 · Pollinations FLUX (키 없이 무료 0원) · 앵글 low_front · 77.4s · 0원
+20:41:13  Z-Image-Turbo (2) 혼잡 (Space 접수 실패 (404)) — 4초 뒤 다시
+20:41:17  Z-Image-Turbo (2) 혼잡 (Space 접수 실패 (404)) — 8초 뒤 다시
+20:41:26  Qwen-Image 혼잡 (Space 접수 실패 (404)) — 4초 뒤 다시
+20:41:31  Qwen-Image 혼잡 (Space 접수 실패 (404)) — 8초 뒤 다시
+20:41:39  AI 설명 그림: 무료 고화질 Space 실패 (Space 접수 실패 (404)) — 다음 무료 엔진으로
+20:41:40  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 4초 뒤 다시 시도
+20:41:45  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 8초 뒤 다시 시도
+20:41:54  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 12초 뒤 다시 시도
+20:42:07  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 16초 뒤 다시 시도
+20:42:23  AI 설명 그림: HF FLUX 실패 (Hugging Face Space 오류: null) — 무료 Pollinations로
+20:42:31  핵심 원리 AI 설명 그림 컷 70 유료 실패 (이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepa) → 0원 무료 재시도 성공 (다른 앵글 ground_section)
+20:42:31  핵심 원리 AI 설명 그림 10/18 — 컷 70 · Pollinations FLUX (키 없이 무료 0원) · 앵글 ground_section · 78.9s · 0원
+20:42:32  Z-Image-Turbo (2) 혼잡 (Space 접수 실패 (404)) — 4초 뒤 다시
+20:42:37  Z-Image-Turbo (2) 혼잡 (Space 접수 실패 (404)) — 8초 뒤 다시
+20:42:45  Qwen-Image 혼잡 (Space 접수 실패 (404)) — 4초 뒤 다시
+20:42:50  Qwen-Image 혼잡 (Space 접수 실패 (404)) — 8초 뒤 다시
+20:42:58  AI 설명 그림: 무료 고화질 Space 실패 (Space 접수 실패 (404)) — 다음 무료 엔진으로
+20:42:59  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 4초 뒤 다시 시도
+20:43:04  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 8초 뒤 다시 시도
+20:43:13  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 12초 뒤 다시 시도
+20:43:26  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 16초 뒤 다시 시도
+20:43:42  AI 설명 그림: HF FLUX 실패 (Hugging Face Space 오류: null) — 무료 Pollinations로
+20:43:50  핵심 원리 AI 설명 그림 컷 75 유료 실패 (이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepa) → 0원 무료 재시도 성공 (다른 앵글 ground_section)
+20:43:50  핵심 원리 AI 설명 그림 11/18 — 컷 75 · Pollinations FLUX (키 없이 무료 0원) · 앵글 ground_section · 78.4s · 0원
+20:43:51  Z-Image-Turbo (2) 혼잡 (Space 접수 실패 (404)) — 4초 뒤 다시
+20:43:55  Z-Image-Turbo (2) 혼잡 (Space 접수 실패 (404)) — 8초 뒤 다시
+20:44:04  Qwen-Image 혼잡 (Space 접수 실패 (404)) — 4초 뒤 다시
+20:44:08  Qwen-Image 혼잡 (Space 접수 실패 (404)) — 8초 뒤 다시
+20:44:16  AI 설명 그림: 무료 고화질 Space 실패 (Space 접수 실패 (404)) — 다음 무료 엔진으로
+20:44:17  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 4초 뒤 다시 시도
+20:44:23  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 8초 뒤 다시 시도
+20:44:32  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 12초 뒤 다시 시도
+20:44:45  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 16초 뒤 다시 시도
+20:45:01  AI 설명 그림: HF FLUX 실패 (Hugging Face Space 오류: null) — 무료 Pollinations로
+20:45:04  무료 AI 한도 — 13초 쉬고 turbo 모델로 다시 (그림 ai_cut_086.jpg)
+20:45:18  무료 AI 한도 — 48초 쉬고 flux 모델로 다시 (그림 ai_cut_086.jpg)
+20:46:14  핵심 원리 AI 설명 그림 컷 86 유료 실패 (이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepa) → 0원 무료 재시도 성공 (다른 앵글 force_view)
+20:46:14  핵심 원리 AI 설명 그림 12/18 — 컷 86 · Pollinations FLUX (키 없이 무료 0원) · 앵글 force_view · 144.2s · 0원
+20:46:15  Z-Image-Turbo (2) 혼잡 (Space 접수 실패 (404)) — 4초 뒤 다시
+20:46:20  Z-Image-Turbo (2) 혼잡 (Space 접수 실패 (404)) — 8초 뒤 다시
+20:46:28  Qwen-Image 혼잡 (Space 접수 실패 (404)) — 4초 뒤 다시
+20:46:33  Qwen-Image 혼잡 (Space 접수 실패 (404)) — 8초 뒤 다시
+20:46:41  AI 설명 그림: 무료 고화질 Space 실패 (Space 접수 실패 (404)) — 다음 무료 엔진으로
+20:46:42  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 4초 뒤 다시 시도
+20:46:47  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 8초 뒤 다시 시도
+20:46:56  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 12초 뒤 다시 시도
+20:47:09  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 16초 뒤 다시 시도
+20:47:25  AI 설명 그림: HF FLUX 실패 (Hugging Face Space 오류: null) — 무료 Pollinations로
+20:47:33  핵심 원리 AI 설명 그림 컷 90 유료 실패 (이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepa) → 0원 무료 재시도 성공 (다른 앵글 force_view)
+20:47:33  핵심 원리 AI 설명 그림 13/18 — 컷 90 · Pollinations FLUX (키 없이 무료 0원) · 앵글 force_view · 78.3s · 0원
+20:47:34  Z-Image-Turbo (2) 혼잡 (Space 접수 실패 (404)) — 4초 뒤 다시
+20:47:38  Z-Image-Turbo (2) 혼잡 (Space 접수 실패 (404)) — 8초 뒤 다시
+20:47:47  Qwen-Image 혼잡 (Space 접수 실패 (404)) — 4초 뒤 다시
+20:47:51  Qwen-Image 혼잡 (Space 접수 실패 (404)) — 8초 뒤 다시
+20:47:59  AI 설명 그림: 무료 고화질 Space 실패 (Space 접수 실패 (404)) — 다음 무료 엔진으로
+20:48:00  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 4초 뒤 다시 시도
+20:48:06  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 8초 뒤 다시 시도
+20:48:15  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 12초 뒤 다시 시도
+20:48:28  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 16초 뒤 다시 시도
+20:48:44  AI 설명 그림: HF FLUX 실패 (Hugging Face Space 오류: null) — 무료 Pollinations로
+20:48:53  핵심 원리 AI 설명 그림 컷 96 유료 실패 (이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepa) → 0원 무료 재시도 성공 (다른 앵글 contrast)
+20:48:53  핵심 원리 AI 설명 그림 14/18 — 컷 96 · Pollinations FLUX (키 없이 무료 0원) · 앵글 contrast · 79.5s · 0원
+20:48:53  Z-Image-Turbo (2) 혼잡 (Space 접수 실패 (404)) — 4초 뒤 다시
+20:48:58  Z-Image-Turbo (2) 혼잡 (Space 접수 실패 (404)) — 8초 뒤 다시
+20:49:07  Qwen-Image 혼잡 (Space 접수 실패 (404)) — 4초 뒤 다시
+20:49:11  Qwen-Image 혼잡 (Space 접수 실패 (404)) — 8초 뒤 다시
+20:49:19  AI 설명 그림: 무료 고화질 Space 실패 (Space 접수 실패 (404)) — 다음 무료 엔진으로
+20:49:20  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 4초 뒤 다시 시도
+20:49:26  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 8초 뒤 다시 시도
+20:49:35  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 12초 뒤 다시 시도
+20:49:48  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 16초 뒤 다시 시도
+20:50:04  AI 설명 그림: HF FLUX 실패 (Hugging Face Space 오류: null) — 무료 Pollinations로
+20:50:07  무료 AI 한도 — 13초 쉬고 turbo 모델로 다시 (그림 ai_cut_106.jpg)
+20:50:21  무료 AI 한도 — 48초 쉬고 flux 모델로 다시 (그림 ai_cut_106.jpg)
+20:51:19  핵심 원리 AI 설명 그림 컷 106 유료 실패 (이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepa) → 0원 무료 재시도 성공 (다른 앵글 contrast)
+20:51:19  핵심 원리 AI 설명 그림 15/18 — 컷 106 · Pollinations FLUX (키 없이 무료 0원) · 앵글 contrast · 146.2s · 0원
+20:51:20  Z-Image-Turbo (2) 혼잡 (Space 접수 실패 (404)) — 4초 뒤 다시
+20:51:24  Z-Image-Turbo (2) 혼잡 (Space 접수 실패 (404)) — 8초 뒤 다시
+20:51:33  Qwen-Image 혼잡 (Space 접수 실패 (404)) — 4초 뒤 다시
+20:51:38  Qwen-Image 혼잡 (Space 접수 실패 (404)) — 8초 뒤 다시
+20:51:46  AI 설명 그림: 무료 고화질 Space 실패 (Space 접수 실패 (404)) — 다음 무료 엔진으로
+20:51:47  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 4초 뒤 다시 시도
+20:51:52  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 8초 뒤 다시 시도
+20:52:01  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 12초 뒤 다시 시도
+20:52:14  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 16초 뒤 다시 시도
+20:52:30  AI 설명 그림: HF FLUX 실패 (Hugging Face Space 오류: null) — 무료 Pollinations로
+20:52:43  핵심 원리 AI 설명 그림 컷 111 유료 실패 (이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepa) → 0원 무료 재시도 성공 (다른 앵글 low_front)
+20:52:43  핵심 원리 AI 설명 그림 16/18 — 컷 111 · Pollinations FLUX (키 없이 무료 0원) · 앵글 low_front · 83.5s · 0원
+20:52:44  Z-Image-Turbo (2) 혼잡 (Space 접수 실패 (404)) — 4초 뒤 다시
+20:52:48  Z-Image-Turbo (2) 혼잡 (Space 접수 실패 (404)) — 8초 뒤 다시
+20:52:57  Qwen-Image 혼잡 (Space 접수 실패 (404)) — 4초 뒤 다시
+20:53:01  Qwen-Image 혼잡 (Space 접수 실패 (404)) — 8초 뒤 다시
+20:53:09  AI 설명 그림: 무료 고화질 Space 실패 (Space 접수 실패 (404)) — 다음 무료 엔진으로
+20:53:10  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 4초 뒤 다시 시도
+20:53:16  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 8초 뒤 다시 시도
+20:53:25  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 12초 뒤 다시 시도
+20:53:38  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 16초 뒤 다시 시도
+20:53:54  AI 설명 그림: HF FLUX 실패 (Hugging Face Space 오류: null) — 무료 Pollinations로
+20:54:02  핵심 원리 AI 설명 그림 컷 117 유료 실패 (이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepa) → 0원 무료 재시도 성공 (다른 앵글 low_front)
+20:54:02  핵심 원리 AI 설명 그림 17/18 — 컷 117 · Pollinations FLUX (키 없이 무료 0원) · 앵글 low_front · 79.2s · 0원
+20:54:03  Z-Image-Turbo (2) 혼잡 (Space 접수 실패 (404)) — 4초 뒤 다시
+20:54:08  Z-Image-Turbo (2) 혼잡 (Space 접수 실패 (404)) — 8초 뒤 다시
+20:54:16  Qwen-Image 혼잡 (Space 접수 실패 (404)) — 4초 뒤 다시
+20:54:21  Qwen-Image 혼잡 (Space 접수 실패 (404)) — 8초 뒤 다시
+20:54:29  AI 설명 그림: 무료 고화질 Space 실패 (Space 접수 실패 (404)) — 다음 무료 엔진으로
+20:54:30  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 4초 뒤 다시 시도
+20:54:35  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 8초 뒤 다시 시도
+20:54:44  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 12초 뒤 다시 시도
+20:54:58  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 16초 뒤 다시 시도
+20:55:14  AI 설명 그림: HF FLUX 실패 (Hugging Face Space 오류: null) — 무료 Pollinations로
+20:55:25  핵심 원리 AI 설명 그림 컷 122 유료 실패 (이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepa) → 0원 무료 재시도 성공 (다른 앵글 ground_section)
+20:55:25  핵심 원리 AI 설명 그림 18/18 — 컷 122 · Pollinations FLUX (키 없이 무료 0원) · 앵글 ground_section · 82.3s · 0원
+20:55:25  핵심 원리 AI 설명 그림: 18컷 선별 · 18컷 생성 · 실패 0컷 · 유료 Nano Banana 3 0장 ($0.0000 ≈ 0원 · 최대 30장 하드 캡 · 예산 2,000원)
+20:55:32  무료 스톡 0% 모드: AI 설명 그림 18컷 + 0원 도면·시각화 그래픽 108컷 — 실사 스톡 0컷 · Pixabay 검색 0회
+20:55:32  장면 그림 우선(고밀도): 26장면 → 26컷 (AI 그림 18컷 · 챕터 카드 8컷(31%) · 그림 위 콜아웃 86개 · 문장 100컷을 그림에 합침)
+20:55:32  유사 구도 자동 수리 1회차: 컷 4 (shot:ground_section) → 0원 재구도 크롭 1.26× · 앵글 ground_section_r1
+20:55:32  유사 구도 자동 수리 1회차: 컷 7 (shot:force_view) → 0원 재구도 크롭 1.26× · 앵글 force_view_r1
+20:55:32  유사 구도 자동 수리 1회차: 컷 10 (shot:contrast) → 0원 재구도 크롭 1.26× · 앵글 contrast_r1
+20:55:33  유사 구도 자동 수리 1회차: 컷 13 (shot:low_front) → 0원 재구도 크롭 1.26× · 앵글 low_front_r1
+20:55:33  유사 구도 자동 수리 1회차: 컷 16 (shot:ground_section) → 0원 재구도 크롭 1.26× · 앵글 ground_section_r1
+20:55:33  유사 구도 자동 수리 1회차: 컷 19 (shot:force_view) → 0원 재구도 크롭 1.26× · 앵글 force_view_r1
+20:55:33  유사 구도 자동 수리 1회차: 컷 22 (shot:contrast) → 0원 재구도 크롭 1.26× · 앵글 contrast_r1
+20:55:33  유사 구도 자동 수리 1회차: 컷 25 (shot:low_front) → 0원 재구도 크롭 1.26× · 앵글 low_front_r1
+20:55:33  연속 유사 구도 자동 수리: 1회차 · 재구도 8컷 · 도면 교체 0컷 · 남은 유사 0쌍
+20:57:43  대사 동기화 모션 오버레이: 26컷 · 비트 69개 · bar, dimension, down, grow, pulse, up, wind · 0원
+20:57:43  무료 스톡 0% 모드 자산: AI 설명 그림 18컷(고유 18 · 재사용 0) · 핵심 문구 카드·도표 8컷 · 실사 스톡 0컷 (Pixabay 검색 0회)
+20:57:43  건강창고 영상 클립: 0컷 (실사 컷의 0.0% · 동작 문장 우선 0컷 · 목표 0컷) · 저일치 0컷 · 보조 검색어로 살림 0컷
+20:57:43  원본 그림 반복 가드: 원본 그림 18장(사진 컷 18 · 재사용 0컷 · 최대 연속 1 · 그림 있는 장면 26/26 · 지각 중복 0컷 · 0원 도면 그래픽 8장면)
+20:57:43  건강창고 다중 컷: 26장면 → 26컷 (평균 14.9초 · 최대 18.1초 · AI 설명 그림 18컷(재사용 0) · 핵심 문구 카드·도표 8컷 · 실사 스톡 0컷 · 연속 중복 0건) · 장면 그림 우선: AI 그림 18컷 · 챕터 카드 8컷(31%) · 그림 위 콜아웃 86개
+20:57:43  영상 엔진: ffmpeg version N-129786-g3166f4523b-20261210 Copyright (c) 2000-2026 the FFmpeg developers
+20:57:45  장면 26곳에 대사에 맞춘 카메라 움직임을 씁니다
+20:57:45  영상 묶음 1/7 렌더링 (54초 분량)
+20:58:41  챕터 카드 8장을 영상에 얹습니다 (0~12초)
+20:59:06  챕터 카드 8장을 영상에 얹습니다 (12~30초)
+20:59:36  챕터 카드 8장을 영상에 얹습니다 (30~43초)
+20:59:56  챕터 카드 7장을 영상에 얹습니다 (43~54초)
+20:59:56  챕터 카드 31장을 영상에 얹었습니다 (구간 4개)
+20:59:56  영상 묶음 2/7 렌더링 (57초 분량)
+21:00:59  챕터 카드 9장을 영상에 얹습니다 (0~19초)
+21:01:32  챕터 카드 11장을 영상에 얹습니다 (19~33초)
+21:01:51  챕터 카드 8장을 영상에 얹습니다 (33~51초)
+21:01:54  챕터 카드 2장을 영상에 얹습니다 (51~57초)
+21:01:54  챕터 카드 30장을 영상에 얹었습니다 (구간 4개)
+21:01:54  영상 묶음 3/7 렌더링 (65초 분량)
+21:02:57  챕터 카드 8장을 영상에 얹습니다 (0~11초)
+21:03:23  챕터 카드 8장을 영상에 얹습니다 (11~23초)
+21:03:44  챕터 카드 8장을 영상에 얹습니다 (23~35초)
+21:04:14  챕터 카드 9장을 영상에 얹습니다 (35~55초)
+21:04:28  챕터 카드 6장을 영상에 얹습니다 (55~65초)
+21:04:29  챕터 카드 39장을 영상에 얹었습니다 (구간 5개)
+21:04:29  영상 묶음 4/7 렌더링 (59초 분량)
+21:05:47  챕터 카드 8장을 영상에 얹습니다 (0~11초)
+21:06:05  챕터 카드 8장을 영상에 얹습니다 (11~30초)
+21:06:30  챕터 카드 8장을 영상에 얹습니다 (30~43초)
+21:07:05  챕터 카드 10장을 영상에 얹습니다 (43~59초)
+21:07:06  챕터 카드 34장을 영상에 얹었습니다 (구간 4개)
+21:07:06  영상 묶음 5/7 렌더링 (66초 분량)
+21:08:24  챕터 카드 9장을 영상에 얹습니다 (0~20초)
+21:09:02  챕터 카드 11장을 영상에 얹습니다 (20~37초)
+21:09:23  챕터 카드 8장을 영상에 얹습니다 (37~48초)
+21:09:44  챕터 카드 8장을 영상에 얹습니다 (48~60초)
+21:09:51  챕터 카드 4장을 영상에 얹습니다 (60~66초)
+21:09:51  챕터 카드 40장을 영상에 얹었습니다 (구간 5개)
+21:09:51  영상 묶음 6/7 렌더링 (56초 분량)
+21:11:18  챕터 카드 13장을 영상에 얹습니다 (0~29초)
+21:11:43  챕터 카드 8장을 영상에 얹습니다 (29~46초)
+21:11:48  챕터 카드 3장을 영상에 얹습니다 (46~56초)
+21:11:49  챕터 카드 24장을 영상에 얹었습니다 (구간 3개)
+21:11:49  영상 묶음 7/7 렌더링 (30초 분량)
+21:12:41  챕터 카드 10장을 영상에 얹습니다 (0~16초)
+21:13:11  챕터 카드 10장을 영상에 얹습니다 (16~31초)
+21:13:12  챕터 카드 20장을 영상에 얹었습니다 (구간 2개)
+21:13:12  영상 합치는 중 1단계 1/2
+21:13:12  영상 병합(무손실 복사) 4묶음 → merged_1_00.mp4
+21:13:12  영상 합치는 중 1단계 2/2
+21:13:12  영상 병합(무손실 복사) 3묶음 → merged_1_01.mp4
+21:13:12  영상 합치는 중 2단계 1/1
+21:13:12  영상 병합(무손실 복사) 2묶음 → merged_2_00.mp4
+21:14:00  본편 영상 완성: C:\히스토리메이커_설치\히스토리메이커\영상\건강창고\2026-12-29_2023_대우 에스페로\본편_무음.mp4 (387초 · 1920×1080 · 음성 포함)
+21:14:00  영상 확인: 387초 · 1920×1080 · 음성 포함 (본편.mp4)
+21:14:02  품질 게이트 통과: 그림 26/26 고유 · 중복 0 · 성우 gemini · 렌더 kenburns
+21:14:03  자동 문지기 통과: 백지 0컷 · 한 편 중복 0건 · 이전 편 재사용 0건 (검사 0컷)
+21:14:03  원본 그림 반복 가드 통과: 원본 그림 18장(사진 컷 18 · 재사용 0컷 · 최대 연속 1 · 그림 있는 장면 26/26 · 지각 중복 0컷 · 0원 도면 그래픽 8장면)
+21:14:03  엄격 품질 게이트 통과: 그림 있는 장면 26/26(100%) · 빈 글자 카드 0컷(0%) · 연속 유사 구도 최대 1컷 · 후반 30% 그림 100%
+21:14:08  렌더 후 최종 샘플 검사 통과: 12프레임 백지·단색 0
+21:14:08  [첫 15초 게이트] 첫 15초 게이트 ✓ — 질문·반전 훅·대표 컷 모두 있음
+21:17:35  고정댓글: 저장용 5줄 체크표 + 질문 1줄
+21:17:35  수익화 안전 가드: 위험 표현 0건
+21:17:37  무료 Gemini 모델: gemini-3.5-flash, gemini-3.5-flash-lite, gemini-3.6-flash, gemini-3.7-flash
+21:17:37  무료 한도(429 · gemini-3.5-flash) — 이 키는 오늘 한도 소진 [GenerateRequestsPerDayPerProjectPerModel-FreeTier]
+21:17:37  무료 한도(429 · gemini-3.5-flash) — 이 키는 오늘 한도 소진 [GenerateRequestsPerDayPerProjectPerModel-FreeTier]
+21:17:38  무료 한도(429 · gemini-3.5-flash) — 이 키는 오늘 한도 소진 [GenerateRequestsPerDayPerProjectPerModel-FreeTier]
+21:17:38  무료 한도(429 · gemini-3.5-flash) — 이 키는 오늘 한도 소진 [GenerateRequestsPerDayPerProjectPerModel-FreeTier]
+21:17:38  무료 한도(429 · gemini-3.5-flash) — 이 키는 오늘 한도 소진 [GenerateRequestsPerDayPerProjectPerModel-FreeTier]
+21:17:38  무료 한도(429) — gemini-3.5-flash 모델은 지금 못 씁니다. 다음 모델 gemini-3.5-flash-lite 로 넘어갑니다
+21:17:41  썸네일 배경: 얼굴 클로즈업을 뺀 넓은 장면으로 골랐습니다
+21:17:42  썸네일 배경: 핵심 원리 AI 설명 그림 중 주제 맞는 대표 1장(훅/단면) — ai_cut_001.jpg (컷 1 · 핵심어 세단, 스포츠카, 평범한)
+21:17:42  건강창고 썸네일 배경: 글자·배지 없는 원본 AI 설명 그림으로 고름
+21:17:42  썸네일 2종 완성 (A/B 테스트용)
+21:17:42  건강창고 쇼츠 페이스: 약 28~35초 (본편 링크 자동 포함)
+21:18:06  유입용 카드형 쇼츠 완성 (9:16 · 흰 카드 · 32초 · 본편 0:00부터)
+21:18:06    쇼츠 엔딩 훅(마지막 2.5초): "진짜 이유는 아래 본편에서" + "↓ 전체 원리는 아래 관련 동영상" · 바운스 화살표 8단계
+21:18:06    카드 제목: 평범한 4도어 세단 에스페로, 왜 스포츠카처럼 낮고 넓게 안 만들었을까  / 대사: 매일 보는 평범한 4도어 세단, 왜 스포츠카처럼 낮게 안 만들까요?
+21:18:07  무료 Gemini 모델: gemini-3.5-flash, gemini-3.5-flash-lite, gemini-3.6-flash, gemini-3.7-flash
+21:18:07  무료 한도(429 · gemini-3.5-flash) — 이 키는 오늘 한도 소진 [GenerateRequestsPerDayPerProjectPerModel-FreeTier]
+21:18:22  무료 한도(429 · gemini-3.5-flash) — 이 키는 오늘 한도 소진 [GenerateRequestsPerDayPerProjectPerModel-FreeTier]
+21:18:23  무료 한도(429 · gemini-3.5-flash) — 이 키는 오늘 한도 소진 [GenerateRequestsPerDayPerProjectPerModel-FreeTier]
+21:18:23  무료 한도(429 · gemini-3.5-flash) — 이 키는 오늘 한도 소진 [GenerateRequestsPerDayPerProjectPerModel-FreeTier]
+21:18:24  무료 한도(429 · gemini-3.5-flash) — 이 키는 오늘 한도 소진 [GenerateRequestsPerDayPerProjectPerModel-FreeTier]
+21:18:24  무료 한도(429) — gemini-3.5-flash 모델은 지금 못 씁니다. 다음 모델 gemini-3.5-flash-lite 로 넘어갑니다
+21:18:25  자체 검수: 합격 — 에스페로 차량에 대한 주제와 일치하며 텍스트와 이미지에 결함이 없습니다.

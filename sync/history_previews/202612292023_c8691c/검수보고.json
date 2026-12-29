@@ -1,0 +1,932 @@
+{
+  "kind": "히스토리메이커 검수보고",
+  "version": "2.3.75",
+  "id": "2026-12-29_2023_대우 에스페로",
+  "created": "2026-12-29 21:18:45",
+  "title": "평범한 4도어 세단 에스페로, 왜 스포츠카처럼 낮고 넓게 안 만들었을까 — 왜 그럴까?",
+  "titles": [
+    "평범한 4도어 세단 에스페로, 왜 스포츠카처럼 낮고 넓게 안 만들었을까 — 왜 그럴까?",
+    "54만 대의 평범한 세단 에스페로, 왜 스포츠카처럼 낮고 넓게 만들지 않았을까",
+    "에스페로가 스포츠카처럼 낮지 않은 진짜 이유, 도심 속 도시 원리",
+    "1990년대 대우 에스페로 디자인 구조에 숨겨진 3가지 일상의 비밀"
+  ],
+  "mode": "health",
+  "modeLabel": "건강·운동 도표 (0원 스틱맨·도표 · 알고보면 TV)",
+  "preset": "curiosity",
+  "duration": 387,
+  "durationLabel": "6:27",
+  "scenes": 26,
+  "chars": 2398,
+  "charsPerMin": 372.0,
+  "folder": "C:\\히스토리메이커_설치\\히스토리메이커\\영상\\건강창고\\2026-12-29_2023_대우 에스페로",
+  "video": "본편.mp4",
+  "videoInfo": {
+    "name": "본편.mp4",
+    "bytes": 38158371
+  },
+  "shorts": "쇼츠_예고편.mp4",
+  "shortsSec": 32.0,
+  "thumbnail": "썸네일.png",
+  "subtitle": "",
+  "subsOn": true,
+  "subsNote": "하단 자막 자막.srt · 챕터 카드 26장",
+  "chapterCards": 26,
+  "motion": {
+    "seconds": 0.0,
+    "freeClips": 0,
+    "freeErrors": [],
+    "openingSeconds": 0.0,
+    "note": "움직이는 장면 0초 — 정지 그림 + 느린 줌만 들어갔습니다. 설정 ②의 '오프닝 움직이는 영상'(1컷)을 켜면 첫 장면이 AI로 움직입니다.",
+    "known": true,
+    "ok": false
+  },
+  "hfVideoClipsAttempted": 0,
+  "hfVideoClipsSucceeded": 0,
+  "hfVideoSeconds": 0.0,
+  "imageLed": {
+    "enabled": true,
+    "imageCuts": 18,
+    "cardCuts": 8,
+    "callouts": 86,
+    "mergedCuts": 100,
+    "scenes": 26,
+    "cardRatio": 0.308,
+    "cuts": 26
+  },
+  "perceptualDuplicateCount": 0,
+  "perceptualPairs": [],
+  "uniqueImageCount": 26,
+  "totalSceneCount": 26,
+  "duplicateImageCount": 0,
+  "duplicateImageScenes": [],
+  "similarImageCount": 0,
+  "similarImageScenes": [],
+  "actualVoiceEngine": "gemini",
+  "renderMode": "kenburns",
+  "renderModeLabel": "고급 렌더(떨림 없는 켄번즈 줌·크로스디졸브)",
+  "paidAiCount": 0,
+  "paidAiUsd": 0.0,
+  "paidAiWon": 0,
+  "aiExplain": {
+    "enabled": true,
+    "selected": 18,
+    "generated": 18,
+    "failed": 0,
+    "cuts": [
+      {
+        "cut": 1,
+        "scene": 1,
+        "engine": "Pollinations FLUX (키 없이 무료 0원)",
+        "seconds": 82.5,
+        "text": "매일 보는 평범한 4도어 세단,",
+        "shot": "low_front"
+      },
+      {
+        "cut": 3,
+        "scene": 3,
+        "engine": "Pollinations FLUX (키 없이 무료 0원)",
+        "seconds": 77.3,
+        "text": "C필러를 유리로 감싸는 공기역학 구조는",
+        "shot": "ground_section"
+      },
+      {
+        "cut": 4,
+        "scene": 4,
+        "engine": "Pollinations FLUX (키 없이 무료 0원)",
+        "seconds": 77.9,
+        "text": "바람의 힘과 싸우는 구조 속에는 거대한 함정이 있습니다.",
+        "shot": "ground_section"
+      },
+      {
+        "cut": 6,
+        "scene": 6,
+        "engine": "Pollinations FLUX (키 없이 무료 0원)",
+        "seconds": 142.0,
+        "text": "이유는 일상의 편안함 때문입니다.",
+        "shot": "force_view"
+      },
+      {
+        "cut": 7,
+        "scene": 7,
+        "engine": "Pollinations FLUX (키 없이 무료 0원)",
+        "seconds": 77.5,
+        "text": "하지만 실제로는 일상을 지키는",
+        "shot": "force_view"
+      },
+      {
+        "cut": 9,
+        "scene": 9,
+        "engine": "Pollinations FLUX (키 없이 무료 0원)",
+        "seconds": 77.5,
+        "text": "노면 잔진동을 부드럽게 걸러냅니다.",
+        "shot": "contrast"
+      },
+      {
+        "cut": 10,
+        "scene": 10,
+        "engine": "Pollinations FLUX (키 없이 무료 0원)",
+        "seconds": 78.7,
+        "text": "좁아져 이동 때 고통을 겪습니다.",
+        "shot": "contrast"
+      },
+      {
+        "cut": 12,
+        "scene": 12,
+        "engine": "Pollinations FLUX (키 없이 무료 0원)",
+        "seconds": 77.6,
+        "text": "높이와 6개의 창문 구조를 완성했습니다.",
+        "shot": "low_front"
+      },
+      {
+        "cut": 13,
+        "scene": 13,
+        "engine": "Pollinations FLUX (키 없이 무료 0원)",
+        "seconds": 77.4,
+        "text": "사실은 공기저항을 줄이려고 바닥에",
+        "shot": "low_front"
+      },
+      {
+        "cut": 15,
+        "scene": 15,
+        "engine": "Pollinations FLUX (키 없이 무료 0원)",
+        "seconds": 78.9,
+        "text": "복잡한 도심 속에서 주변 차들을 쉽게",
+        "shot": "ground_section"
+      },
+      {
+        "cut": 16,
+        "scene": 16,
+        "engine": "Pollinations FLUX (키 없이 무료 0원)",
+        "seconds": 78.4,
+        "text": "노면 충격을 부드럽게 흡수하는 15센티미터",
+        "shot": "ground_section"
+      },
+      {
+        "cut": 18,
+        "scene": 18,
+        "engine": "Pollinations FLUX (키 없이 무료 0원)",
+        "seconds": 144.2,
+        "text": "속도의 욕심을 버리고 54만 명의",
+        "shot": "force_view"
+      },
+      {
+        "cut": 19,
+        "scene": 19,
+        "engine": "Pollinations FLUX (키 없이 무료 0원)",
+        "seconds": 78.3,
+        "text": "차체가 낮으면 15센티미터 과속방지턱을",
+        "shot": "force_view"
+      },
+      {
+        "cut": 20,
+        "scene": 20,
+        "engine": "Pollinations FLUX (키 없이 무료 0원)",
+        "seconds": 79.5,
+        "text": "트렁크 라인을 살짝 높여 6개의",
+        "shot": "contrast"
+      },
+      {
+        "cut": 22,
+        "scene": 22,
+        "engine": "Pollinations FLUX (키 없이 무료 0원)",
+        "seconds": 146.2,
+        "text": "방지턱에 하부가 긁힐 때마다 운전자는 한숨을 쉽니다.",
+        "shot": "contrast"
+      },
+      {
+        "cut": 23,
+        "scene": 23,
+        "engine": "Pollinations FLUX (키 없이 무료 0원)",
+        "seconds": 83.5,
+        "text": "감싸는 랩 어라운드 구조를 택했기 때문이죠.",
+        "shot": "low_front"
+      },
+      {
+        "cut": 25,
+        "scene": 25,
+        "engine": "Pollinations FLUX (키 없이 무료 0원)",
+        "seconds": 79.2,
+        "text": "지상고를 높여 노면 충격을 부드럽게 흡수합니다.",
+        "shot": "low_front"
+      },
+      {
+        "cut": 26,
+        "scene": 26,
+        "engine": "Pollinations FLUX (키 없이 무료 0원)",
+        "seconds": 82.3,
+        "text": "속도만 좇아 차체를 낮추면",
+        "shot": "ground_section"
+      }
+    ],
+    "paid": true,
+    "engineKey": "nano3",
+    "engine": "Nano Banana 3",
+    "model": "gemini-nano-banana-3",
+    "requested": 18,
+    "paidGenerated": 0,
+    "paidFailed": 0,
+    "paidUsd": 0.0,
+    "paidWon": 0,
+    "budgetWon": 2000,
+    "budgetCapped": false,
+    "budgetBlocked": 0,
+    "budgetLine": "유료 그림 예산 확인: 18장 × 71원 = 예상 1,270원 / 예산 2,000원",
+    "reused": 0,
+    "reusedWon": 0,
+    "reuseOnly": false,
+    "shotIds": [
+      "low_front",
+      "ground_section",
+      "ground_section",
+      "force_view",
+      "force_view",
+      "contrast",
+      "contrast",
+      "low_front",
+      "low_front",
+      "ground_section",
+      "ground_section",
+      "force_view",
+      "force_view",
+      "contrast",
+      "contrast",
+      "low_front",
+      "low_front",
+      "ground_section"
+    ],
+    "retriedFree": 18,
+    "paidErrors": [
+      {
+        "cut": 1,
+        "error": "이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepayment credits are depleted. Please go to"
+      },
+      {
+        "cut": 11,
+        "error": "이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepayment credits are depleted. Please go to"
+      },
+      {
+        "cut": 15,
+        "error": "이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepayment credits are depleted. Please go to"
+      },
+      {
+        "cut": 24,
+        "error": "이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepayment credits are depleted. Please go to"
+      },
+      {
+        "cut": 30,
+        "error": "이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepayment credits are depleted. Please go to"
+      },
+      {
+        "cut": 41,
+        "error": "이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepayment credits are depleted. Please go to"
+      },
+      {
+        "cut": 47,
+        "error": "이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepayment credits are depleted. Please go to"
+      },
+      {
+        "cut": 56,
+        "error": "이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepayment credits are depleted. Please go to"
+      },
+      {
+        "cut": 62,
+        "error": "이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepayment credits are depleted. Please go to"
+      },
+      {
+        "cut": 70,
+        "error": "이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepayment credits are depleted. Please go to"
+      },
+      {
+        "cut": 75,
+        "error": "이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepayment credits are depleted. Please go to"
+      },
+      {
+        "cut": 86,
+        "error": "이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepayment credits are depleted. Please go to"
+      },
+      {
+        "cut": 90,
+        "error": "이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepayment credits are depleted. Please go to"
+      },
+      {
+        "cut": 96,
+        "error": "이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepayment credits are depleted. Please go to"
+      },
+      {
+        "cut": 106,
+        "error": "이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepayment credits are depleted. Please go to"
+      },
+      {
+        "cut": 111,
+        "error": "이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepayment credits are depleted. Please go to"
+      },
+      {
+        "cut": 117,
+        "error": "이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepayment credits are depleted. Please go to"
+      },
+      {
+        "cut": 122,
+        "error": "이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepayment credits are depleted. Please go to"
+      }
+    ]
+  },
+  "blankFrameCount": 0,
+  "blankFrameCuts": [],
+  "mediaDuplicateCount": 0,
+  "crossEpisodeReuseCount": 0,
+  "uniqueSourceImageCount": 18,
+  "repeatedSourceImageCount": 0,
+  "maxConsecutiveSameSource": 1,
+  "sourceImageSceneCount": 18,
+  "sourceSceneCoverage": 0.692,
+  "sourceImageBlocked": false,
+  "sourceImageReasons": [],
+  "strictGateBlocked": false,
+  "strictGateReasons": [],
+  "pictureSceneCount": 26,
+  "pictureSceneRatio": 1.0,
+  "blankCardCuts": 0,
+  "blankCardRatio": 0.0,
+  "similarRunMax": 1,
+  "tail30Coverage": 1.0,
+  "motionOverlay": {
+    "enabled": true,
+    "cuts": 26,
+    "beats": 69,
+    "types": [
+      "dimension",
+      "down",
+      "pulse",
+      "bar",
+      "wind",
+      "up",
+      "grow"
+    ],
+    "skipped": 0,
+    "reasons": {}
+  },
+  "narrationGraphics": {
+    "enabled": true,
+    "rendered": 108,
+    "cards": 108,
+    "kinds": {
+      "mechanism": 21,
+      "load": 27,
+      "ground": 9,
+      "brace": 20,
+      "dimension": 30,
+      "wind": 1
+    }
+  },
+  "qualityGate": {
+    "uniqueImageCount": 26,
+    "totalSceneCount": 26,
+    "duplicateImageCount": 0,
+    "duplicateImageScenes": [],
+    "similarImageCount": 0,
+    "similarImageScenes": [],
+    "actualVoiceEngine": "gemini",
+    "renderMode": "kenburns",
+    "renderModeLabel": "고급 렌더(떨림 없는 켄번즈 줌·크로스디졸브)",
+    "ok": true,
+    "warnings": [],
+    "blankFrameCount": 0,
+    "blankFrameCuts": [],
+    "mediaDuplicateCount": 0,
+    "crossEpisodeReuseCount": 0,
+    "similarMediaCount": 0,
+    "mediaDuplicateExamples": [],
+    "mediaReuseExamples": [],
+    "mediaChecked": 0,
+    "uniqueSourceImageCount": 18,
+    "repeatedSourceImageCount": 0,
+    "maxConsecutiveSameSource": 1,
+    "sourceImageCutCount": 18,
+    "sourceImageSceneCount": 18,
+    "sceneCount": 26,
+    "sourceSceneCoverage": 0.692,
+    "sourceImageBlocked": false,
+    "sourceImageReasons": [],
+    "sourceImageRepeats": [],
+    "perceptualDuplicateCount": 0,
+    "perceptualPairs": [],
+    "graphicSceneCount": 8,
+    "visualSceneCount": 26,
+    "visualSceneCoverage": 1.0,
+    "pictureSceneCount": 26,
+    "pictureSceneRatio": 1.0,
+    "blankCardCuts": 0,
+    "blankCardRatio": 0.0,
+    "similarRunMax": 1,
+    "similarPairs": [],
+    "tail30Coverage": 1.0,
+    "strictGateBlocked": false,
+    "strictGateReasons": [],
+    "blankVideoSamples": 12,
+    "blankVideoFrameCount": 0,
+    "blankVideoTimes": [],
+    "first15Gate": {
+      "ok": true,
+      "windowSec": 15.0,
+      "scenes": 2,
+      "seconds": 24.25,
+      "question": true,
+      "twist": true,
+      "twistHits": [
+        "사실"
+      ],
+      "keyCut": true,
+      "keyCutTypes": [
+        "ai_explain",
+        "diagram"
+      ],
+      "cuts": 2,
+      "issues": [],
+      "text": "매일 보는 평범한 4도어 세단, 왜 스포츠카처럼 낮게 안 만들까요? 사실 지상고가 너무 낮으면 과속방지턱을 넘을 때 하부가 닿기 때문입니다. 대우자동차가 1990년에 내놓은 첫 고유 모델 에스페로입니다. 미래 지향적인 유럽형 스타일로 당시 국내에서 볼 수 없던 파격적인 디자인을 가졌죠.",
+      "line": "첫 15초 게이트 ✓ — 질문·반전 훅·대표 컷 모두 있음"
+    },
+    "selfQa": {
+      "pass": true,
+      "issues": [],
+      "summary": "에스페로 차량에 대한 주제와 일치하며 텍스트와 이미지에 결함이 없습니다.",
+      "checked": 3,
+      "source": "gemini",
+      "error": "",
+      "images": [
+        "썸네일.png",
+        "썸네일_B.png",
+        "자체검수_콘택트시트.jpg"
+      ]
+    }
+  },
+  "first15Gate": {
+    "ok": true,
+    "windowSec": 15.0,
+    "scenes": 2,
+    "seconds": 24.25,
+    "question": true,
+    "twist": true,
+    "twistHits": [
+      "사실"
+    ],
+    "keyCut": true,
+    "keyCutTypes": [
+      "ai_explain",
+      "diagram"
+    ],
+    "cuts": 2,
+    "issues": [],
+    "text": "매일 보는 평범한 4도어 세단, 왜 스포츠카처럼 낮게 안 만들까요? 사실 지상고가 너무 낮으면 과속방지턱을 넘을 때 하부가 닿기 때문입니다. 대우자동차가 1990년에 내놓은 첫 고유 모델 에스페로입니다. 미래 지향적인 유럽형 스타일로 당시 국내에서 볼 수 없던 파격적인 디자인을 가졌죠.",
+    "line": "첫 15초 게이트 ✓ — 질문·반전 훅·대표 컷 모두 있음"
+  },
+  "abSets": [
+    {
+      "id": "A",
+      "label": "A안(원안)",
+      "title": "평범한 4도어 세단 에스페로, 왜 스포츠카처럼 낮고 넓게 안 만들었을까 — 왜 그럴까?",
+      "thumbnailLines": [
+        "54만 대 세단 에스페로",
+        "왜 낮추지 않았을까"
+      ],
+      "note": "유튜브 스튜디오 '테스트 및 비교'에 그대로 넣으세요"
+    },
+    {
+      "id": "B",
+      "label": "B안(숫자·손실 강조)",
+      "title": "54만 대의 평범한 세단 에스페로, 왜 스포츠카처럼 낮고 넓게 만들지 않았을까",
+      "thumbnailLines": [
+        "스포츠카처럼 만들면",
+        "문제가 생길까"
+      ],
+      "note": "유튜브 스튜디오 '테스트 및 비교'에 그대로 넣으세요"
+    },
+    {
+      "id": "C",
+      "label": "C안(질문·반전)",
+      "title": "에스페로가 스포츠카처럼 낮지 않은 진짜 이유, 도심 속 도시 원리",
+      "thumbnailLines": [
+        "4도어 세단 핵심",
+        "3분이면 됩니다"
+      ],
+      "note": "유튜브 스튜디오 '테스트 및 비교'에 그대로 넣으세요"
+    }
+  ],
+  "shortsFunnel": {
+    "placeholder": "{MAIN_VIDEO_URL}",
+    "mainUrl": "",
+    "endLine": "뒷원리는 아래 관련 동영상",
+    "hookLine": "진짜 이유는 아래 본편에서",
+    "ctaText": "↓ 전체 원리는 아래 관련 동영상",
+    "description": "본편에서 이어집니다\n▶ 평범한 4도어 세단 에스페로, 왜 스포츠카처럼 낮고 넓게 안 만들었을까 — 왜 그럴까?\n진짜 이유는 아래 본편에서\n뒷원리는 아래 관련 동영상\n▶ 본편 전체 보기 {MAIN_VIDEO_URL}\n\n#Shorts",
+    "comment": "뒷원리는 아래 관련 동영상 → {MAIN_VIDEO_URL}\n진짜 이유는 아래 본편에서\n궁금한 점은 댓글로 남겨 주세요.",
+    "checklist": [
+      "쇼츠 설명란 맨 앞에 본편 URL 넣기 (자리: {MAIN_VIDEO_URL})",
+      "유튜브 스튜디오 → 콘텐츠 → 쇼츠 → '관련 동영상' → 본편 선택",
+      "쇼츠 고정댓글에 본편 링크 남기기",
+      "본편 설명란에 쇼츠 기능은 자동 연결(같은 채널 업로드 시)",
+      "🔎 업로드 직후 스튜디오 '관련 동영상' 칸에 본편이 잡혔는지 한 번 확인"
+    ]
+  },
+  "playlistAuto": {
+    "ok": true,
+    "skipped": false,
+    "added": true,
+    "playlist": "일상·도시 원리",
+    "playlistId": "PLFdsuhvuYKSA",
+    "videoId": "CUo5ujI8DHk",
+    "reason": ""
+  },
+  "structure": "",
+  "selfQaPass": true,
+  "selfQaIssues": [],
+  "selfQaSummary": "에스페로 차량에 대한 주제와 일치하며 텍스트와 이미지에 결함이 없습니다.",
+  "selfQa": {
+    "pass": true,
+    "issues": [],
+    "summary": "에스페로 차량에 대한 주제와 일치하며 텍스트와 이미지에 결함이 없습니다.",
+    "checked": 3,
+    "source": "gemini",
+    "error": "",
+    "images": [
+      "썸네일.png",
+      "썸네일_B.png",
+      "자체검수_콘택트시트.jpg"
+    ]
+  },
+  "selfQaBlocked": false,
+  "selfQaBlockReason": "",
+  "uploadBlocked": "",
+  "hashtags": [
+    "#자동차",
+    "#도시원리",
+    "#디자인",
+    "#대우에스페로"
+  ],
+  "chapters": [
+    {
+      "t": 0,
+      "label": "4도어 세단 — 매일 보는 평범한 4도어 세",
+      "scene": 0,
+      "sub": ""
+    },
+    {
+      "t": 12,
+      "label": "1990년 대우자동차의 첫 고유 모델 에스페",
+      "scene": 1,
+      "sub": ""
+    },
+    {
+      "t": 25,
+      "label": "뒷창문 주변을 유리로 감싼 파격적인 디자인",
+      "scene": 2,
+      "sub": ""
+    },
+    {
+      "t": 43,
+      "label": "달릴 때 차체를 누르는 바람의 힘과 싸우는",
+      "scene": 3,
+      "sub": ""
+    },
+    {
+      "t": 54,
+      "label": "풍동 실험에서 이끌어낸 매끈한 공기저항 계수",
+      "scene": 4,
+      "sub": ""
+    },
+    {
+      "t": 68,
+      "label": "평범한 승용차는 왜 스포츠카처럼 낮고 넓게",
+      "scene": 5,
+      "sub": ""
+    },
+    {
+      "t": 82,
+      "label": "높은 과속방지턱을 넘을 때 하부가 긁히는 문",
+      "scene": 6,
+      "sub": ""
+    },
+    {
+      "t": 93,
+      "label": "54만 대 출시 이후 생산되어 도로를 누비던",
+      "scene": 7,
+      "sub": ""
+    },
+    {
+      "t": 111,
+      "label": "기존 플랫폼의 축거를 늘려 개발비를 줄인 구",
+      "scene": 8,
+      "sub": ""
+    },
+    {
+      "t": 127,
+      "label": "가족 모두가 편안하게 타는 넓은 탑승석",
+      "scene": 9,
+      "sub": ""
+    },
+    {
+      "t": 145,
+      "label": "짐을 가득 실어도 여유로운 대형 적재함",
+      "scene": 10,
+      "sub": ""
+    },
+    {
+      "t": 159,
+      "label": "운전자가 전방 시야를 넓게 확보하는 높이",
+      "scene": 11,
+      "sub": ""
+    },
+    {
+      "t": 176,
+      "label": "평범한 승용차는 왜 스포츠카처럼 낮고 넓게",
+      "scene": 12,
+      "sub": ""
+    },
+    {
+      "t": 191,
+      "label": "뒷좌석에 타고 내릴 때 허리를 숙이지 않는",
+      "scene": 13,
+      "sub": ""
+    },
+    {
+      "t": 207,
+      "label": "복잡한 도심 속에서 주변 차들을 쉽게 보는",
+      "scene": 14,
+      "sub": ""
+    },
+    {
+      "t": 223,
+      "label": "노면의 충격을 부드럽게 흡수하는 완충 장치",
+      "scene": 15,
+      "sub": ""
+    },
+    {
+      "t": 235,
+      "label": "노면 소음을 줄이고 승차감을 지키는 두께",
+      "scene": 16,
+      "sub": ""
+    },
+    {
+      "t": 249,
+      "label": "1.5리터와 2.0리터 엔진을 안정적으로 품",
+      "scene": 17,
+      "sub": ""
+    },
+    {
+      "t": 266,
+      "label": "이탈리아 디자인 스튜디오가 빚어낸 날렵함",
+      "scene": 18,
+      "sub": ""
+    },
+    {
+      "t": 283,
+      "label": "트렁크 라인을 높여 넓은 적재 공간을 만든",
+      "scene": 19,
+      "sub": ""
+    },
+    {
+      "t": 300,
+      "label": "평범한 승용차는 왜 스포츠카처럼 낮고 넓게",
+      "scene": 20,
+      "sub": ""
+    },
+    {
+      "t": 318,
+      "label": "사람과 짐을 동시에 안전하게 실어 나르는 최",
+      "scene": 21,
+      "sub": ""
+    },
+    {
+      "t": 329,
+      "label": "다양한 충돌 사고에서 승객을 보호하는 랩 어",
+      "scene": 22,
+      "sub": ""
+    },
+    {
+      "t": 339,
+      "label": "평범한 승용차는 왜 스포츠카처럼 낮고 넓게",
+      "scene": 23,
+      "sub": ""
+    },
+    {
+      "t": 356,
+      "label": "54만 대 대중의 일상을 지탱하기 위해 계산",
+      "scene": 24,
+      "sub": ""
+    },
+    {
+      "t": 372,
+      "label": "속도의 욕심을 버리고 일상의 편안함을 담은",
+      "scene": 25,
+      "sub": ""
+    }
+  ],
+  "upload": {
+    "status": "done",
+    "action": "unlisted",
+    "videoId": "CUo5ujI8DHk",
+    "url": "https://youtu.be/CUo5ujI8DHk",
+    "privacy": "unlisted"
+  },
+  "youtubeUrl": "https://youtu.be/CUo5ujI8DHk",
+  "shortsUrl": "https://youtu.be/3Lv1viHFfAo",
+  "narration": {
+    "scenes": 26,
+    "sentences": 69,
+    "avgLen": 34.1,
+    "longSentences": 5,
+    "banned": 0,
+    "sensory": 2,
+    "dialogueLines": 0,
+    "dialogueScenes": 0,
+    "dialogueRatio": 0.0,
+    "aiTell": 0,
+    "recordMarkers": 0,
+    "behindMarkers": 0,
+    "attributionSeparated": false
+  },
+  "narrationText": "대본 점검: 문장 69개 · 평균 34자 · 45자 초과 5개 · 상투어 0개 · 감각 묘사 2/26장면 · 기록 0 / 해설 0 · 대사 0줄(0/26장면 · 0%) · AI 상투어 0개",
+  "script": "# 평범한 4도어 세단 에스페로, 왜 스포츠카처럼 낮고 넓게 안 만들었을까 — 왜 그럴까?\n\n(후킹) 매일 보는 평범한 4도어 세단, 왜 스포츠카처럼 극단적으로 낮게 안 만들까요?\n\n[장면: 평범한 승용차는 왜 스포츠카처럼 낮고 넓게 안 만들까? | ordinary sedan low wide sports car comparison]\n매일 보는 평범한 4도어 세단, 왜 스포츠카처럼 낮게 안 만들까요? 사실 지상고가 너무 낮으면 과속방지턱을 넘을 때 하부가 닿기 때문입니다.\n\n[장면: 1990년 대우자동차의 첫 고유 모델 에스페로 탄생 | 1990 daewoo espero first model design]\n대우자동차가 1990년에 내놓은 첫 고유 모델 에스페로입니다. 미래 지향적인 유럽형 스타일로 당시 국내에서 볼 수 없던 파격적인 디자인을 가졌죠.\n\n[장면: 뒷창문 주변을 유리로 감싼 파격적인 디자인 | bertone designed rear window pillar glass]\n뒷창문 주변을 유리로 감싼 파격적인 디자인으로 시야를 넓혔습니다. C필러를 유리로 감싸는 공기역학 구조는 차체를 띄우려는 힘을 버팁니다. 풍동 실험에서 이끌어낸 실루엣은 바람을 가르는 데 최적화되어 있습니다.\n\n[장면: 달릴 때 차체를 누르는 바람의 힘과 싸우는 구조 | aerodynamic body design wind tunnel test]\n바람의 힘과 싸우는 구조 속에는 거대한 함정이 있습니다. 차체를 바닥까지 낮추면 방지턱을 버텨낼 재간이 없습니다.\n\n[장면: 풍동 실험에서 이끌어낸 매끈한 공기저항 계수 | aerodynamic air dam bumper front low]\n에어댐을 단 진짜 이유는 속도가 아니었습니다. 차체 하부 소용돌이를 막고 넓은 실내 공간을 확보하기 위해서였습니다. 5인승 가족의 편안함을 택한 타협이었습니다.\n\n[장면: 평범한 승용차는 왜 스포츠카처럼 낮고 넓게 안 만들까? | sedan ground clearance family car daily driving]\n평범한 승용차가 낮고 넓지 않은 이유는 일상의 편안함 때문입니다. 허리를 숙이지 않고 타는 높이를 지켜냈습니다. 54만 명의 일상을 지탱하는 계산된 설계였습니다.\n\n[장면: 평범한 승용차는 왜 스포츠카처럼 낮고 넓게 안 만들까? | speed bump friction lowering body]\n다들 멋진 외형만 보고 낮게 만들어야 한다고 생각합니다. 하지만 실제로는 일상을 지키는 거대한 함정이 숨어 있습니다.\n\n[장면: 평범한 승용차는 왜 스포츠카처럼 낮고 넓게 안 만들까? | fifty four만 대 accumulated production]\n1990년 대우자동차가 첫 고유 모델 에스페로를 만들었습니다. 이탈리아 디자인이 빚어낸 날렵한 차체는 54만 대가 팔렸습니다. 그런데 겉모습만 보면 금방이라도 서킷을 달릴 기세였습니다.\n\n[장면: 평범한 승용차는 왜 스포츠카처럼 낮고 넓게 안 만들까? | le mans platform wheelbase extension]\n기존 플랫폼의 축거를 늘려 개발비를 파격적으로 줄였습니다. 앞 맥퍼슨 스트럿과 뒤 링크 서스펜션이 노면 잔진동을 부드럽게 걸러냅니다. 하지만 하부를 무작정 낮추면 충격을 고스란히 흡수하게 됩니다.\n\n[장면: 평범한 승용차는 왜 스포츠카처럼 낮고 넓게 안 만들까? | family wide cabin seating space]\n넓은 탑승석을 유지하려면 머리 위 공간을 반드시 확보해야 합니다. 차체를 과도하게 낮추면 실내가 좁아져 이동 때 고통을 겪습니다. 평범한 세단이 낮고 넓지 않은 실질적인 이유입니다.\n\n[장면: 평범한 승용차는 왜 스포츠카처럼 낮고 넓게 안 만들까? | large trunk luggage cargo capacity]\n짐을 가득 실어도 트렁크 라인은 무너지지 않습니다. 뒤쪽 차체 높이를 충분히 설계해 무게를 분산시키기 때문입니다. 일상 속 실용성을 지키는 영리한 설계입니다.\n\n[장면: 평범한 승용차는 왜 스포츠카처럼 낮고 넓게 안 만들까? | wide front visibility driver seat]\n운전자가 전방 시야를 넓게 확보하는 높이와 6개의 창문 구조를 완성했습니다. 복잡한 교차로에서도 사각지대 없이 주변을 편안하게 살필 수 있습니다. 진짜 이유는 아래 본편에서 계속됩니다.\n\n[장면: 평범한 승용차는 왜 스포츠카처럼 낮고 넓게 안 만들까? | a standard sedan on a regular city street]\n매일 보는 평범한 4도어 세단, 왜 스포츠카처럼 낮게 안 만들까요? 사실은 공기저항을 줄이려고 바닥에 붙이면 무조건 유리하다고 믿으시죠? 그런데 여기에 첫 번째 함정이 있습니다.\n\n[장면: 뒷좌석에 타고 내릴 때 허리를 숙이지 않는 높이 | passengers entering a standard sedan comfortably]\n그래서 이게 왜 이런 높이를 유지하냐면요, 뒷좌석에 타고 내릴 때 허리를 깊게 숙이지 않게 설계되었기 때문입니다. 매일 타는 승객 5명이 불편을 겪으면 안 되니까요. 하지만 여기서 끝나지 않습니다.\n\n[장면: 복잡한 도심 속에서 주변 차들을 쉽게 보는 시선 | driver view inside a car through wide windows]\n복잡한 도심 속에서 주변 차들을 쉽게 보는 시선을 확보해야 하거든요. 낮은 차체 비율을 그대로 가져오면 사각지대가 2배 이상 늘어나는 위험이 생깁니다. 그런데 진짜 이유는 따로 있습니다.\n\n[장면: 노면의 충격을 부드럽게 흡수하는 완충 장치 | car suspension system absorbing bumps on a road]\n노면 충격을 부드럽게 흡수하는 15센티미터 완충 장치가 들어가야 합니다. 단단한 스포츠카 서스펜션을 그대로 쓰면 1분 만에 허리가 망가집니다.\n\n[장면: 노면 소음을 줄이고 승차감을 지키는 두께 | thick car tires on asphalt road]\n노면 소음을 줄이고 승차감을 지키기 위해 타이어 편평비도 60 시리즈로 두껍게 만듭니다. 얇은 스포츠카 타이어를 끼우면 방지턱을 넘을 때마다 충격이 그대로 전해지니까요.\n\n[장면: 1.5리터와 2.0리터 엔진을 안정적으로 품은 공간 | car engine compartment under the open bonnet]\n1.5리터와 2.0리터 엔진을 보닛 아래 안정적으로 품어야 합니다. 그래야 정비도 쉽고 냉각 효율도 일정하게 유지됩니다. 속도의 욕심을 버리고 54만 명의 실용성을 지탱하려는 설계입니다.\n\n[장면: 평범한 승용차는 왜 스포츠카처럼 낮고 넓게 안 만들까? | Bertone Italian design studio sleek body lines]\n실제로는 2미터 62센티미터의 휠베이스와 넓은 실내가 우선입니다. 차체가 낮으면 15센티미터 과속방지턱을 넘을 때 하부가 찌그러집니다. 가족 모두의 거주성을 지키려고 지상고를 높인 겁니다.\n\n[장면: 평범한 승용차는 왜 스포츠카처럼 낮고 넓게 안 만들까? | Rear trunk line high rear visibility body structure]\n뒷부분을 무리하게 낮추면 용량이 쪼그라들고 후방 시야가 완전히 가려집니다. 트렁크 라인을 살짝 높여 6개의 유리창을 안정적으로 배치했습니다. 다들 날렵한 세단이면 트렁크도 뚝 떨어질 줄 아시죠?\n\n[장면: 평범한 승용차는 왜 스포츠카처럼 낮고 넓게 안 만들까? | Espero rear view trunk line design real reason]\n이탈리아 디자인이 빚어낸 0.29의 공기저항 계수입니다. 스포츠카처럼 무작정 낮추면 도심 주행에서 문제가 터집니다. 전고가 1미터 39센티미터 아래로 떨어지면서 하부가 망가집니다.\n\n[장면: 평범한 승용차는 왜 스포츠카처럼 낮고 넓게 안 만들까? | Passenger car interior space headroom wheelbase proportion]\n방지턱에 하부가 긁힐 때마다 운전자는 한숨을 쉽니다. 그렇다고 차를 스포츠카처럼 바닥에 붙이면 도심 주행은 아예 불가능해집니다.\n\n[장면: 평범한 승용차는 왜 스포츠카처럼 낮고 넓게 안 만들까? | Car body crash safety wrap around structure frame]\n진짜 이유는 따로 있습니다. 54만 명의 목숨을 지키려고 뼈대를 단단하게 감싸는 랩 어라운드 구조를 택했기 때문이죠.\n\n[장면: 평범한 승용차는 왜 스포츠카처럼 낮고 넓게 안 만들까? | Daewoo Espero 1997 classic sedan road driving]\n1997년 단종될 때까지 54만 대가 도로를 누빈 비결은 바로 여기에 있습니다. 속도보다 일상의 편안함과 실용성을 지탱하기 위한 계산된 설계, 진짜 이유는 아래 본편에서 계속됩니다.\n\n[장면: 평범한 승용차는 왜 스포츠카처럼 낮고 넓게 안 만들까? | Daewoo Espero exterior front view parked on Seoul street in 1990s]\n지상고를 높여 노면 충격을 부드럽게 흡수합니다. 54만 명의 매일 같은 출퇴근길을 지탱하기 위한 최적의 비율입니다. 속도보다 편안함을 택한 평범한 세단입니다.\n\n[장면: 평범한 승용차는 왜 스포츠카처럼 낮고 넓게 안 만들까? | Daewoo Espero interior dashboard and side profile parked in modern Korean city]\n속도만 좇아 차체를 낮추면 방지턱마다 하부가 긁힙니다. 멋진 스포츠카처럼 만들면 그만일까요? 가족 모두의 실내 공간을 지키기 위한 계산된 높이였습니다.\n",
+  "warnings": [
+    "[검수] 움직이는 장면 0초 — 정지 그림 + 느린 줌만 들어갔습니다. 설정 ②의 '오프닝 움직이는 영상'(1컷)을 켜면 첫 장면이 AI로 움직입니다.",
+    "20:51:47  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 4초 뒤 다시 시도",
+    "20:51:52  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 8초 뒤 다시 시도",
+    "20:52:01  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 12초 뒤 다시 시도",
+    "20:52:14  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 16초 뒤 다시 시도",
+    "20:52:30  AI 설명 그림: HF FLUX 실패 (Hugging Face Space 오류: null) — 무료 Pollinations로",
+    "20:52:43  핵심 원리 AI 설명 그림 컷 111 유료 실패 (이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepa) → 0원 무료 재시도 성공 (다른 앵글 low_front)",
+    "20:52:44  Z-Image-Turbo (2) 혼잡 (Space 접수 실패 (404)) — 4초 뒤 다시",
+    "20:52:48  Z-Image-Turbo (2) 혼잡 (Space 접수 실패 (404)) — 8초 뒤 다시",
+    "20:52:57  Qwen-Image 혼잡 (Space 접수 실패 (404)) — 4초 뒤 다시",
+    "20:53:01  Qwen-Image 혼잡 (Space 접수 실패 (404)) — 8초 뒤 다시",
+    "20:53:09  AI 설명 그림: 무료 고화질 Space 실패 (Space 접수 실패 (404)) — 다음 무료 엔진으로",
+    "20:53:10  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 4초 뒤 다시 시도",
+    "20:53:16  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 8초 뒤 다시 시도",
+    "20:53:25  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 12초 뒤 다시 시도",
+    "20:53:38  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 16초 뒤 다시 시도",
+    "20:53:54  AI 설명 그림: HF FLUX 실패 (Hugging Face Space 오류: null) — 무료 Pollinations로",
+    "20:54:02  핵심 원리 AI 설명 그림 컷 117 유료 실패 (이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepa) → 0원 무료 재시도 성공 (다른 앵글 low_front)",
+    "20:54:03  Z-Image-Turbo (2) 혼잡 (Space 접수 실패 (404)) — 4초 뒤 다시",
+    "20:54:08  Z-Image-Turbo (2) 혼잡 (Space 접수 실패 (404)) — 8초 뒤 다시",
+    "20:54:16  Qwen-Image 혼잡 (Space 접수 실패 (404)) — 4초 뒤 다시",
+    "20:54:21  Qwen-Image 혼잡 (Space 접수 실패 (404)) — 8초 뒤 다시",
+    "20:54:29  AI 설명 그림: 무료 고화질 Space 실패 (Space 접수 실패 (404)) — 다음 무료 엔진으로",
+    "20:54:30  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 4초 뒤 다시 시도",
+    "20:54:35  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 8초 뒤 다시 시도",
+    "20:54:44  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 12초 뒤 다시 시도",
+    "20:54:58  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 16초 뒤 다시 시도",
+    "20:55:14  AI 설명 그림: HF FLUX 실패 (Hugging Face Space 오류: null) — 무료 Pollinations로",
+    "20:55:25  핵심 원리 AI 설명 그림 컷 122 유료 실패 (이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. (Your prepa) → 0원 무료 재시도 성공 (다른 앵글 ground_section)",
+    "20:55:25  핵심 원리 AI 설명 그림: 18컷 선별 · 18컷 생성 · 실패 0컷 · 유료 Nano Banana 3 0장 ($0.0000 ≈ 0원 · 최대 30장 하드 캡 · 예산 2,000원)"
+  ],
+  "logTail": [
+    "21:06:05  챕터 카드 8장을 영상에 얹습니다 (11~30초)",
+    "21:06:30  챕터 카드 8장을 영상에 얹습니다 (30~43초)",
+    "21:07:05  챕터 카드 10장을 영상에 얹습니다 (43~59초)",
+    "21:07:06  챕터 카드 34장을 영상에 얹었습니다 (구간 4개)",
+    "21:07:06  영상 묶음 5/7 렌더링 (66초 분량)",
+    "21:08:24  챕터 카드 9장을 영상에 얹습니다 (0~20초)",
+    "21:09:02  챕터 카드 11장을 영상에 얹습니다 (20~37초)",
+    "21:09:23  챕터 카드 8장을 영상에 얹습니다 (37~48초)",
+    "21:09:44  챕터 카드 8장을 영상에 얹습니다 (48~60초)",
+    "21:09:51  챕터 카드 4장을 영상에 얹습니다 (60~66초)",
+    "21:09:51  챕터 카드 40장을 영상에 얹었습니다 (구간 5개)",
+    "21:09:51  영상 묶음 6/7 렌더링 (56초 분량)",
+    "21:11:18  챕터 카드 13장을 영상에 얹습니다 (0~29초)",
+    "21:11:43  챕터 카드 8장을 영상에 얹습니다 (29~46초)",
+    "21:11:48  챕터 카드 3장을 영상에 얹습니다 (46~56초)",
+    "21:11:49  챕터 카드 24장을 영상에 얹었습니다 (구간 3개)",
+    "21:11:49  영상 묶음 7/7 렌더링 (30초 분량)",
+    "21:12:41  챕터 카드 10장을 영상에 얹습니다 (0~16초)",
+    "21:13:11  챕터 카드 10장을 영상에 얹습니다 (16~31초)",
+    "21:13:12  챕터 카드 20장을 영상에 얹었습니다 (구간 2개)",
+    "21:13:12  영상 합치는 중 1단계 1/2",
+    "21:13:12  영상 병합(무손실 복사) 4묶음 → merged_1_00.mp4",
+    "21:13:12  영상 합치는 중 1단계 2/2",
+    "21:13:12  영상 병합(무손실 복사) 3묶음 → merged_1_01.mp4",
+    "21:13:12  영상 합치는 중 2단계 1/1",
+    "21:13:12  영상 병합(무손실 복사) 2묶음 → merged_2_00.mp4",
+    "21:14:00  본편 영상 완성: C:\\히스토리메이커_설치\\히스토리메이커\\영상\\건강창고\\2026-12-29_2023_대우 에스페로\\본편_무음.mp4 (387초 · 1920×1080 · 음성 포함)",
+    "21:14:00  영상 확인: 387초 · 1920×1080 · 음성 포함 (본편.mp4)",
+    "21:14:02  품질 게이트 통과: 그림 26/26 고유 · 중복 0 · 성우 gemini · 렌더 kenburns",
+    "21:14:03  자동 문지기 통과: 백지 0컷 · 한 편 중복 0건 · 이전 편 재사용 0건 (검사 0컷)",
+    "21:14:03  원본 그림 반복 가드 통과: 원본 그림 18장(사진 컷 18 · 재사용 0컷 · 최대 연속 1 · 그림 있는 장면 26/26 · 지각 중복 0컷 · 0원 도면 그래픽 8장면)",
+    "21:14:03  엄격 품질 게이트 통과: 그림 있는 장면 26/26(100%) · 빈 글자 카드 0컷(0%) · 연속 유사 구도 최대 1컷 · 후반 30% 그림 100%",
+    "21:14:08  렌더 후 최종 샘플 검사 통과: 12프레임 백지·단색 0",
+    "21:14:08  [첫 15초 게이트] 첫 15초 게이트 ✓ — 질문·반전 훅·대표 컷 모두 있음",
+    "21:17:35  고정댓글: 저장용 5줄 체크표 + 질문 1줄",
+    "21:17:35  수익화 안전 가드: 위험 표현 0건",
+    "21:17:37  무료 Gemini 모델: gemini-3.5-flash, gemini-3.5-flash-lite, gemini-3.6-flash, gemini-3.7-flash",
+    "21:17:37  무료 한도(429 · gemini-3.5-flash) — 이 키는 오늘 한도 소진 [GenerateRequestsPerDayPerProjectPerModel-FreeTier]",
+    "21:17:37  무료 한도(429 · gemini-3.5-flash) — 이 키는 오늘 한도 소진 [GenerateRequestsPerDayPerProjectPerModel-FreeTier]",
+    "21:17:38  무료 한도(429 · gemini-3.5-flash) — 이 키는 오늘 한도 소진 [GenerateRequestsPerDayPerProjectPerModel-FreeTier]",
+    "21:17:38  무료 한도(429 · gemini-3.5-flash) — 이 키는 오늘 한도 소진 [GenerateRequestsPerDayPerProjectPerModel-FreeTier]",
+    "21:17:38  무료 한도(429 · gemini-3.5-flash) — 이 키는 오늘 한도 소진 [GenerateRequestsPerDayPerProjectPerModel-FreeTier]",
+    "21:17:38  무료 한도(429) — gemini-3.5-flash 모델은 지금 못 씁니다. 다음 모델 gemini-3.5-flash-lite 로 넘어갑니다",
+    "21:17:41  썸네일 배경: 얼굴 클로즈업을 뺀 넓은 장면으로 골랐습니다",
+    "21:17:42  썸네일 배경: 핵심 원리 AI 설명 그림 중 주제 맞는 대표 1장(훅/단면) — ai_cut_001.jpg (컷 1 · 핵심어 세단, 스포츠카, 평범한)",
+    "21:17:42  건강창고 썸네일 배경: 글자·배지 없는 원본 AI 설명 그림으로 고름",
+    "21:17:42  썸네일 2종 완성 (A/B 테스트용)",
+    "21:17:42  건강창고 쇼츠 페이스: 약 28~35초 (본편 링크 자동 포함)",
+    "21:18:06  유입용 카드형 쇼츠 완성 (9:16 · 흰 카드 · 32초 · 본편 0:00부터)",
+    "21:18:06    쇼츠 엔딩 훅(마지막 2.5초): \"진짜 이유는 아래 본편에서\" + \"↓ 전체 원리는 아래 관련 동영상\" · 바운스 화살표 8단계",
+    "21:18:06    카드 제목: 평범한 4도어 세단 에스페로, 왜 스포츠카처럼 낮고 넓게 안 만들었을까  / 대사: 매일 보는 평범한 4도어 세단, 왜 스포츠카처럼 낮게 안 만들까요?",
+    "21:18:07  무료 Gemini 모델: gemini-3.5-flash, gemini-3.5-flash-lite, gemini-3.6-flash, gemini-3.7-flash",
+    "21:18:07  무료 한도(429 · gemini-3.5-flash) — 이 키는 오늘 한도 소진 [GenerateRequestsPerDayPerProjectPerModel-FreeTier]",
+    "21:18:22  무료 한도(429 · gemini-3.5-flash) — 이 키는 오늘 한도 소진 [GenerateRequestsPerDayPerProjectPerModel-FreeTier]",
+    "21:18:23  무료 한도(429 · gemini-3.5-flash) — 이 키는 오늘 한도 소진 [GenerateRequestsPerDayPerProjectPerModel-FreeTier]",
+    "21:18:23  무료 한도(429 · gemini-3.5-flash) — 이 키는 오늘 한도 소진 [GenerateRequestsPerDayPerProjectPerModel-FreeTier]",
+    "21:18:24  무료 한도(429 · gemini-3.5-flash) — 이 키는 오늘 한도 소진 [GenerateRequestsPerDayPerProjectPerModel-FreeTier]",
+    "21:18:24  무료 한도(429) — gemini-3.5-flash 모델은 지금 못 씁니다. 다음 모델 gemini-3.5-flash-lite 로 넘어갑니다",
+    "21:18:25  자체 검수: 합격 — 에스페로 차량에 대한 주제와 일치하며 텍스트와 이미지에 결함이 없습니다.",
+    "21:18:25  완성: C:\\히스토리메이커_설치\\히스토리메이커\\영상\\건강창고\\2026-12-29_2023_대우 에스페로\\본편.mp4 (약 6분 27초)"
+  ],
+  "settings": {
+    "mode": "health",
+    "storyPreset": "curiosity",
+    "imageEngine": "local_graphic",
+    "imageFallback": true,
+    "veoOpening": false,
+    "openingClips": 1,
+    "voiceEngine": "gemini",
+    "voice": "ko-KR-InJoonNeural",
+    "rate": "+0%",
+    "pitch": "+0Hz",
+    "bgmVolume": 0.11,
+    "sceneSec": 12,
+    "storySubs": true,
+    "autoComment": true,
+    "hfMotion": true,
+    "explainImageEngine": "nano3",
+    "paidExplainCount": 18,
+    "typecastVoiceId": "tc_5feb2085cca1a479e73bac37",
+    "typecastModel": "ssfm-v30",
+    "typecastTempo": 0.9,
+    "typecastEmotion": "smart",
+    "hf": true,
+    "paidImage": true,
+    "eleven": false
+  },
+  "frames": [
+    {
+      "file": "frame_01.jpg",
+      "t": 16.12,
+      "label": "0:16"
+    },
+    {
+      "file": "frame_02.jpg",
+      "t": 48.38,
+      "label": "0:48"
+    },
+    {
+      "file": "frame_03.jpg",
+      "t": 80.62,
+      "label": "1:20"
+    },
+    {
+      "file": "frame_04.jpg",
+      "t": 112.88,
+      "label": "1:52"
+    },
+    {
+      "file": "frame_05.jpg",
+      "t": 145.12,
+      "label": "2:25"
+    },
+    {
+      "file": "frame_06.jpg",
+      "t": 177.38,
+      "label": "2:57"
+    },
+    {
+      "file": "frame_07.jpg",
+      "t": 209.62,
+      "label": "3:29"
+    },
+    {
+      "file": "frame_08.jpg",
+      "t": 241.88,
+      "label": "4:01"
+    },
+    {
+      "file": "frame_09.jpg",
+      "t": 274.12,
+      "label": "4:34"
+    },
+    {
+      "file": "frame_10.jpg",
+      "t": 306.38,
+      "label": "5:06"
+    },
+    {
+      "file": "frame_11.jpg",
+      "t": 338.62,
+      "label": "5:38"
+    },
+    {
+      "file": "frame_12.jpg",
+      "t": 370.88,
+      "label": "6:10"
+    }
+  ],
+  "sheet": "콘택트시트.jpg"
+}
