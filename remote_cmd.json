@@ -1,5 +1,5 @@
 {
-  "id": "2026-12-29-algobomyeon-car-height-v2373-r2",
+  "id": "2026-12-29-algobomyeon-car-height-v2375",
   "approved": true,
   "kind": "auto_batch",
   "channelId": "algobomyeon",
@@ -14,6 +14,6 @@
   "noStockFallback": true,
   "publishMode": "youtube_unlisted",
   "upload": true,
-  "minVersion": "2.3.73",
-  "note": "대본 2126/2200자 무료 AI 중단 자동 재시도 (그림·유료API 0회 상태였음)"
+  "minVersion": "2.3.75",
+  "note": "v2.3.75 건축 고정 프롬프트 제거 + 자동차 사전 추가 + CTR 썸네일 + 쇼츠 2.5초 유입 훅 + 첫 댓글 자동 등록 + 대본 90% 보강"
 }
