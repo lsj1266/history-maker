@@ -75,6 +75,11 @@ CUT_FINISH = ("MAX_TOKENS", "SAFETY", "RECITATION", "BLOCKLIST", "PROHIBITED_CON
 READ_TIMEOUT = 240                  # 대본 요청 한 번의 읽기 제한 시간(초) — 전판 180초
 RETRY_TIMEOUT = 120                 # 재시도할 때는 더 짧게 기다린다(멈춘 응답을 빨리 끊는다)
 CALL_BUDGET = 600                   # 한 번의 요청에 쓰는 전체 시간(초) — 넘으면 접고 분할로 넘어간다
+# v2.3.74 — 대본 단계 전체 시간 상한(12-29 집 PC: 대본 작성만 36분 57초 소모)
+#   · 설계도 7분 · 대본 집필 15분 · 최소 글자 수의 90% 이상이면 짧은 보강 1회로 살린다
+PLAN_STAGE_BUDGET = 420             # 설계도(장면 구성) 전체에 쓰는 시간(초)
+SCRIPT_STAGE_BUDGET = 900           # 대본 집필 전체에 쓰는 시간(초) — 넘으면 남은 묶음은 재시도 없이 한 번씩만
+SALVAGE_RATIO = 0.90                # 최소 글자 수의 90% 이상이면 살린다
 NET_RETRY = 3                       # 같은 모델에서 연속 실패(시간 초과) 시 재시도 횟수
 NET_BACKOFF = (3.0, 7.0, 15.0)      # 재시도 사이 대기(초) — 지수 백오프
 NET_ROUNDS = 2                      # 모든 모델이 시간 초과일 때 모델 목록을 도는 횟수
@@ -443,6 +448,12 @@ class Gemini:
         quota_hit = False                   # 429(무료 한도)를 만났는가
         quota_rounds = 0                    # v2.3.24 — 모든 무료 모델이 한도 대기일 때 다시 돈 횟수
         started = time.time()               # v2.3.18 — 한 번의 요청에 쓰는 전체 시간 상한
+        # v2.3.74 — 호출부가 이번 호출의 시간 상한을 낮춰둘 수 있다(대본 단계 전체 상한)
+        try:
+            _budget_sec = float(getattr(self, "_call_budget", 0) or 0) or float(CALL_BUDGET)
+        except Exception:
+            _budget_sec = float(CALL_BUDGET)
+        _budget_capped = bool(getattr(self, "_call_budget", None))
         # 400 은 재시도 예산을 3배까지 쓴다(모델마다 설정을 풀어 볼 몫)
         budget = max(int(tries or 0), 3 * min(len(models), 4))
         # v2.3.18 — 시간 초과 재시도 몫을 따로 더 준다(전에는 여기서 예외로 빠져 죽었다)
@@ -474,14 +485,18 @@ class Gemini:
             key = self._pick(model, models)
             payload = self._build_payload(parts, model, max_tokens, temperature, json_mode, hard_cap)
             url = API + urllib.parse.quote(model) + ":generateContent?key=" + urllib.parse.quote(key)
-            d = _http(url, payload, timeout=(READ_TIMEOUT if net_tries == 0 else RETRY_TIMEOUT))
+            _req_to = (READ_TIMEOUT if net_tries == 0 else RETRY_TIMEOUT)
+            if _budget_capped:
+                _left = _budget_sec - (time.time() - started)
+                _req_to = max(10.0, min(float(_req_to), max(10.0, _left)))
+            d = _http(url, payload, timeout=_req_to)
             # ---------------------------------------------- v2.3.18 시간 초과·연결 끊김
             if d.get("_net"):
                 net_failed = True
                 net_tries += 1
                 last = "시간 초과(%s)" % (str(d.get("error", {}).get("message") or d.get("_net"))[:80])
                 if net_tries <= NET_RETRY:
-                    if time.time() - started >= CALL_BUDGET:
+                    if time.time() - started >= _budget_sec:
                         self.log("무료 AI 응답을 기다린 지 %.0f초가 넘었습니다 — 이 요청을 잠시 접습니다"
                                  % (time.time() - started))
                         break
@@ -498,7 +513,7 @@ class Gemini:
                 hard_cap = None
                 if mi >= len(models):
                     net_rounds += 1
-                    if net_rounds < NET_ROUNDS and time.time() - started < CALL_BUDGET:
+                    if net_rounds < NET_ROUNDS and time.time() - started < _budget_sec:
                         self.log("모든 무료 모델이 응답을 끝까지 보내지 못했습니다 — "
                                  "모델 목록을 처음부터 다시 시도합니다 (%d/%d)"
                                  % (net_rounds + 1, NET_ROUNDS))
@@ -565,10 +580,10 @@ class Gemini:
                     quota_rounds += 1
                     wait = self._shortest_wait(models)
                     elapsed = time.time() - started
-                    if wait is None or quota_rounds > QUOTA_ROUNDS or elapsed >= CALL_BUDGET:
+                    if wait is None or quota_rounds > QUOTA_ROUNDS or elapsed >= _budget_sec:
                         break
                     wt = max(1.0, min(60.0, wait))
-                    if elapsed + wt >= CALL_BUDGET:
+                    if elapsed + wt >= _budget_sec:
                         break
                     self.log("모든 무료 모델이 한도 대기 중 — %.0f초 뒤 모델 목록을 다시 돕니다 (%d/%d)"
                              % (wt, quota_rounds, QUOTA_ROUNDS))
@@ -1096,7 +1111,25 @@ def plan_scenes(g: Gemini, facts, keyword, minutes, n_scenes, log=print, categor
     best = None
     need = max(4, int(math.ceil(n_scenes * 0.75)))
     need = min(need, n_scenes)
+    # v2.3.74 — 설계도 전체 시간 상한(PLAN_STAGE_BUDGET) · 넘으면 재시도를 접는다
+    _plan_t0 = time.time()
+
+    def _plan_left():
+        return float(PLAN_STAGE_BUDGET) - (time.time() - _plan_t0)
+
+    def _set_budget(rem):
+        try:
+            g._call_budget = max(15.0, min(float(CALL_BUDGET), float(rem)))
+        except Exception:
+            pass
+
     for attempt in range(3):
+        _left = _plan_left()
+        if _left <= 0:
+            log("설계도 단계 시간 상한(%d분) 도달 — 남은 재시도를 건너뜁니다"
+                % int(PLAN_STAGE_BUDGET // 60))
+            break
+        _set_budget(_left)
         ask = prompt if attempt == 0 else prompt + JSON_STRICT
         temp = (0.85, 0.5, 0.25)[attempt]
         try:
@@ -1151,6 +1184,10 @@ def plan_scenes(g: Gemini, facts, keyword, minutes, n_scenes, log=print, categor
                     pass
         except Exception as ex:
             log("설계도 JSON 해석 실패 (%d/3): %s — 다시 요청합니다" % (attempt + 1, str(ex)[:90]))
+    try:
+        g._call_budget = None
+    except Exception:
+        pass
     if d is None:
         d = best
     if d is None and chart_mode:
@@ -1717,6 +1754,30 @@ def write_scenes(g: Gemini, plan, facts, minutes, chars_per_scene, log=print, pr
     """
     scenes = plan["scenes"]
     cat = plan.get("category") or topics_mod.detect_category(plan.get("title", ""))
+    # v2.3.74 — 대본 집필 전체 시간 상한(SCRIPT_STAGE_BUDGET) · 무료 AI 재시도로 30분 넘기지 않는다
+    _stage_t0 = time.time()
+
+    def _stage_left():
+        return float(SCRIPT_STAGE_BUDGET) - (time.time() - _stage_t0)
+
+    def _ask_stage(gg, prompt, **kw):
+        """남은 단계 시간을 이번 호출의 상한으로 물린다 — 시간이 다 되면 바로 포기."""
+        rem = _stage_left()
+        if rem <= 0:
+            raise GeminiTimeout("대본 단계 전체 시간 상한(%d분)에 도달했습니다"
+                                % int(SCRIPT_STAGE_BUDGET // 60))
+        old = getattr(gg, "_call_budget", None)
+        try:
+            gg._call_budget = max(15.0, min(float(CALL_BUDGET), rem))
+        except Exception:
+            pass
+        try:
+            return _ask(gg, prompt, **kw)
+        finally:
+            try:
+                gg._call_budget = old
+            except Exception:
+                pass
     mode = story_mod.normalize_mode(mode or plan.get("mode"))
     preset = story_mod.normalize_preset(preset or plan.get("preset"), mode)
     sleep = story_mod.is_sleep(mode)
@@ -2060,8 +2121,8 @@ def write_scenes(g: Gemini, plan, facts, minutes, chars_per_scene, log=print, pr
     def ask_chunk(ch, ci, prev_tail):
         prompt = build_prompt(ch, ci, prev_tail)
         try:
-            txt = _ask(g, prompt, max_tokens=int(chars_per_scene * len(ch) * 2.6) + 700,
-                       temperature=0.92, want_complete=True)
+            txt = _ask_stage(g, prompt, max_tokens=int(chars_per_scene * len(ch) * 2.6) + 700,
+                             temperature=0.92, want_complete=True)
         except TruncatedOutput as ex:
             log("응답이 길이 한도에서 끊겼습니다(%s) — 이 묶음을 다시 씁니다" % (ex.finish or "길이"))
             txt = ex.text or ""
@@ -2080,8 +2141,8 @@ def write_scenes(g: Gemini, plan, facts, minutes, chars_per_scene, log=print, pr
             log("묶음 응답을 받지 못했습니다(%s) — 8초 뒤 이 묶음을 다시 씁니다" % str(ex)[:80])
             time.sleep(8)
             try:
-                txt = _ask(g, prompt, max_tokens=int(chars_per_scene * len(ch) * 2.6) + 700,
-                           temperature=0.92, want_complete=True)
+                txt = _ask_stage(g, prompt, max_tokens=int(chars_per_scene * len(ch) * 2.6) + 700,
+                                 temperature=0.92, want_complete=True)
             except TruncatedOutput as ex2:
                 txt = ex2.text or ""
             except Exception as ex2:
@@ -2125,12 +2186,16 @@ def write_scenes(g: Gemini, plan, facts, minutes, chars_per_scene, log=print, pr
 
     def ask_one(src, ci, prev_tail):
         """장면 하나만 다시 받는다 — 빠졌거나 문장이 잘린 장면."""
+        if _stage_left() <= 0:
+            log("장면 %s — 대본 단계 시간 상한(%d분)이라 더 받지 않습니다"
+                % (src.get("no") or "", int(SCRIPT_STAGE_BUDGET // 60)))
+            return ""
         one = build_prompt([src], ci, prev_tail, per_scene=chars_per_scene)
         txt = ""
         for attempt in range(2):
             try:
-                txt = _ask(g, one, max_tokens=int(chars_per_scene * 2.4) + 700,
-                           temperature=0.85, want_complete=True)
+                txt = _ask_stage(g, one, max_tokens=int(chars_per_scene * 2.4) + 700,
+                                 temperature=0.85, want_complete=True)
                 break
             except TruncatedOutput as ex:
                 txt = ex.text or ""
@@ -2184,9 +2249,9 @@ def write_scenes(g: Gemini, plan, facts, minutes, chars_per_scene, log=print, pr
         # v2.3.3 — 요청한 장면 수보다 적게 왔으면 한 번 더 쓴다 (전에는 그냥 넘어갔다)
         usable = [x for x in got if len(str(x.get("text") or "").strip()) >= MIN_SCENE_CHARS]
         if len(usable) < len(ch):
-            if split_used["v"]:
+            if split_used["v"] or _stage_left() <= 0:
                 # v2.3.18 — Gemini가 계속 늦어 나눠 받은 경우에는 같은 묶음을 또 붙잡지 않는다
-                log("장면이 %d/%d개지만 Gemini가 계속 늦습니다 — 나눠 받은 것으로 이어 갑니다"
+                log("장면이 %d/%d개지만 시간 상한 때문에 다시 쓰지 않고 이어 갑니다"
                     % (len(usable), len(ch)))
             else:
                 log("이번 묶음 장면이 %d/%d개뿐입니다 — 한 번 더 씁니다" % (len(usable), len(ch)))
@@ -2662,7 +2727,8 @@ def ensure_dialogue(g, plan, scenes, facts, chars_per_scene, log=print, should_s
     return scenes
 
 
-def script_health(scenes, minutes=5, n_scenes=None, check_chars=True, mode="", preset="", settings=None):
+def script_health(scenes, minutes=5, n_scenes=None, check_chars=True, mode="", preset="", settings=None,
+                  min_ratio=1.0):
 
     """대본이 '완성된 요청 분량'인지 점검한다 (v2.3.3 렌더 전 관문 · v2.3.11 상한 추가).
 
@@ -2713,15 +2779,19 @@ def script_health(scenes, minutes=5, n_scenes=None, check_chars=True, mode="", p
         reasons.append("대본이 비어 있습니다")
     if len(texts) < min_scenes:
         reasons.append("장면 %d개(최소 %d개)" % (len(texts), min_scenes))
-    if check_chars and total < min_chars and not midroll:
-        reasons.append("대본 %d자(최소 %d자)" % (total, min_chars))
+    # v2.3.74 — min_ratio(기본 1.0) 를 주면 최소 글자 수 기준을 그 비율로 낮춰 통과시킨다(90% 살리기)
+    _ratio = max(0.5, min(1.0, float(min_ratio or 1.0)))
+    eff_min = int(math.ceil(min_chars * _ratio))
+    if check_chars and total < eff_min and not midroll:
+        reasons.append("대본 %d자(최소 %d자)" % (total, eff_min))
     if cut:
         reasons.append("문장이 중간에 끊긴 장면 %d개 (%s)"
                        % (len(cut), ", ".join(str(x) for x in cut[:6])))
     over = max(0, total - max_chars)
     below = bool(midroll and seconds < float(pace_mod.MIDROLL_MIN_SEC))
     return {"ok": not reasons, "scenes": len(texts), "chars": total,
-            "minScenes": min_scenes, "minChars": min_chars,
+            "minScenes": min_scenes, "minChars": eff_min, "minCharsOriginal": min_chars,
+            "minRatio": _ratio,
             "targetChars": target, "maxChars": max_chars,
             "seconds": seconds,
             "cut": cut, "short": short, "long": long, "over": over, "reasons": reasons,
@@ -2738,10 +2808,116 @@ def health_text(h):
     if h.get("midroll"):
         tail += (" · 중간광고 가능(8분+)" if h.get("midrollReady") else " · ⚠ 8분 미만 — 얼짜 챕터 보강 필요")
     if h.get("ok"):
-        return "대본 점검 통과: %d장면 · %d자 (목표 %d자 · 최소 %d자)%s" % (
-            h.get("scenes", 0), h.get("chars", 0), h.get("targetChars", 0),
-            h.get("minChars", 0), tail)
+        _ratio = float(h.get("minRatio") or 1.0)
+        _orig = h.get("minCharsOriginal")
+        _min_txt = ("최소 %d자" % h.get("minChars", 0))
+        if _orig and int(_orig) != int(h.get("minChars") or 0):
+            _min_txt += "(원래 %d자 · %.0f%% 살림)" % (int(_orig), _ratio * 100.0)
+        return "대본 점검 통과: %d장면 · %d자 (목표 %d자 · %s)%s" % (
+            h.get("scenes", 0), h.get("chars", 0), h.get("targetChars", 0), _min_txt, tail)
     return "대본 점검 실패: " + " · ".join(h.get("reasons") or []) + tail
+
+
+def script_shortfall(scenes, health):
+    """v2.3.74 — 대본이 '최소 글자 수'에만 모자라는가 → "short" / "".
+
+    장면 수·문장 끊김 문제 없이 글자 수만 부족하고, 최소 글자 수의 SALVAGE_RATIO(90%) 이상이면 살린다.
+    """
+    h = health or {}
+    if h.get("ok"):
+        return ""
+    reasons = [str(r) for r in (h.get("reasons") or [])]
+    if not reasons or not all(r.startswith("대본 ") and "(최소" in r for r in reasons):
+        return ""
+    total = int(h.get("chars") or sum(len(str(s.get("text") or "")) for s in (scenes or [])))
+    mn = int(h.get("minChars") or 0)
+    if mn <= 0:
+        return ""
+    return "short" if total >= int(math.ceil(mn * SALVAGE_RATIO)) else ""
+
+
+def _augment_prompt(plan, scenes, facts, need_chars, idxs):
+    rows = []
+    for i in idxs:
+        s = scenes[i]
+        rows.append("[장면 %d] %s\n%s" % (i + 1, s.get("heading") or "", str(s.get("text") or "")))
+    return ("당신은 한국 유튜브 영상 대본을 다듬는 작가입니다. 아래 장면들의 내레이션을 조금 더 길게 다듬어 "
+            "전체 대본이 최소 %d자에 닿게 해 주세요.\n"
+            "[영상 제목] %s\n[장면 목록] %s\n[자료 일부] %s\n\n"
+            "[이번에 늘릴 장면 — 기존 내용은 그대로 살리고 문장을 1~2개만 덧붙여 더 여유롭게]\n%s\n\n"
+            "[규칙]\n"
+            "- 장면 번호와 제목은 바꾸지 않는다. 각 장면을 2~3문장 더 길게(장면마다 +%d자 이상) 쓴다.\n"
+            "- 새 사실·숫자를 지어내지 않는다. 이미 있는 내용을 풀어 설명하고 마무리 문장을 보탠다.\n"
+            "- 모든 문장은 마침표(.)·물음표(?)로 끝낸다. 단어·문장을 중간에서 자르지 않는다.\n"
+            "- 인사말·구독 유도·영어·이모지·마크다운 금지.\n\n"
+            "[출력 형식] 아래 형식만. 다른 말 금지.\n"
+            "[[장면 %d]]\n(길게 다듬은 내레이션)\n"
+            % (int(need_chars), plan.get("title") or "",
+               " / ".join("%d. %s" % (i + 1, (scenes[i].get("heading") or "")) for i in range(len(scenes))),
+               str(facts or "")[:1500], "\n\n".join(rows), max(60, int(need_chars / max(1, len(idxs))) + 30),
+               idxs[0] + 1))
+
+
+def augment_short_script(g, plan, scenes, facts, need_chars, log=print, should_stop=None,
+                         mode="", preset="", extra_rules=""):
+    """v2.3.74 — 짧은 마무리/보강 호출 1회로 최소 글자 수를 채운다 (0원).
+
+    장면 2~3개를 골라 그 장면만 길게 다시 받아 교체한다. 호출 1회 · 실패해도 원래 scenes 를 그대로 돌려준다.
+    반환: {scenes, augmented, added, chars, picked, ok}
+    """
+    from . import story as _story
+    scenes = [dict(s) for s in (scenes or [])]
+    total0 = sum(len(str(s.get("text") or "")) for s in scenes)
+    out = {"scenes": scenes, "augmented": 0, "added": 0, "chars": total0,
+           "picked": [], "ok": False}
+    if g is None or not scenes or int(need_chars or 0) <= 0:
+        return out
+    need = int(need_chars)
+    # 뒤쪽·중간에서 문장이 길고 끊기지 않은 장면 3개를 고른다(마무리·해설이 풀리기 좋은 자리)
+    order = sorted(range(len(scenes)),
+                   key=lambda i: (-len(str(scenes[i].get("text") or "")), abs(i - len(scenes) * 0.7)))
+    idxs = sorted(order[:min(3, len(scenes))])
+    out["picked"] = [i + 1 for i in idxs]
+    if should_stop and should_stop():
+        return out
+    prompt = _augment_prompt(plan, scenes, facts, need, idxs)
+    try:
+        raw = _ask(g, prompt, max_tokens=int(float(need) * 2.2) + 900, temperature=0.7,
+                   want_complete=True)
+    except Exception as ex:
+        log("대본 마무리 보강 호출을 건너뜁니다: %s" % str(ex)[:90])
+        return out
+    blocks = re.findall(r"\[\[\s*장면\s*(\d+)\s*\]\]\s*(.*?)(?=\[\[\s*장면|\Z)", str(raw or ""), re.S)
+    added = 0
+    done = 0
+    for num, body in blocks:
+        try:
+            i = int(num) - 1
+        except Exception:
+            continue
+        if i < 0 or i >= len(scenes):
+            continue
+        txt = _clean_narration(body)
+        txt = re.sub(r"\s+", " ", str(txt or "")).strip()
+        old = str(scenes[i].get("text") or "").strip()
+        if len(txt) < len(old) + 20:
+            continue
+        if len(txt) > len(old) * 2.0 + 120:
+            txt = _clean_narration(txt[:int(len(old) * 2.0 + 120)])
+            txt = _trim_sentences(txt, int(len(old) * 1.9 + 100))
+        if not txt or is_cut_sentence(txt):
+            continue
+        if _story.is_health(mode) and re.search(r"[A-Za-z]{4,}", txt):
+            pass
+        scenes[i]["text"] = txt
+        added += len(txt) - len(old)
+        done += 1
+    out.update(scenes=scenes, augmented=done, added=added,
+               chars=total0 + added, ok=bool(done > 0))
+    if done:
+        log("대본 마무리 보강: 장면 %s · +%d자 → %d자"
+            % (", ".join(str(x) for x in out["picked"]), added, total0 + added))
+    return out
 
 
 def _chapter_narration(g, kind, slide, heads, facts, per, preset, keyword, prev_tail, log=print, axis="",

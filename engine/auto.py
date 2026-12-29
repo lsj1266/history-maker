@@ -39,6 +39,8 @@ GOLDEN_WEEKEND = ((9, 30),)
 GOLDEN_PUBLISH_SETTING = "goldenPublishAuto"
 GOLDEN_EVENING = ((18, 30), (20, 0))
 SHORTS_END_LINE = "뒷원리는 아래 관련 동영상"
+# v2.3.74 — 쇼츠 마지막 2.5초 엔딩 훅 내레이션 1줄
+SHORTS_HOOK_LINE = "진짜 이유는 아래 본편에서"
 
 AI_NOTICE = ("[안내] 본 영상 속 장면은 AI로 재현한 이미지·영상이며, "
              "기록·줄거리를 바탕으로 재구성한 해설 영상입니다.")
@@ -380,14 +382,31 @@ def upload_payload(result, mode=None):
     }
 
 
+def _save_comment_draft(folder, name, text):
+    """v2.3.74 — 댓글 자동 등록 실패 시 초안을 폴더에 보존한다 → 경로(실패면 "")."""
+    try:
+        if not folder or not str(text or "").strip():
+            return ""
+        os.makedirs(folder, exist_ok=True)
+        p = os.path.join(folder, name)
+        with open(p, "w", encoding="utf-8") as f:
+            f.write(str(text).strip() + "\n")
+        return p
+    except Exception:
+        return ""
+
+
 def shorts_description(payload, main_url, main_title=""):
     """유입용 쇼츠 설명 — 본편으로 사람을 보내는 안내를 맨 앞에 둔다 (v2.2.5).
 
     v2.3.57 — 쇼츠 마지막 멘트 고정("뒷원리는 아래 관련 동영상") + 본편 링크.
+    v2.3.74 — 엔딩 훅 내레이션 1줄("진짜 이유는 아래 본편에서")을 앞쪽에 붙인다.
+      첫 줄("본편에서 이어집니다")는 그대로 유지한다.
     """
     lines = ["본편에서 이어집니다"]
     if main_title:
         lines.append("▶ " + str(main_title).strip())
+    lines.append(SHORTS_HOOK_LINE)
     lines.append(SHORTS_END_LINE)
     if main_url:
         lines.append("▶ 본편 전체 보기 " + main_url)
@@ -466,6 +485,7 @@ def upload_episode(result, action="unlisted", publish_at=None, log=print, upload
         if commenter is None:
             from . import youtube_upload
             commenter = youtube_upload.post_comment
+        text = ""
         try:
             text = story_mod.first_comment(mode, out["title"], out["url"], p.get("preset"))
             if story_mod.is_health(mode):
@@ -476,14 +496,22 @@ def upload_episode(result, action="unlisted", publish_at=None, log=print, upload
             got = commenter(out["videoId"], text, token=token, log=log)
             out["comment"] = dict(got or {}, text=text)
         except Exception as ex:
+            # v2.3.74 — 댓글 자동 등록 실패(권한 스코프 부족 등)는 업로드를 죽이지 않는다:
+            #   경고 로그 + 초안 파일 보존으로 안전하게 되돌린다.
             out["comment"] = {"error": str(ex)[:240], "hint": story_mod.PIN_HINT}
+            _draft = _save_comment_draft(result.get("folder"), "본편_고정댓글_초안.txt", text)
+            if _draft:
+                out["comment"]["draftFile"] = _draft
             if log:
-                log("첫 댓글은 자동으로 달지 못했습니다: %s" % str(ex)[:140])
+                log("⚠ 첫 댓글 자동 등록 실패(업로드는 정상) — 초안 파일 보존: %s (%s)"
+                    % (_draft or "초안 없음", str(ex)[:120]))
     if comment and (out.get("shorts") or {}).get("videoId"):
+        text = ""
         try:
             text = story_mod.shorts_comment(out["url"], out["title"])
             if story_mod.is_health(mode):
                 # v2.3.57 — ③ 쇼츠 고정 멘트 "뒷원리는 아래 관련 동영상" + 본편 링크
+                # v2.3.74 — 엔딩 훅 내레이션 1줄("진짜 이유는 아래 본편에서") 포함
                 try:
                     from . import monetization as _mon_mod
                     text = _mon_mod.shorts_pinned_comment(out["url"], out["title"])
@@ -491,6 +519,22 @@ def upload_episode(result, action="unlisted", publish_at=None, log=print, upload
                     pass
             got = commenter(out["shorts"]["videoId"], text, token=token, log=log)
             out["shorts"]["comment"] = dict(got or {}, text=text)
+            _d = _save_comment_draft(result.get("folder"), "쇼츠_고정댓글_초안.txt", text)
+            if _d:
+                out["shorts"]["comment"]["draftFile"] = _d
         except Exception as ex:
-            out["shorts"]["comment"] = {"error": str(ex)[:200]}
+            # v2.3.74 — 쇼츠 첫 댓글 자동 등록 실패 → 업로드 전체는 유지 · 경고 로그 + 초안 보존
+            out["shorts"]["comment"] = {"error": str(ex)[:200], "hint": story_mod.PIN_HINT}
+            if not text:
+                try:
+                    from . import monetization as _mon_mod
+                    text = _mon_mod.shorts_pinned_comment(out["url"], out["title"])
+                except Exception:
+                    text = story_mod.shorts_comment(out["url"], out["title"])
+            _d = _save_comment_draft(result.get("folder"), "쇼츠_고정댓글_초안.txt", text)
+            if _d:
+                out["shorts"]["comment"]["draftFile"] = _d
+            if log:
+                log("⚠ 쇼츠 첫 댓글 자동 등록 실패(업로드는 정상) — 초안 파일 보존: %s (%s)"
+                    % (_d or "초안 없음", str(ex)[:120]))
     return out

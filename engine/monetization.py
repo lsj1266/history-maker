@@ -198,19 +198,28 @@ def midroll_line(seconds=None, chars=None):
 MAIN_URL_PLACEHOLDER = "{MAIN_VIDEO_URL}"
 # v2.3.57 — 쇼츠 마지막 멘트 고정 (성재님 "뒷원리는 아래 관련 동영상")
 SHORTS_END_LINE = "뒷원리는 아래 관련 동영상"
+# v2.3.74 — 쇼츠 마지막 2.5초 엔딩 훅 내레이션 1줄 (화면 오버레이·설명란·고정댓글 공통)
+SHORTS_HOOK_LINE = "진짜 이유는 아래 본편에서"
+SHORTS_CTA_TEXT = "↓ 전체 원리는 아래 관련 동영상"
 
 
 def shorts_funnel(main_url="", main_title=""):
-    """쇼츠 설명란·고정댓글에 본편 URL 자리 + 관련 동영상 연결 체크 항목."""
+    """쇼츠 설명란·고정댓글에 본편 URL 자리 + 관련 동영상 연결 체크 항목.
+
+    v2.3.74 — 설명란 첫 줄('본편에서 이어집니다')과 고정 멘트는 그대로 두고,
+    엔딩 내레이션 1줄('진짜 이유는 아래 본편에서')을 설명란·고정댓글 앞쪽에 붙인다.
+    """
     url = str(main_url or "").strip() or MAIN_URL_PLACEHOLDER
     title = str(main_title or "").strip()
     desc = ["본편에서 이어집니다"]
     if title:
         desc.append("▶ " + title[:70])
+    desc.append(SHORTS_HOOK_LINE)
     desc.append(SHORTS_END_LINE)
     desc.append("▶ 본편 전체 보기 " + url)
     desc += ["", "#Shorts"]
-    comment = ("%s → %s\n궁금한 점은 댓글로 남겨 주세요." % (SHORTS_END_LINE, url))
+    comment = ("%s → %s\n%s\n궁금한 점은 댓글로 남겨 주세요."
+               % (SHORTS_END_LINE, url, SHORTS_HOOK_LINE))
     checklist = [
         "쇼츠 설명란 맨 앞에 본편 URL 넣기 (자리: %s)" % MAIN_URL_PLACEHOLDER,
         "유튜브 스튜디오 → 콘텐츠 → 쇼츠 → '관련 동영상' → 본편 선택",
@@ -219,7 +228,7 @@ def shorts_funnel(main_url="", main_title=""):
         "🔎 업로드 직후 스튜디오 '관련 동영상' 칸에 본편이 잡혔는지 한 번 확인",
     ]
     return {"placeholder": MAIN_URL_PLACEHOLDER, "mainUrl": str(main_url or ""),
-            "endLine": SHORTS_END_LINE,
+            "endLine": SHORTS_END_LINE, "hookLine": SHORTS_HOOK_LINE, "ctaText": SHORTS_CTA_TEXT,
             "description": "\n".join(desc).strip()[:4900], "comment": comment[:1200],
             "checklist": checklist}
 

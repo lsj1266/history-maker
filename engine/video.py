@@ -1264,8 +1264,36 @@ def make_shorts(video, out_path, ffmpeg, start=0.0, dur=29.0, card=None, card_se
 CARD_W, CARD_H = 1080, 1920
 
 
+def _hook_seq_info(seq, default_fps=8):
+    """v2.3.74 — 엔딩 훅 단계 PNG 묶음 → (pattern, fps) · 없으면 None.
+
+    seq 는 shorts_hook.build_sequence() dict 또는 '%02d' 가 든 패턴 문자열.
+    """
+    if not seq:
+        return None
+    if isinstance(seq, dict):
+        pat = str(seq.get("pattern") or "")
+        try:
+            hfps = int(seq.get("fps") or default_fps)
+        except Exception:
+            hfps = int(default_fps)
+    else:
+        pat = str(seq)
+        hfps = int(default_fps)
+    if not pat or "%" not in pat:
+        return None
+    try:
+        first = pat % 0
+    except Exception:
+        return None
+    if not os.path.isfile(first):
+        return None
+    return pat, max(2, min(30, hfps))
+
+
 def make_card_shorts(video, out_path, ffmpeg, start, dur, frame=None, end_card=None,
-                     end_sec=0.0, fps=FPS, keep_top=None):
+                     end_sec=0.0, fps=FPS, keep_top=None,
+                     hook_seq=None, hook_sec=0.0, card_hook_seq=None, card_hook_sec=0.0):
     """v2.3.16 — 카드형 역사 쇼츠: 흐린 배경 위 흰 카드 + 가운데 실사 영상 + 아래 대사.
 
     frame 은 engine.shorts.make_card_frame() 이 돌려준 dict (path · media 상자).
@@ -1275,6 +1303,11 @@ def make_card_shorts(video, out_path, ffmpeg, start, dur, frame=None, end_card=N
       · full 프레임(건강·교양 쇼츠) → 기본 SHORTS_SRC_KEEP_TOP(위 80%)만 사용
       · 카드형(frame["srcKeepTop"]) → 서버가 자막 있는 모드(스토리·인포그래픽)에서 값 지정
       · keep_top 인자가 있으면 그 값이 우선
+
+    v2.3.74 — 🎯 쇼츠 마지막 2.5초 본편 유입 엔딩 훅(0원 오버레이 · 길이 증가 0):
+      · hook_seq/hook_sec — 본편(몸통)의 마지막 hook_sec 초에 shorts_hook 바운스 단계 PNG 를 덮는다
+      · card_hook_seq/card_hook_sec — 4초 끝카드의 마지막 card_hook_sec 초에 같은 훅을 덮는다
+      · ffmpeg `-stream_loop -1 -framerate N -i hook_%02d.png` 로 1초 주기 바운스 반복
     """
     path = str((frame or {}).get("path") or "")
     if not path or not os.path.isfile(path):
@@ -1314,27 +1347,61 @@ def make_card_shorts(video, out_path, ffmpeg, start, dur, frame=None, end_card=N
     # v2.3.62 — 쇼츠 소리에도 잡음 제거 접두(highpass 70 · lowpass 14000)를 건다
     _a_af = _shorts_audio_af()
     _a_pre = (_a_af + ",") if _a_af else ""
+    # v2.3.74 — 엔딩 훅 오버레이(마지막 hook_sec 초, 길이 증가 0)
+    _body_hook = _hook_seq_info(hook_seq) if float(hook_sec or 0) > 0.2 else None
+    _card_hook = _hook_seq_info(card_hook_seq) if float(card_hook_sec or 0) > 0.2 else None
+    _hk_inputs = []
+    _hk_extra = ""
+    _next_in = 4 if with_end else 2
+    _vout = "v0"
+    if _body_hook:
+        _pat, _hfps = _body_hook
+        _w0 = max(0.0, float(dur) - float(hook_sec))
+        _w1 = float(dur)
+        # v2.3.74 — 8단계 PNG(8fps · 1초)를 ffmpeg loop 필터로 반복(무한 반복 입력 인자 미사용 · v2.3.21 가드)
+        _hk_inputs += ["-framerate", str(_hfps), "-i", _pat]
+        _hk_extra += ("[%d:v]format=rgba,loop=loop=%d:size=8:start=0,setpts=N/%d/TB[hk0];"
+                      "[%s][hk0]overlay=0:0:enable='between(t,%.3f,%.3f)':eof_action=pass[vh0];"
+                      % (_next_in, max(10, int(_w1) + 4), _hfps, _vout, _w0, _w1))
+        _next_in += 1
+        _vout = "vh0"
     if with_end:
-        fc = (seg + ";"
-              "[2:v]scale=%d:%d:flags=lanczos,setsar=1,fps=%d,format=yuv420p[v1];"
-              "[v0][v1]concat=n=2:v=1:a=0[v];"
+        if _card_hook:
+            _cpat, _cfps = _card_hook
+            _c0 = max(0.0, float(end_sec) - float(card_hook_sec))
+            _c1 = float(end_sec)
+            _hk_inputs += ["-framerate", str(_cfps), "-i", _cpat]
+            _card_v = ("[2:v]scale=%d:%d:flags=lanczos,setsar=1,fps=%d,format=yuv420p[v1a];"
+                       "[%d:v]format=rgba,loop=loop=%d:size=8:start=0,setpts=N/%d/TB[ck0];"
+                       "[v1a][ck0]overlay=0:0:enable='between(t,%.3f,%.3f)':eof_action=pass,"
+                       "format=yuv420p[v1];"
+                       % (CARD_W, CARD_H, fps, _next_in, max(10, int(_c1) + 4), _cfps, _c0, _c1))
+            _next_in += 1
+        else:
+            _card_v = ("[2:v]scale=%d:%d:flags=lanczos,setsar=1,fps=%d,format=yuv420p[v1];"
+                       % (CARD_W, CARD_H, fps))
+        fc = (seg + ";" + _hk_extra + _card_v +
+              "[%s][v1]concat=n=2:v=1:a=0[v];"
               "[0:a]%saresample=44100,asetpts=N/SR/TB[a0];"
               "[3:a]atrim=duration=%.3f,asetpts=N/SR/TB[a1];"
-              "[a0][a1]concat=n=2:v=0:a=1[a]" % (CARD_W, CARD_H, fps, _a_pre, float(end_sec)))
+              "[a0][a1]concat=n=2:v=0:a=1[a]" % (_vout, _a_pre, float(end_sec)))
         cmd = [ffmpeg, "-v", "error", "-y",
                "-ss", "%.2f" % start, "-t", "%.2f" % dur, "-i", video,
                "-loop", "1", "-t", "%.3f" % dur, "-i", path,
                "-loop", "1", "-t", "%.3f" % float(end_sec), "-i", str(end_card),
-               "-f", "lavfi", "-t", "%.3f" % float(end_sec), "-i", "anullsrc=r=44100:cl=stereo",
+               "-f", "lavfi", "-t", "%.3f" % float(end_sec), "-i", "anullsrc=r=44100:cl=stereo"]
+        cmd += _hk_inputs + [
                "-filter_complex", fc, "-map", "[v]", "-map", "[a]",
                "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
                "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k",
                "-movflags", "+faststart", out_path]
     else:
+        _fc0 = seg + ((";" + _hk_extra.rstrip(";")) if _hk_extra else "")
         cmd = [ffmpeg, "-v", "error", "-y",
                "-ss", "%.2f" % start, "-t", "%.2f" % dur, "-i", video,
-               "-loop", "1", "-t", "%.3f" % dur, "-i", path,
-               "-filter_complex", seg, "-map", "[v0]", "-map", "0:a"]
+               "-loop", "1", "-t", "%.3f" % dur, "-i", path]
+        cmd += _hk_inputs + [
+               "-filter_complex", _fc0, "-map", "[%s]" % _vout, "-map", "0:a"]
         if _a_af:
             cmd += ["-af", _a_af]
         cmd += ["-c:v", "libx264", "-preset", "veryfast", "-crf", "20",

@@ -42,6 +42,7 @@ from . import pace as pace_mod
 from . import remote_upload as ru
 from . import share as share_mod
 from . import shorts as shorts_mod
+from . import shorts_hook as shorts_hook_mod
 from . import story as story_mod
 from . import util
 from . import video as video_mod
@@ -442,6 +443,21 @@ def rebake(folder, report, meta, settings, channel_name="", log=None, ffmpeg=Non
     sw = pace_mod.shorts_window(settings)
     start, sec = shorts_mod.pick_window(scene_plan, scenes, dur,
                                         target=sw["target"], card_sec=sw["cardSec"], xfade=xf)
+    # v2.3.74 — 🎯 마지막 2.5초 본편 유입 엔딩 훅 (0원 · 길이 증가 0)
+    hk_on = bool(shorts_hook_mod.enabled(settings))
+    hk_sec = shorts_hook_mod.hook_sec(settings) if hk_on else 0.0
+    hk_info = {"enabled": hk_on, "sec": hk_sec, "line": shorts_hook_mod.hook_line(settings),
+               "ctaText": shorts_hook_mod.cta_text(settings)}
+    if hk_on:
+        try:
+            _sec0 = float(sec)
+            sec, _hk_cut = shorts_hook_mod.cliffhanger(scene_plan, scenes, start, sec, xfade=xf)
+            hk_info["trim"] = _hk_cut
+            if _hk_cut.get("trimmed"):
+                log("쇼츠 엔딩 훅: 핵심 반전 직전에서 깔끔히 끊음 %.1f초 → %.1f초 (%s)"
+                    % (_sec0, float(sec), "반전 앞" if _hk_cut.get("beforeReveal") else "문장 경계"))
+        except Exception as ex:
+            log("쇼츠 엔딩 훅 컷 조정을 건너뜁니다: %s" % str(ex)[:80])
     caption = shorts_mod.pick_caption(scene_plan, scenes, start, sec, xfade=xf)
     hook = str(meta.get("title") or rep.get("title") or "").strip()
     badge = health_mod.channel_badge(channel_name or health_mod.DEFAULT_CHANNEL_NAME)
@@ -449,10 +465,27 @@ def rebake(folder, report, meta, settings, channel_name="", log=None, ffmpeg=Non
                                          title=hook, subtitle=caption, badge=badge)
     card = shorts_mod.make_card(os.path.join(folder, END_CARD), hook, line2="본편 전체 보기")
     tmp = os.path.join(folder, SHORTS_TMP)
+    hk_body, hk_card = None, None
+    if hk_on and hk_sec > 0.2:
+        try:
+            hk_body = shorts_hook_mod.build_sequence(
+                os.path.join(folder, "쇼츠_훅"), "health", line=hk_info["line"],
+                cta=hk_info["ctaText"], settings=settings)
+            hk_card = shorts_hook_mod.build_sequence(
+                os.path.join(folder, "쇼츠_훅_카드"), "card", line=hk_info["line"],
+                cta=hk_info["ctaText"], settings=settings)
+            hk_info["body"] = {"count": hk_body["count"], "fps": hk_body["fps"],
+                               "hookBox": list(hk_body["hookBox"] or []),
+                               "ctaBox": list(hk_body["ctaBox"] or [])}
+        except Exception as ex:
+            log("쇼츠 엔딩 훅 오버레이를 건너뜁니다: %s" % str(ex)[:80])
     try:
         video_mod.make_card_shorts(video_path, tmp, ffmpeg, start, sec,
                                    frame=frame, end_card=card,
-                                   end_sec=shorts_mod.CARD_SEC if card else 0.0)
+                                   end_sec=shorts_mod.CARD_SEC if card else 0.0,
+                                   hook_seq=hk_body, hook_sec=hk_sec if hk_body else 0.0,
+                                   card_hook_seq=hk_card,
+                                   card_hook_sec=hk_sec if hk_card else 0.0)
     except Exception as ex:
         try:
             if os.path.isfile(tmp):
@@ -488,6 +521,7 @@ def rebake(folder, report, meta, settings, channel_name="", log=None, ffmpeg=Non
             "duration": round(float(vinfo.get("duration") or total_sec), 3),
             "width": int(vinfo.get("width") or 0), "height": int(vinfo.get("height") or 0),
             "size": int(vinfo.get("size") or 0),
+            "hook": hk_info,
             "frame": {"size": list(frame.get("size") or []),
                       "badge": frame.get("badgeText") or "", "titleText": frame.get("titleText") or "",
                       "titleLines": list(frame.get("titleLines") or []),

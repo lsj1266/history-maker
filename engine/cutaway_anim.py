@@ -77,6 +77,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
 from . import util
+from . import shorts_hook as shorts_hook_mod
 
 # ==================================================================== 상수
 W, H = 1080, 1920                # 디자인 좌표계(기존 장면·시험 호환) — 최종 출력은 아래 2K
@@ -2517,6 +2518,7 @@ ELEVATOR_SCENE = register_scene({
     "sfx": _elev_sfx,
     "default_title": "8가닥 와이어가 다 끊겨도 엘리베이터는 왜 멈출까? #Shorts",
     "default_description": (
+        "진짜 이유는 아래 본편에서 — 승강기 안전장치의 전체 원리는 채널 본편 영상에서 이어서 확인하실 수 있습니다.\n"
         "15층 엘리베이터가 추락하는 순간, 8가닥 와이어가 모두 끊겨도 승객을 살리는 장치는 따로 있습니다.\n"
         "조속기가 과속을 감지해 레일을 움켜쥐는 '쐐기 브레이크'의 원리를 9:16 단면도 애니메이션으로 그렸습니다.\n\n"
         "구독과 좋아요는 더 좋은 원리 영상을 만드는 데 큰 힘이 됩니다.\n"
@@ -2550,14 +2552,34 @@ def _no_window_kwargs():
 
 
 def render_video(scene, bg, tl, mp4_path, wav_path, ffmpeg, fps=FPS, crf=CRF, preset=PRESET,
-                 total_seconds=None, log=None, tune=TUNE, sharpen=UNSHARP):
+                 total_seconds=None, log=None, tune=TUNE, sharpen=UNSHARP, hook=None):
     """프레임을 ffmpeg 파이프로 흘려 1440×2560(2K) @ fps · AAC wav 포함 mp4 로 굽는다.
 
     v2.3.69 — CRF 14 · preset slow · tune animation · High@5.1 · bt709 · unsharp 3:3:0.55 · yuv420p.
+    v2.3.74 — hook(dict) 이 있으면 마지막 hook['sec'] 초에 엔딩 훅 오버레이(0원 · 길이 증가 0)를 합성한다.
+              1080×1920 좌표계로 그린 8단계 레이어를 2K 로 키워 프레임마다 alpha_composite.
     """
     log = log or (lambda *_: None)
     total = float(total_seconds if total_seconds is not None else tl.total)
     nframes = max(1, int(round(total * fps)))
+    # v2.3.74 — 엔딩 훅 단계 레이어(프레임당 합성용)
+    _hk_layers, _hk_start, _hk_fps = [], total, int(shorts_hook_mod.SEQ_FPS)
+    if isinstance(hook, dict) and hook.get("enabled", True):
+        try:
+            _hsec = float(hook.get("sec") or shorts_hook_mod.HOOK_SEC)
+            _hsec = max(shorts_hook_mod.HOOK_SEC_MIN, min(shorts_hook_mod.HOOK_SEC_MAX, _hsec))
+            _hsec = min(_hsec, total)
+            _hk_start = max(0.0, total - _hsec)
+            _hk_fps = int(hook.get("fps") or shorts_hook_mod.SEQ_FPS)
+            for k in range(int(shorts_hook_mod.PHASES)):
+                layer, _inf = shorts_hook_mod.make_layer(
+                    "cutaway", phase=k, line=hook.get("line"), cta=hook.get("ctaText"))
+                if layer.size != (CUTAWAY_OUT_W, CUTAWAY_OUT_H):
+                    layer = layer.resize((CUTAWAY_OUT_W, CUTAWAY_OUT_H), Image.LANCZOS)
+                _hk_layers.append(layer)
+        except Exception as ex:
+            log("엔딩 훅 레이어를 만들지 못해 건너뜁니다: %s" % str(ex)[:100])
+            _hk_layers = []
     util.ensure_dir(os.path.dirname(os.path.abspath(mp4_path)))
     cmd = [
         ffmpeg, "-y", "-hide_banner", "-loglevel", "error",
@@ -2582,6 +2604,8 @@ def render_video(scene, bg, tl, mp4_path, wav_path, ffmpeg, fps=FPS, crf=CRF, pr
             im = render_frame(scene, bg, t, tl)
             if im.size != (CUTAWAY_OUT_W, CUTAWAY_OUT_H):
                 im = im.resize((CUTAWAY_OUT_W, CUTAWAY_OUT_H), Image.LANCZOS)
+            if _hk_layers and t >= _hk_start - 1e-6:
+                im = shorts_hook_mod.composite(im, _hk_layers, t - _hk_start, fps=_hk_fps)
             if im.mode != "RGB":
                 im = im.convert("RGB")
             proc.stdin.write(im.tobytes())
@@ -2816,8 +2840,12 @@ def run(cmd, settings=None, base=None, ledger_path_=None, synth_fn=None,
         status_fn=None, token_fn=None, token_reader=None, upload_fn=None,
         on_progress=None, log=None, ffmpeg=None, ffprobe=None,
         publish_preview=True, timeline=None, sfx_override=None, render=True,
-        render_opts=None, out_dir=None):
-    """cutaway_shorts 명령 1건 → {ok, code, videoId, shortsId, url, message, batchId, topics, ...}."""
+        render_opts=None, out_dir=None, comment_fn=None):
+    """cutaway_shorts 명령 1건 → {ok, code, videoId, shortsId, url, message, batchId, topics, ...}.
+
+    v2.3.74 — comment_fn(video_id, text, token) → dict 을 주면 업로드 직후 첫 댓글을 자동 등록한다
+      (commentThreads.insert · 핀 고정은 유튜브 API 미지원 → 실패해도 업로드는 유지하고 초안 파일 보존).
+    """
     cmd = cmd if isinstance(cmd, dict) else {}
     logs = []
     log = log or (lambda *_: None)
@@ -2983,6 +3011,11 @@ def run(cmd, settings=None, base=None, ledger_path_=None, synth_fn=None,
     video_info = {"frames": 0, "seconds": round(tl.total, 3), "bytes": 0}
 
     bg = None
+    # v2.3.74 — 쇼츠 마지막 2.5초 본편 유입 엔딩 훅 (0원 · 길이 증가 0 · 자막/HUD 겹칚 0)
+    hk_cfg = {"enabled": bool(shorts_hook_mod.enabled(s, cmd)),
+              "sec": shorts_hook_mod.hook_sec(s, cmd),
+              "line": shorts_hook_mod.hook_line(s), "ctaText": shorts_hook_mod.cta_text(s),
+              "fps": int(shorts_hook_mod.SEQ_FPS), "phases": int(shorts_hook_mod.PHASES)}
     if render:
         _prog("배경 그리는 중")
         bg = build_bg(scene)
@@ -2993,7 +3026,8 @@ def run(cmd, settings=None, base=None, ledger_path_=None, synth_fn=None,
                                       fps=int(opts.get("fps") or FPS),
                                       crf=str(opts.get("crf") or CRF),
                                       preset=str(opts.get("preset") or PRESET),
-                                      total_seconds=tl.total, log=_prog)
+                                      total_seconds=tl.total, log=_prog,
+                                      hook=hk_cfg if hk_cfg["enabled"] else None)
         except Exception as ex:
             return _fail("render_failed", "render_failed — %s" % str(ex)[:200], key)
         _log("영상 완성: %s · %d프레임 %.2f초 · %.2f MB" % (
@@ -3012,8 +3046,13 @@ def run(cmd, settings=None, base=None, ledger_path_=None, synth_fn=None,
 
     # ---------------- ⑤ 업로드
     up_title = str(cmd.get("title") or scene.get("default_title") or "").strip()[:100]
+    _main_url = str(cmd.get("mainUrl") or cmd.get("main_url") or "").strip()
     # v2.3.68 — 설명란 끝에 AI 합성 표시 문구를 기본으로 포함(유튜브 가이드 경고 해소)
-    up_desc = with_ai_disclosure(cmd.get("description") or scene.get("default_description") or "")[:4800]
+    # v2.3.74 — 설명란에 엔딩 훅 유도 한 줄 추가(이미 있으면 그대로 · AI 표시는 끝에 유지)
+    up_desc = shorts_hook_mod.with_hook_guide(
+        with_ai_disclosure(cmd.get("description") or scene.get("default_description") or ""),
+        main_url=_main_url, main_title=up_title[:50], ai_disclosure=AI_DISCLOSURE)[:4800]
+    _comment_draft = shorts_hook_mod.first_comment(_main_url, up_title)
     up_tags = cmd.get("tags") if isinstance(cmd.get("tags"), list) and cmd.get("tags") else list(scene.get("tags") or [])
     privacy = "private" if action == "scheduled" else ("public" if action == "public" else "unlisted")
     upload_info = {"status": "local", "action": action, "videoId": "", "url": "",
@@ -3039,6 +3078,26 @@ def run(cmd, settings=None, base=None, ledger_path_=None, synth_fn=None,
                        "publishAt": str(up.get("publishAt") or v["publishAt"] or ""),
                        "title": up_title}
         _log("올림: %s (%s)" % (url, upload_info["privacy"]))
+        # v2.3.74 — 업로드 직후 본편 유도 첫 댓글 자동 등록(commentThreads.insert)
+        #   · 유튜브 Data API 는 댓글 '고정(pin)'을 지원하지 않는다 → 등록만 하고 고정은 스튜디오에서 1번.
+        #   · 실패해도 업로드는 유지: 경고 로그 + 초안 파일 보존.
+        if comment_fn is not None:
+            try:
+                _got = comment_fn(vid, _comment_draft, token) or {}
+                upload_info["comment"] = dict(_got, text=_comment_draft)
+                _log("첫 댓글 자동 등록: %s (고정은 유튜브 스튜디오에서 1번)"
+                     % (str(_got.get("commentId") or _got.get("url") or "ok")[:60]))
+            except Exception as ex:
+                _draft_p = os.path.join(dest, "유튜브_첫댓글_초안.txt")
+                try:
+                    with open(_draft_p, "w", encoding="utf-8") as _f:
+                        _f.write(_comment_draft.strip() + "\n")
+                except Exception:
+                    _draft_p = ""
+                upload_info["comment"] = {"error": str(ex)[:200], "draftFile": _draft_p,
+                                           "text": _comment_draft}
+                _log("⚠ 첫 댓글 자동 등록 실패(업로드는 정상) — 초안 파일 보존: %s (%s)"
+                     % (os.path.basename(_draft_p) if _draft_p else "초안 없음", str(ex)[:110]))
 
     # ---------------- ⑥ 보고서
     created = now_text()
@@ -3097,6 +3156,8 @@ def run(cmd, settings=None, base=None, ledger_path_=None, synth_fn=None,
         "video": dict(video_info, file=MP4_NAME),
         "sheet": sheet,
         "upload": upload_info,
+        "endingHook": hk_cfg,
+        "pinnedCommentDraft": _comment_draft,
         "logTail": [str(x)[:300] for x in logs[-60:]],
     }
 

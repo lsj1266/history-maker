@@ -81,6 +81,91 @@ def find_font(bold=False):
     return None
 
 
+# ---------------------------------------------------------------- v2.3.74 고클릭(CTR) 썸네일 공식
+# 번들 Pretendard ExtraBold(OFL 1.1) — 굵은 노란(#FFD400)·흰색 고대비 + 두꺼운 외곽선/그림자
+CTR_YELLOW = (255, 212, 0)          # #FFD400
+CTR_WHITE = (255, 255, 255)
+CTR_MAX_WORDS = 5                   # 3~5단어 임팩트 카피
+CTR_MIN_WORDS = 3
+
+
+def ctr_font(weight="extrabold"):
+    """v2.3.74 — CTR 썸네일 전용 글씨체: 번들 Pretendard ExtraBold → Bold → 시스템 굵은 고딕."""
+    try:
+        base = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                            "assets", "fonts")
+        names = (("Pretendard-ExtraBold.otf", "Pretendard-Bold.otf") if str(weight).lower() in
+                 ("extrabold", "black") else ("Pretendard-Bold.otf", "Pretendard-ExtraBold.otf"))
+        for n in names:
+            p = os.path.join(base, n)
+            if os.path.isfile(p):
+                return p
+    except Exception:
+        pass
+    return find_font(bold=True) or find_font()
+
+
+_CTR_FILLER = (
+    "그리고", "그래서", "하지만", "그러나", "또는", "및", "여러분", "정말로", "바로",
+    "이렇게", "그렇게", "위해", "대한", "관한", "통해", "있습니다", "합니다", "됩니다",
+    "입니다", "인데요", "때문에", "때문입니다", "어떤", "무엇보다", "정리", "총정리",
+)
+_CTR_TAIL = re.compile(
+    r"(?:합니다|습니다|입니다|해요|예요|이에요|인데요|거든요|때문입니다|때문이다|"
+    r"하는 이유|하는 방법|알아보겠습니다|살펴보겠습니다)[.!?~]*$")
+_CTR_WEAK_END = re.compile(r"(?:하는|되는|있는|없는|같은|다른|모든|어떤|매우|너무|아주|고|며|이고|이며)$")
+
+
+def _compact_ctr_one(text, max_words=CTR_MAX_WORDS):
+    """한 줄을 3~5단어 임팩트 카피로 압축 — 설명 문장 꼬리·수식어를 덜어낸다."""
+    t = re.sub(r"\s+", " ", str(text or "")).strip().strip("\"'“”‘’[]()·,.-—")
+    t = re.sub(r"[!?~]+$", "", t).strip()
+    t = _CTR_TAIL.sub("", t).strip(" ,·.-—")
+    if not t:
+        return ""
+    toks = [w for w in t.split(" ") if w and w not in _CTR_FILLER]
+    while len(toks) > int(max_words):
+        drop = None
+        for i in range(len(toks) - 1, 0, -1):
+            if _CTR_WEAK_END.search(toks[i]) or len(toks[i]) >= 9:
+                drop = i
+                break
+        if drop is None:
+            drop = len(toks) - 1
+        toks.pop(drop)
+    out = " ".join(toks).strip(" ,·.-—")
+    return out[:22].rstrip()
+
+
+def compact_ctr_lines(lines=None, title="", limit=2, max_words=CTR_MAX_WORDS):
+    """v2.3.74 — 썸네일 카피를 3~5단어 짧은 임팩트 문구로 압축한다(설명 문장 배제 · 숫자 유지).
+
+    · 주어진 라인을 우선 압축하고, 모자라면 제목에서 뽑아 채운다.
+    · 결과는 최대 limit(기본 2)줄 · 각 5단어 이하. 빈 줄은 버린다.
+    """
+    out = []
+    for x in (lines or []):
+        c = _compact_ctr_one(x, max_words=max_words)
+        if len(c) < 2:
+            continue
+        if c not in out:
+            out.append(c)
+        if len(out) >= int(limit):
+            break
+    if len(out) < int(limit):
+        t = re.sub(r"\s+", " ", str(title or "")).strip()
+        for p in re.split(r"[,·:;—\-]|\?|!", t):
+            c = _compact_ctr_one(p, max_words=max_words)
+            if len(c) >= 2 and c not in out:
+                out.append(c)
+            if len(out) >= int(limit):
+                break
+    if not out:
+        out = fallback_lines(title or "", "", limit=int(limit), width=14)
+    return out[:int(limit)]
+
+
+
 def _cover(im, w, h):
     im = im.convert("RGB")
     s = max(w / im.width, h / im.height)
@@ -388,17 +473,19 @@ REPLAY_SAFE_X = 0.76        # 하단 제목 글자가 절대 넘지 않는 오�
 REPLAY_BADGE_ZONE = (0.78, 0.76)   # 재생시간 배지가 덮는 영역 시작점 비율 (x, y)
 
 
-def _photo_title_fit(draw, fp, lines, max_w, avail_h, h):
+def _photo_title_fit(draw, fp, lines, max_w, avail_h, h, stroke_ratio=0.085):
     """전체 실사 썸네일 제목 배치 — 최대 2줄·안전 폭 안에 들어가는 가장 큰 글씨.
 
     v2.3.46 — 외곽선(stroke)까지 포함한 실제 글자 폭(textbbox)으로 맞춰,
     우하단 재생시간 배지 안전 경계(max_w = 0.76*W - pad_x)를 넘지 않게 한다.
+    v2.3.74 — stroke_ratio 로 더 두꺼운 외곽선(CTR 고대비)을 선택할 수 있다.
     """
+    sr = max(0.04, float(stroke_ratio or 0.085))
     size = int(h * 0.165)
     min_size = 30
     while size >= min_size:
         f = ImageFont.truetype(fp, size)
-        stroke = max(4, int(size * 0.085))
+        stroke = max(4, int(size * sr))
         fit = []
         for ln in lines:
             fit.extend(_wrap_title_line(draw, ln, f, max_w, stroke))
@@ -411,7 +498,7 @@ def _photo_title_fit(draw, fp, lines, max_w, avail_h, h):
                     return (f, stroke, fit, hs, hts, gap)
         size -= 3
     f = ImageFont.truetype(fp, min_size)
-    stroke = max(4, int(min_size * 0.085))
+    stroke = max(4, int(min_size * sr))
     fit = []
     for ln in lines:
         fit.extend(_wrap_title_line(draw, ln, f, max_w, stroke))
@@ -462,17 +549,20 @@ def make_photo_thumbnail(image_path, out_path, lines=None, badge="", w=1280, h=7
     lines = lines[:PHOTO_TITLE_MAX_LINES]
     if not lines:
         lines = fallback_lines("", "", limit=2, width=14)
+    # v2.3.74 — 고클릭(CTR) 공식: 3~5단어 임팩트 카피로 압축
+    lines = compact_ctr_lines(lines, limit=PHOTO_TITLE_MAX_LINES) or lines
     img = _cover(Image.open(image_path), w, h)
-    # 아래쪽 옅은 그라데이션 — 글자 읽힘용 (사진 밝기는 그대로)
+    # 아래쪽 짙은 그라데이션 — 글자 읽힘용 (v2.3.74 강한 명암 대비)
     ov = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     od = ImageDraw.Draw(ov)
-    top = int(h * 0.50)
+    top = int(h * 0.46)
     for yy in range(top, h):
         t = (yy - top) / float(max(1, h - top - 1))
-        od.line([(0, yy), (w, yy)], fill=(8, 12, 20, int(136 * t ** 1.6)))
+        od.line([(0, yy), (w, yy)], fill=(8, 12, 20, int(168 * t ** 1.55)))
     img = Image.alpha_composite(img.convert("RGBA"), ov).convert("RGB")
     draw = ImageDraw.Draw(img)
-    fp = find_font(bold=True) or find_font()
+    # v2.3.74 — Pretendard ExtraBold (번들 OFL) 우선
+    fp = ctr_font("extrabold") or find_font(bold=True) or find_font()
     if not fp:
         img.save(out_path)
         return out_path
@@ -497,25 +587,29 @@ def make_photo_thumbnail(image_path, out_path, lines=None, badge="", w=1280, h=7
         draw.text((pad_x + int(h * 0.025), pad_y + int(bh_ * 0.16)), btxt, font=bf,
                   fill=(255, 255, 255))
         badge_bottom = pad_y + bh_
-    # ② 제목 1~2줄 — 아래쪽 정렬, 안전 여백 안 + 우하단 배지 경계 안
+    # ② 제목 1~2줄 — 아래쪽 정렬, 안전 여백 안 + 우하단 배지 경계 안 (두꺼운 외곽선 · 그림자)
     block_bottom = h - pad_y
     avail_h = block_bottom - (badge_bottom + int(h * 0.07))
-    f, stroke, fit, hs, hts, gap = _photo_title_fit(draw, fp, lines, max_w, avail_h, h)
+    f, stroke, fit, hs, hts, gap = _photo_title_fit(draw, fp, lines, max_w, avail_h, h,
+                                                   stroke_ratio=0.105)
     total = sum(hts) + gap * max(0, len(fit) - 1)
     y = max(pad_y, block_bottom - total)
     rects = photo_title_rects(fit, hs, hts, gap, y, pad_x, right_limit)
     colors = [(255, 255, 255), accent] if b else [accent, (255, 255, 255)]
     if accent and tuple(accent) != TITLE_YELLOW:
         colors = [tuple(accent) if c == TITLE_YELLOW else c for c in colors]
-    off = max(3, int(f.size * 0.05))
+    off = max(4, int(f.size * 0.06))
     for i, ln in enumerate(fit):
         bb = hs[i]
         x0 = rects[i][0]                        # 글자(외곽선) 왼쪽 x — 항상 pad_x 이상·right_limit 이하
         x = x0 - bb[0]
+        # 그림자 2겹 + 두꺼운 검정 외곽선 → 밝은 배경에서도 또렷한 고대비
+        draw.text((x + off + 3, y + off + 4), ln, font=f, fill=(0, 0, 0), stroke_width=stroke,
+                  stroke_fill=(0, 0, 0))
         draw.text((x + off, y + off), ln, font=f, fill=(0, 0, 0), stroke_width=stroke,
                   stroke_fill=(0, 0, 0))
         draw.text((x, y), ln, font=f, fill=colors[i % len(colors)], stroke_width=stroke,
-                  stroke_fill=(10, 10, 12))
+                  stroke_fill=(8, 8, 10))
         y += hts[i] + gap
     if isinstance(layout_out, dict):
         layout_out["rects"] = rects
@@ -523,6 +617,10 @@ def make_photo_thumbnail(image_path, out_path, lines=None, badge="", w=1280, h=7
         layout_out["lines"] = list(fit)
         layout_out["right_limit"] = int(right_limit)
         layout_out["max_w"] = int(max_w)
+        layout_out["fontPath"] = fp
+        layout_out["stroke"] = int(stroke)
+        layout_out["accent"] = tuple(accent)
+        layout_out["ctrFormula"] = "v2.3.74-extraBold-yellow-white-thick-outline-shadow"
         layout_out["badge_zone"] = (int(round(w * REPLAY_BADGE_ZONE[0])),
                                     int(round(h * REPLAY_BADGE_ZONE[1])), w, h)
     img.save(out_path, "PNG")

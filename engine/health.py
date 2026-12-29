@@ -1904,9 +1904,34 @@ def script_rules(preset="", minutes=None, topic="", title=""):
     out = (head +
            "\n[시리즈·습관형 마무리] " + tail +
            "다음 편 예고 + 재생목록 연속 시청 유도 한 줄로 자연스럽게 닫는다. 인사말·로고·자기소개로 시작하지 않고 0초부터 손해 숫자·사실 후킹으로 시작한다. 교과서·뉴스 낭독체 대신 짧은 호흡의 구어체로 말하듯 쓴다. 억지 '구독과 좋아요'는 쓰지 않는다.")
+    if not exercise and fmt_of_topic(p, topic, title) == "moneycheck":
+        out += "\n" + MONEYCHECK_RULES      # v2.3.74 — 머니체크 숫자·체크리스트 강화
     if is_midroll_minutes(minutes):
         out += "\n" + MIDROLL_RULES
     return out
+
+
+# ================================================================== v2.3.74 머니체크 숫자/체크리스트 강화
+MONEYCHECK_RULES = """[머니체크 TV — 내 돈·내 손해 직결 숫자 비교 + 체크리스트 요약 카드 (3D 대신 단정한 정보 가독성)]
+- 모든 주장은 '내 통장에서 나가는 돈 / 돌려받을 돈 / 놓치면 손해 보는 돈'으로 환산한 숫자(원·만 원·%·개월·년)로 말한다.
+  (예: "월 12만 원 → 10년이면 1,440만 원", "놓치면 매년 38만 원 손해")
+- 숫자는 반드시 비교한다: 'A vs B' · '신청 전 vs 후' · '안 하면 vs 하면' — 큰 숫자 하나를 기준으로 차이를 보여 준다.
+- 체크리스트 요약 카드 장면을 반드시 하나 이상 넣는다: "오늘 확인할 것 4가지" 같은 제목과 함께 1.~4. 로 또박또박 짚는다.
+- 큰 핵심 숫자(big_number) 장면을 반드시 1~2개 넣는다: 금액·%·개월 수를 앞세우고 바로 손해/이득을 말한다.
+- 3D 입체·단면 일러스트 설명은 쓰지 않는다. 단정한 표·막대 비교·체크리스트·큰 숫자·실사 사진으로 가독성으로 승부한다.
+- "조건에 따라 다르다"는 말로 흐리지 않는다: 조건(소득·나이·기간)을 숫자로 나눠 말한다.
+"""
+
+
+def fmt_of_topic(preset="", topic="", title=""):
+    """v2.3.74 — 이 주제의 포맷(curiosity | moneycheck | health) — 프롬프트·렌더 분기용."""
+    try:
+        from . import formats as _fmts
+        return _fmts.detect("health", preset, "", "", "", str(title or topic or ""))
+    except Exception:
+        return ""
+
+
 
 
 def narration_hint(preset="", minutes=None, topic="", title=""):
@@ -1925,6 +1950,9 @@ def narration_hint(preset="", minutes=None, topic="", title=""):
                "- 기준은 정확히 말한다. (예: \"하루 나트륨 2,000mg\", \"하루 1,000mg\")\n"
                "- 질병 치료·완치 효능은 말하지 않는다. 영양·식습관·연구 수치 중심으로만 말한다.\n"
                "- 복용 중인 약이나 질환이 있으면 전문가와 상담하라는 안내를 한 번은 넣는다.")
+        if fmt_of_topic(p, topic, title) == "moneycheck":
+            out += ("\n- 머니체크 TV: 모든 숫자를 '내 돈·내 손해'로 환산해 비교하고(월 12만 원 → 10년 1,440만 원), "
+                    "체크리스트 요약 카드('오늘 확인할 것 4가지')와 큰 핵심 숫자 카드를 반드시 짚어 준다.")
     if is_midroll_minutes(minutes):
         out += ("\n- [8~9분 얼짜 본편] 뻔한 상투어(\"물을 많이 마시세요\"·\"꾸준히 운동하세요\"·"
                 "\"균형 잡힌 식단\"·\"스트레스를 줄이세요\")를 반복하지 않는다.\n"
@@ -2272,6 +2300,11 @@ def _plan_prompt_info(facts, keyword, minutes, n, p, tail=""):
     else:
         ab = ("- 이 영상은 식습관·영양제·혈관·신장·질환 같은 건강 정보 주제다. 핵심 항목을 bar·checklist·big_number로 "
               "정리해 보여 준다.\n")
+    if fmt_of_topic(p, keyword, "") == "moneycheck":
+        ab = ab + ("- [머니체크 TV — 숫자·체크리스트 강화] 내 돈·내 손해 직결 숫자 비교(원·만 원·%·개월)를 bar 와 big_number로 "
+                   "반드시 보여 준다. checklist 장면을 1~2개 넣고 제목은 '오늘 확인할 것 4가지' 처럼, items 는 각 20자 이내의 "
+                   "체크 항목 4개로 쓴다. big_number 는 금액·퍼센트를 큰 숫자로 앞세운다(예: '월 12만 원', '연 38만 원'). "
+                   "3D 일러스트 대신 단정한 표·막대 비교·체크리스트로 정보 가독성으로 승부한다.\n")
     return script_rules(p, minutes, topic=keyword) + """
 [임무] 아래 자료로 유튜브 '건강 정보 도표' 영상의 설계도를 만든다. 주제는 **%s** 하나다.
 [영상 길이] 약 %d분 → slides 는 정확히 %d개, 각 slide 가 한 장면(약 18초 호흡)이다.
@@ -3143,8 +3176,15 @@ def _draw_big_number(im, d, sl, box, th):
     cx = (x0 + x1) // 2
     _card(d, (x0 + 60, y0 + 10, x1 - 60, y1 - 10), th, radius=36)
     num = str(sl.get("number") or "?")
-    f_n, _ = _fit(num, (x1 - x0) * 0.8, 210, True, 70)
-    _draw(d, (cx, y0 + 190), num, f_n, th["accent"], bold=True, anchor="mm")
+    if sl.get("_moneycheck"):
+        # v2.3.74 — 머니체크: 내 돈·내 손해 숫자를 더 크게·더 높은 대비로 (금액 가독성)
+        d.rounded_rectangle([x0 + 130, y0 + 52, x1 - 130, y0 + 322], radius=28,
+                            fill=th["chip"], outline=th["accent"], width=5)
+        f_n, _ = _fit(num, (x1 - x0) * 0.80, 232, True, 86)
+        _draw(d, (cx, y0 + 190), num, f_n, th["accent"], bold=True, anchor="mm")
+    else:
+        f_n, _ = _fit(num, (x1 - x0) * 0.8, 210, True, 70)
+        _draw(d, (cx, y0 + 190), num, f_n, th["accent"], bold=True, anchor="mm")
     if sl.get("label"):
         f_l, _ = _fit(sl["label"], (x1 - x0) * 0.78, 58, True, 34)
         _draw(d, (cx, y0 + 340), sl["label"], f_l, th["text"], bold=True, anchor="mm")
@@ -3366,7 +3406,8 @@ def _draw_list_card(im, d, sl, box, th, numbered=False):
     items = sl.get("items") or []
     n = max(1, len(items))
     area_h = (y1 - 36) - y
-    row_h = min(118.0, area_h / float(n))
+    _money = bool(sl.get("_moneycheck"))   # v2.3.74 — 머니체크: 체크 표시·행 대비 강화
+    row_h = min(132.0 if _money else 118.0, area_h / float(n))
     focus = sl.get("_focus_item")
     try:
         focus = int(focus) if focus is not None else None
@@ -3376,10 +3417,11 @@ def _draw_list_card(im, d, sl, box, th, numbered=False):
         ry = y + i * row_h
         hi = (focus is not None and i == focus)
         dim = (focus is not None and i != focus)
-        # 행 배경
+        # 행 배경 — 머니체크는 모든 행에 테두리(체크 항목 구분)
         d.rounded_rectangle([cx0 - 20, ry, cx1 + 20, ry + row_h - 14], radius=18,
                             fill=th["card"] if hi else th["chip"],
-                            outline=th["accent"] if hi else None, width=5 if hi else 0)
+                            outline=th["accent"] if (hi or _money) else None,
+                            width=5 if hi else (2 if _money else 0))
         cx = cx0 + 38
         cy = ry + (row_h - 14) / 2.0
         if numbered:
@@ -3388,14 +3430,17 @@ def _draw_list_card(im, d, sl, box, th, numbered=False):
             f_num = _font(34, True)
             _draw(d, (cx, cy - 2), str(i + 1), f_num, th["bg_top"], bold=True, anchor="mm")
         else:
-            # 체크 박스
-            d.rounded_rectangle([cx - 28, cy - 28, cx + 28, cy + 28], radius=12,
+            # 체크 박스 — 머니체크는 더 크게·체크 선 두껍게
+            _hr = 34 if _money else 28
+            d.rounded_rectangle([cx - _hr, cy - _hr, cx + _hr, cy + _hr], radius=14 if _money else 12,
                                 fill=th["track"] if dim else th["good"])
-            d.line([(cx - 14, cy + 1), (cx - 4, cy + 12), (cx + 15, cy - 11)],
-                   fill=(255, 255, 255), width=6, joint="curve")
-        f_it, lines = _fit_lines(d, it, cx1 - (cx0 + 96), 40, max_lines=1, min_size=24)
+            _q = _hr * 0.52
+            d.line([(cx - _q, cy + 1), (cx - _q * 0.30, cy + _q * 0.82), (cx + _q * 1.10, cy - _q * 0.82)],
+                   fill=(255, 255, 255), width=8 if _money else 6, joint="curve")
+        _sz = 44 if _money else 40
+        f_it, lines = _fit_lines(d, it, cx1 - (cx0 + 96), _sz, max_lines=1, min_size=24)
         txt = (lines or [it])[0]
-        f_it2, _ = _fit(txt, cx1 - (cx0 + 96), 40, True, 20)
+        f_it2, _ = _fit(txt, cx1 - (cx0 + 96), _sz, True, 20)
         _draw(d, (cx0 + 92, cy - 30), txt, f_it2, th["muted"] if dim else th["text"], bold=True)
 
 
@@ -3519,7 +3564,7 @@ def _draw_photo(im, d, sl, box, th):
 
 
 def draw_slide(slide, idx=0, total=1, w=W, h=H, board_note="", fallback=False,
-               watermark=DEFAULT_CHANNEL_NAME, overlay_only=False, photo_text=None):
+               watermark=DEFAULT_CHANNEL_NAME, overlay_only=False, photo_text=None, fmt=""):
     """슬라이드 하나 = 1920×1080 컷(PIL Image) — 실사 배경 컷 또는 다크/아이보리 도표 컷.
 
     v2.3.45 — 성재님 1·2편 실물 기준(이전올린것처럼): 실사 컷은 밝은 전체 실사 사진 +
@@ -3561,6 +3606,13 @@ def draw_slide(slide, idx=0, total=1, w=W, h=H, board_note="", fallback=False,
     sy = h / float(H)
     mx = int(110 * sx)
     sl_draw = dict(sl, _photo=photo_ok, _photo_text=show_pt) if photo_ok else sl
+    # v2.3.74 — 머니체크(내 돈·손해 직결) 슬라이드는 큰 숫자·체크리스트를 더 크게·높은 대비로 그린다
+    try:
+        from . import formats as _fmts
+        if _fmts.is_moneycheck(fmt):
+            sl_draw = dict(sl_draw, _moneycheck=True)
+    except Exception:
+        pass
     # 머리글 — v2.3.45: 좌상단 채널명 배지(알고보면 TV / 머니체크 TV) + 작은 우상단 번호 칩
     wm = _s(watermark or DEFAULT_CHANNEL_NAME, 12) or DEFAULT_CHANNEL_NAME
     if photo_ok:
@@ -3650,19 +3702,19 @@ _DRAWERS = {
 
 # ------------------------------------------------------------------ 정지 그림 목록 (서버 그림 단계)
 def render_still(slide, idx, total, path, w=W, h=H, fallback=False, watermark=DEFAULT_CHANNEL_NAME,
-                 photo_text=None):
+                 photo_text=None, fmt=""):
     im = draw_slide(slide, idx=idx, total=total, w=w, h=h, fallback=fallback, watermark=watermark,
-                    photo_text=photo_text)
+                    photo_text=photo_text, fmt=fmt)
     ensure_dir(os.path.dirname(os.path.abspath(path)))
     im.save(path, "PNG")
     return path
 
 
 def render_overlay_still(slide, idx, total, path, w=W, h=H, fallback=False,
-                         watermark=DEFAULT_CHANNEL_NAME, photo_text=None):
+                         watermark=DEFAULT_CHANNEL_NAME, photo_text=None, fmt=""):
     """v2.3.31 — 실사 동영상 컷 위에 겹쳐 쓸 투명 PNG(글자·뱃지·워터마크만)."""
     im = draw_slide(slide, idx=idx, total=total, w=w, h=h, fallback=fallback,
-                    watermark=watermark, overlay_only=True, photo_text=photo_text)
+                    watermark=watermark, overlay_only=True, photo_text=photo_text, fmt=fmt)
     ensure_dir(os.path.join(os.path.dirname(os.path.abspath(path))))
     im.save(path, "PNG")
     return path
@@ -3694,7 +3746,8 @@ def build_stills(board, n_scenes, folder, log=print, progress=None, watermark=DE
         sl = slides[i % len(slides)] if slides else {"type": "hook", "big": "?", "title": "건강 도표"}
         path = os.path.join(img_dir, "scene_%03d.png" % (i + 1))
         try:
-            render_still(sl, i, n, path, fallback=fallback, watermark=watermark, photo_text=photo_text)
+            render_still(sl, i, n, path, fallback=fallback, watermark=watermark, photo_text=photo_text,
+                         fmt=fmt)
         except Exception as ex:
             log("건강 도표 %d를 그리지 못했습니다: %s" % (i + 1, str(ex)[:120]))
             continue

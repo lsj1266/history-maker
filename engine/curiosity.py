@@ -283,7 +283,7 @@ def script_rules(minutes=None, topic=""):
     out = CURIOSITY_RULES
     if pace_mod.is_midroll_minutes(minutes):
         out = out + "\n" + MIDROLL_RULES
-    return out
+    return out + "\n" + MULTI_TWIST_RULES      # v2.3.74 — 다중 반전 · 쇼츠 분리 훅
 
 
 def narration_hint(minutes=None, topic=""):
@@ -291,11 +291,58 @@ def narration_hint(minutes=None, topic=""):
            "- 숫자는 장면마다 하나씩: 거리·시간·무게·층수·개수. 다음 장면으로 넘어갈 때 '그래서 이게 왜 버티냐면요'처럼 원인을 이어 붙인다.\n"
            "- 'A가 벌어지면 → B가 막히고 → C 구조 덕분에 버틴다' 3단 추리를 한 장면에 한 칸씩 든다.\n"
            "- 교과서체·건강/설교 톤('~하세요', '~드세요', '권장합니다')은 금지. 옆집 아저씨 구어체.\n"
-           "- 40~60% 지점에서 통념을 한 번 뒤집는다(\"사실은, 다들 ~인 줄 아시죠?\").")
+           "- 40~60% 지점에서 통념을 한 번 뒤집는다(\"사실은, 다들 ~인 줄 아시죠?\").\n"
+           "- v2.3.74 다중 반전: 1번 반전(앞 1/3 통념 뒤집기) → 2번 반전(중반 '그런데' 다시 뒤집기) → 3번 결정적 반전(후반 '진짜 이유는 ~')로 3번 쓴다. 진짜 이유는 본편 후반부에 몰아 두고 앞 1/3에는 다 말하지 않는다.\n"
+           "- 쇼츠는 앞 1/3만 잘려 나간다 — 그 마지막이 \"진짜 이유는 아래 본편에서\" 로 이어지게 질문을 남긴다.")
     if pace_mod.is_midroll_minutes(minutes):
         out += ("\n- 얼짜 장면(주의·흔한 오해 / 실천 체크리스트 / Q&A)은 화면 제목에 맞춰 그 내용을 설명한다.\n"
                 "- 뻔한 조언('조심하세요', '확인하세요')만 늘어놓지 말고 숫자·원리·예외로 채운다.")
     return out
+
+
+# ------------------------------------------------------------------ v2.3.74 다중 반전 · 쇼츠 분리 훅
+SHORTS_SPLIT_HOOK_LINE = "진짜 이유는 아래 본편에서"
+MULTI_TWIST_COUNT = 3
+MULTI_TWIST_MARKERS = ("그런데", "하지만", "그러나", "바로 그때", "그 순간", "사실은", "진짜", "반전",
+                       "정반대", "아니었", "의외로", "문제는", "이유는", "정체는")
+MULTI_TWIST_RULES = """[다중 반전 구조 — 쇼츠 분리 훅 (v2.3.74)]
+- 반전을 한 번으로 끝내지 않고 세 번 쓴다.
+  ① 1번 반전(앞 1/3): 다들 믿는 통념을 뒤집는다("사실은 ~가 아닙니다").
+  ② 2번 반전(중반): 1번 반전을 믿고 있으면 다시 뒤집힌다("그런데 여기에 함정이 있습니다").
+  ③ 3번 반전(후반 2/3 이후): 결정적 반전 — "진짜 이유는 ~"로 시작해 뿌리(구조·원리)를 밝힌다.
+- 쇼츠는 앞 1/3(1번 반전 핵심까지)만 잘려 나간다. 그래서 1번 반전만 보고도 질문이 남게 쓰고,
+  결정적 3번 반전·진짜 이유는 본편 후반부에 몰아 둔다. 쇼츠 마지막에는 "진짜 이유는 아래 본편에서" 로 끊기게 된다.
+- 2번·3번 반전은 "그런데 / 하지만 / 진짜 이유는 / 사실은" 전환 표지 문장으로 시작한다.
+- 앞 1/3에 진짜 이유를 다 말해 버리지 않는다. 마지막 1장면은 오늘의 구조를 한 줄로 정리한다.
+"""
+
+
+def multi_twist_report(scenes=None):
+    """v2.3.74 — 다중 반전(3번) 배치 점검 → {ok, counts:{early,mid,late}, total, marks}."""
+    texts = [str((s or {}).get("text") or "") if isinstance(s, dict) else str(s or "")
+             for s in (scenes or [])]
+    n = len(texts)
+    counts = {"early": 0, "mid": 0, "late": 0}
+    marks = []
+    if not n:
+        return {"ok": False, "counts": counts, "total": 0, "marks": marks, "scenes": 0}
+    for i, t in enumerate(texts):
+        hits = sum(t.count(w) for w in MULTI_TWIST_MARKERS)
+        if hits:
+            third = "early" if i < n / 3.0 else ("mid" if i < n * 2.0 / 3.0 else "late")
+            counts[third] += hits
+            marks.append({"scene": i + 1, "third": third, "hits": hits})
+    # 반전이 앞·중간·뒤에서 골고루 나와야(2곳 이상 · 특히 뒤쪽 반전이 있어야) 쇼츠 분리 훅이 산다
+    ok = counts["late"] > 0 and (counts["early"] + counts["mid"]) > 0
+    return {"ok": ok, "counts": counts, "total": sum(counts.values()), "marks": marks, "scenes": n}
+
+
+def multi_twist_text(rep):
+    r = rep or {}
+    c = r.get("counts") or {}
+    return ("다중 반전 구조 %s — 앞 %d · 중반 %d · 후반 %d (진짜 이유는 후반부 · 쇼츠 분리 훅)"
+            % ("✓" if r.get("ok") else "△", int(c.get("early") or 0),
+               int(c.get("mid") or 0), int(c.get("late") or 0)))
 
 
 # ------------------------------------------------------------------ 설계도 프롬프트
@@ -343,7 +390,7 @@ def plan_prompt(facts, keyword, minutes, n_scenes, extra_rules="", settings=None
 }
 - slides 는 정확히 %d개. **모든 slide 는 실사 컷**이다 — type 은 hook(1개) · big_number(2~3개) · photo(나머지)만 쓴다.
   bar·line·checklist·timeline·summary·stick_compare 같은 도표 슬라이드는 쓰지 않는다.
-- 장면 순서 = 도입(일상 장면+숫자+반전 질문) → 통념 반전 → A가 벌어지면 → B가 막히고 → C 구조 덕분에 버틴다 → 핵심 숫자 정리 → 오늘의 구조 한 줄 정리.
+- 장면 순서 = 도입(일상 장면+숫자+반전 질문) → 1번 반전(앞 1/3) → A가 벌어지면 → B가 막히고(2번 반전·중반) → 3번 결정적 반전·진짜 이유(후반 2/3 이후, '진짜 이유는 ~') → C 구조 덕분에 버틴다 → 핵심 숫자 정리 → 오늘의 구조 한 줄 정리. (쇼츠는 앞 1/3만 잘려 나간다 — 진짜 이유는 후반부에 둔다)
 - **모든 slide 는 이 주제(제목) 하나에 대한 것**이다 — 다른 시설·다른 주제(예: 다른 구조물·다른 설비·다른 편 예고 질문)를 slide 로 만들지 않는다. 「다음 편 질문」 slide 를 만들지 않는다.
 - 각 slide 의 title·sub 에 그 장면의 구체 사물·장소·동작을 넣는다(예: '강철 케이블 8가닥', '조속기·비상정지장치', '완충기'). 그래야 실사 검색이 그 장면과 1:1로 맞는다.
 - query 는 반드시 영어 2~5단어, **그 주제의 사물·장소**로 쓴다 (예: "steel wire rope pulley", "elevator shaft cables", "machine room motor gears", "emergency brake guide rail", "hydraulic buffer piston").
