@@ -1,14 +1,19 @@
 {
-  "id": "2026-12-29-cutaway-elevator-shorts-v2371",
-  "kind": "cutaway_shorts",
+  "id": "2026-12-29-algobomyeon-fence-wind-v2371",
+  "kind": "auto_batch",
   "approved": true,
-  "scene": "elevator_safety_drop",
   "channelId": "algobomyeon",
+  "topic": "높이 3m 공사장 철판 가림막, 태풍이 불면 왜 종이처럼 안 쓰러질까?",
+  "style": "curiosity",
+  "format": "main",
+  "targetMinutes": 5,
   "voiceEngine": "gemini",
   "geminiVoice": "Charon",
+  "explainImageEngine": "nano3",
+  "paidExplainCount": 18,
+  "noStockFallback": true,
   "publishMode": "youtube_unlisted",
   "upload": true,
-  "title": "8가닥 와이어가 다 끊겨도 엘리베이터는 왜 멈출까? #Shorts",
   "minVersion": "2.3.71",
-  "note": "엘리베이터 추락·비상브레이크 9:16 단면도 애니메이션 쇼츠 재굽기 v2.3.71 · \"배경을밝게해\" · \"신비한건축같은 글씨체.영상수준으로\" · 밝은 건축·공학 단면도 팔레트(승강로 #E5EAF2~#D5DDE9 · 콘크리트 벽 #BCC6D6~#C9D2DF · 건축선 #24324A/#4A5A73 · 스틸 레일 #7A899E~#A0AEC0 · 카 크림 #FFF9EC + 프레임 #2B3B55 · 안전등 #10B981 · 경광등 #EF4444 · 노랑/차콜 경고 줄무늬) · 벽면 그라데이션 셰이딩·치수 눈금·소프트 조명 · OFL 번들 Pretendard Bold/ExtraBold + 타이트 자간(tracking · TITLE_TRACK -1.4) · 상단 2톤 타이틀(다크네이비 + 오렌지 키워드) + 흰 헤일로 · 다크 캡슐 자막 38px + 핵심어 골드 하이라이트 · 짙은 네이비 유리 HUD 262×116 · 콜아웃 '8가닥 와이어' HUD·카 LED·와이어와 완전 분리(꺾임 지시선 + 원형 점) · 카메라 5샷 동일 · 풀블리드 9:16(여백 0) · 2K 1440×2560 · CRF 14 · preset slow · tune animation · High@5.1 · bt709 · unsharp 3:3:0.55 · 그레인 0 · 설명란 AI 합성 표시 기본 · 0원(Gemini 무료 Charon + 합성 SFX) · youtube_unlisted 일부공개 새 업로드(기존 영상 무접촉: _sJoO3hhTF4 · 6elN8R73lWg · wdqM_mYcXhQ · KbHbb8q5WUg · QXDhX68nU1M)"
+  "note": "2026-12-29 성재님 지시(카테고리 맞춰 호기심 자극 주제로 직접 선정·제작) — 주간 벤치마킹 큐 #1 · A→B→C 원리 해부(버팀대→방진망→살수 장치) · 무료 Gemini Charon 성우(0원) · 무료 스톡 0% · 일부공개 우선 검수"
 }
