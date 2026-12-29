@@ -1,0 +1,272 @@
+15:12:05  채널: 1호 알고보면 TV @algobomyeon_tv
+15:12:05  제작 모드: 건강·운동 도표 (0원 스틱맨·도표 · 알고보면 TV) · 일상·도시 원리 (신비한 건축사전 결)
+15:12:05  무료 스톡 0% 모드: Pixabay 실사 사진·동영상 스톡 0컷 — AI 설명 그림 + 핵심 문구 카드 + 켄번즈
+15:12:05  일상·도시 원리: 일상·도시 원리 공식 — 숫자+질문 제목 → 15초 반전 훅 → A→B→C 구조 추리 → 구조 반전 (실사 클립+켄번즈 · 알고보면 TV)
+15:12:05  주제: 평범한 승용차는 왜 스포츠카처럼 낮고 넓게 안 만들까?
+15:12:05  자동 설치 시도: realesrgan
+15:12:05  나무위키 접속 실패(HTTP Error 404: Not Found) — 위키백과로 자동 전환합니다
+15:12:05  우리역사넷 검색 25건: 사료로 본 한국사 · 신편 한국사 · 한국 문화사 · 한국사 연대기 · 주제로 본 한국사
+15:12:06  우리역사넷 본문 3건 확보 (사료로 본 한국사, 사료로 본 한국사, 사료로 본 한국사)
+15:12:07  위키백과 한국어 '대우 에스페로' 3054자
+15:12:08  Wikipedia 'Daewoo Espero' 18732자
+15:12:08  자료 출처: 고조선의 범금 8조(우리역사넷(국사편찬위원회)), 원광과 세속오계(우리역사넷(국사편찬위원회)), 이색의 시무상소(우리역사넷(국사편찬위원회))
+15:12:08  알고보면 TV(일상·도시 원리) 분량: 5~6분 · 약 300~360초 · 목표 2,400자 · 장면 26개 · 장면당 약 92자 (AI 설명 그림 18장과 1:1)
+15:12:09  무료 Gemini 모델: gemini-3.5-flash, gemini-3.5-flash-lite, gemini-3.6-flash, gemini-3.7-flash
+15:12:14  자동 설치 시도: basicsr
+15:12:47  제목: 지상고 14cm 평범한 승용차, 왜 스포츠카처럼 낮게 안 만들까 — 왜 그럴까? · 장면 26개
+15:12:47  알고보면 TV(일상·도시 원리) 페이스: 5~6분 · 목표 2,400자(2,200~2,630자 · 약 300~360초) · 장면 26개 · 장면당 약 92자
+15:13:13  응답이 길이 한도에서 끊겼습니다 — 출력 한도를 4270로 늘려 다시 받습니다
+15:13:47  대본 1/5 묶음 완료 (누적 458자·6장면)
+15:14:35  응답이 길이 한도에서 끊겼습니다 — 출력 한도를 4270로 늘려 다시 받습니다
+15:15:37  대본 2/5 묶음 완료 (누적 1084자·12장면)
+15:15:55  응답이 길이 한도에서 끊겼습니다 — 출력 한도를 4270로 늘려 다시 받습니다
+15:16:20  대본 3/5 묶음 완료 (누적 1674자·18장면)
+15:16:52  응답이 길이 한도에서 끊겼습니다 — 출력 한도를 4270로 늘려 다시 받습니다
+15:19:07  대본 4/5 묶음 완료 (누적 2177자·24장면)
+15:19:18  응답이 길이 한도에서 끊겼습니다 — 출력 한도를 4096로 늘려 다시 받습니다
+15:19:31  대본 5/5 묶음 완료 (누적 2371자·26장면)
+15:19:31  주제 일관성 가드: 딴 주제 문장 2개 제거 · 장면 1개 제외 (24) → 25장면
+15:19:31  대본 완성: 25장면 · 2263자
+15:19:31  대본 점검: 문장 53개 · 평균 42자 · 45자 초과 23개 · 상투어 0개 · 감각 묘사 2/25장면 · 기록 0 / 해설 0 · 대사 0줄(0/25장면 · 0%) · AI 상투어 0개
+15:19:31  대본 점검 통과: 25장면 · 2263자 (목표 2400자 · 최소 2200자) · 예상 5분 10초
+15:19:31  제목 공식(숫자+질문): ✓ — 지상고 14cm 평범한 승용차, 왜 스포츠카처럼 낮게 안 만들까 — 왜 그럴까?
+15:19:31  15초 훅 ✓ — 숫자 ✓ · 질문 ✓ (도로 위를 달리는 평범한 승용차, 왜 스포츠카처럼 바닥에 찰싹 붙이지 않)
+15:19:31  ⚠ [중간광고 8분 미만] 예상 310초(5.2분) — 8분(480초)까지 170초 부족. 얼짜 챕터 보강 또는 약 1,530자 이상 자동 확장이 필요합니다.
+15:19:31  건강창고: 도표 25장 (hook 1 · photo 21 · big_number 3)
+15:19:31  무료 스톡 0%: Pixabay 실사 사진 검색 0회 — 핵심 문구 카드·도표로 장면을 채웁니다
+15:19:32  건강창고 컷 25장 완성 (실사 배경 + 스틱맨·도표 · 0원 · AI 그림 0%)
+15:19:32  건강창고 컷: 실사 배경 0컷(무료 스톡 0%) 0컷 · 도표 25컷 · 워터마크 '알고보면 TV'
+15:19:32  0원 모드 — AI 움직이는 장면 없이 건강창고 실사·도표 컷(0원 코드 렌더링 — 스틱맨·차트·루틴 + 하단 큰 자막 · 사진 컷은 부드러운 Ken Burns)을 그대로 영상으로 잇습니다
+15:19:32  건강창고 성우: Charon (정속 +0% · +0Hz)
+15:19:32  성우 엔진: Gemini 다큐 성우 (Charon · 무료 키 5개)
+15:19:32  성우 프로파일: 차분한 다큐 남성 (기본) · ko-KR-InJoonNeural · 속도 +0% · 음높이 +0Hz · 문장 사이 0.30초 쉼
+15:19:33  Gemini 다큐 성우: 문단 25개 (새로 생성 25개, 나머지는 캐시)
+15:19:34  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)
+15:19:34  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)
+15:19:34  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)
+15:19:34  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)
+15:19:34  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)
+15:19:34  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)
+15:19:38  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)
+15:19:38  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)
+15:19:38  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)
+15:19:43  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)
+15:19:43  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)
+15:19:44  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)
+15:19:47  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)
+15:19:48  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)
+15:19:51  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)
+15:19:52  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)
+15:19:53  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)
+15:19:53  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-lite-tts)
+15:19:56  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)
+15:20:01  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)
+15:20:01  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)
+15:20:03  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)
+15:20:05  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)
+15:20:05  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)
+15:20:06  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-lite-tts)
+15:20:06  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)
+15:20:09  Gemini TTS 한도(429) — 다음 키로 (모델 gemini-3.8-flash-tts)
+15:20:33  내레이션 완성: 25장면 · 약 6분 19초 (Gemini 다큐 성우)
+15:20:34  Whisper 정밀 분석 시작 (base 모델 · CPU int8 · 스레드 4)
+15:21:13  Whisper 정밀 싱크 적용: 장면 25 · 문장 53 · 실측 대비 경계 차이 최대 0.42초 (base)
+15:21:46  내레이션 + 첼로 BGM 믹싱 완료 (380초 · 0원 자체 합성)
+15:21:46  건강 도표 오버레이: 하단 큰 자막 121줄 (0원 Pillow 합성)
+15:21:46  유료 그림 예산 확인: 18장 × 71원 = 예상 1,270원 / 예산 2,000원
+15:21:54  핵심 원리 AI 설명 그림 컷 1 유료 실패 → 0원 무료 재시도 성공 (다른 앵글 low_front)
+15:21:54  핵심 원리 AI 설명 그림 1/18 — 컷 1 · Z-Image-Turbo / Qwen-Image (Hugging Face 무료 Space) · 앵글 low_front · 7.5s · 0원
+15:22:04  핵심 원리 AI 설명 그림 컷 5 유료 실패 → 0원 무료 재시도 성공 (다른 앵글 ground_section)
+15:22:04  핵심 원리 AI 설명 그림 2/18 — 컷 5 · Z-Image-Turbo / Qwen-Image (Hugging Face 무료 Space) · 앵글 ground_section · 9.4s · 0원
+15:22:11  핵심 원리 AI 설명 그림 컷 15 유료 실패 → 0원 무료 재시도 성공 (다른 앵글 ground_section)
+15:22:11  핵심 원리 AI 설명 그림 3/18 — 컷 15 · Z-Image-Turbo / Qwen-Image (Hugging Face 무료 Space) · 앵글 ground_section · 6.6s · 0원
+15:22:18  핵심 원리 AI 설명 그림 컷 19 유료 실패 → 0원 무료 재시도 성공 (다른 앵글 force_view)
+15:22:18  핵심 원리 AI 설명 그림 4/18 — 컷 19 · Z-Image-Turbo / Qwen-Image (Hugging Face 무료 Space) · 앵글 force_view · 7.0s · 0원
+15:22:25  핵심 원리 AI 설명 그림 컷 25 유료 실패 → 0원 무료 재시도 성공 (다른 앵글 force_view)
+15:22:25  핵심 원리 AI 설명 그림 5/18 — 컷 25 · Z-Image-Turbo / Qwen-Image (Hugging Face 무료 Space) · 앵글 force_view · 6.6s · 0원
+15:22:32  핵심 원리 AI 설명 그림 컷 33 유료 실패 → 0원 무료 재시도 성공 (다른 앵글 contrast)
+15:22:32  핵심 원리 AI 설명 그림 6/18 — 컷 33 · Z-Image-Turbo / Qwen-Image (Hugging Face 무료 Space) · 앵글 contrast · 6.6s · 0원
+15:22:39  핵심 원리 AI 설명 그림 컷 45 유료 실패 → 0원 무료 재시도 성공 (다른 앵글 contrast)
+15:22:39  핵심 원리 AI 설명 그림 7/18 — 컷 45 · Z-Image-Turbo / Qwen-Image (Hugging Face 무료 Space) · 앵글 contrast · 6.8s · 0원
+15:22:46  핵심 원리 AI 설명 그림 컷 48 유료 실패 → 0원 무료 재시도 성공 (다른 앵글 low_front)
+15:22:46  핵심 원리 AI 설명 그림 8/18 — 컷 48 · Z-Image-Turbo / Qwen-Image (Hugging Face 무료 Space) · 앵글 low_front · 6.7s · 0원
+15:22:47  무료 GPU 한도가 찼습니다 (Z-Image-Turbo) — FLUX·Pollinations 로 이어 그립니다 (0원)
+15:22:48  Z-Image-Turbo (2) 혼잡 (Space 접수 실패 (404)) — 4초 뒤 다시
+15:22:53  Z-Image-Turbo (2) 혼잡 (Space 접수 실패 (404)) — 8초 뒤 다시
+15:23:02  Qwen-Image 혼잡 (Space 접수 실패 (404)) — 4초 뒤 다시
+15:23:07  Qwen-Image 혼잡 (Space 접수 실패 (404)) — 8초 뒤 다시
+15:23:15  AI 설명 그림: 무료 고화질 Space 실패 (Space 접수 실패 (404)) — 다음 무료 엔진으로
+15:23:16  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 4초 뒤 다시 시도
+15:23:21  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 8초 뒤 다시 시도
+15:23:30  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 12초 뒤 다시 시도
+15:23:43  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 16초 뒤 다시 시도
+15:23:59  AI 설명 그림: HF FLUX 실패 (Hugging Face Space 오류: null) — 무료 Pollinations로
+15:24:07  핵심 원리 AI 설명 그림 컷 59 유료 실패 → 0원 무료 재시도 성공 (다른 앵글 low_front)
+15:24:07  핵심 원리 AI 설명 그림 9/18 — 컷 59 · Pollinations FLUX (키 없이 무료 0원) · 앵글 low_front · 80.7s · 0원
+15:24:08  Z-Image-Turbo (2) 혼잡 (Space 접수 실패 (404)) — 4초 뒤 다시
+15:24:12  Z-Image-Turbo (2) 혼잡 (Space 접수 실패 (404)) — 8초 뒤 다시
+15:24:21  Qwen-Image 혼잡 (Space 접수 실패 (404)) — 4초 뒤 다시
+15:24:25  Qwen-Image 혼잡 (Space 접수 실패 (404)) — 8초 뒤 다시
+15:24:33  AI 설명 그림: 무료 고화질 Space 실패 (Space 접수 실패 (404)) — 다음 무료 엔진으로
+15:24:34  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 4초 뒤 다시 시도
+15:24:40  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 8초 뒤 다시 시도
+15:24:49  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 12초 뒤 다시 시도
+15:25:02  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 16초 뒤 다시 시도
+15:25:18  AI 설명 그림: HF FLUX 실패 (Hugging Face Space 오류: null) — 무료 Pollinations로
+15:25:24  핵심 원리 AI 설명 그림 컷 62 유료 실패 → 0원 무료 재시도 성공 (다른 앵글 ground_section)
+15:25:24  핵심 원리 AI 설명 그림 10/18 — 컷 62 · Pollinations FLUX (키 없이 무료 0원) · 앵글 ground_section · 77.1s · 0원
+15:25:25  Z-Image-Turbo (2) 혼잡 (Space 접수 실패 (404)) — 4초 뒤 다시
+15:25:29  Z-Image-Turbo (2) 혼잡 (Space 접수 실패 (404)) — 8초 뒤 다시
+15:25:38  Qwen-Image 혼잡 (Space 접수 실패 (404)) — 4초 뒤 다시
+15:25:43  Qwen-Image 혼잡 (Space 접수 실패 (404)) — 8초 뒤 다시
+15:25:51  AI 설명 그림: 무료 고화질 Space 실패 (Space 접수 실패 (404)) — 다음 무료 엔진으로
+15:25:52  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 4초 뒤 다시 시도
+15:25:57  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 8초 뒤 다시 시도
+15:26:06  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 12초 뒤 다시 시도
+15:26:19  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 16초 뒤 다시 시도
+15:26:35  AI 설명 그림: HF FLUX 실패 (Hugging Face Space 오류: null) — 무료 Pollinations로
+15:26:42  핵심 원리 AI 설명 그림 컷 74 유료 실패 → 0원 무료 재시도 성공 (다른 앵글 ground_section)
+15:26:42  핵심 원리 AI 설명 그림 11/18 — 컷 74 · Pollinations FLUX (키 없이 무료 0원) · 앵글 ground_section · 77.3s · 0원
+15:26:43  Z-Image-Turbo (2) 혼잡 (Space 접수 실패 (404)) — 4초 뒤 다시
+15:26:47  Z-Image-Turbo (2) 혼잡 (Space 접수 실패 (404)) — 8초 뒤 다시
+15:26:56  Qwen-Image 혼잡 (Space 접수 실패 (404)) — 4초 뒤 다시
+15:27:00  Qwen-Image 혼잡 (Space 접수 실패 (404)) — 8초 뒤 다시
+15:27:08  AI 설명 그림: 무료 고화질 Space 실패 (Space 접수 실패 (404)) — 다음 무료 엔진으로
+15:27:10  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 4초 뒤 다시 시도
+15:27:15  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 8초 뒤 다시 시도
+15:27:24  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 12초 뒤 다시 시도
+15:27:37  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 16초 뒤 다시 시도
+15:27:53  AI 설명 그림: HF FLUX 실패 (Hugging Face Space 오류: null) — 무료 Pollinations로
+15:28:04  핵심 원리 AI 설명 그림 컷 81 유료 실패 → 0원 무료 재시도 성공 (다른 앵글 force_view)
+15:28:04  핵심 원리 AI 설명 그림 12/18 — 컷 81 · Pollinations FLUX (키 없이 무료 0원) · 앵글 force_view · 81.8s · 0원
+15:28:05  Z-Image-Turbo (2) 혼잡 (Space 접수 실패 (404)) — 4초 뒤 다시
+15:28:09  Z-Image-Turbo (2) 혼잡 (Space 접수 실패 (404)) — 8초 뒤 다시
+15:28:18  Qwen-Image 혼잡 (Space 접수 실패 (404)) — 4초 뒤 다시
+15:28:22  Qwen-Image 혼잡 (Space 접수 실패 (404)) — 8초 뒤 다시
+15:28:30  AI 설명 그림: 무료 고화질 Space 실패 (Space 접수 실패 (404)) — 다음 무료 엔진으로
+15:28:32  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 4초 뒤 다시 시도
+15:28:37  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 8초 뒤 다시 시도
+15:28:46  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 12초 뒤 다시 시도
+15:28:59  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 16초 뒤 다시 시도
+15:29:15  AI 설명 그림: HF FLUX 실패 (Hugging Face Space 오류: null) — 무료 Pollinations로
+15:29:21  핵심 원리 AI 설명 그림 컷 82 유료 실패 → 0원 무료 재시도 성공 (다른 앵글 force_view)
+15:29:21  핵심 원리 AI 설명 그림 13/18 — 컷 82 · Pollinations FLUX (키 없이 무료 0원) · 앵글 force_view · 76.5s · 0원
+15:29:21  Z-Image-Turbo (2) 혼잡 (Space 접수 실패 (404)) — 4초 뒤 다시
+15:29:26  Z-Image-Turbo (2) 혼잡 (Space 접수 실패 (404)) — 8초 뒤 다시
+15:29:35  Qwen-Image 혼잡 (Space 접수 실패 (404)) — 4초 뒤 다시
+15:29:39  Qwen-Image 혼잡 (Space 접수 실패 (404)) — 8초 뒤 다시
+15:29:47  AI 설명 그림: 무료 고화질 Space 실패 (Space 접수 실패 (404)) — 다음 무료 엔진으로
+15:29:48  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 4초 뒤 다시 시도
+15:29:53  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 8초 뒤 다시 시도
+15:30:02  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 12초 뒤 다시 시도
+15:30:16  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 16초 뒤 다시 시도
+15:30:32  AI 설명 그림: HF FLUX 실패 (Hugging Face Space 오류: null) — 무료 Pollinations로
+15:30:42  핵심 원리 AI 설명 그림 컷 89 유료 실패 → 0원 무료 재시도 성공 (다른 앵글 contrast)
+15:30:42  핵심 원리 AI 설명 그림 14/18 — 컷 89 · Pollinations FLUX (키 없이 무료 0원) · 앵글 contrast · 81.0s · 0원
+15:30:43  Z-Image-Turbo (2) 혼잡 (Space 접수 실패 (404)) — 4초 뒤 다시
+15:30:47  Z-Image-Turbo (2) 혼잡 (Space 접수 실패 (404)) — 8초 뒤 다시
+15:30:56  Qwen-Image 혼잡 (Space 접수 실패 (404)) — 4초 뒤 다시
+15:31:00  Qwen-Image 혼잡 (Space 접수 실패 (404)) — 8초 뒤 다시
+15:31:08  AI 설명 그림: 무료 고화질 Space 실패 (Space 접수 실패 (404)) — 다음 무료 엔진으로
+15:31:09  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 4초 뒤 다시 시도
+15:31:15  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 8초 뒤 다시 시도
+15:31:24  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 12초 뒤 다시 시도
+15:31:37  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 16초 뒤 다시 시도
+15:31:53  AI 설명 그림: HF FLUX 실패 (Hugging Face Space 오류: null) — 무료 Pollinations로
+15:32:01  핵심 원리 AI 설명 그림 컷 97 유료 실패 → 0원 무료 재시도 성공 (다른 앵글 contrast)
+15:32:01  핵심 원리 AI 설명 그림 15/18 — 컷 97 · Pollinations FLUX (키 없이 무료 0원) · 앵글 contrast · 78.9s · 0원
+15:32:02  Z-Image-Turbo (2) 혼잡 (Space 접수 실패 (404)) — 4초 뒤 다시
+15:32:07  Z-Image-Turbo (2) 혼잡 (Space 접수 실패 (404)) — 8초 뒤 다시
+15:32:15  Qwen-Image 혼잡 (Space 접수 실패 (404)) — 4초 뒤 다시
+15:32:20  Qwen-Image 혼잡 (Space 접수 실패 (404)) — 8초 뒤 다시
+15:32:28  AI 설명 그림: 무료 고화질 Space 실패 (Space 접수 실패 (404)) — 다음 무료 엔진으로
+15:32:29  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 4초 뒤 다시 시도
+15:32:34  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 8초 뒤 다시 시도
+15:32:43  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 12초 뒤 다시 시도
+15:32:56  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 16초 뒤 다시 시도
+15:33:12  AI 설명 그림: HF FLUX 실패 (Hugging Face Space 오류: null) — 무료 Pollinations로
+15:33:19  핵심 원리 AI 설명 그림 컷 100 유료 실패 → 0원 무료 재시도 성공 (다른 앵글 low_front)
+15:33:19  핵심 원리 AI 설명 그림 16/18 — 컷 100 · Pollinations FLUX (키 없이 무료 0원) · 앵글 low_front · 77.8s · 0원
+15:33:20  Z-Image-Turbo (2) 혼잡 (Space 접수 실패 (404)) — 4초 뒤 다시
+15:33:24  Z-Image-Turbo (2) 혼잡 (Space 접수 실패 (404)) — 8초 뒤 다시
+15:33:33  Qwen-Image 혼잡 (Space 접수 실패 (404)) — 4초 뒤 다시
+15:33:37  Qwen-Image 혼잡 (Space 접수 실패 (404)) — 8초 뒤 다시
+15:33:45  AI 설명 그림: 무료 고화질 Space 실패 (Space 접수 실패 (404)) — 다음 무료 엔진으로
+15:33:47  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 4초 뒤 다시 시도
+15:33:52  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 8초 뒤 다시 시도
+15:34:01  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 12초 뒤 다시 시도
+15:34:14  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 16초 뒤 다시 시도
+15:34:30  AI 설명 그림: HF FLUX 실패 (Hugging Face Space 오류: null) — 무료 Pollinations로
+15:34:37  핵심 원리 AI 설명 그림 컷 108 유료 실패 → 0원 무료 재시도 성공 (다른 앵글 low_front)
+15:34:37  핵심 원리 AI 설명 그림 17/18 — 컷 108 · Pollinations FLUX (키 없이 무료 0원) · 앵글 low_front · 77.3s · 0원
+15:34:37  Z-Image-Turbo (2) 혼잡 (Space 접수 실패 (404)) — 4초 뒤 다시
+15:34:42  Z-Image-Turbo (2) 혼잡 (Space 접수 실패 (404)) — 8초 뒤 다시
+15:34:51  Qwen-Image 혼잡 (Space 접수 실패 (404)) — 4초 뒤 다시
+15:34:55  Qwen-Image 혼잡 (Space 접수 실패 (404)) — 8초 뒤 다시
+15:35:03  AI 설명 그림: 무료 고화질 Space 실패 (Space 접수 실패 (404)) — 다음 무료 엔진으로
+15:35:04  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 4초 뒤 다시 시도
+15:35:09  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 8초 뒤 다시 시도
+15:35:19  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 12초 뒤 다시 시도
+15:35:32  Hugging Face 혼잡 (Hugging Face Space 오류: null) — 16초 뒤 다시 시도
+15:35:48  AI 설명 그림: HF FLUX 실패 (Hugging Face Space 오류: null) — 무료 Pollinations로
+15:35:56  핵심 원리 AI 설명 그림 컷 113 유료 실패 → 0원 무료 재시도 성공 (다른 앵글 ground_section)
+15:35:56  핵심 원리 AI 설명 그림 18/18 — 컷 113 · Pollinations FLUX (키 없이 무료 0원) · 앵글 ground_section · 78.9s · 0원
+15:35:56  핵심 원리 AI 설명 그림: 18컷 선별 · 18컷 생성 · 실패 0컷 · 유료 Nano Banana 3 0장 ($0.0000 ≈ 0원 · 최대 30장 하드 캡 · 예산 2,000원)
+15:36:02  무료 스톡 0% 모드: AI 설명 그림 18컷 + 0원 도면·시각화 그래픽 98컷 — 실사 스톡 0컷 · Pixabay 검색 0회
+15:36:02  장면 그림 우선(고밀도): 25장면 → 25컷 (AI 그림 18컷 · 챕터 카드 7컷(28%) · 그림 위 콜아웃 83개 · 문장 91컷을 그림에 합침)
+15:37:28  대사 동기화 모션 오버레이: 25컷 · 비트 53개 · bar, block, dimension, down, pulse, up, wind · 0원
+15:37:28  무료 스톡 0% 모드 자산: AI 설명 그림 18컷(고유 18 · 재사용 0) · 핵심 문구 카드·도표 7컷 · 실사 스톡 0컷 (Pixabay 검색 0회)
+15:37:28  건강창고 영상 클립: 0컷 (실사 컷의 0.0% · 동작 문장 우선 0컷 · 목표 0컷) · 저일치 0컷 · 보조 검색어로 살림 0컷
+15:37:29  원본 그림 반복 가드: 원본 그림 18장(사진 컷 18 · 재사용 0컷 · 최대 연속 1 · 그림 있는 장면 25/25 · 지각 중복 0컷 · 0원 도면 그래픽 7장면)
+15:37:29  건강창고 다중 컷: 25장면 → 25컷 (평균 15.2초 · 최대 19.1초 · AI 설명 그림 18컷(재사용 0) · 핵심 문구 카드·도표 7컷 · 실사 스톡 0컷 · 연속 중복 0건) · 장면 그림 우선: AI 그림 18컷 · 챕터 카드 7컷(28%) · 그림 위 콜아웃 83개
+15:37:29  영상 엔진: ffmpeg version N-129786-g3166f4523b-20261210 Copyright (c) 2000-2026 the FFmpeg developers
+15:37:30  장면 25곳에 대사에 맞춘 카메라 움직임을 씁니다
+15:37:30  영상 묶음 1/7 렌더링 (51초 분량)
+15:38:02  챕터 카드 8장을 영상에 얹습니다 (0~12초)
+15:38:23  챕터 카드 9장을 영상에 얹습니다 (12~26초)
+15:38:36  챕터 카드 8장을 영상에 얹습니다 (26~45초)
+15:38:41  챕터 카드 4장을 영상에 얹습니다 (45~51초)
+15:38:41  챕터 카드 29장을 영상에 얹었습니다 (구간 4개)
+15:38:41  영상 묶음 2/7 렌더링 (60초 분량)
+15:39:16  챕터 카드 8장을 영상에 얹습니다 (0~12초)
+15:39:30  챕터 카드 8장을 영상에 얹습니다 (12~32초)
+15:40:20  챕터 카드 16장을 영상에 얹습니다 (32~55초)
+15:40:24  챕터 카드 4장을 영상에 얹습니다 (55~60초)
+15:40:25  챕터 카드 36장을 영상에 얹었습니다 (구간 4개)
+15:40:25  영상 묶음 3/7 렌더링 (68초 분량)
+15:41:41  챕터 카드 16장을 영상에 얹습니다 (0~35초)
+15:42:00  챕터 카드 9장을 영상에 얹습니다 (35~51초)
+15:42:06  챕터 카드 5장을 영상에 얹습니다 (51~68초)
+15:42:06  챕터 카드 30장을 영상에 얹었습니다 (구간 3개)
+15:42:06  영상 묶음 4/7 렌더링 (65초 분량)
+15:42:53  챕터 카드 11장을 영상에 얹습니다 (0~17초)
+15:43:17  챕터 카드 10장을 영상에 얹습니다 (17~34초)
+15:43:57  챕터 카드 14장을 영상에 얹습니다 (34~65초)
+15:43:57  챕터 카드 35장을 영상에 얹었습니다 (구간 3개)
+15:43:57  영상 묶음 5/7 렌더링 (66초 분량)
+15:44:48  챕터 카드 10장을 영상에 얹습니다 (0~17초)
+15:45:29  챕터 카드 11장을 영상에 얹습니다 (17~37초)
+15:45:53  챕터 카드 8장을 영상에 얹습니다 (37~52초)
+15:46:00  챕터 카드 5장을 영상에 얹습니다 (52~66초)
+15:46:00  챕터 카드 34장을 영상에 얹었습니다 (구간 4개)
+15:46:00  영상 묶음 6/7 렌더링 (55초 분량)
+15:46:59  챕터 카드 11장을 영상에 얹습니다 (0~16초)
+15:47:16  챕터 카드 9장을 영상에 얹습니다 (16~37초)
+15:47:48  챕터 카드 12장을 영상에 얹습니다 (37~55초)
+15:47:48  챕터 카드 32장을 영상에 얹었습니다 (구간 3개)
+15:47:48  영상 묶음 7/7 렌더링 (15초 분량)
+15:48:18  챕터 카드 8장을 영상에 얹습니다
+15:48:18  영상 합치는 중 1단계 1/2
+15:48:18  영상 병합(무손실 복사) 4묶음 → merged_1_00.mp4
+15:48:19  영상 합치는 중 1단계 2/2
+15:48:19  영상 병합(무손실 복사) 3묶음 → merged_1_01.mp4
+15:48:19  영상 합치는 중 2단계 1/1
+15:48:19  영상 병합(무손실 복사) 2묶음 → merged_2_00.mp4
+15:48:53  본편 영상 완성: C:\히스토리메이커_설치\히스토리메이커\영상\건강창고\2026-12-29_1512_대우 에스페로\본편_무음.mp4 (381초 · 1920×1080 · 음성 포함)
+15:48:53  영상 확인: 381초 · 1920×1080 · 음성 포함 (본편.mp4)
+15:48:54  품질 게이트 통과: 그림 25/25 고유 · 중복 0 · 성우 gemini · 렌더 kenburns
+15:48:56  자동 문지기 통과: 백지 0컷 · 한 편 중복 0건 · 이전 편 재사용 0건 (검사 0컷)
+15:48:56  원본 그림 반복 가드 통과: 원본 그림 18장(사진 컷 18 · 재사용 0컷 · 최대 연속 1 · 그림 있는 장면 25/25 · 지각 중복 0컷 · 0원 도면 그래픽 7장면)
+15:48:56  [엄격 품질 게이트] 연속 유사 구도(같은 앵글) 2컷 — 컷 4, 7, 10, 13, 16, 18, 21, 24 — 업로드를 차단합니다
+15:48:59  렌더 후 최종 샘플 검사 통과: 12프레임 백지·단색 0
+15:48:59  오류: [자동 문지기] 업로드 차단 — 엄격 품질 게이트 — 연속 유사 구도(같은 앵글) 2컷 — 컷 4, 7, 10, 13, 16, 18, 21, 24 (검수보고를 보고 판단해 주세요)
