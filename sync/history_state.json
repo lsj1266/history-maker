@@ -2,8 +2,8 @@
   "schema": 1,
   "what": "히스토리메이커 실시간 상태 — 프로그램이 자동으로 씁니다 (로이가 바로 읽는 파일)",
   "version": "2.3.73",
-  "updatedAt": "2026-12-29 19:04:53",
-  "updatedAtIso": "2026-12-29T19:04:53+09:00",
+  "updatedAt": "2026-12-29 19:10:59",
+  "updatedAtIso": "2026-12-29T19:10:59+09:00",
   "device": "DESKTOP-JKR3KH6",
   "status": "running",
   "statusNote": "제작 중 — 평범한 승용차는 왜 스포츠카처럼 낮고 넓게 안 만들까? · 영상 조립 · 99.6%",
@@ -17,7 +17,7 @@
     "overall": 99.6,
     "percent": 99.6,
     "stepPct": 98.0,
-    "elapsed": 5235,
+    "elapsed": 5601,
     "count": 1
   },
   "lastTask": null,
@@ -41,7 +41,7 @@
   "voiceResolved": "gemini",
   "keySummary": "무료 Gemini 5개 · 유료 Gemini · Typecast · Pixabay · Hugging Face",
   "remote": {
-    "lastCheck": "2026-12-29 19:04:39",
+    "lastCheck": "2026-12-29 19:10:54",
     "lastResult": "ran",
     "lastId": "2026-12-29-algobomyeon-car-height-v2373-r2",
     "lastTitle": "평범한 승용차는 왜 스포츠카처럼 낮고 넓게 안 만들까?",
@@ -49,7 +49,23 @@
     "lastMessage": "실행 완료",
     "lastError": ""
   },
-  "lastError": "",
-  "lastLogTail": [],
+  "lastError": "자체 검수 주제 오매칭 — 썸네일 및 대표 장면에 자동차 대신 건물(건축물) 이미지가 메인으로 잘못 사용됨",
+  "lastLogTail": [
+    "19:04:53  건강창고 썸네일 배경: 글자·배지 없는 원본 AI 설명 그림으로 고름",
+    "19:04:53  썸네일 2종 완성 (A/B 테스트용)",
+    "19:04:53  건강창고 쇼츠 페이스: 약 28~35초 (본편 링크 자동 포함)",
+    "19:05:14  유입용 카드형 쇼츠 완성 (9:16 · 흰 카드 · 32초 · 본편 0:00부터)",
+    "19:05:14    카드 제목: 도로 위 승용차, 왜 스포츠카처럼 높이를 15cm 낮추지 못할까 — 왜  / 대사: 매일 출퇴근길에 타는 승용차 지붕을 15cm만 꾹 누르면 어떻게 될까요?",
+    "19:05:15  무료 Gemini 모델: gemini-3.5-flash, gemini-3.5-flash-lite, gemini-3.6-flash, gemini-3.7-flash",
+    "19:06:35  응답이 길이 한도에서 끊겼습니다 — 출력 한도를 4096로 늘려 다시 받습니다",
+    "19:06:35  무료 한도(429 · gemini-3.5-flash) — 이 키는 오늘 한도 소진 [GenerateRequestsPerDayPerProjectPerModel-FreeTier]",
+    "19:06:36  무료 한도(429 · gemini-3.5-flash) — 이 키는 오늘 한도 소진 [GenerateRequestsPerDayPerProjectPerModel-FreeTier]",
+    "19:09:21  무료 한도(429 · gemini-3.5-flash) — 이 키는 오늘 한도 소진 [GenerateRequestsPerDayPerProjectPerModel-FreeTier]",
+    "19:09:21  무료 한도(429 · gemini-3.5-flash) — 이 키는 오늘 한도 소진 [GenerateRequestsPerDayPerProjectPerModel-FreeTier]",
+    "19:10:57  무료 한도(429 · gemini-3.5-flash) — 이 키는 오늘 한도 소진 [GenerateRequestsPerDayPerProjectPerModel-FreeTier]",
+    "19:10:57  무료 한도(429) — gemini-3.5-flash 모델은 지금 못 씁니다. 다음 모델 gemini-3.5-flash-lite 로 넘어갑니다",
+    "19:10:59  자체 검수: 주의 (썸네일 및 대표 장면에 자동차 대신 건물(건축물) 이미지가 메인으로 잘못 사용됨)",
+    "19:10:59  [자체 검수] 업로드 차단 — 자체 검수 주제 오매칭 — 썸네일 및 대표 장면에 자동차 대신 건물(건축물) 이미지가 메인으로 잘못 사용됨"
+  ],
   "stateUrl": "https://raw.githubusercontent.com/lsj1266/history-maker/cmd/sync/history_state.json"
 }
