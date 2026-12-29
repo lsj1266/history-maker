@@ -1,5 +1,5 @@
 {
-  "id": "2026-12-29-algobomyeon-car-height-v2373",
+  "id": "2026-12-29-algobomyeon-car-height-v2373-r2",
   "approved": true,
   "kind": "auto_batch",
   "channelId": "algobomyeon",
@@ -15,5 +15,5 @@
   "publishMode": "youtube_unlisted",
   "upload": true,
   "minVersion": "2.3.73",
-  "note": "v2.3.73 첫 실전 검증 (유사 구도 0원 자동 재구도/도면 수리 · 차단 시 미리보기 배달 · 채널 라벨 수리)"
+  "note": "대본 2126/2200자 무료 AI 중단 자동 재시도 (그림·유료API 0회 상태였음)"
 }
