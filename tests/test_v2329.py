@@ -72,9 +72,9 @@ class VersionTest(unittest.TestCase):
         with open(os.path.join(ROOT, "README_사용법.md"), encoding="utf-8") as f:
             readme = f.read()
         self.assertIn("v" + version_mod.VERSION, readme.splitlines()[0])
-        # v2.3.68 상단 요약이 길어져 '실사' 첫 위치가 8896자 → 10000 · v2.3.70 상단 요약(슬림 리파인)으로 11176자 → 12500 · v2.3.71 상단 요약(밝은 배경)으로 12252자 → 13500
-        self.assertIn("건강창고", readme[:13500])
-        self.assertIn("실사", readme[:13500])
+        # v2.3.68 상단 요약이 길어져 '실사' 첫 위치가 8896자 → 10000 · v2.3.70 상단 요약(슬림 리파인)으로 11176자 → 12500 · v2.3.71 상단 요약(밝은 배경)으로 12252자 → 13500 · v2.3.72 상단 요약(반복 구도·0원 모션)으로 13726자 → 15500
+        self.assertIn("건강창고", readme[:15500])
+        self.assertIn("실사", readme[:15500])
 
 
 # ----------------------------------------------------------------- G. 2. 모드

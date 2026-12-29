@@ -682,6 +682,27 @@ def build_report(result=None, folder=None, upload=None, logs=None, settings=None
         "sourceImageBlocked": bool(((qfile.get("qualityGate") or {}).get("sourceImageBlocked")) or
                                    result.get("sourceImageBlocked") or False),
         "sourceImageReasons": list(((qfile.get("qualityGate") or {}).get("sourceImageReasons")) or []),
+        # v2.3.72 — 엄격 품질 게이트(그림 커버리지·빈 글자 카드·연속 유사 구도·후반 30%) · 대사 동기화 오버레이
+        "strictGateBlocked": bool(((qfile.get("qualityGate") or {}).get("strictGateBlocked")) or
+                                  result.get("strictGateBlocked") or False),
+        "strictGateReasons": list(((qfile.get("qualityGate") or {}).get("strictGateReasons")) or
+                                  result.get("strictGateReasons") or []),
+        "pictureSceneCount": int(((qfile.get("qualityGate") or {}).get("pictureSceneCount")) or
+                                 result.get("pictureSceneCount") or 0),
+        "pictureSceneRatio": float(((qfile.get("qualityGate") or {}).get("pictureSceneRatio")) or
+                                   result.get("pictureSceneRatio") or 0.0),
+        "blankCardCuts": int(((qfile.get("qualityGate") or {}).get("blankCardCuts")) or
+                             result.get("blankCardCuts") or 0),
+        "blankCardRatio": float(((qfile.get("qualityGate") or {}).get("blankCardRatio")) or
+                                result.get("blankCardRatio") or 0.0),
+        "similarRunMax": int(((qfile.get("qualityGate") or {}).get("similarRunMax")) or
+                             result.get("similarRunMax") or 0),
+        "tail30Coverage": float(((qfile.get("qualityGate") or {}).get("tail30Coverage")) or
+                                result.get("tail30Coverage") or 0.0),
+        "motionOverlay": (_hc.get("motionOverlay") if isinstance(_hc.get("motionOverlay"), dict) else
+                          (result.get("motionOverlay") if isinstance(result.get("motionOverlay"), dict) else {})),
+        "narrationGraphics": (_hc.get("narrationGraphics") if isinstance(_hc.get("narrationGraphics"), dict) else
+                              (result.get("narrationGraphics") if isinstance(result.get("narrationGraphics"), dict) else {})),
         "qualityGate": qfile.get("qualityGate") if isinstance(qfile.get("qualityGate"), dict) else None,
         # v2.3.57 — ④ 첫 15초 게이트 · ⑤ A/B 후보 3세트 · ③ 쇼츠 유입 · ⑪ 재생목록 · ⑩ 전개 구조
         "first15Gate": (result.get("first15Gate") or
@@ -751,6 +772,12 @@ def build_report(result=None, folder=None, upload=None, logs=None, settings=None
     if rep.get("sourceImageBlocked"):
         _sr = "[자동 문지기] 원본 그림 반복 — " + " · ".join(rep.get("sourceImageReasons") or [])
         rep["warnings"] = ([_sr] + list(rep.get("warnings") or []))[:30]
+    # v2.3.72 — 엄격 품질 게이트 추단 사유(그림 커버리지·빈 글자 카드·연속 유사 구도·후반 30%)
+    if rep.get("strictGateBlocked"):
+        _sg = "[엄격 품질 게이트] 업로드 차단 — " + " · ".join(rep.get("strictGateReasons") or [])
+        rep["warnings"] = ([_sg] + list(rep.get("warnings") or []))[:30]
+        if not rep.get("uploadBlocked"):
+            rep["uploadBlocked"] = "엄격 품질 게이트 — " + " · ".join(rep.get("strictGateReasons") or [])
     # v2.3.65 — 지각 해시(dHash·aHash)로 잡힌 '비슷하게 생긴 그림' 경고
     if int(rep.get("perceptualDuplicateCount") or 0) > 0:
         _pd = "[검수] 지각 해시 유사 그림 %d컷 (컷 %s)" % (
@@ -833,6 +860,19 @@ def report_markdown(rep):
             r.get("uniqueSourceImageCount", 0), r.get("repeatedSourceImageCount", 0),
             r.get("maxConsecutiveSameSource", 0), r.get("sourceImageSceneCount", 0),
             r.get("scenes", 0), " · ⚠ 반복 차단" if r.get("sourceImageBlocked") else ""))
+    # v2.3.72 — 엄격 품질 게이트 지표 + 대사 동기화 모션 오버레이
+    if r.get("pictureSceneRatio") or r.get("tail30Coverage") or r.get("strictGateBlocked"):
+        L.append("- 엄격 품질 게이트: 그림 있는 장면 %.0f%%(%s/%s) · 빈 글자 카드 %.0f%%(%s컷) · 연속 유사 구도 %s컷 · 후반 30%% 그림 %.0f%%%s" % (
+            float(r.get("pictureSceneRatio") or 0.0) * 100.0, r.get("pictureSceneCount", 0),
+            r.get("scenes", 0), float(r.get("blankCardRatio") or 0.0) * 100.0,
+            r.get("blankCardCuts", 0), r.get("similarRunMax", 0),
+            float(r.get("tail30Coverage") or 0.0) * 100.0,
+            (" · ⚠ " + " · ".join(r.get("strictGateReasons") or [])) if r.get("strictGateBlocked") else ""))
+    _mo = r.get("motionOverlay") or {}
+    if isinstance(_mo, dict) and int(_mo.get("cuts") or 0) > 0:
+        L.append("- 대사 동기화 모션 오버레이: %s컷 · 비트 %s개 · %s (0원)" % (
+            _mo.get("cuts", 0), _mo.get("beats", 0),
+            ", ".join(str(x) for x in (_mo.get("types") or [])[:8]) or "-"))
     up = r.get("upload") or {}
     if r.get("youtubeUrl"):
         L.append("- 유튜브: %s (%s%s)" % (r["youtubeUrl"], up.get("privacy") or "",

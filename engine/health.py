@@ -31,6 +31,7 @@ from .util import ensure_dir
 from . import pace as pace_mod
 from . import curiosity as curiosity_mod   # v2.3.50 — 🏙️ 일상·도시 원리 전용 프리셋
 from . import motion_gfx as motion_gfx_mod  # v2.3.66 — 🎞 0원 모션그래픽(머니체크 막대·콜아웃 등장)
+from . import narration_motion as narration_motion_mod  # v2.3.72 — 대사 동기화 모션 오버레이·0원 도면 그래픽
 
 
 def is_midroll_minutes(minutes):
@@ -4746,7 +4747,9 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
                  # v2.3.57 — 편당 예산 상한 가드(기본 2,000원)
                  "budgetWon": 0, "budgetCapped": False, "budgetBlocked": 0, "budgetLine": "",
                  # v2.3.58 — 무료 스톡 0% 재조립: 기존 ai_explain/ai_cut_*.jpg 재사용(새 호출 0회)
-                 "reused": 0, "reusedWon": 0, "reuseOnly": False}
+                 "reused": 0, "reusedWon": 0, "reuseOnly": False,
+                 # v2.3.72 — 앵글 강제 분산 로테이션 · 실패 시 0원 재시도
+                 "shotIds": [], "retriedFree": 0}
     paid_plan = {"requested": 0, "allowed": 0, "budgetWon": 0, "perWon": 0,
                  "estimatedWon": 0, "capped": False, "blocked": False, "line": ""}
     # v2.3.54 — 유료 설명 그림은 health 모드(알고보면 TV curiosity · 머니체크 TV squat)에서 명시 시 동작.
@@ -4853,10 +4856,11 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
     elif paid_engine or free_ai_on:
         ai_report["enabled"] = True
         ai_cands, ai_by_idx = [], {}
+        _all_cands = bool(no_stock and curio is not None)   # v2.3.72 — no_stock curiosity: 모든 서브컷이 AI 후보
         for i, specs in enumerate(plan_specs):
             for j, spec in enumerate(specs):
                 slv = spec.get("slide") or {}
-                if spec.get("kind") != "photo":
+                if spec.get("kind") != "photo" and not _all_cands:
                     continue
                 if not no_stock and not (slv.get("photo") and os.path.isfile(str(slv.get("photo")))):
                     continue
@@ -4895,11 +4899,24 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
                                             if _img_mod else None)
             else:
                 gen = ai_generator or (getattr(_img_mod, "generate_explain_image", None) if _img_mod else None)
+            _free_gen = ai_generator or (getattr(_img_mod, "generate_explain_image", None) if _img_mod else None)
             if gen is not None:
                 ai_dir = ensure_dir(os.path.join(folder, "ai_explain"))
                 topic_txt = str(board.get("title") or "")
                 _budget_won = int(paid_plan.get("budgetWon") or 0) if paid_engine else 0
                 _per_cut_won = int(paid_plan.get("perWon") or 0) if paid_engine else 0
+                _prev_shot = ""
+
+                def _new_prompt(_text, _idx, _shot):
+                    _pr = _cu.ai_prompt_for_cut(_text or "", topic=topic_txt, index=_idx,
+                                                variant=0, shot=_shot)
+                    try:
+                        if _img_mod is not None and hasattr(_img_mod, "anchor_subject_prompt"):
+                            _pr = _img_mod.anchor_subject_prompt(_pr, topic_txt)
+                    except Exception:
+                        pass
+                    return _pr
+
                 for p_rank, pick in enumerate(picks):
                     if should_stop and should_stop():
                         break
@@ -4922,15 +4939,9 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
                     slv = spec["slide"]
                     idx = int(pick.get("index"))
                     # v2.3.60 — 프롬프트 맨 앞에 영상 주제(VIDEO SUBJECT)를 못 박는다 (딴 주제 그림 차단)
-                    # v2.3.65 — 컷마다 앵글 변주를 돌린다(variant 0 고정 → 근접 중복 그림 방지)
-                    _v_n = int(idx) % len(getattr(_cu, "AI_ANGLE_VARIANTS", ("",)) or ("",))
-                    prompt = _cu.ai_prompt_for_cut(spec.get("text") or "", topic=topic_txt,
-                                                     index=idx, variant=_v_n)
-                    try:
-                        if _img_mod is not None and hasattr(_img_mod, "anchor_subject_prompt"):
-                            prompt = _img_mod.anchor_subject_prompt(prompt, topic_txt)
-                    except Exception:
-                        pass
+                    # v2.3.72 — 컷마다 다른 카메라 앵글·스케일을 강제한다(연속 같은 구도 0)
+                    shot = _cu.ai_shot_for_order(p_rank, prev_id=_prev_shot)
+                    prompt = _new_prompt(spec.get("text") or "", idx, shot)
                     dest = os.path.join(ai_dir, "ai_cut_%03d.jpg" % (idx + 1))
                     try:
                         res = gen(prompt, dest, settings=settings or {}, log=log,
@@ -4953,12 +4964,41 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
                                     res = {"ok": False, "error": "blank image"}
                         except Exception:
                             pass
+                    _paid_this = bool(paid_engine)
+                    if not ok_ai and paid_engine and no_stock and _free_gen is not None \
+                            and _free_gen is not gen:
+                        # v2.3.72 — 유료 실패 컷: 텍스트 카드로 두지 않고 0원 재시도(다른 앵글)
+                        try:
+                            shot_r = _cu.ai_shot_for_order(p_rank + 1, prev_id=str(shot.get("id") or ""))
+                            prompt_r = _new_prompt(spec.get("text") or "", idx, shot_r)
+                            res_r = _free_gen(prompt_r, dest, settings=settings or {}, log=log,
+                                              should_stop=should_stop, seed=101 + idx * 29 + 7,
+                                              negative=_cu.ai_negative_for(topic_txt))
+                            ok_r = bool((res_r or {}).get("ok", bool((res_r or {}).get("path")))) \
+                                and os.path.isfile(dest)
+                            if ok_r:
+                                from . import quality_guard as _qg2
+                                if _qg2.is_blank_image(dest):
+                                    ok_r = False
+                            if ok_r:
+                                res, ok_ai, shot, prompt = res_r, True, shot_r, prompt_r
+                                _paid_this = False
+                                ai_report["retriedFree"] = int(ai_report.get("retriedFree") or 0) + 1
+                                try:
+                                    log("핵심 원리 AI 설명 그림 컷 %d 유료 실패 → 0원 무료 재시도 성공 (다른 앵글 %s)"
+                                        % (idx + 1, str(shot.get("id") or "")))
+                                except Exception:
+                                    pass
+                        except InterruptedError:
+                            raise
+                        except Exception:
+                            pass
                     if not ok_ai:
                         ai_report["failed"] += 1
                         if paid_engine:
                             ai_report["paidFailed"] += 1
                         try:
-                            log(("핵심 원리 AI 설명 그림 컷 %d 실패 — 핵심 문구 카드로 대체합니다 (%s)" if no_stock
+                            log(("핵심 원리 AI 설명 그림 컷 %d 실패 — 0원 도면·시각화 그래픽으로 대체합니다 (%s)" if no_stock
                                  else "핵심 원리 AI 설명 그림 컷 %d 실패 — 주제 맞는 실사를 유지합니다 (%s)")
                                 % (idx + 1, str((res or {}).get("error") or "")[:70]))
                         except Exception:
@@ -4967,30 +5007,44 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
                     eng = str((res or {}).get("engine") or ("Nano Banana 3 (gemini-nano-banana-3)" if paid_engine else "무료 AI"))
                     _ai_usd = float((res or {}).get("usd") or 0.0)
                     _ai_won = int((res or {}).get("cost") or 0)
-                    if paid_engine:
+                    if _paid_this:
                         if _ai_usd <= 0:
                             _ai_usd = float(_cu.PAID_EXPLAIN_PER_USD)
                         if _ai_won <= 0:
                             _ai_won = int(round(_ai_usd * 1400))
-                    _attach_ai_image(spec, idx, dest, eng, bool(paid_engine), _ai_usd, _ai_won,
+                    else:
+                        _ai_usd, _ai_won = 0.0, 0
+                    _attach_ai_image(spec, idx, dest, eng, bool(_paid_this), _ai_usd, _ai_won,
                                      prompt=prompt, seconds=(res or {}).get("seconds"))
+                    # v2.3.72 — 앵글 id 를 슬라이드·기록에 남긴다(연속 유사 구도 검수용)
+                    try:
+                        spec["slide"]["ai_shot"] = str(shot.get("id") or "")
+                        spec["slide"]["ai_shot_label"] = str(shot.get("label") or "")
+                        _prev_shot = str(shot.get("id") or "")
+                        if _prev_shot:
+                            ai_report["shotIds"].append(_prev_shot)
+                    except Exception:
+                        pass
                     ai_report["generated"] += 1
                     _cut_row = _ai_cut_row(idx, row, eng, (res or {}).get("seconds"))
-                    if paid_engine:
+                    _cut_row["shot"] = str(shot.get("id") or "")
+                    if _paid_this:
                         ai_report["paidGenerated"] += 1
                         ai_report["paidUsd"] = round(float(ai_report.get("paidUsd") or 0.0) + _ai_usd, 4)
                         ai_report["paidWon"] = int(ai_report.get("paidWon") or 0) + _ai_won
                         _cut_row.update({"paidUsd": _ai_usd, "paidWon": _ai_won})
                     ai_report["cuts"].append(_cut_row)
                     try:
-                        if paid_engine:
-                            log("핵심 원리 AI 설명 그림 %d/%d — 컷 %d · %s · %.1fs · $%.4f (약 %s원)"
+                        if _paid_this:
+                            log("핵심 원리 AI 설명 그림 %d/%d — 컷 %d · %s · 앵글 %s · %.1fs · $%.4f (약 %s원)"
                                 % (p_rank + 1, len(picks), idx + 1, eng,
+                                   str(shot.get("id") or ""),
                                    float((res or {}).get("seconds") or 0.0), _ai_usd,
                                    format(_ai_won, ",")))
                         else:
-                            log("핵심 원리 AI 설명 그림 %d/%d — 컷 %d · %s · %.1fs · 0원"
+                            log("핵심 원리 AI 설명 그림 %d/%d — 컷 %d · %s · 앵글 %s · %.1fs · 0원"
                                 % (p_rank + 1, len(picks), idx + 1, eng,
+                                   str(shot.get("id") or ""),
                                    float((res or {}).get("seconds") or 0.0)))
                     except Exception:
                         pass
@@ -5008,24 +5062,53 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
                     % (ai_report["selected"], ai_report["generated"], ai_report["failed"]))
         except Exception:
             pass
-    # v2.3.58 — 무료 스톡 0%: AI 설명 그림이 없는 photo 컷은 '핵심 문구 카드'로 바꾼다 (실사 스톡 0컷)
+    # v2.3.58 — 무료 스톡 0%: AI 설명 그림이 없는 컷은 '핵심 문구 카드'로 바꾼다 (실사 스톡 0컷)
+    # v2.3.72 — curiosity(일상·도시 원리)는 단색 글자 카드 대신 **0원 도면·시각화 그래픽**으로
+    #   바꾼다(성재님 "뒤에는 글자만 나오면 어떡해?" — 빈 카드 비율 ≤10% · 그림 있는 장면 ≥80%)
+    graphic_report = {"enabled": False, "rendered": 0, "cards": 0, "kinds": {}}
     if no_stock:
         n_cards = 0
+        _gdir = ensure_dir(os.path.join(folder, "graphics")) if curio is not None else ""
         for i, specs in enumerate(plan_specs):
             for j, spec in enumerate(specs):
                 slv = spec.get("slide") if isinstance(spec.get("slide"), dict) else {}
                 if spec.get("kind") == "photo" and slv.get("ai_explain") and slv.get("photo") \
                         and os.path.isfile(str(slv.get("photo"))):
                     continue
-                if spec.get("kind") == "photo":
+                if curio is not None:
+                    # v2.3.72 — 0원 도면·데이터 시각화 그래픽 (kind 는 diagram 로 두어 'AI 그림 아님' 유지)
+                    _gp = os.path.join(_gdir, "graphic_%03d_%02d.png" % (i + 1, j + 1))
+                    try:
+                        gsl = narration_motion_mod.graphic_slide(
+                            spec.get("text") or "", _gp,
+                            topic=str(board.get("title") or ""), variant=(i * 2 + j))
+                        spec["slide"] = gsl
+                        spec["_narration_graphic"] = True
+                        graphic_report["enabled"] = True
+                        graphic_report["rendered"] += 1
+                        _gk = str(gsl.get("graphic_kind") or "")
+                        graphic_report["kinds"][_gk] = int(graphic_report["kinds"].get(_gk) or 0) + 1
+                    except Exception as ex:
+                        theme = "dark" if (int(spec.get("_seg_idx", 0)) % 2 == 0) else "ivory"
+                        spec["slide"] = key_card_slide(spec.get("text") or "", theme,
+                                                       slv.get("big") or slv.get("number") or "")
+                        try:
+                            log("0원 도면 그래픽을 그리지 못해 핵심 문구 카드로 대체합니다: %s" % str(ex)[:100])
+                        except Exception:
+                            pass
+                    spec["kind"] = "diagram"
+                    n_cards += 1
+                elif spec.get("kind") == "photo":
                     theme = "dark" if (int(spec.get("_seg_idx", 0)) % 2 == 0) else "ivory"
                     spec["slide"] = key_card_slide(spec.get("text") or "", theme,
                                                    slv.get("big") or slv.get("number") or "")
                     spec["kind"] = "diagram"
                     n_cards += 1
+        graphic_report["cards"] = n_cards
         try:
-            log("무료 스톡 0%% 모드: AI 설명 그림 %d컷 + 핵심 문구 카드 %d컷 — 실사 스톡 0컷 · Pixabay 검색 0회"
-                % (int(ai_report.get("generated") or 0), n_cards))
+            log("무료 스톡 0%% 모드: AI 설명 그림 %d컷 + %s %d컷 — 실사 스톡 0컷 · Pixabay 검색 0회"
+                % (int(ai_report.get("generated") or 0),
+                   ("0원 도면·시각화 그래픽" if curio is not None else "핵심 문구 카드"), n_cards))
         except Exception:
             pass
     # ============================================================== v2.3.65 — 장면 그림 우선(image-led) 고밀도
@@ -5296,11 +5379,18 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
                                 "ai_paid": bool(slv.get("ai_paid")),
                                 "ai_usd": float(slv.get("ai_usd") or 0.0),
                                 "ai_prompt": str(slv.get("ai_prompt") or ""),
+                                "ai_shot": str(slv.get("ai_shot") or ""),
                                 "match_ok": True, "relevance": 1.0})
             else:
                 rec.update({"asset_id": "", "asset_kind": "", "asset_url": "",
                             "query": "", "tags": "", "relevance": None,
                             "match_ok": False, "reused": False})
+            # v2.3.72 — AI 그림이 아니라 0원 도면·시각화 그래픽으로 채운 컷(빼곡한 글자 카드 아님)
+            if not is_ai and (spec.get("_narration_graphic") or slv.get("narration_graphic")):
+                rec["narration_graphic"] = True
+                rec["graphic_kind"] = str(slv.get("graphic_kind") or "")
+                rec["graphic_path"] = str(slv.get("photo") or "")
+                rec["ai_shot"] = str(slv.get("ai_shot") or "")
             if video_rec:
                 n_video += 1
                 rec["video"] = video_rec["path"]
@@ -5420,9 +5510,69 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
                         log("머니체크 모션그래픽을 건너뜁니다(정지 도표+켄번즈 폴백): %s" % str(ex)[:120])
                     except Exception:
                         pass
+            spec["_item"] = item
+            spec["_cut_no"] = int(cut_no)
             cut_plan.append(item)
         if progress:
             progress((i + 1) * 100.0 / max(1, len(plan_specs)), "건강창고 다중 컷 %d/%d" % (i + 1, len(plan_specs)))
+    # ============================================================== v2.3.72 — 대사 동기화 모션 오버레이 (0원)
+    #   성재님 "그림이 움직임 같은 게, 아니면 화살표나 대사에 맞는 그림들이 더 들어가야 하거든" ·
+    #   "대사에 맞는 그림 움직임이 나와야 된다고" — 무료 HF GPU가 실패해도 정지 켄번즈로 두지 않고,
+    #   각 컷 문장의 start 타임스탬프에 맞춰 화살표·치수선·삼각 하이라이트·막대가 움직이는
+    #   클립(item["video"])을 AI 그림·0원 도면 컷에 붙인다(12fps · 매우 빠름 · 추가 0원).
+    motion_overlay_rep = {"enabled": False, "cuts": 0, "beats": 0, "types": [], "skipped": 0,
+                          "reasons": {}}
+    if no_stock and curio is not None and cut_plan:
+        try:
+            for i, specs in enumerate(plan_specs):
+                nar_i = nar_all[i] if i < len(nar_all) else {}
+                for spec in specs:
+                    item = spec.get("_item")
+                    if not isinstance(item, dict) or item.get("video"):
+                        continue
+                    slv = spec.get("slide") if isinstance(spec.get("slide"), dict) else {}
+                    _ai_pic = bool(slv.get("ai_explain") and slv.get("photo")
+                                   and os.path.isfile(str(slv.get("photo"))))
+                    _gr_pic = bool(spec.get("_narration_graphic") or slv.get("narration_graphic"))
+                    if not (_ai_pic or _gr_pic):
+                        continue
+                    seg = spec.get("seg") or {}
+                    cut_dur = float(item.get("duration") or seg.get("seg") or 0.0)
+                    if cut_dur <= 0.2:
+                        continue
+                    sents = motion_gfx_mod.cut_sentences(
+                        nar_i, float(seg.get("start") or 0.0), float(seg.get("end") or (seg.get("start") or 0.0) + cut_dur),
+                        fallback_text=spec.get("text") or "", cut_dur=cut_dur)
+                    rep_m = narration_motion_mod.build_cut_motion(
+                        str(item.get("image") or ""), sents, cut_dur, folder,
+                        int(spec.get("_cut_no") or 0), log=log, should_stop=should_stop)
+                    if rep_m.get("applied"):
+                        item["video"] = rep_m["clip"]
+                        item["motion_overlay"] = {"beats": int(rep_m.get("beats") or 0),
+                                                   "types": list(rep_m.get("types") or []),
+                                                   "seconds": float(rep_m.get("seconds") or 0.0)}
+                        motion_overlay_rep["enabled"] = True
+                        motion_overlay_rep["cuts"] += 1
+                        motion_overlay_rep["beats"] += int(rep_m.get("beats") or 0)
+                        for _t in (rep_m.get("types") or []):
+                            if _t and _t not in motion_overlay_rep["types"]:
+                                motion_overlay_rep["types"].append(_t)
+                    else:
+                        motion_overlay_rep["skipped"] += 1
+                        _rs = str(rep_m.get("reason") or "x")[:40]
+                        motion_overlay_rep["reasons"][_rs] = int(motion_overlay_rep["reasons"].get(_rs) or 0) + 1
+            if motion_overlay_rep["cuts"]:
+                try:
+                    log(narration_motion_mod.motion_line(motion_overlay_rep))
+                except Exception:
+                    pass
+        except InterruptedError:
+            raise
+        except Exception as ex:
+            try:
+                log("대사 동기화 모션 오버레이를 건너뜁니다: %s" % str(ex)[:100])
+            except Exception:
+                pass
     rep = multicut.report(cut_plan)
     # v2.3.35 — 화면 반복 제거 가드: 고유 자산 / 전체 컷 · 자막-화면 일치율 로그
     asset_cuts = [c for c in cut_images if c.get("asset_id")]
@@ -5539,6 +5689,8 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
             "imageLed": image_led,
             "sourceImage": src_image,
             "motionGfx": motion_gfx_rep,
+            "motionOverlay": motion_overlay_rep,
+            "narrationGraphics": graphic_report,
             "aiExplain": ai_report}
     board["cuts"] = {"count": len(cut_plan), "maxSeg": rep["maxSeg"], "avgSeg": rep["avgSeg"],
                      "photos": n_photo, "diagrams": n_diagram, "videos": n_video,
@@ -5547,6 +5699,8 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
                      "videoRatio": video_ratio, "lowMatchScenes": low_match,
                      "noStock": bool(no_stock), "aiExplain": ai_report,
                      "motionGfx": motion_gfx_rep,
+                     "motionOverlay": motion_overlay_rep,
+                     "narrationGraphics": graphic_report,
                      "uniqueSourceImageCount": int(src_image.get("uniqueSourceImageCount") or 0),
                      "repeatedSourceImageCount": int(src_image.get("repeatedSourceImageCount") or 0),
                      "maxConsecutiveSameSource": int(src_image.get("maxConsecutiveSameSource") or 0)}

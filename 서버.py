@@ -1611,6 +1611,12 @@ def run_pipeline(job, plan_override=None, script_override=None):
                                     # v2.3.65 — 글자·표·차트 컷(diagram)은 휘어짐이 가독성을 해쳐 건너뛴다(사진·AI 그림 컷만)
                                     if str(_rec.get("kind") or "") != "photo":
                                         continue
+                                    # v2.3.72 — 대사 동기화 0원 모션 오버레이가 이미 붙은 컷은 HF가 덮어쓰지 않는다
+                                    try:
+                                        if _ci < len(cut_plan) and cut_plan[_ci].get("video"):
+                                            continue
+                                    except Exception:
+                                        pass
                                     _pp = str(_rec.get("photo_path") or _rec.get("path") or "")
                                     if not _pp or not os.path.isfile(_pp):
                                         continue
@@ -1738,6 +1744,8 @@ def run_pipeline(job, plan_override=None, script_override=None):
                 _blocked.append("이전 편 실사 스톡 재사용 %d건" % int(qgate.get("crossEpisodeReuseCount") or 0))
             if qgate.get("sourceImageBlocked"):
                 _blocked.append("원본 그림 반복 — " + " · ".join(qgate.get("sourceImageReasons") or [])[:140])
+            if qgate.get("strictGateBlocked"):
+                _blocked.append("엄격 품질 게이트 — " + " · ".join(qgate.get("strictGateReasons") or [])[:180])
             if _blocked:
                 raise RuntimeError("[자동 문지기] 업로드 차단 — " + " · ".join(_blocked)
                                    + " (검수보고를 보고 판단해 주세요)")
@@ -2094,6 +2102,17 @@ def run_pipeline(job, plan_override=None, script_override=None):
             "sourceImageBlocked": bool(qgate.get("sourceImageBlocked")),
             "perceptualDuplicateCount": int(qgate.get("perceptualDuplicateCount") or 0),
             "perceptualPairs": list(qgate.get("perceptualPairs") or []),
+            # v2.3.72 — 엄격 품질 게이트(그림 커버리지·빈 글자 카드·연속 유사 구도·후반 30%)
+            "strictGateBlocked": bool(qgate.get("strictGateBlocked")),
+            "strictGateReasons": list(qgate.get("strictGateReasons") or []),
+            "pictureSceneCount": int(qgate.get("pictureSceneCount") or 0),
+            "pictureSceneRatio": float(qgate.get("pictureSceneRatio") or 0.0),
+            "blankCardCuts": int(qgate.get("blankCardCuts") or 0),
+            "blankCardRatio": float(qgate.get("blankCardRatio") or 0.0),
+            "similarRunMax": int(qgate.get("similarRunMax") or 0),
+            "tail30Coverage": float(qgate.get("tail30Coverage") or 0.0),
+            "motionOverlay": ((job.result.get("healthCuts") or {}).get("motionOverlay") or {}),
+            "narrationGraphics": ((job.result.get("healthCuts") or {}).get("narrationGraphics") or {}),
             "whisperSync": job.result.get("whisperSync") or {},
         }
         # v2.3.15 — 품질 기록 파일(검수보고 백필·재전송 때도 읽는다)
@@ -2113,7 +2132,11 @@ def run_pipeline(job, plan_override=None, script_override=None):
                                              "uniqueSourceImageCount", "repeatedSourceImageCount",
                                              "maxConsecutiveSameSource", "sourceImageCutCount",
                                              "sourceImageSceneCount", "sourceSceneCoverage",
-                                             "sourceImageBlocked", "sourceImageReasons")},
+                                             "sourceImageBlocked", "sourceImageReasons",
+                                             "graphicSceneCount", "visualSceneCount", "visualSceneCoverage",
+                                             "strictGateBlocked", "strictGateReasons", "pictureSceneCount",
+                                             "pictureSceneRatio", "blankCardCuts", "blankCardRatio",
+                                             "similarRunMax", "similarPairs", "tail30Coverage")},
                 "qualityGate": qgate,
                 "paidAiCount": int(job.result.get("paidAiCount") or 0),
                 "paidAiUsd": round(float(job.result.get("paidAiUsd") or 0.0), 4),
@@ -3545,7 +3568,8 @@ def _remote_audio_fix_task(cmd):
 
 
 def _remote_cutaway_shorts_task(cmd):
-    """v2.3.71 — 🎬 cutaway_shorts: 0원 9:16 단면도 애니메이션 쇼츠(밝은 건축 단면도 배경 · 2K 1440×2560 · 추적 카메라 · Pretendard 타이포 · CRF 14).
+    """v2.3.72 — 🎬 cutaway_shorts: 0원 9:16 단면도 애니메이션 쇼츠(밝은 건축 단면도 배경 · 2K 1440×2560 · 추적 카메라 · Pretendard 타이포 · CRF 14).
+    v2.3.72 — 같은 판의 반복 구도·글자 카드·모션 개선은 본편 파이프라인(engine/curiosity.py AI_SHOT_ANGLES · quality_guard.strict_visual_report · narration_motion)에 적용.
 
     v2.3.71 — 성재님 "배경을밝게해" · "신비한건축같은 글씨체.영상수준으로":
     어두운 밤 네이비 승강로를 밝은 라이트 콘크리트·블루그레이 단면도 팔레트(승강로 #E5EAF2~#D5DDE9 · 벽 #BCC6D6~#C9D2DF ·
@@ -3812,6 +3836,10 @@ def _quality_gate(job, scene_images, narration):
       · 같은 그림 중복(uniqueImageCount / totalSceneCount / duplicateImageCount) → 경고
       · 실제로 쓴 성우 엔진(actualVoiceEngine)
       · 실제 렌더 방식(renderMode — kenburns | simple)
+    v2.3.72 — 엄격한 업로드 차단 게이트(quality_guard.strict_visual_report): 그림 있는 장면 <80% ·
+      단색 글자만 있는 카드 >15% · 연속 유사 구도 ≥2컷 · 후반 30% 그림 커버리지 <75% 면 업로드를 차단하고
+      사유를 남긴다. 자동 배치 base 의 `preset` 키도 읽어(전에는 storyPreset 만 읽어 가드가 꺼져 있었다)
+      원본 그림 반복 가드가 실제로 동작한다.
     """
     try:
         st = img_mod.uniqueness_stats_records(scene_images)
@@ -3935,7 +3963,11 @@ def _quality_gate(job, scene_images, narration):
         #   렌더된 컷 PNG·글자 카드가 아니라 원본 그림 기준 — 같은 AI 그림이 여러 장면·연속 컷에 돌면 차단.
         try:
             _jb = getattr(job, "base", None) or {}
-            _preset_q = str(_jb.get("storyPreset") or "").strip()
+            # v2.3.72 — 자동 배치의 base 는 "preset" 키를 쓴다(수동·재조립은 "storyPreset").
+            #   전에는 storyPreset 만 읽어 자동 배치 꿈에서 _curio_q 가 늘 False →
+            #   원본 그림 반복 가드(no_stock + curiosity)가 **껴져 버렸다**
+            #   (ytsFIvWMPmk "원본 그림 13장 < 26×80% · 그림 있는 장면 46%" 경고가 떴는데도 업로드됨).
+            _preset_q = str(_jb.get("storyPreset") or _jb.get("preset") or "").strip()
             _curio_q = curiosity_mod.is_curiosity_preset(_preset_q)
             _ns_q = _jb.get(NO_STOCK_SETTING)
             if _ns_q is None:
@@ -3961,6 +3993,9 @@ def _quality_gate(job, scene_images, narration):
             q["sourceImageRepeats"] = list(_sr.get("repeats") or [])
             q["perceptualDuplicateCount"] = int(_sr.get("perceptualDuplicateCount") or 0)
             q["perceptualPairs"] = list(_sr.get("perceptualPairs") or [])
+            q["graphicSceneCount"] = int(_sr.get("graphicSceneCount") or 0)
+            q["visualSceneCount"] = int(_sr.get("visualSceneCount") or 0)
+            q["visualSceneCoverage"] = float(_sr.get("visualSceneCoverage") or 0.0)
             if q["perceptualDuplicateCount"] > 0:
                 job.log("[자동 문지기] 지각 해시(dHash·aHash) 유사 그림 %d컷 — 컷 %s"
                         % (q["perceptualDuplicateCount"],
@@ -3973,6 +4008,27 @@ def _quality_gate(job, scene_images, narration):
                 job.log(msg)
             else:
                 job.log("원본 그림 반복 가드 통과: " + str(_sr.get("line") or ""))
+            # ============================================== v2.3.72 — 엄격한 업로드 차단 게이트
+            #   그림 있는 장면 < 80% · 단색 글자 카드 > 15% · 연속 유사 구도 ≥ 2컷 · 후반 30% 커버리지 < 75%
+            if _curio_q and bool(_ns_q):
+                _st = quality_guard_mod.strict_visual_report(scene_images, scene_count=_scn)
+                q["pictureSceneCount"] = int(_st.get("pictureSceneCount") or 0)
+                q["pictureSceneRatio"] = float(_st.get("pictureSceneRatio") or 0.0)
+                q["blankCardCuts"] = int(_st.get("blankCardCuts") or 0)
+                q["blankCardRatio"] = float(_st.get("blankCardRatio") or 0.0)
+                q["similarRunMax"] = int(_st.get("similarRunMax") or 0)
+                q["similarPairs"] = list(_st.get("similarPairs") or [])
+                q["tail30Coverage"] = float(_st.get("tail30Coverage") or 0.0)
+                q["strictGateBlocked"] = bool(_st.get("blocked"))
+                q["strictGateReasons"] = list(_st.get("reasons") or [])
+                if _st.get("blocked"):
+                    q["ok"] = False
+                    _smsg = ("[엄격 품질 게이트] " + " · ".join(_st.get("reasons") or [])
+                             + " — 업로드를 차단합니다")
+                    q["warnings"].append(_smsg)
+                    job.log(_smsg)
+                else:
+                    job.log("엄격 품질 게이트 통과: " + str(_st.get("line") or ""))
         except Exception as ex:
             job.log("원본 그림 반복 점검을 건너뜁니다: %s" % str(ex)[:100])
     return q

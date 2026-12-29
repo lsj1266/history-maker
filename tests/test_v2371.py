@@ -546,10 +546,12 @@ class ReportVersionTest(unittest.TestCase):
         self.assertIn("핵심어 골드", md)
 
     def test_version_is_2371_everywhere(self):
-        self.assertEqual(version_mod.VERSION, "2.3.71")
+        # v2.3.72 — 버전 검사는 현재 버전과 맞는지로 바꿔 이어 간다(기능 시험은 그대로)
+        cur = version_mod.VERSION
+        self.assertGreaterEqual(tuple(int(x) for x in cur.split(".")), (2, 3, 71))
         v = json.loads(_read("version.json"))
-        self.assertEqual(v["version"], "2.3.71")
-        self.assertIn("2.3.71", str(v.get("zip") or ""))
+        self.assertEqual(v["version"], cur)
+        self.assertIn(cur, str(v.get("zip") or ""))
         self.assertEqual(len(str(v.get("sha256") or "")), 64)
         self.assertGreater(int(v.get("size") or 0), 100000)
         notes = json.dumps(v, ensure_ascii=False)
@@ -558,15 +560,16 @@ class ReportVersionTest(unittest.TestCase):
                      "CRF 14", "0.55", "1440×2560", "audio_fix"):
             self.assertIn(word, notes)
         readme = _read("README_사용법.md")
-        self.assertIn("v2.3.71", readme.splitlines()[0])
+        self.assertIn("v" + cur, readme.splitlines()[0])
         self.assertIn("## v2.3.71 자세히", readme)
         self.assertIn("## v2.3.70 자세히", readme)
         self.assertIn("## v2.3.69 자세히", readme)
 
     def test_release_zip_exists_matches_sha256_and_has_fonts(self):
         v = json.loads(_read("version.json"))
-        zp = os.path.join(ROOT, "history-maker-2.3.71.zip")
-        self.assertTrue(os.path.isfile(zp), "history-maker-2.3.71.zip 이 저장소 루트에 없습니다")
+        cur = version_mod.VERSION
+        zp = os.path.join(ROOT, "history-maker-%s.zip" % cur)
+        self.assertTrue(os.path.isfile(zp), os.path.basename(zp) + " 이 저장소 루트에 없습니다")
         h = hashlib.sha256()
         with open(zp, "rb") as f:
             for chunk in iter(lambda: f.read(262144), b""):
@@ -582,7 +585,7 @@ class ReportVersionTest(unittest.TestCase):
             self.assertIn("히스토리메이커/assets/fonts/Pretendard-ExtraBold.otf", names)
             self.assertIn("히스토리메이커/assets/fonts/OFL.txt", names)
             ver_src = z.read("히스토리메이커/engine/version.py").decode("utf-8")
-            self.assertIn('VERSION = "2.3.71"', ver_src)
+            self.assertIn('VERSION = "%s"' % cur, ver_src)
             ca_src = z.read("히스토리메이커/engine/cutaway_anim.py").decode("utf-8")
             self.assertIn("SHAFT_C = (229, 234, 242)", ca_src)
             self.assertIn("CAB_IN = (255, 249, 236)", ca_src)
@@ -591,7 +594,7 @@ class ReportVersionTest(unittest.TestCase):
             self.assertIn("unsharp=3:3:0.55:3:3:0.0", ca_src)
             self.assertNotIn("설정.json", " ".join(names))
             self.assertNotIn("youtube_token", " ".join(names))
-            self.assertNotIn("history-maker-2.3.71.zip", " ".join(names))
+            self.assertNotIn("history-maker-%s.zip" % cur, " ".join(names))
 
     def test_previous_features_intact(self):
         self.assertIn("cutaway_shorts", rc.KINDS)

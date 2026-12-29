@@ -565,7 +565,13 @@ def source_image_report(records, scene_count=None, no_stock=False, curiosity=Non
     except Exception:
         pass
     keys = []                              # (cut_no, scene, key, path)
+    graph_scenes = set()                   # v2.3.72 — 0원 도면·시각화 그래픽으로 채운 장면
     for i, r in enumerate(rows):
+        if r.get("narration_graphic") or str(r.get("asset_kind") or "") == "narration_graphic" \
+                or str(r.get("graphic_path") or ""):
+            sc = r.get("scene")
+            if isinstance(sc, (int, float)) or (isinstance(sc, str) and str(sc).isdigit()):
+                graph_scenes.add(int(sc))
         k = _source_image_key(r)
         if not k:
             continue
@@ -645,6 +651,11 @@ def source_image_report(records, scene_count=None, no_stock=False, curiosity=Non
     cut_n = len(keys)
     coverage = round(len(src_scenes) / float(scene_count), 3) if scene_count > 0 else 0.0
     ratio = round(unique_n / float(scene_count), 3) if scene_count > 0 else 0.0
+    # v2.3.72 — 0원 도면·시각화 그래픽은 '빈 글자 카드'가 아니라 그림으로 커버리지를 채운다
+    #   (uniqueSourceImageCount 에는 AI·실사 그림만 센다 — 기존 계약 유지)
+    visual_scenes = set(src_scenes) | set(graph_scenes)
+    visual_coverage = round(len(visual_scenes) / float(scene_count), 3) if scene_count > 0 else 0.0
+    graphic_scene_n = len(graph_scenes - src_scenes)
     reasons = []
     if max_run > 2:
         reasons.append("같은 원본 그림이 연속 %d컷 반복 (허용 2컷)" % max_run)
@@ -654,17 +665,25 @@ def source_image_report(records, scene_count=None, no_stock=False, curiosity=Non
                           ", ".join(str(x["cut"]) for x in perceptual_pairs[:8])))
     if no_stock and curiosity is not False and scene_count > 0:
         if unique_n < scene_count * 0.8:
-            reasons.append("원본 그림 %d장 < 장면 %d×80%% (%.1f장 필요)"
-                           % (unique_n, scene_count, scene_count * 0.8))
-        if coverage < 0.8:
+            # v2.3.72 — 0원 도면 그래픽이 장면을 채워 '그림 있는 장면 ≥80%' 이고
+            #   실제 그림 장면마다 고유 그림이면(봐도 중복 0) 통과시킨다
+            _pic_scene_n = len(src_scenes)
+            _covered = bool(graphic_scene_n > 0 and unique_n >= _pic_scene_n and visual_coverage >= 0.8)
+            if not _covered:
+                reasons.append("원본 그림 %d장 < 장면 %d×80%% (%.1f장 필요)"
+                               % (unique_n, scene_count, scene_count * 0.8))
+        if visual_coverage < 0.8:
             reasons.append("원본 그림이 없는 장면 %d/%d (그림 있는 장면 %.0f%%)"
-                           % (scene_count - len(src_scenes), scene_count, coverage * 100.0))
+                           % (scene_count - len(visual_scenes), scene_count, visual_coverage * 100.0))
     out = {
         "uniqueSourceImageCount": int(unique_n),
         "repeatedSourceImageCount": int(max(0, cut_n - unique_n)),
         "maxConsecutiveSameSource": int(max_run),
         "sourceImageCutCount": int(cut_n),
         "sourceImageSceneCount": int(len(src_scenes)),
+        "graphicSceneCount": int(graphic_scene_n),
+        "visualSceneCount": int(len(visual_scenes)),
+        "visualSceneCoverage": float(visual_coverage),
         "sceneCount": int(scene_count),
         "sourceSceneCoverage": float(coverage),
         "sourceImageRatio": float(ratio),
@@ -675,8 +694,170 @@ def source_image_report(records, scene_count=None, no_stock=False, curiosity=Non
         "reasons": reasons,
         "repeats": repeats[:20],
     }
-    out["line"] = ("원본 그림 %d장(사진 컷 %d · 재사용 %d컷 · 최대 연속 %d · 그림 있는 장면 %d/%d · 지각 중복 %d컷%s)"
+    out["line"] = ("원본 그림 %d장(사진 컷 %d · 재사용 %d컷 · 최대 연속 %d · 그림 있는 장면 %d/%d · 지각 중복 %d컷%s%s)"
                    % (unique_n, cut_n, out["repeatedSourceImageCount"], max_run,
-                      len(src_scenes), scene_count, len(perceptual_pairs),
+                      len(visual_scenes), scene_count, len(perceptual_pairs),
+                      (" · 0원 도면 그래픽 %d장면" % graphic_scene_n) if graphic_scene_n else "",
+                      (" · 차단: " + " · ".join(reasons)) if reasons else ""))
+    return out
+
+
+# ================================================================== v2.3.72 — 엄격한 업로드 차단 게이트
+# 성재님 2026-12-29 — ytsFIvWMPmk(`3m 공사장 철판 가림막`) 검수:
+#   · 30장면 중 그림 18컷이 앞쪽에 몰리고, 뒤 14컷은 단색 배경+글자 카드(`1.5m`·`1m`·`10분할 조립`)로 빠짐
+#   · 컷 5/8/11/13/20/26/28 이 같은 아이소메트릭 구도로 "같은 그림이 번갈아 나온다"고 느껴짐
+#   · 그런데도 자동 문지기(원본 그림 반복 가드)가 경고에서 끝나 unlisted 업로드가 그대로 진행됨
+# → 경고에서 끝내지 않고 **업로드를 차단**한다:
+#    ① 그림 있는 장면 비율 < 80%      ② 단색 글자만 있는 카드 비율 > 15%
+#    ③ 연속 유사 구도(같은 앵글/지각 유사) 컷 ≥ 2   ④ 후반 30% 구간 그림 커버리지 < 75%
+STRICT_PICTURE_SCENE_MIN = 0.80
+STRICT_BLANK_CARD_MAX = 0.15
+STRICT_TAIL30_COVERAGE_MIN = 0.75
+STRICT_SIMILAR_RUN_MAX = 1          # 연속 2컷(런 길이 2) 부터 차단
+TAIL_SHARE = 0.30
+
+
+def _rec_is_visual(rec):
+    """컷 기록 1개 → (visual, kind) — 그림(실사·AI) 또는 0원 도면 그래픽이면 visual=True."""
+    if not isinstance(rec, dict):
+        return False, ""
+    kind = str(rec.get("kind") or "")
+    if rec.get("ai_explain"):
+        return True, "ai_explain"
+    if rec.get("narration_graphic") or str(rec.get("asset_kind") or "") == "narration_graphic":
+        return True, "narration_graphic"
+    if str(rec.get("photo_path") or "").strip():
+        return True, "photo"
+    if kind == "photo" and rec.get("photo"):
+        return True, "photo"
+    if str(rec.get("asset_kind") or "") == "photo":
+        return True, "photo"
+    if rec.get("photo"):
+        return True, "photo"
+    return False, ""
+
+
+def strict_visual_report(records, scene_count=None):
+    """컷 목록 → 그림 커버리지·빈 글자 카드·연속 유사 구도·후반 30% 커버리지 (v2.3.72).
+
+    반환: {"checked", "sceneCount", "pictureSceneCount", "pictureSceneRatio",
+           "blankCardCuts", "blankCardRatio", "similarRunMax", "similarPairs",
+           "tail30Seconds", "tail30VisualSeconds", "tail30Coverage", "blocked", "reasons", "line"}
+    """
+    rows = [r for r in (records or []) if isinstance(r, dict)]
+    try:
+        if any(int(r.get("cut_no") or 0) for r in rows):
+            rows = sorted(rows, key=lambda r: int(r.get("cut_no") or 0))
+    except Exception:
+        pass
+    n = len(rows)
+    out = {"checked": n, "sceneCount": 0, "pictureSceneCount": 0, "pictureSceneRatio": 0.0,
+           "blankCardCuts": 0, "blankCardRatio": 0.0, "similarRunMax": 0, "similarPairs": [],
+           "tail30Seconds": 0.0, "tail30VisualSeconds": 0.0, "tail30Coverage": 0.0,
+           "blocked": False, "reasons": [], "line": ""}
+    if not rows:
+        return out
+    vis_scenes = set()
+    blank_cuts = []
+    durs, vis_flags, vis_rows = [], [], []
+    for i, r in enumerate(rows):
+        cno = int(r.get("cut_no") or (i + 1)) if str(r.get("cut_no") or "").isdigit() else (i + 1)
+        vis, vkind = _rec_is_visual(r)
+        try:
+            d = float(r.get("seg") or r.get("duration") or 1.0)
+        except Exception:
+            d = 1.0
+        d = max(0.05, d)
+        durs.append(d)
+        vis_flags.append(vis)
+        if vis:
+            sc = r.get("scene")
+            if isinstance(sc, (int, float)) or (isinstance(sc, str) and str(sc).isdigit()):
+                vis_scenes.add(int(sc))
+            # v2.3.72 — 0원 도면 그래픽은 같은 도해 틀을 쓰므로 '유사 구도' 비교에서는 빼다
+            #   (연속 유사 구도 게이트는 AI·사진 그림의 같은 앵글/지각 유사 컷을 잡는다)
+            if vkind != "narration_graphic":
+                vis_rows.append((cno, r))
+        else:
+            blank_cuts.append({"cut": cno, "scene": r.get("scene"),
+                               "text": str(r.get("text") or "")[:50]})
+    if not scene_count:
+        scs = set()
+        for r in rows:
+            sc = r.get("scene")
+            if sc is not None:
+                try:
+                    scs.add(int(sc))
+                except Exception:
+                    pass
+        scene_count = len(scs) or n
+    scene_count = max(0, int(scene_count))
+    # ① 그림 있는 장면 비율
+    pic_ratio = round(len(vis_scenes) / float(scene_count), 3) if scene_count else 0.0
+    # ② 단색 글자만 있는 카드 비율
+    blank_ratio = round(len(blank_cuts) / float(n), 3) if n else 0.0
+    # ③ 연속 유사 구도 — 같은 ai_shot id 또는 지각 해시 유사
+    max_run, run = 0, 0
+    prev_shot, prev_info = "", {}
+    prev_cno = 0
+    similar_pairs = []
+    for cno, r in vis_rows:
+        shot = str(r.get("ai_shot") or "").strip()
+        p = str(r.get("photo_path") or r.get("graphic_path") or "")
+        info = perceptual_info(p) if (p and os.path.isfile(p)) else {}
+        same = False
+        how = ""
+        if shot and prev_shot and shot == prev_shot:
+            same, how = True, "shot:" + shot
+        elif info and prev_info and not info.get("flat") and not prev_info.get("flat") \
+                and perceptual_same(info, prev_info):
+            same, how = True, "dHash"
+        if same:
+            run = run + 1 if run else 2
+            similar_pairs.append({"cut": cno, "prevCut": prev_cno, "how": how})
+        else:
+            run = 1
+        if run > max_run:
+            max_run = run
+        prev_cno = cno
+        prev_shot = shot or (prev_shot if not same else "")
+        prev_info = info or {}
+    # ④ 후반 30% 구간(시간 기준) 그림 커버리지
+    total = sum(durs) or 0.0
+    tail = total * float(TAIL_SHARE)
+    tail_start = total - tail
+    acc, tail_vis = 0.0, 0.0
+    for d, v in zip(durs, vis_flags):
+        s0, s1 = acc, acc + d
+        acc = s1
+        lo, hi = max(s0, tail_start), min(s1, total)
+        if hi > lo and v:
+            tail_vis += (hi - lo)
+    tail_cov = round(tail_vis / float(tail), 3) if tail > 0 else 0.0
+
+    reasons = []
+    if scene_count and pic_ratio < STRICT_PICTURE_SCENE_MIN:
+        reasons.append("그림 있는 장면 비율 %d%% < 80%% (그림 장면 %d/%d)"
+                       % (int(round(pic_ratio * 100)), len(vis_scenes), scene_count))
+    if blank_ratio > STRICT_BLANK_CARD_MAX:
+        reasons.append("단색 글자만 있는 카드 %d컷(%.0f%%) > 15%%"
+                       % (len(blank_cuts), blank_ratio * 100.0))
+    if max_run > STRICT_SIMILAR_RUN_MAX:
+        reasons.append("연속 유사 구도(같은 앵글) %d컷 — 컷 %s"
+                       % (max_run, ", ".join(str(x["cut"]) for x in similar_pairs[:8])))
+    if scene_count and tail_cov < STRICT_TAIL30_COVERAGE_MIN:
+        reasons.append("후반 30%% 구간 그림 커버리지 %.0f%% < 75%%" % (tail_cov * 100.0))
+    out.update({
+        "sceneCount": scene_count, "pictureSceneCount": len(vis_scenes),
+        "pictureSceneRatio": float(pic_ratio), "blankCardCuts": len(blank_cuts),
+        "blankCardExamples": blank_cuts[:12], "blankCardRatio": float(blank_ratio),
+        "similarRunMax": int(max_run), "similarPairs": similar_pairs[:20],
+        "tail30Seconds": round(tail, 2), "tail30VisualSeconds": round(tail_vis, 2),
+        "tail30Coverage": float(tail_cov), "blocked": bool(reasons), "reasons": reasons,
+    })
+    out["line"] = ("그림 있는 장면 %d/%d(%.0f%%) · 빈 글자 카드 %d컷(%.0f%%) · 연속 유사 구도 최대 %d컷 · "
+                   "후반 30%% 그림 %.0f%%%s"
+                   % (len(vis_scenes), scene_count, pic_ratio * 100.0, len(blank_cuts),
+                      blank_ratio * 100.0, max_run, tail_cov * 100.0,
                       (" · 차단: " + " · ".join(reasons)) if reasons else ""))
     return out

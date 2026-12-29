@@ -19,6 +19,7 @@
 이 모듈은 순수 문자열·계산만 둔다(서버·UI·네트워크 없이 시험 가능).
 health.py · script.py · 서버.py 가 이 모듈을 부른다(반대 방향 import 없음 — 순환 없음).
 """
+import math
 import os
 import re
 
@@ -1296,8 +1297,12 @@ AI_EXPLAIN_MAX = 15
 AI_EXPLAIN_CAMERAS = ("zoom_in", "pan_right", "zoom_out", "pan_left")
 
 # 같은 영상 안에서 스타일을 한 몸처럼 유지하는 공통 접두어/꼬리 (신비한 건축사전 결)
+# v2.3.72 — 접두어에서 'isometric' 고정을 뺐다. 이제 컷마다 카메라 앵글을
+#   AI_SHOT_ANGLES 풀에서 강제로 돌리므로, 모든 컷이 같은 아이소메트릭 단면도로 나오던
+#   문제(성재님 2026-12-29 ytsFIvWMPmk "같은 그림이 번갈아 나온다")를 근본 수리.
 AI_EXPLAIN_STYLE_PREFIX = (
-    "Clean bright 3D isometric cutaway illustration for a premium architecture explainer video: "
+    "Clean bright 3D architectural and engineering explainer illustration for a premium "
+    "architecture explainer video: "
 )
 AI_EXPLAIN_STYLE_TAIL = (
     "clean architectural and engineering cutaway, crisp sharp detail, soft studio lighting, "
@@ -1316,6 +1321,79 @@ AI_ANGLE_VARIANTS = (
     ", different camera angle, the key mechanism larger in frame, same clean explainer style",
     ", alternate composition, wider isometric overview of the whole mechanism, same clean explainer style",
 )
+
+# ================================================================== v2.3.72 — 카메라 앵글·스케일 강제 분산 로테이션
+# 성재님 2026-12-29 — ytsFIvWMPmk(`3m 공사장 철판 가림막`)를 보고 "같은 그림이 번갈아 나온다".
+#   원인: AI 설명 그림 프롬프트가 전부 'Clean bright 3D isometric cutaway' 하나의 각도였고
+#   variant 도 4개(그나마 거의 같은 isometric)라 컷 5/8/11/13/20/26/28 이 같은 구도로 보였다.
+# → 연속한 AI 컷에 같은 앵글·스케일이 절대 나오지 않도록 아래 8가지 앵글을 순서대로 강제 주입한다.
+#   (거리 전경 와이드 → 정면 저각도 로우앵글 → 부품 접합부 초근접 클로즈업 → 땅속/내부 단면도 →
+#    수직 조감도 → 힘·바람 벡터 시뮬레이션 뷰 → 사람 스케일 비교 컷 → 실패·비교 대조 컷)
+AI_SHOT_ANGLES = (
+    {"id": "street_wide", "label": "거리 전경 와이드",
+     "en": "wide establishing shot from street level, the whole structure in frame with its "
+           "surroundings, normal eye-level camera, deep perspective"},
+    {"id": "low_front", "label": "정면 저각도 로우앵글",
+     "en": "dramatic low-angle frontal shot looking up at the structure from ground level, "
+           "tall vertical perspective, open sky behind"},
+    {"id": "joint_closeup", "label": "부품 접합부 초근접 클로즈업",
+     "en": "extreme macro close-up of a single joint, clamp or bolt connection, very shallow "
+           "depth of field, the rest softly blurred"},
+    {"id": "ground_section", "label": "땅속·내부 단면도",
+     "en": "flat side-on cross-section cutaway slicing through the ground and the interior, "
+           "showing the buried and hidden parts below the surface layer"},
+    {"id": "top_down", "label": "수직 조감도",
+     "en": "vertical bird's-eye top-down orthographic view from directly above, the whole "
+           "layout spread flat like a site plan"},
+    {"id": "force_view", "label": "힘·바람 벡터 시뮬레이션 뷰",
+     "en": "exploded force simulation view with colored wind and load vector arrows sweeping "
+           "against the structure, motion streaks, technical analysis overlay"},
+    {"id": "human_scale", "label": "사람 스케일 비교 컷",
+     "en": "side-view scale comparison with a small simple human silhouette standing beside "
+           "the structure to show its real size, neutral plain backdrop"},
+    {"id": "contrast", "label": "실패·비교 대조 컷",
+     "en": "split-screen comparison diptych contrasting the stable state on the left and the "
+           "failed or stressed state on the right, clear visual contrast"},
+)
+AI_SHOT_COUNT = len(AI_SHOT_ANGLES)
+
+
+def ai_shot_for_order(order=0, prev_id=""):
+    """v2.3.72 — 연속 AI 컷에 같은 앵글이 나오지 않게 돌리는 앵글 1개.
+
+    order(0,1,2…)를 8개 앵글 풀에 순환 배정한다. prev_id(바로 앞 컷의 앵글 id)와
+    같으면 다음 앵글로 넘겨 연속 2컷 같은 구도를 구조적으로 막는다.
+    반환: {"id", "label", "en"}
+    """
+    n = len(AI_SHOT_ANGLES)
+    if n <= 0:
+        return {"id": "", "label": "", "en": ""}
+    try:
+        i = int(order or 0) % n
+    except Exception:
+        i = 0
+    if prev_id and str(AI_SHOT_ANGLES[i].get("id") or "") == str(prev_id):
+        i = (i + 1) % n
+    return dict(AI_SHOT_ANGLES[i])
+
+
+def ai_shot_by_id(shot_id=""):
+    """앵글 id → {"id","label","en"} (없으면 None)."""
+    sid = str(shot_id or "").strip().lower()
+    for s in AI_SHOT_ANGLES:
+        if str(s.get("id") or "").lower() == sid:
+            return dict(s)
+    return None
+
+
+def ai_shot_sequence(count=0, start=0, prev_id=""):
+    """v2.3.72 — count개 AI 컷의 앵글 목록(연속 중복 0 보장). 시험·검수용."""
+    out, prev = [], str(prev_id or "")
+    for k in range(max(0, int(count or 0))):
+        s = ai_shot_for_order(int(start or 0) + k, prev_id=prev)
+        out.append(s)
+        prev = str(s.get("id") or "")
+    return out
 
 # 설명력이 가장 중요한 대본 문장을 고르는 표지
 AI_STRONG_HINTS = (
@@ -1691,10 +1769,12 @@ def ai_negative_for(topic=""):
     return AI_EXPLAIN_NEGATIVE + ", " + ", ".join(extra) + ", unrelated facility, off-topic objects"
 
 
-def ai_prompt_for_cut(text="", topic="", index=0, variant=0):
-    """v2.3.60 — 핵심 원리 컷 1개의 AI 그림 프롬프트 — 깔끔한 단면·작동, 글자 없는 16:9.
+def ai_prompt_for_cut(text="", topic="", index=0, variant=0, shot=None):
+    """v2.3.72 — 핵심 원리 컷 1개의 AI 그림 프롬프트 — 깔끔한 단면·작동, 글자 없는 16:9.
 
     맨 앞에 **영상 주제(Video subject)** 를 못 박고, 주제에 없는 딴 시설 묘사는 버린다.
+    v2.3.72 — shot(앵글 dict·id·번호)을 주면 카메라 앵글·스케일을 그 컷 전용으로 강제한다
+    (연속 컷 같은 구도 방지). shot 이 없으면 variant+index 로 앵글 풀을 돌려 정한다.
     """
     t = str(text or "")
     tp = str(topic or "")
@@ -1722,6 +1802,21 @@ def ai_prompt_for_cut(text="", topic="", index=0, variant=0):
     if any(w in t for w in _AI_FLOW_WORDS):
         flow = ", simple colored directional arrows showing the force or flow, no labels"
     v = int(variant or 0) % len(AI_ANGLE_VARIANTS)
+    # v2.3.72 — 앵글 결정: 인자로 받은 shot 우선, 없으면 variant+index 로 풀을 돌린다
+    _shot = None
+    if isinstance(shot, dict) and shot.get("en"):
+        _shot = shot
+    elif isinstance(shot, str) and shot.strip():
+        _shot = ai_shot_by_id(shot)
+    if _shot is None and shot is not None and not isinstance(shot, (dict, str)):
+        try:
+            _shot = ai_shot_for_order(int(shot))
+        except Exception:
+            _shot = None
+    if _shot is None:
+        _shot = AI_SHOT_ANGLES[(int(variant or 0) + int(index or 0)) % len(AI_SHOT_ANGLES)]
+    shot_block = ("CAMERA SHOT (use exactly this angle and scale): %s — %s. "
+                  % (str(_shot.get("id") or "").replace("_", " "), str(_shot.get("en") or "")))
     subject_block = ""
     if subj:
         subject_block = "VIDEO SUBJECT (must be the main object in this image): '%s'" % subj
@@ -1730,7 +1825,7 @@ def ai_prompt_for_cut(text="", topic="", index=0, variant=0):
         subject_block += ". "
     rule = (" Stay strictly on this video subject; show only this subject and the scene's own mechanism — "
             "no other facility, no other structure, no other place.")
-    prompt = (AI_EXPLAIN_STYLE_PREFIX + subject_block + "Scene: " + scene + flow + ", "
+    prompt = (AI_EXPLAIN_STYLE_PREFIX + subject_block + shot_block + "Scene: " + scene + flow + ", "
               + AI_EXPLAIN_STYLE_TAIL + AI_ANGLE_VARIANTS[v] + rule)
     prompt = re.sub(r"\s+", " ", prompt).strip()
     return prompt[:1400]
@@ -1850,10 +1945,13 @@ def paid_explain_plan(settings=None):
 
 
 def select_paid_explain_cuts(cuts, count=None):
-    """v2.3.54 — 유료 Nano Banana 3 설명 그림 25~30컷 선별 (하드 캡 30).
+    """v2.3.72 — 유료 Nano Banana 3 설명 그림 25~30컷 선별 (하드 캡 30) · 전 타임라인 균등 배분.
 
-    우선순위: ① 첫 컷(훅) ② 장면 전환(장면마다 첫 컷, 상한의 40%까지)
-              ③ 핵심 원리·단면 점수 높은 컷(한 장면 최대 4컷) ④ 남은 자리는 점수 순(최대 6컷).
+    성재님 2026-12-29 — ytsFIvWMPmk(`3m 공사장 철판 가림막`) 검수: 30장면 중 그림 18컷이
+    앞→중반에 몰리고 뒤쪽 장면들이 통째로 빈 글자 카드가 됐다("뒤에는 글자만 나오면 어떡해?").
+    → ① 첫 컷(훅) ② **장면 전 타임라인에 균등 배분**(그림 수 < 장면 수면 초반~중반~후반을
+      고르게 고르고, **마지막 30% 구간은 최소 75% 장면**에 그림을 보장 · 마지막 장면 포함)
+      ③ 장면 수 <= 그림 수면 장면마다 1장(1:1) ④ 남는 자리는 핵심 원리 점수 순(한 장면 최대 4컷).
     반환: [{"index": i, "score": s, "text": "..."}] — index 순.
     """
     try:
@@ -1889,49 +1987,102 @@ def select_paid_explain_cuts(cuts, count=None):
                      "scene": scn, "part": prt, "_clean": _clean(text, 140)})
     if not rows:
         return []
-    rows.sort(key=lambda r: r["index"])
+    rows.sort(key=lambda r: (r["index"], r["pos"]))
+    by_scene = {}
+    scene_order = []
+    for r in rows:
+        if r["scene"] not in by_scene:
+            by_scene[r["scene"]] = []
+            scene_order.append(r["scene"])
+        by_scene[r["scene"]].append(r)
+    n_sc = len(scene_order)
+
+    def _best_in_scene(scn, force_first=False):
+        cand = by_scene.get(scn) or []
+        if not cand:
+            return None
+        if force_first or scn == scene_order[0]:
+            # 훅(첫 컷)은 대본 첫 컷 그대로
+            return cand[0]
+        return sorted(cand, key=lambda r: (-r["score"], r["index"]))[0]
+
     chosen, have = [], set()
 
     def _take(r):
-        if r["pos"] in have or len(chosen) >= want:
+        if r is None or r["pos"] in have or len(chosen) >= want:
             return False
         chosen.append(r)
         have.add(r["pos"])
         return True
 
-    # ① 첫 컷 = 훅
-    _take(rows[0])
-    # ② 장면 전환 — 장면마다 첫 컷 (최대 want 의 40% 까지)
-    firsts = {}
-    for r in rows:
-        firsts.setdefault(r["scene"], r)
-    cap_tr = max(2, int(round(want * 0.4)))
-    # v2.3.60 — 장면 수 <= 그림 수(5~6분 24~28장면 · 28장)면 장면마다 첫 컷 1장씩 먼저 깔아 1:1 로 맞춘다
-    if 0 < len(firsts) <= want:
-        cap_tr = len(firsts)
-    for r in sorted(firsts.values(), key=lambda x: x["index"])[1:]:
-        if len(chosen) >= cap_tr + 1:
-            break
-        _take(r)
-    # ③ 핵심 원리·단면 점수 순 (한 장면 최대 4컷)
-    for r in sorted(rows, key=lambda x: (-x["score"], x["index"])):
-        if len(chosen) >= want:
-            break
-        if r["score"] <= 0:
-            continue
-        if sum(1 for c in chosen if c["scene"] == r["scene"]) >= 4:
-            continue
-        _take(r)
-    # ④ 부족하면 점수 순으로 채운다 (한 장면 최대 6컷)
-    if len(chosen) < want:
-        for r in sorted(rows, key=lambda x: (-x["score"], x["index"])):
+    def _spread(scn_list, n):
+        """scn_list 에서 시간축을 고르게 n개 고른다(첫·마지막 포함)."""
+        m = len(scn_list)
+        if n <= 0 or m <= 0:
+            return []
+        if n >= m:
+            return list(scn_list)
+        if n == 1:
+            return [scn_list[-1]]
+        out = []
+        for k in range(n):
+            j = int(round(k * (m - 1) / float(n - 1)))
+            j = max(0, min(m - 1, j))
+            if j not in out:
+                out.append(j)
+        # 반올림 중복이 생기면 간격이 남는 자리로 채운다
+        k = 0
+        while len(out) < n and k < m:
+            if k not in out:
+                out.append(k)
+            k += 1
+        return [scn_list[j] for j in sorted(out[:n])]
+
+    if want >= n_sc:
+        # ② 장면 수 <= 그림 수: 모든 장면에 최소 1장 — 장면의 최고점 컷(첫 장면은 훅=첫 컷)
+        for k, scn in enumerate(scene_order):
+            _take(_best_in_scene(scn, force_first=(k == 0)))
+        # ③ 남는 자리: 핵심 원리 점수 순 (한 장면 최대 4컷, 전환컷 우선 가점)
+        firsts = {scn: by_scene[scn][0]["pos"] for scn in scene_order}
+        rest = [r for r in rows if r["pos"] not in have]
+        rest.sort(key=lambda r: (-r["score"], 0 if r["pos"] == firsts.get(r["scene"]) else 1,
+                                 r["index"]))
+        for r in rest:
             if len(chosen) >= want:
                 break
-            if r["pos"] in have:
-                continue
-            if sum(1 for c in chosen if c["scene"] == r["scene"]) >= 6:
+            if sum(1 for c in chosen if c["scene"] == r["scene"]) >= 4:
                 continue
             _take(r)
+    else:
+        # ② 그림 수 < 장면 수: 전 타임라인 균등 + 마지막 30% 구간 75% 이상 보장
+        tail_start = int(math.floor(n_sc * 0.7))
+        tail_scenes = scene_order[tail_start:] if tail_start < n_sc else []
+        head_scenes = scene_order[:tail_start]
+        n_tail_need = int(math.ceil(len(tail_scenes) * 0.75)) if tail_scenes else 0
+        n_tail = min(want, max(1, n_tail_need)) if tail_scenes else 0
+        if n_tail > len(tail_scenes):
+            n_tail = len(tail_scenes)
+        n_head = want - n_tail
+        # 머리(앞 70%)에서 고를 수 있는 만큼만
+        n_head = min(n_head, len(head_scenes))
+        n_tail = min(want - n_head, len(tail_scenes))
+        picks_scn = []
+        for scn in _spread(tail_scenes, n_tail):
+            picks_scn.append((scn, scn == scene_order[-1]))
+        for scn in _spread(head_scenes, n_head):
+            picks_scn.append((scn, scn == scene_order[0]))
+        for scn, is_first_scene in picks_scn:
+            _take(_best_in_scene(scn, force_first=is_first_scene))
+        # ③ 아직 자리가 남으면(점수 0 인 장면 등) 점수 순으로 더 채운다
+        if len(chosen) < want:
+            rest = [r for r in rows if r["pos"] not in have]
+            rest.sort(key=lambda r: (-r["score"], r["index"]))
+            for r in rest:
+                if len(chosen) >= want:
+                    break
+                if sum(1 for c in chosen if c["scene"] == r["scene"]) >= 4:
+                    continue
+                _take(r)
     chosen.sort(key=lambda r: r["index"])
     return [{"index": r["index"], "score": r["score"], "text": r["_clean"]} for r in chosen[:want]]
 
