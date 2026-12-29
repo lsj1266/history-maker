@@ -2,11 +2,11 @@
   "schema": 1,
   "what": "히스토리메이커 실시간 상태 — 프로그램이 자동으로 씁니다 (로이가 바로 읽는 파일)",
   "version": "2.3.75",
-  "updatedAt": "2026-12-30 04:36:55",
-  "updatedAtIso": "2026-12-30T04:36:55+09:00",
+  "updatedAt": "2026-12-30 04:46:59",
+  "updatedAtIso": "2026-12-30T04:46:59+09:00",
   "device": "DESKTOP-JKR3KH6",
   "status": "idle",
-  "statusNote": "쉬는 중 — 최신 버전 확인됨 (2026-12-30 04:29:54)",
+  "statusNote": "쉬는 중 — 최신 버전 확인됨 (2026-12-30 04:39:54)",
   "currentTask": null,
   "lastTask": {
     "id": "auto261230-020425-970",
@@ -20,7 +20,7 @@
   "updater": {
     "enabled": true,
     "version": "2.3.75",
-    "lastCheck": "2026-12-30 04:29:54",
+    "lastCheck": "2026-12-30 04:39:54",
     "lastResult": "uptodate",
     "latest": "2.3.75",
     "applied": "",
@@ -37,7 +37,7 @@
   "voiceResolved": "gemini",
   "keySummary": "무료 Gemini 5개 · 유료 Gemini · Typecast · Pixabay · Hugging Face",
   "remote": {
-    "lastCheck": "2026-12-30 04:36:53",
+    "lastCheck": "2026-12-30 04:46:55",
     "lastResult": "ran",
     "lastId": "2026-12-30-algobomyeon-gyeongbokgung-drain-v2375",
     "lastTitle": "[건강 도표] 경복궁 돌마당은 평평해 보이는데 장대비에도 ",
