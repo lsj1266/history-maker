@@ -1,0 +1,807 @@
+{
+  "kind": "히스토리메이커 검수보고",
+  "version": "2.3.71",
+  "id": "2026-12-29_1146_높이 3m 공사장 철판 가림막, 태풍이 불면 왜 종이처럼 안 ",
+  "created": "2026-12-29 12:12:02",
+  "title": "높이 3m 공사장 철판 가림막, 태풍이 불면 왜 종이처럼 안 쓰러질까?",
+  "titles": [
+    "높이 3m 공사장 철판 가림막, 태풍이 불면 왜 종이처럼 안 쓰러질까?",
+    "3m 공사장 철판 가림막, 태풍이 불어도 왜 안 쓰러질까",
+    "두께 1mm 3m 철판 펜스가 초속 30m 강풍을 버티는 이유",
+    "무겁게 세운 줄 알았던 공사장 가림막 속 숨겨진 반전"
+  ],
+  "mode": "health",
+  "modeLabel": "건강·운동 도표 (0원 스틱맨·도표 · 알고보면 TV)",
+  "preset": "curiosity",
+  "duration": 385,
+  "durationLabel": "6:25",
+  "scenes": 26,
+  "chars": 2324,
+  "charsPerMin": 362.0,
+  "folder": "C:\\히스토리메이커_설치\\히스토리메이커\\영상\\건강창고\\2026-12-29_1146_높이 3m 공사장 철판 가림막, 태풍이 불면 왜 종이처럼 안 쓰러질까",
+  "video": "본편.mp4",
+  "videoInfo": {
+    "name": "본편.mp4",
+    "bytes": 138141117
+  },
+  "shorts": "쇼츠_예고편.mp4",
+  "shortsSec": 32.0,
+  "thumbnail": "썸네일.png",
+  "subtitle": "",
+  "subsOn": true,
+  "subsNote": "하단 자막 자막.srt · 챕터 카드 26장",
+  "chapterCards": 26,
+  "motion": {
+    "seconds": 0.0,
+    "freeClips": 0,
+    "freeErrors": [
+      "무료 AI 움직임 서버가 지금 GPU를 내어주지 않습니다 (무료 GPU 대기열이 찼을 때 나오는 빈 응답)",
+      "무료 AI 움직임 서버가 지금 GPU를 내어주지 않습니다 (무료 GPU 대기열이 찼을 때 나오는 빈 응답)",
+      "무료 AI 움직임 서버가 지금 GPU를 내어주지 않습니다 (무료 GPU 대기열이 찼을 때 나오는 빈 응답)"
+    ],
+    "openingSeconds": 0.0,
+    "note": "움직이는 장면 0초 — 정지 그림 + 느린 줌만 들어갔습니다. 설정 ②의 '오프닝 움직이는 영상'(1컷)을 켜면 첫 장면이 AI로 움직입니다.",
+    "known": true,
+    "ok": false
+  },
+  "hfVideoClipsAttempted": 3,
+  "hfVideoClipsSucceeded": 0,
+  "hfVideoSeconds": 0.0,
+  "imageLed": {
+    "enabled": true,
+    "imageCuts": 16,
+    "cardCuts": 14,
+    "callouts": 53,
+    "mergedCuts": 88,
+    "scenes": 26,
+    "cardRatio": 0.467,
+    "cuts": 30
+  },
+  "perceptualDuplicateCount": 3,
+  "perceptualPairs": [
+    {
+      "cut": 7,
+      "first": 1,
+      "dHash": 6,
+      "aHash": 5
+    },
+    {
+      "cut": 9,
+      "first": 1,
+      "dHash": 12,
+      "aHash": 1
+    },
+    {
+      "cut": 19,
+      "first": 8,
+      "dHash": 6,
+      "aHash": 6
+    }
+  ],
+  "uniqueImageCount": 30,
+  "totalSceneCount": 30,
+  "duplicateImageCount": 0,
+  "duplicateImageScenes": [],
+  "similarImageCount": 0,
+  "similarImageScenes": [],
+  "actualVoiceEngine": "gemini",
+  "renderMode": "kenburns",
+  "renderModeLabel": "고급 렌더(떨림 없는 켄번즈 줌·크로스디졸브)",
+  "paidAiCount": 16,
+  "paidAiUsd": 0.8064,
+  "paidAiWon": 1136,
+  "aiExplain": {
+    "enabled": true,
+    "selected": 18,
+    "generated": 16,
+    "failed": 2,
+    "cuts": [
+      {
+        "cut": 1,
+        "scene": 1,
+        "engine": "Nano Banana 3 (gemini-nano-banana-3)",
+        "seconds": 18.3,
+        "text": "길을 걷다 보면 공사장 주변에 높이",
+        "paidUsd": 0.0504,
+        "paidWon": 71
+      },
+      {
+        "cut": 2,
+        "scene": 1,
+        "engine": "Nano Banana 3 (gemini-nano-banana-3)",
+        "seconds": 14.0,
+        "text": "3m짜리 거대한 철판 가림막이 서 있죠.",
+        "paidUsd": 0.0504,
+        "paidWon": 71
+      },
+      {
+        "cut": 3,
+        "scene": 1,
+        "engine": "Nano Banana 3 (gemini-nano-banana-3)",
+        "seconds": 12.9,
+        "text": "초속 30m가 넘는 태풍이 몰아쳐도",
+        "paidUsd": 0.0504,
+        "paidWon": 71
+      },
+      {
+        "cut": 4,
+        "scene": 2,
+        "engine": "Nano Banana 3 (gemini-nano-banana-3)",
+        "seconds": 26.5,
+        "text": "그래서 이 거대 가림막을 자세히 보면",
+        "paidUsd": 0.0504,
+        "paidWon": 71
+      },
+      {
+        "cut": 5,
+        "scene": 3,
+        "engine": "Nano Banana 3 (gemini-nano-banana-3)",
+        "seconds": 16.9,
+        "text": "우리가 매일 지나치는 이 공사장 철판",
+        "paidUsd": 0.0504,
+        "paidWon": 71
+      },
+      {
+        "cut": 6,
+        "scene": 3,
+        "engine": "Nano Banana 3 (gemini-nano-banana-3)",
+        "seconds": 24.3,
+        "text": "펜스는 두께가 고작 1mm 안팎입니다.",
+        "paidUsd": 0.0504,
+        "paidWon": 71
+      },
+      {
+        "cut": 7,
+        "scene": 4,
+        "engine": "Nano Banana 3 (gemini-nano-banana-3)",
+        "seconds": 15.3,
+        "text": "그런데 태풍이 찾아와 초속 30m 강풍이",
+        "paidUsd": 0.0504,
+        "paidWon": 71
+      },
+      {
+        "cut": 8,
+        "scene": 4,
+        "engine": "Nano Banana 3 (gemini-nano-banana-3)",
+        "seconds": 12.6,
+        "text": "엄청난 공기 압력이 공사장 벽면",
+        "paidUsd": 0.0504,
+        "paidWon": 71
+      },
+      {
+        "cut": 9,
+        "scene": 5,
+        "engine": "Nano Banana 3 (gemini-nano-banana-3)",
+        "seconds": 14.9,
+        "text": "바람이 불면 넓은 철판 전체가 그",
+        "paidUsd": 0.0504,
+        "paidWon": 71
+      },
+      {
+        "cut": 10,
+        "scene": 6,
+        "engine": "Nano Banana 3 (gemini-nano-banana-3)",
+        "seconds": 25.0,
+        "text": "사실 다들 철판을 무겁고 무식하게",
+        "paidUsd": 0.0504,
+        "paidWon": 71
+      },
+      {
+        "cut": 11,
+        "scene": 7,
+        "engine": "Nano Banana 3 (gemini-nano-banana-3)",
+        "seconds": 16.4,
+        "text": "태풍급인 초속 30m 강풍이 3m 높이 철판",
+        "paidUsd": 0.0504,
+        "paidWon": 71
+      },
+      {
+        "cut": 12,
+        "scene": 8,
+        "engine": "Nano Banana 3 (gemini-nano-banana-3)",
+        "seconds": 17.0,
+        "text": "바람 하중이 3m 꼭대기 윗부분을",
+        "paidUsd": 0.0504,
+        "paidWon": 71
+      },
+      {
+        "cut": 13,
+        "scene": 9,
+        "engine": "Nano Banana 3 (gemini-nano-banana-3)",
+        "seconds": 15.8,
+        "text": "그런데 말이죠, 가림막 뒷면 10cm 안쪽을",
+        "paidUsd": 0.0504,
+        "paidWon": 71
+      },
+      {
+        "cut": 19,
+        "scene": 15,
+        "engine": "Nano Banana 3 (gemini-nano-banana-3)",
+        "seconds": 15.1,
+        "text": "상부의 밀림 힘을 땅으로 내려보내죠.",
+        "paidUsd": 0.0504,
+        "paidWon": 71
+      },
+      {
+        "cut": 25,
+        "scene": 21,
+        "engine": "Nano Banana 3 (gemini-nano-banana-3)",
+        "seconds": 14.5,
+        "text": "다들 가림막이 굳건히 고정되어",
+        "paidUsd": 0.0504,
+        "paidWon": 71
+      },
+      {
+        "cut": 27,
+        "scene": 23,
+        "engine": "Nano Banana 3 (gemini-nano-banana-3)",
+        "seconds": 15.5,
+        "text": "밀어붙이는 거대한 바람 압력을",
+        "paidUsd": 0.0504,
+        "paidWon": 71
+      }
+    ],
+    "paid": true,
+    "engineKey": "nano3",
+    "engine": "Nano Banana 3",
+    "model": "gemini-nano-banana-3",
+    "requested": 18,
+    "paidGenerated": 16,
+    "paidFailed": 2,
+    "paidUsd": 0.8064,
+    "paidWon": 1136,
+    "budgetWon": 2000,
+    "budgetCapped": false,
+    "budgetBlocked": 0,
+    "budgetLine": "유료 그림 예산 확인: 18장 × 71원 = 예상 1,270원 / 예산 2,000원",
+    "reused": 0,
+    "reusedWon": 0,
+    "reuseOnly": false
+  },
+  "blankFrameCount": 0,
+  "blankFrameCuts": [],
+  "mediaDuplicateCount": 0,
+  "crossEpisodeReuseCount": 0,
+  "uniqueSourceImageCount": 13,
+  "repeatedSourceImageCount": 3,
+  "maxConsecutiveSameSource": 1,
+  "sourceImageSceneCount": 12,
+  "sourceSceneCoverage": 0.462,
+  "sourceImageBlocked": false,
+  "sourceImageReasons": [],
+  "qualityGate": {
+    "uniqueImageCount": 30,
+    "totalSceneCount": 30,
+    "duplicateImageCount": 0,
+    "duplicateImageScenes": [],
+    "similarImageCount": 0,
+    "similarImageScenes": [],
+    "actualVoiceEngine": "gemini",
+    "renderMode": "kenburns",
+    "renderModeLabel": "고급 렌더(떨림 없는 켄번즈 줌·크로스디졸브)",
+    "ok": true,
+    "warnings": [],
+    "blankFrameCount": 0,
+    "blankFrameCuts": [],
+    "mediaDuplicateCount": 0,
+    "crossEpisodeReuseCount": 0,
+    "similarMediaCount": 0,
+    "mediaDuplicateExamples": [],
+    "mediaReuseExamples": [],
+    "mediaChecked": 0,
+    "uniqueSourceImageCount": 13,
+    "repeatedSourceImageCount": 3,
+    "maxConsecutiveSameSource": 1,
+    "sourceImageCutCount": 16,
+    "sourceImageSceneCount": 12,
+    "sceneCount": 26,
+    "sourceSceneCoverage": 0.462,
+    "sourceImageBlocked": false,
+    "sourceImageReasons": [],
+    "sourceImageRepeats": [],
+    "perceptualDuplicateCount": 3,
+    "perceptualPairs": [
+      {
+        "cut": 7,
+        "first": 1,
+        "dHash": 6,
+        "aHash": 5
+      },
+      {
+        "cut": 9,
+        "first": 1,
+        "dHash": 12,
+        "aHash": 1
+      },
+      {
+        "cut": 19,
+        "first": 8,
+        "dHash": 6,
+        "aHash": 6
+      }
+    ],
+    "blankVideoSamples": 12,
+    "blankVideoFrameCount": 0,
+    "blankVideoTimes": [],
+    "first15Gate": {
+      "ok": true,
+      "windowSec": 15.0,
+      "scenes": 4,
+      "seconds": 26.88,
+      "question": true,
+      "twist": true,
+      "twistHits": [
+        "그런데"
+      ],
+      "keyCut": true,
+      "keyCutTypes": [
+        "ai_explain"
+      ],
+      "cuts": 8,
+      "issues": [],
+      "text": "길을 걷다 보면 공사장 주변에 높이 3m짜리 거대한 철판 가림막이 서 있죠. 초속 30m가 넘는 태풍이 몰아쳐도 이게 왜 종이처럼 안 쓰러질까요? 그래서 이 거대 가림막을 자세히 보면 사람 키의 두 배인 3m 높이입니다. 이렇게 거대한 철판 벽면은 바람을 그대로 막아서는 거대한 돛이나 다름없죠. 우리가 매일 지나치는 이 ",
+      "line": "첫 15초 게이트 ✓ — 질문·반전 훅·대표 컷 모두 있음"
+    },
+    "selfQa": {
+      "pass": true,
+      "issues": [],
+      "summary": "공사장 철판 가림막 구조 주제와 일치하며 텍스트 가독성 및 이미지 구성 모두 정상입니다.",
+      "checked": 3,
+      "source": "gemini",
+      "error": "",
+      "images": [
+        "썸네일.png",
+        "썸네일_B.png",
+        "자체검수_콘택트시트.jpg"
+      ]
+    }
+  },
+  "first15Gate": {
+    "ok": true,
+    "windowSec": 15.0,
+    "scenes": 4,
+    "seconds": 26.88,
+    "question": true,
+    "twist": true,
+    "twistHits": [
+      "그런데"
+    ],
+    "keyCut": true,
+    "keyCutTypes": [
+      "ai_explain"
+    ],
+    "cuts": 8,
+    "issues": [],
+    "text": "길을 걷다 보면 공사장 주변에 높이 3m짜리 거대한 철판 가림막이 서 있죠. 초속 30m가 넘는 태풍이 몰아쳐도 이게 왜 종이처럼 안 쓰러질까요? 그래서 이 거대 가림막을 자세히 보면 사람 키의 두 배인 3m 높이입니다. 이렇게 거대한 철판 벽면은 바람을 그대로 막아서는 거대한 돛이나 다름없죠. 우리가 매일 지나치는 이 ",
+    "line": "첫 15초 게이트 ✓ — 질문·반전 훅·대표 컷 모두 있음"
+  },
+  "abSets": [
+    {
+      "id": "A",
+      "label": "A안(원안)",
+      "title": "높이 3m 공사장 철판 가림막, 태풍이 불면 왜 종이처럼 안 쓰러질까?",
+      "thumbnailLines": [
+        "3m 철판 가림막",
+        "왜 안 쓰러질까"
+      ],
+      "note": "유튜브 스튜디오 '테스트 및 비교'에 그대로 넣으세요"
+    },
+    {
+      "id": "B",
+      "label": "B안(숫자·손실 강조)",
+      "title": "3m 공사장 철판 가림막, 태풍이 불어도 왜 안 쓰러질까",
+      "thumbnailLines": [
+        "초속 30m 강풍에도",
+        "숨은 3가지 비밀"
+      ],
+      "note": "유튜브 스튜디오 '테스트 및 비교'에 그대로 넣으세요"
+    },
+    {
+      "id": "C",
+      "label": "C안(질문·반전)",
+      "title": "두께 1mm 3m 철판 펜스가 초속 30m 강풍을 버티는 이유",
+      "thumbnailLines": [
+        "높이 3m 핵심",
+        "3분이면 됩니다"
+      ],
+      "note": "유튜브 스튜디오 '테스트 및 비교'에 그대로 넣으세요"
+    }
+  ],
+  "shortsFunnel": {
+    "placeholder": "{MAIN_VIDEO_URL}",
+    "mainUrl": "",
+    "endLine": "뒷원리는 아래 관련 동영상",
+    "description": "본편에서 이어집니다\n▶ 높이 3m 공사장 철판 가림막, 태풍이 불면 왜 종이처럼 안 쓰러질까?\n뒷원리는 아래 관련 동영상\n▶ 본편 전체 보기 {MAIN_VIDEO_URL}\n\n#Shorts",
+    "comment": "뒷원리는 아래 관련 동영상 → {MAIN_VIDEO_URL}\n궁금한 점은 댓글로 남겨 주세요.",
+    "checklist": [
+      "쇼츠 설명란 맨 앞에 본편 URL 넣기 (자리: {MAIN_VIDEO_URL})",
+      "유튜브 스튜디오 → 콘텐츠 → 쇼츠 → '관련 동영상' → 본편 선택",
+      "쇼츠 고정댓글에 본편 링크 남기기",
+      "본편 설명란에 쇼츠 기능은 자동 연결(같은 채널 업로드 시)",
+      "🔎 업로드 직후 스튜디오 '관련 동영상' 칸에 본편이 잡혔는지 한 번 확인"
+    ]
+  },
+  "playlistAuto": {
+    "ok": true,
+    "skipped": false,
+    "added": true,
+    "playlist": "일상·도시 원리",
+    "playlistId": "PLFdsuhvuYKSA",
+    "videoId": "ytsFIvWMPmk",
+    "reason": ""
+  },
+  "structure": "",
+  "selfQaPass": true,
+  "selfQaIssues": [],
+  "selfQaSummary": "공사장 철판 가림막 구조 주제와 일치하며 텍스트 가독성 및 이미지 구성 모두 정상입니다.",
+  "selfQa": {
+    "pass": true,
+    "issues": [],
+    "summary": "공사장 철판 가림막 구조 주제와 일치하며 텍스트 가독성 및 이미지 구성 모두 정상입니다.",
+    "checked": 3,
+    "source": "gemini",
+    "error": "",
+    "images": [
+      "썸네일.png",
+      "썸네일_B.png",
+      "자체검수_콘택트시트.jpg"
+    ]
+  },
+  "selfQaBlocked": false,
+  "selfQaBlockReason": "",
+  "uploadBlocked": "",
+  "hashtags": [
+    "#도시원리",
+    "#공사장가림막",
+    "#건축구조",
+    "#과학원리"
+  ],
+  "chapters": [
+    {
+      "t": 0,
+      "label": "높이 3m — 공사장 철판 가림막은 태풍에",
+      "scene": 0,
+      "sub": ""
+    },
+    {
+      "t": 14,
+      "label": "3미터 길가에서 흔히 만나는 거대 가림막 높",
+      "scene": 1,
+      "sub": ""
+    },
+    {
+      "t": 29,
+      "label": "매일 지나치는 공사장 주변의 철판 펜스",
+      "scene": 2,
+      "sub": ""
+    },
+    {
+      "t": 44,
+      "label": "태풍이 밀려올 때 철판에 몰아치는 강풍",
+      "scene": 3,
+      "sub": ""
+    },
+    {
+      "t": 58,
+      "label": "넓은 철판 전체가 바람을 그대로 받아냅니다",
+      "scene": 4,
+      "sub": ""
+    },
+    {
+      "t": 71,
+      "label": "그냥 철판을 무겁게 무식하게 세운 게 아닙니",
+      "scene": 5,
+      "sub": ""
+    },
+    {
+      "t": 85,
+      "label": "강풍이 철판 표면을 전면으로 밀어붙이면",
+      "scene": 6,
+      "sub": ""
+    },
+    {
+      "t": 99,
+      "label": "바람 하중이 윗부분을 밀어 쓰러뜨리려 하죠",
+      "scene": 7,
+      "sub": ""
+    },
+    {
+      "t": 113,
+      "label": "그런데 가림막 뒷면에는 숨겨진 뼈대가 있죠",
+      "scene": 8,
+      "sub": ""
+    },
+    {
+      "t": 128,
+      "label": "격자 모양으로 얽힌 강철 파이프 기둥",
+      "scene": 9,
+      "sub": ""
+    },
+    {
+      "t": 142,
+      "label": "1.5m 간격 지지 파이프 기둥이 설치되는",
+      "scene": 10,
+      "sub": ""
+    },
+    {
+      "t": 155,
+      "label": "기둥 파이프가 땅속 깊이 박혀 들어갑니다",
+      "scene": 11,
+      "sub": ""
+    },
+    {
+      "t": 168,
+      "label": "흙과 자갈이 지주 파이프를 꽉 움켜쥡니다",
+      "scene": 12,
+      "sub": ""
+    },
+    {
+      "t": 182,
+      "label": "비스듬히 사선으로 뻗은 삼각 버팀대 파이프",
+      "scene": 13,
+      "sub": ""
+    },
+    {
+      "t": 197,
+      "label": "삼각형 구조가 바람의 회전력을 억제합니다",
+      "scene": 14,
+      "sub": ""
+    },
+    {
+      "t": 213,
+      "label": "파이프와 파이프를 이어주는 강력한 조임쇠",
+      "scene": 15,
+      "sub": ""
+    },
+    {
+      "t": 228,
+      "label": "철판을 여러 조각으로 나누어 조립한 형태",
+      "scene": 16,
+      "sub": ""
+    },
+    {
+      "t": 245,
+      "label": "가림막 아래쪽과 이음새 사이 미세한 틈새",
+      "scene": 17,
+      "sub": ""
+    },
+    {
+      "t": 259,
+      "label": "바람이 틈으로 빠져나가며 갇히지 않습니다",
+      "scene": 18,
+      "sub": ""
+    },
+    {
+      "t": 273,
+      "label": "대략 30% 바람 통로 덕분에 감소하는 풍압",
+      "scene": 19,
+      "sub": ""
+    },
+    {
+      "t": 289,
+      "label": "강풍이 불 때 철판이 미세하게 펄럭입니다",
+      "scene": 20,
+      "sub": ""
+    },
+    {
+      "t": 305,
+      "label": "철판의 미세한 휨이 충격을 흩뜨려 놓습니다",
+      "scene": 21,
+      "sub": ""
+    },
+    {
+      "t": 321,
+      "label": "삼각 버팀대와 지중 지주와 바람 길이 맞물려",
+      "scene": 22,
+      "sub": ""
+    },
+    {
+      "t": 337,
+      "label": "폭풍우 속에서도 끄떡없이 서 있는 가림막",
+      "scene": 23,
+      "sub": ""
+    },
+    {
+      "t": 354,
+      "label": "보이지 않는 삼각 파이프 뼈대의 강력한 힘",
+      "scene": 24,
+      "sub": ""
+    },
+    {
+      "t": 369,
+      "label": "바람을 무작정 막지 않고 흘려보낸 정교한 원",
+      "scene": 25,
+      "sub": ""
+    }
+  ],
+  "upload": {
+    "status": "done",
+    "action": "unlisted",
+    "videoId": "ytsFIvWMPmk",
+    "url": "https://youtu.be/ytsFIvWMPmk",
+    "privacy": "unlisted"
+  },
+  "youtubeUrl": "https://youtu.be/ytsFIvWMPmk",
+  "shortsUrl": "https://youtu.be/4gJtFi-oesc",
+  "narration": {
+    "scenes": 26,
+    "sentences": 56,
+    "avgLen": 41.0,
+    "longSentences": 16,
+    "banned": 0,
+    "sensory": 9,
+    "dialogueLines": 0,
+    "dialogueScenes": 0,
+    "dialogueRatio": 0.0,
+    "aiTell": 0,
+    "recordMarkers": 0,
+    "behindMarkers": 0,
+    "attributionSeparated": false
+  },
+  "narrationText": "대본 점검: 문장 56개 · 평균 41자 · 45자 초과 16개 · 상투어 0개 · 감각 묘사 9/26장면 · 기록 0 / 해설 0 · 대사 0줄(0/26장면 · 0%) · AI 상투어 0개",
+  "script": "# 높이 3m 공사장 철판 가림막, 태풍이 불면 왜 종이처럼 안 쓰러질까?\n\n(후킹) 높이 3m 철판 가림막은 초속 30m 강풍을 맞아도 어떻게 멀쩡히 버틸까요?\n\n[장면: 높이 3m — 공사장 철판 가림막은 태풍에 왜 안 | height 3m construction site steel fence storm]\n길을 걷다 보면 공사장 주변에 높이 3m짜리 거대한 철판 가림막이 서 있죠. 초속 30m가 넘는 태풍이 몰아쳐도 이게 왜 종이처럼 안 쓰러질까요?\n\n[장면: 3미터 길가에서 흔히 만나는 거대 가림막 높이 | 3m tall construction wall street]\n그래서 이 거대 가림막을 자세히 보면 사람 키의 두 배인 3m 높이입니다. 이렇게 거대한 철판 벽면은 바람을 그대로 막아서는 거대한 돛이나 다름없죠.\n\n[장면: 매일 지나치는 공사장 주변의 철판 펜스 | walking past construction steel fence]\n우리가 매일 지나치는 이 공사장 철판 펜스는 두께가 고작 1mm 안팎입니다. 이렇게 얇은 가림막이 보행자 옆에서 어떻게 끄떡없이 버티는 걸까요?\n\n[장면: 태풍이 밀려올 때 철판에 몰아치는 강풍 | typhoon strong wind hitting steel wall]\n그런데 태풍이 찾아와 초속 30m 강풍이 이 펜스로 밀려오면 사정이 달라집니다. 엄청난 공기 압력이 공사장 벽면 전체를 거세게 때리기 시작하거든요.\n\n[장면: 넓은 철판 전체가 바람을 그대로 받아냅니다 | wind blowing wide metal sheet]\n바람이 불면 넓은 철판 전체가 그 압력을 전면으로 그대로 받아냅니다. 면적이 넓다 보니 상부 전체를 덮치는 넘어지려는 힘이 2배 이상 커지게 되죠.\n\n[장면: 그냥 철판을 무겁게 무식하게 세운 게 아닙니다 | steel frame structure behind fence]\n사실 다들 철판을 무겁고 무식하게 세워서 버티는 줄 아시죠? 하지만 무거운 철판 무게만으로는 이 무시무시한 강풍 하중을 절대 못 버텠을 겁니다.\n\n[장면: 강풍이 철판 표면을 전면으로 밀어붙이면 | strong wind pushing steel fence surface]\n태풍급인 초속 30m 강풍이 3m 높이 철판 표면을 전면으로 무섭게 밀어붙이면 말이죠. 넙적한 가림막 전체가 1초 만에 밖으로 튕겨 나가려 매섭게 덤벼듭니다.\n\n[장면: 바람 하중이 윗부분을 밀어 쓰러뜨리려 하죠 | wind load pushing top of fence]\n바람 하중이 3m 꼭대기 윗부분을 집요하게 밀어 쓰러뜨리려 하면 말이죠. 지렛대 원리로 0.5초 만에 밑동이 들리면서 펜스 전체가 넘어지려는 순간입니다.\n\n[장면: 그런데 가림막 뒷면에는 숨겨진 뼈대가 있죠 | hidden pipe frame behind steel fence]\n그런데 말이죠, 가림막 뒷면 10cm 안쪽을 들여다보면 숨겨진 뼈대가 나타납니다. 밖에서는 전혀 안 보이는 촘촘한 강철 파이프 격자망이 단단히 버티고 있죠.\n\n[장면: 격자 모양으로 얽힌 강철 파이프 기둥 | grid steel pipe structure]\n이 격자 모양으로 얽힌 굵기 48mm 강철 파이프 기둥이 핵심인데요. 4개 축으로 얽힌 파이프 뼈대가 철판 뒤를 꽉 조여서 휘어짐을 단단하게 막아냅니다.\n\n[장면: 1.5m 간격 지지 파이프 기둥이 설치되는 표준 간 | 1.5m interval support pipe spacing]\n이 지지 파이프 기둥은 딱 1.5m 간격이라는 표준 규격으로 설치되는데요. 몰아치는 강풍 하중을 3배 이상 고르게 분산시키기 위한 치밀한 배치입니다.\n\n[장면: 기둥 파이프가 땅속 깊이 박혀 들어갑니다 | pipe foundation embedded deep underground]\n게다가 이 기둥 파이프가 땅속 1m 깊이까지 깊숙이 박혀 들어가는데요. 지면 아래 흙과 자갈이 지주를 꽉 움켜쥐며 아래쪽 들림을 물리적으로 막아냅니다.\n\n[장면: 13. 흙과 자갈이 지주 파이프를 꽉 움켜쥡니다 | Construction site temporary wall ground resistance steel pipe]\n지면 아래 흙과 자갈이 1m 깊이의 지주 파이프를 꽉 잡고 있으니 밑동이 쉽게 뽑히지 않죠. 강한 풍압이 밀어붙여도 이 지반 저항 덕분에 뿌리가 굳건히 버텨냅니다.\n\n[장면: 14. 비스듬히 사선으로 뻗은 삼각 버팀대 파이프 | Construction safety wall diagonal steel pipe brace]\n하지만 기둥 하나만으로는 윗부분이 넘어가는 힘을 감당하기 힘들겠죠. 그래서 파이프 뒤쪽에 보통 45도 각도로 사선 버팀대를 덧대어 뒤에서 든든하게 맞받쳐 줍니다.\n\n[장면: 15. 삼각형 구조가 바람의 회전력을 억제합니다 | Construction site wall triangular support structure wind force]\n다들 철판 펜스는 그냥 똑바로 세워둔 직사각형 벽인 줄 아시죠? 사실 핵심은 바로 이 사선 파이프가 만드는 3개의 변, 즉 삼각형 구조에 있습니다. 상부의 밀림 힘을 땅으로 내려보내죠.\n\n[장면: 16. 파이프와 파이프를 이어주는 강력한 조임쇠 | Construction scaffolding clamp coupler fixing steel pipe]\n이렇게 연결된 파이프 교차점에는 굵은 철제 클램프가 2개 이상 단단히 물려 있습니다. 강풍이 불어 기둥이 비틀릴 때 조임쇠가 강한 마찰력으로 뼈대를 통째로 묶어둡니다.\n\n[장면: 17. 철판을 여러 조각으로 나누어 조립한 형태 | Construction site segmented metal wall panel joints]\n그런데 뼈대만 튼튼하다고 끝이 아닙니다. 가림막은 거대한 통철판 한 장이 아니라 보통 폭 50cm 안팎의 판을 여러 개 이어 붙인 구조인데요. 조각마다 미세한 유격이 존재합니다.\n\n[장면: 18. 가림막 아래쪽과 이음새 사이 미세한 틈새 | Temporary fence gap between panels wind passage]\n이 이음새 틈과 펜스 아래쪽 10cm 공간이 숨은 역할을 합니다. 정면으로 몰아친 강풍이 뒤로 빠져나갈 길을 만들어 주면서 철판 전체가 받는 압력을 획기적으로 줄여줍니다.\n\n[장면: 높이 3m 공사장 철판 가림막, 태풍이 불면 왜 종이처럼 안 쓰러질까? | construction site fence wind pressure release]\n펜스 아래 10cm 틈과 판 사이로 바람이 빠져나가면 말이죠. 철판 정면에 갇히던 공기 저항이 순간적으로 확 빠져나갑니다. 막아서 버티는 게 아니라 바람에게 길을 터준 셈입니다.\n\n[장면: 높이 3m 공사장 철판 가림막, 태풍이 불면 왜 종이처럼 안 쓰러질까? | wind pressure reduction gap 30 percent]\n그래서 이 바람 통로 덕분에 철판이 받는 풍압이 대략 30%나 줄어드는데요. 판 전체에 가해지던 무시무시한 물리적 부담을 미세한 틈새 하나로 획기적으로 낮춘 겁니다.\n\n[장면: 높이 3m 공사장 철판 가림막, 태풍이 불면 왜 종이처럼 안 쓰러질까? | metal sheet flexing in storm wind]\n다들 가림막이 굳건히 고정되어 있어야 잘 버틴다고 생각하시죠? 그런데 초속 30m 강풍이 불면 철판은 미세하게 펄럭입니다. 딱딱하게 굳어있지 않고 스스로 파동을 만들죠.\n\n[장면: 높이 3m 공사장 철판 가림막, 태풍이 불면 왜 종이처럼 안 쓰러질까? | vibration energy dissipation physics]\n이 미세한 휨이 몰아치는 충격을 사방으로 흩뜨려 놓는 건데요. 정면으로 부딪히는 거대한 에너지를 1초에 수십 번 펄럭이는 진동으로 바꿔서 밖으로 털어버리는 겁니다.\n\n[장면: 높이 3m 공사장 철판 가림막, 태풍이 불면 왜 종이처럼 안 쓰러질까? | structural engineering wind barrier triangular frame]\n결국 땅속 지주 파이프와 삼각 버팀대, 여기에 틈새 바람 길까지 3가지가 톱니바퀴처럼 맞물리죠. 밀어붙이는 거대한 바람 압력을 맞받아치며 완벽히 분산시킵니다.\n\n[장면: 높이 3m 공사장 철판 가림막, 태풍이 불면 왜 종이처럼 안 쓰러질까? | sturdy construction fence in heavy storm]\n24시간 몰아치는 폭풍우 속에서도 높이 3m 가림막이 무너지지 않고 버텨낸 비결이 바로 이겁니다. 바람을 억지로 막지 않고 유연하게 흘려보낸 숨은 뼈대의 정교한 설계 덕분이었죠.\n\n[장면: 높이 3m 공사장 철판 가림막, 태풍이 불면 왜 종이처럼 안 쓰러질까? | construction temporary steel fence triangle truss pipe frame support]\n여기서 가림막이 쓰러지지 않는 진짜 비밀은 뒷면의 삼각 파이프입니다. 3미터 높이의 철판에 쏠린 강한 압력을 이 삼각 뼈대가 땅 밑으로 깔끔하게 분산시켜 버텨내는 거죠.\n\n[장면: 높이 3m 공사장 철판 가림막, 태풍이 불면 왜 종이처럼 안 쓰러질까? | construction sheet metal wall wind flowing through gap structural physics]\n이처럼 바람을 무작정 막지 않고 틈새로 바람의 30%를 흘려보낸 유연함이 핵심입니다. 오늘도 3m 철판 가림막이 태풍 속에서도 쓰러지지 않고 자리를 지키는 진짜 이유입니다.\n",
+  "warnings": [
+    "[검수] 지각 해시 유사 그림 3컷 (컷 7, 9, 19)",
+    "[검수] 움직이는 장면 0초 — 정지 그림 + 느린 줌만 들어갔습니다. 설정 ②의 '오프닝 움직이는 영상'(1컷)을 켜면 첫 장면이 AI로 움직입니다.",
+    "11:46:22  나무위키 접속 실패(HTTP Error 404: Not Found) — 위키백과로 자동 전환합니다",
+    "11:51:05  ⚠ [중간광고 8분 미만] 예상 318초(5.3분) — 8분(480초)까지 162초 부족. 얼짜 챕터 보강 또는 약 1,454자 이상 자동 확장이 필요합니다.",
+    "11:57:02  핵심 원리 AI 설명 그림 컷 90 실패 — 핵심 문구 카드로 대체합니다 (이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. ()",
+    "11:57:18  핵심 원리 AI 설명 그림 컷 116 실패 — 핵심 문구 카드로 대체합니다 (이 키로는 유료 모델을 쓸 수 없습니다. Google AI Studio에서 결제(유료 등급)가 켜진 키인지 확인해 주세요. ()",
+    "11:57:18  핵심 원리 AI 설명 그림: 18컷 선별 · 16컷 생성 · 실패 2컷 · 유료 Nano Banana 3 16장 ($0.8064 ≈ 1,136원 · 최대 30장 하드 캡 · 예산 2,000원)",
+    "11:57:27  ⚠ [원본 그림 반복] 비슷하게 생긴 원본 그림 3컷 (지각 해시 유사 — 컷 7, 9, 19) · 원본 그림 13장 < 장면 26×80% (20.8장 필요) · 원본 그림이 없는 장면 14/26 (그림 있는 장면 46%) — 검수보고에 경고·업로드 차단으로 남김",
+    "11:57:57  무료 AI 움직임 1장 실패 (무료 AI 움직임 서버가 지금 GPU를 내어주지 않습니다 (무료 GPU 대기열이 찼을 때 나오는 빈 응답)) — 정지 이미지로 계속합니다",
+    "11:58:26  무료 AI 움직임 2장 실패 (무료 AI 움직임 서버가 지금 GPU를 내어주지 않습니다 (무료 GPU 대기열이 찼을 때 나오는 빈 응답)) — 정지 이미지로 계속합니다",
+    "11:58:54  무료 AI 움직임 3장 실패 (무료 AI 움직임 서버가 지금 GPU를 내어주지 않습니다 (무료 GPU 대기열이 찼을 때 나오는 빈 응답)) — 정지 이미지로 계속합니다"
+  ],
+  "logTail": [
+    "12:01:10  챕터 카드 17장을 영상에 얹었습니다 (구간 2개)",
+    "12:01:10  영상 묶음 3/8 렌더링 (56초 분량)",
+    "12:02:25  챕터 카드 8장을 영상에 얹습니다 (0~14초)",
+    "12:02:42  챕터 카드 9장을 영상에 얹습니다 (14~27초)",
+    "12:03:01  챕터 카드 8장을 영상에 얹습니다 (27~42초)",
+    "12:03:19  챕터 카드 8장을 영상에 얹습니다 (42~56초)",
+    "12:03:19  챕터 카드 33장을 영상에 얹었습니다 (구간 4개)",
+    "12:03:19  영상 묶음 4/8 렌더링 (55초 분량)",
+    "12:04:13  챕터 카드 8장을 영상에 얹습니다 (0~15초)",
+    "12:04:24  챕터 카드 8장을 영상에 얹습니다 (15~40초)",
+    "12:04:30  챕터 카드 4장을 영상에 얹습니다 (40~55초)",
+    "12:04:31  챕터 카드 20장을 영상에 얹었습니다 (구간 3개)",
+    "12:04:31  영상 묶음 5/8 렌더링 (60초 분량)",
+    "12:05:21  챕터 카드 8장을 영상에 얹습니다 (0~23초)",
+    "12:05:48  챕터 카드 11장을 영상에 얹습니다 (23~41초)",
+    "12:06:00  챕터 카드 6장을 영상에 얹습니다 (41~60초)",
+    "12:06:00  챕터 카드 25장을 영상에 얹었습니다 (구간 3개)",
+    "12:06:00  영상 묶음 6/8 렌더링 (62초 분량)",
+    "12:06:44  챕터 카드 8장을 영상에 얹습니다 (0~25초)",
+    "12:06:53  챕터 카드 8장을 영상에 얹습니다 (25~45초)",
+    "12:07:00  챕터 카드 4장을 영상에 얹습니다 (45~62초)",
+    "12:07:01  챕터 카드 20장을 영상에 얹었습니다 (구간 3개)",
+    "12:07:01  영상 묶음 7/8 렌더링 (64초 분량)",
+    "12:07:57  챕터 카드 8장을 영상에 얹습니다 (0~11초)",
+    "12:08:11  챕터 카드 8장을 영상에 얹습니다 (11~29초)",
+    "12:08:38  챕터 카드 11장을 영상에 얹습니다 (29~47초)",
+    "12:08:45  챕터 카드 5장을 영상에 얹습니다 (47~64초)",
+    "12:08:46  챕터 카드 32장을 영상에 얹었습니다 (구간 4개)",
+    "12:08:46  영상 묶음 8/8 렌더링 (32초 분량)",
+    "12:09:13  챕터 카드 8장을 영상에 얹습니다 (0~23초)",
+    "12:09:18  챕터 카드 3장을 영상에 얹습니다 (23~32초)",
+    "12:09:18  챕터 카드 11장을 영상에 얹었습니다 (구간 2개)",
+    "12:09:18  영상 합치는 중 1단계 1/2",
+    "12:09:18  영상 병합(무손실 복사) 4묶음 → merged_1_00.mp4",
+    "12:09:18  영상 합치는 중 1단계 2/2",
+    "12:09:18  영상 병합(무손실 복사) 4묶음 → merged_1_01.mp4",
+    "12:09:18  영상 합치는 중 2단계 1/1",
+    "12:09:18  영상 병합(무손실 복사) 2묶음 → merged_2_00.mp4",
+    "12:09:41  본편 영상 완성: C:\\히스토리메이커_설치\\히스토리메이커\\영상\\건강창고\\2026-12-29_1146_높이 3m 공사장 철판 가림막, 태풍이 불면 왜 종이처럼 안 쓰러질까\\본편_무음.mp4 (385초 · 1920×1080 · 음성 포함)",
+    "12:09:41  영상 확인: 385초 · 1920×1080 · 음성 포함 (본편.mp4)",
+    "12:09:42  품질 게이트 통과: 그림 30/30 고유 · 중복 0 · 성우 gemini · 렌더 kenburns",
+    "12:09:42  자동 문지기 통과: 백지 0컷 · 한 편 중복 0건 · 이전 편 재사용 0건 (검사 0컷)",
+    "12:09:42  [자동 문지기] 지각 해시(dHash·aHash) 유사 그림 3컷 — 컷 7, 9, 19",
+    "12:09:42  원본 그림 반복 가드 통과: 원본 그림 13장(사진 컷 16 · 재사용 3컷 · 최대 연속 1 · 그림 있는 장면 12/26 · 지각 중복 3컷)",
+    "12:09:45  렌더 후 최종 샘플 검사 통과: 12프레임 백지·단색 0",
+    "12:09:45  [첫 15초 게이트] 첫 15초 게이트 ✓ — 질문·반전 훅·대표 컷 모두 있음",
+    "12:10:14  고정댓글: 저장용 5줄 체크표 + 질문 1줄",
+    "12:10:14  수익화 안전 가드: 위험 표현 0건",
+    "12:10:15  무료 Gemini 모델: gemini-3.5-flash, gemini-3.5-flash-lite, gemini-3.6-flash, gemini-3.7-flash",
+    "12:10:39  응답이 길이 한도에서 끊겼습니다 — 출력 한도를 4096로 늘려 다시 받습니다",
+    "12:10:57  썸네일 배경: 얼굴 클로즈업을 뺀 넓은 장면으로 골랐습니다",
+    "12:10:58  썸네일 배경: 핵심 원리 AI 설명 그림 중 주제 맞는 대표 1장(훅/단면) — ai_cut_010.jpg (컷 6 · 핵심어 가림막, 철판, 높이)",
+    "12:10:58  건강창고 썸네일 배경: 글자·배지 없는 원본 AI 설명 그림으로 고름",
+    "12:10:58  썸네일 2종 완성 (A/B 테스트용)",
+    "12:10:58  건강창고 쇼츠 페이스: 약 28~35초 (본편 링크 자동 포함)",
+    "12:11:12  유입용 카드형 쇼츠 완성 (9:16 · 흰 카드 · 32초 · 본편 0:00부터)",
+    "12:11:12    카드 제목: 높이 3m 공사장 철판 가림막, 태풍이 불면 왜 종이처럼 안 쓰러질까? / 대사: 초속 30m가 넘는 태풍이 몰아쳐도 이게 왜 종이처럼 안 쓰러질까요?",
+    "12:11:13  무료 Gemini 모델: gemini-3.5-flash, gemini-3.5-flash-lite, gemini-3.6-flash, gemini-3.7-flash",
+    "12:11:31  자체 검수: 합격 — 공사장 철판 가림막 구조 주제와 일치하며 텍스트 가독성 및 이미지 구성 모두 정상입니다.",
+    "12:11:31  완성: C:\\히스토리메이커_설치\\히스토리메이커\\영상\\건강창고\\2026-12-29_1146_높이 3m 공사장 철판 가림막, 태풍이 불면 왜 종이처럼 안 쓰러질까\\본편.mp4 (약 6분 25초)"
+  ],
+  "settings": {
+    "mode": "health",
+    "storyPreset": "curiosity",
+    "imageEngine": "local_graphic",
+    "imageFallback": true,
+    "veoOpening": false,
+    "openingClips": 1,
+    "voiceEngine": "gemini",
+    "voice": "ko-KR-InJoonNeural",
+    "rate": "+0%",
+    "pitch": "+0Hz",
+    "bgmVolume": 0.11,
+    "sceneSec": 12,
+    "storySubs": true,
+    "autoComment": true,
+    "hfMotion": true,
+    "explainImageEngine": "nano3",
+    "paidExplainCount": 18,
+    "typecastVoiceId": "tc_5feb2085cca1a479e73bac37",
+    "typecastModel": "ssfm-v30",
+    "typecastTempo": 0.9,
+    "typecastEmotion": "smart",
+    "hf": true,
+    "paidImage": true,
+    "eleven": false
+  },
+  "frames": [
+    {
+      "file": "frame_01.jpg",
+      "t": 16.04,
+      "label": "0:16"
+    },
+    {
+      "file": "frame_02.jpg",
+      "t": 48.12,
+      "label": "0:48"
+    },
+    {
+      "file": "frame_03.jpg",
+      "t": 80.21,
+      "label": "1:20"
+    },
+    {
+      "file": "frame_04.jpg",
+      "t": 112.29,
+      "label": "1:52"
+    },
+    {
+      "file": "frame_05.jpg",
+      "t": 144.38,
+      "label": "2:24"
+    },
+    {
+      "file": "frame_06.jpg",
+      "t": 176.46,
+      "label": "2:56"
+    },
+    {
+      "file": "frame_07.jpg",
+      "t": 208.54,
+      "label": "3:28"
+    },
+    {
+      "file": "frame_08.jpg",
+      "t": 240.63,
+      "label": "4:00"
+    },
+    {
+      "file": "frame_09.jpg",
+      "t": 272.71,
+      "label": "4:32"
+    },
+    {
+      "file": "frame_10.jpg",
+      "t": 304.79,
+      "label": "5:04"
+    },
+    {
+      "file": "frame_11.jpg",
+      "t": 336.88,
+      "label": "5:36"
+    },
+    {
+      "file": "frame_12.jpg",
+      "t": 368.96,
+      "label": "6:08"
+    }
+  ],
+  "sheet": "콘택트시트.jpg"
+}
