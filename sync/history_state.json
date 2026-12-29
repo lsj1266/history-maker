@@ -2,25 +2,21 @@
   "schema": 1,
   "what": "히스토리메이커 실시간 상태 — 프로그램이 자동으로 씁니다 (로이가 바로 읽는 파일)",
   "version": "2.3.71",
-  "updatedAt": "2026-12-29 12:11:31",
-  "updatedAtIso": "2026-12-29T12:11:31+09:00",
+  "updatedAt": "2026-12-29 12:12:02",
+  "updatedAtIso": "2026-12-29T12:12:02+09:00",
   "device": "DESKTOP-JKR3KH6",
-  "status": "running",
-  "statusNote": "제작 중 — 높이 3m 공사장 철판 가림막, 태풍이 불면 왜 종이처럼 안 쓰러질까? · 완료",
-  "currentTask": {
+  "status": "idle",
+  "statusNote": "쉬는 중 — 최신 버전 확인됨 (2026-12-29 11:46:20)",
+  "currentTask": null,
+  "lastTask": {
     "id": "auto261229-114622-223",
     "kind": "batch",
     "title": "높이 3m 공사장 철판 가림막, 태풍이 불면 왜 종이처럼 안 쓰러질까?",
-    "step": 6,
     "stepName": "완료",
-    "message": "완성!",
     "overall": 0.0,
-    "percent": 0.0,
-    "stepPct": 100.0,
-    "elapsed": 1509,
-    "count": 1
+    "count": 1,
+    "endedAt": "2026-12-29 12:11:31"
   },
-  "lastTask": null,
   "updater": {
     "enabled": true,
     "version": "2.3.71",
@@ -41,7 +37,7 @@
   "voiceResolved": "gemini",
   "keySummary": "무료 Gemini 5개 · 유료 Gemini · Typecast · Pixabay · Hugging Face",
   "remote": {
-    "lastCheck": "2026-12-29 12:11:26",
+    "lastCheck": "2026-12-29 12:11:56",
     "lastResult": "ran",
     "lastId": "2026-12-29-algobomyeon-fence-wind-v2371",
     "lastTitle": "높이 3m 공사장 철판 가림막, 태풍이 불면 왜 종이처럼 안 ",
