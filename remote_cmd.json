@@ -1,5 +1,5 @@
 {
-  "id": "2026-12-29-algobomyeon-car-height-v2372-r2",
+  "id": "2026-12-29-algobomyeon-car-height-v2373",
   "approved": true,
   "kind": "auto_batch",
   "channelId": "algobomyeon",
@@ -14,6 +14,6 @@
   "noStockFallback": true,
   "publishMode": "youtube_unlisted",
   "upload": true,
-  "minVersion": "2.3.72",
-  "note": "v2.3.72 첫 실전 검증 (8종 앵글 강제 분산 · 후반 30% 75%↑ · 대사 동기화 0원 모션 오버레이 · 엄격 차단 게이트)"
+  "minVersion": "2.3.73",
+  "note": "v2.3.73 첫 실전 검증 (유사 구도 0원 자동 재구도/도면 수리 · 차단 시 미리보기 배달 · 채널 라벨 수리)"
 }
