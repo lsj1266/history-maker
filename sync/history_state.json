@@ -2,8 +2,8 @@
   "schema": 1,
   "what": "히스토리메이커 실시간 상태 — 프로그램이 자동으로 씁니다 (로이가 바로 읽는 파일)",
   "version": "2.3.73",
-  "updatedAt": "2026-12-29 16:53:44",
-  "updatedAtIso": "2026-12-29T16:53:44+09:00",
+  "updatedAt": "2026-12-29 17:03:49",
+  "updatedAtIso": "2026-12-29T17:03:49+09:00",
   "device": "DESKTOP-JKR3KH6",
   "status": "running",
   "statusNote": "제작 중 — 평범한 승용차는 왜 스포츠카처럼 낮고 넓게 안 만들까? · 대본 작성 · 19.5%",
@@ -17,7 +17,7 @@
     "overall": 19.5,
     "percent": 19.5,
     "stepPct": 46.0,
-    "elapsed": 73,
+    "elapsed": 678,
     "count": 1
   },
   "lastTask": null,
@@ -41,7 +41,7 @@
   "voiceResolved": "gemini",
   "keySummary": "무료 Gemini 5개 · 유료 Gemini · Typecast · Pixabay · Hugging Face",
   "remote": {
-    "lastCheck": "2026-12-29 16:53:31",
+    "lastCheck": "2026-12-29 17:03:48",
     "lastResult": "ran",
     "lastId": "2026-12-29-algobomyeon-car-height-v2373",
     "lastTitle": "평범한 승용차는 왜 스포츠카처럼 낮고 넓게 안 만들까?",
