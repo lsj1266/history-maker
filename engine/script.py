@@ -2836,6 +2836,26 @@ def script_shortfall(scenes, health):
     return "short" if total >= int(math.ceil(mn * SALVAGE_RATIO)) else ""
 
 
+def topic_guard_shortfall(guard, health):
+    """v2.3.76 — 주제 일관성 가드가 딴 주제 문장·장면을 덜어내 최소 글자 수에 모자라게 됐는가.
+
+    장면 수·잘린 문장 문제가 아니라 '최소 글자 수'만 모자란 경우에만 True.
+    """
+    g = guard if isinstance(guard, dict) else {}
+    h = health if isinstance(health, dict) else {}
+    if h.get("ok"):
+        return False
+    removed = int(g.get("removedSentences") or 0) > 0 or bool(g.get("droppedScenes"))
+    if not removed:
+        return False
+    reasons = [str(r) for r in (h.get("reasons") or [])]
+    if not reasons or not all(r.startswith("대본 ") and "(최소" in r for r in reasons):
+        return False
+    total = int(h.get("chars") or 0)
+    mn = int(h.get("minCharsOriginal") or h.get("minChars") or 0)
+    return bool(mn > 0 and total < mn)
+
+
 def _augment_prompt(plan, scenes, facts, need_chars, idxs):
     rows = []
     for i in idxs:
@@ -2848,6 +2868,7 @@ def _augment_prompt(plan, scenes, facts, need_chars, idxs):
             "[규칙]\n"
             "- 장면 번호와 제목은 바꾸지 않는다. 각 장면을 2~3문장 더 길게(장면마다 +%d자 이상) 쓴다.\n"
             "- 새 사실·숫자를 지어내지 않는다. 이미 있는 내용을 풀어 설명하고 마무리 문장을 보탠다.\n"
+            "- 영상 제목의 주제 하나에만 맞는 내용만 쓴다. 다른 시설·다른 주제·다음 편 예고는 넣지 않는다.\n"
             "- 모든 문장은 마침표(.)·물음표(?)로 끝낸다. 단어·문장을 중간에서 자르지 않는다.\n"
             "- 인사말·구독 유도·영어·이모지·마크다운 금지.\n\n"
             "[출력 형식] 아래 형식만. 다른 말 금지.\n"

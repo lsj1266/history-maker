@@ -24,6 +24,7 @@ import os
 import re
 
 from . import pace as pace_mod
+from .util import unit_word_boundary
 
 PRESET = "curiosity"
 LABEL = "일상·도시 원리 (신비한 건축사전 결)"
@@ -95,7 +96,24 @@ TWIST_MARKERS = ("사실은", "그런데", "하지만", "반전", "오해", "정
                  "알고 보면", "알고보면", "모르는", "비밀", "살아남", "믿기 어렵", "예상과")
 WARNING_MARKERS = ("예외", "다만", "주의", "한계", "규정", "기준에 따라", "만약", "위험",
                    "틀릴 수", "달라질 수", "확인", "점검", "반드시")
-_NUM_RE = re.compile(r"\d+(?:\.\d+)?\s*(?:층|가닥|개|대|가구|명|가지|번|시간|분|초|미터|m|km|킬로|리터|L|톤|kg|%|퍼센트|배|년|개월|일|주|도|℃|mm|cm|기압|bar|W|kW|V|볼트|Hz|만|억)")
+_NUM_RE = re.compile(r"\d+(?:\.\d+)?\s*(?:층|가닥|개월|개|대|가구|명|가지|번|시간|분|초|미터|mm|cm|km|m|킬로|리터|L|톤|kg|%|퍼센트|배|년|일|주|도|℃|기압|bar|W|kW|V|볼트|Hz|만|억)")
+
+
+def num_matches(text=""):
+    """v2.3.76 — 숫자+단위 매치 중 낱말 경계인 것만 — '4도어' 의 '4도' 는 뺀다."""
+    t = str(text or "")
+    out = []
+    pos = 0
+    while pos < len(t):
+        m = _NUM_RE.search(t, pos)
+        if not m:
+            break
+        if unit_word_boundary(t, m.end()):
+            out.append(m)
+            pos = m.end()
+        else:
+            pos = m.start() + 1
+    return out
 
 # ------------------------------------------------------------------ 제목 공식
 _KO_NUM_RE = re.compile(r"(한|두|세|네|다섯|여섯|일곱|여덟|아홉|열|스무|백|천|만|수십|수백)\s*"
@@ -135,9 +153,9 @@ def is_curiosity_topic(text=""):
 def first_number(text=""):
     """문장에서 첫 '구체적 숫자' 구절 — '15층', '12km', '24시간' (숫자+단위 우선, 없으면 숫자만)."""
     t = str(text or "")
-    m = re.search(r"\d[\d,\.]*\s*(?:층|가닥|개|대|가구|명|가지|번|시간|분|초|미터|km|킬로|리터|L|톤|kg|%|퍼센트|배|년|개월|일|주|도|℃|mm|cm|m\b)", t)
-    if m:
-        return re.sub(r"\s+", " ", m.group(0)).strip()
+    ms = num_matches(t)
+    if ms:
+        return re.sub(r"\s+", " ", ms[0].group(0)).strip()
     m = re.search(r"\d[\d,\.]*", t)
     if m:
         return m.group(0)
@@ -566,7 +584,7 @@ def _shallow_hits(text):
 def depth_elements(text=""):
     t = str(text or "")
     mech = [m for m in CAUSE_MARKERS if m in t]
-    nums = _NUM_RE.findall(t)
+    nums = [m.group(0) for m in num_matches(t)]
     twist = [m for m in TWIST_MARKERS if m in t]
     warn = [m for m in WARNING_MARKERS if m in t]
     mechanism = len(mech) >= 2
@@ -1699,7 +1717,7 @@ def ai_cut_score(text=""):
     strong = [w for w in AI_STRONG_HINTS if w and w in t]
     score += 3 * min(5, len(strong))
     score += 2 * min(2, sum(1 for w in AI_COMPARE_HINTS if w in t))
-    if _NUM_RE.search(t):
+    if num_matches(t):
         score += 2
     if len(t) >= 38:
         score += 1

@@ -24,7 +24,7 @@ import os
 import re
 import subprocess
 
-from .util import ensure_dir
+from .util import ensure_dir, unit_word_boundary
 
 # ---------------------------------------------------------------- 설정값
 MOTION_FPS = 12
@@ -48,7 +48,7 @@ ART_Y0, ART_Y1 = 120, 820
 
 # ---------------------------------------------------------------- 대사 → 움직임 비트
 _NUM_RE = re.compile(
-    r"(\d+(?:\.\d+)?)\s*(mm|cm|km|kg|kN|MPa|m|톤|퍼센트|%|도|층|개|가닥|배|초|분)")
+    r"(\d+(?:\.\d+)?)\s*(mm|cm|km|kg|kN|MPa|m|톤|퍼센트|%|도|층|개월|개|가닥|배|초|분)")
 
 _WIND_WORDS = ("바람", "강풍", "태풍", "돌풍", "휘몰", "밀어", "밀려", "밀림", "밀어붙", "부딪", "누르", "압력")
 _DOWN_WORDS = ("땅속", "지하", "깊이", "박혀", "박힌", "꽂", "파묻", "지면", "아래로", "내려", "내려가",
@@ -74,8 +74,23 @@ def _ease(p):
 
 
 def _num_of(text):
-    """문장 → (값, 단위, 표기) — 예 '1.5m' → (1.5, 'm', '1.5m')."""
-    m = _NUM_RE.search(str(text or ""))
+    """문장 → (값, 단위, 표기) — 예 '1.5m' → (1.5, 'm', '1.5m').
+
+    v2.3.76 — '4도어' 의 '4도' 처럼 단위가 더 큰 낱말의 앞부분이면 숫자로 보지 않고
+    다음 후보를 찾는다(단어 중간을 잘라 '4도' 라벨을 만들지 않는다).
+    """
+    t = str(text or "")
+    pos = 0
+    m = None
+    while pos < len(t):
+        m = _NUM_RE.search(t, pos)
+        if not m:
+            return None
+        if not unit_word_boundary(t, m.end()):
+            pos = m.start() + 1
+            m = None
+            continue
+        break
     if not m:
         return None
     try:
@@ -645,8 +660,11 @@ def _g_load_scene(d, w, h, accent, label=""):
     return "load"
 
 
-def _g_dimension_scene(d, w, h, accent, label="", value=0.0, unit="m"):
-    """치수 도해 — 큰 눈금자 + 값 + 비교 막대."""
+def _g_dimension_scene(d, w, h, accent, label="", value=None, unit="m"):
+    """치수 도해 — 큰 눈금자 + 값 + 비교 막대.
+
+    v2.3.76 — 유효한 수치(양수)나 라벨이 없으면 '0' 을 그리지 않고 수치 콜아웃을 생략한다.
+    """
     y = 560
     x0, x1 = 360, 1560
     d.line([(x0, y), (x1, y)], fill=(255, 255, 255, 230), width=26)
@@ -659,7 +677,16 @@ def _g_dimension_scene(d, w, h, accent, label="", value=0.0, unit="m"):
     _arrow(d, x0 + 8, y, x1 - 8, y, 1.0, color=C_ORANGE, width=12, halo=False)
     _arrow(d, x1 - 8, y, x0 + 8, y, 1.0, color=C_ORANGE, width=12, halo=False)
     _bars(d, 700, 220, 520, 250, 1.0, color=C_BLUE, n=3)
-    _label_pill(d, 960, 400, label or ("%g%s" % (value or 0, unit)), size=88)
+    shown = str(label or "").strip()
+    if not shown:
+        try:
+            v = float(value if value is not None else 0.0)
+        except Exception:
+            v = 0.0
+        if v > 0:
+            shown = "%g%s" % (v, str(unit or ""))
+    if shown:
+        _label_pill(d, 960, 400, shown, size=88)
     return "dimension"
 
 
@@ -693,7 +720,8 @@ def schematic_kind(text="", variant=0):
         return "load"
     if _num_of(t):
         return "dimension"
-    return ("dimension", "mechanism", "load", "brace")[int(variant or 0) % 4]
+    # v2.3.76 — 숫자가 없는 문장에 치수 도해를 고르면 값이 '0' 으로 찍혔다 → 치수 제외
+    return ("mechanism", "load", "brace")[int(variant or 0) % 3]
 
 
 def _short_keyword(text="", limit=16):
@@ -707,6 +735,17 @@ def _short_keyword(text="", limit=16):
         if w and w in t:
             return w
     return ""
+
+
+def _shorten_words(text, limit=34):
+    """공백(어절) 경계에서 자른다 — '…낮고 넓게 안 만' 처럼 낱말 중간을 자르지 않는다."""
+    t = re.sub(r"\s+", " ", str(text or "")).strip()
+    if len(t) <= int(limit):
+        return t
+    cut = t[:int(limit)]
+    if " " in cut:
+        cut = cut.rsplit(" ", 1)[0]
+    return cut.rstrip(" ,·-—") or t[:int(limit)]
 
 
 def render_graphic(text, out_path, topic="", variant=0, w=1920, h=1080):
@@ -727,7 +766,7 @@ def render_graphic(text, out_path, topic="", variant=0, w=1920, h=1080):
     tp = re.sub(r"\s+", " ", str(topic or "")).strip()
     if tp:
         f_t = hm._font(42, True)
-        head = tp[:34]
+        head = _shorten_words(tp, 34)
         try:
             tw = int(hm._probe().textlength(head, font=f_t)) if f_t is not None else 0
         except Exception:
@@ -750,7 +789,7 @@ def render_graphic(text, out_path, topic="", variant=0, w=1920, h=1080):
         _g_load_scene(d, w, h, accent, label=label)
     elif kind == "dimension":
         _g_dimension_scene(d, w, h, accent, label=label,
-                           value=(num[0] if num else 0.0), unit=(num[1] if num else ""))
+                           value=(num[0] if num else None), unit=(num[1] if num else ""))
     else:
         _g_mechanism_scene(d, w, h, accent, label=label)
     # 대사 핵심어 반투명 오버레이(그림 위) — 문장에 실제로 있는 낱말만

@@ -689,13 +689,15 @@ def _run_how_it_works_pipeline(job, s):
 
 
 # ------------------------------------------------------------------ 파이프라인
-def collect_for_job(user_input, keywords=None, log=print, progress=None):
+def collect_for_job(user_input, keywords=None, log=print, progress=None, historynet=True):
     """자료 수집 — 0건이어도 바로 죽지 않고 AI 역사 지식 개요로 보완한다.
 
     의미 없는 문자열(기호·한 글자)만 실패로 돌려보낸다.
+    v2.3.76 — historynet=False 면 우리역사넷 수집을 건너뛴다(역사 주제가 아닌 편의 참고 근거)
     """
     try:
-        return src_mod.collect(user_input, log=log, progress=progress, keywords=keywords)
+        return src_mod.collect(user_input, log=log, progress=progress, keywords=keywords,
+                               historynet=historynet)
     except RuntimeError as ex:
         if "자료를 찾지 못했습니다" not in str(ex):
             raise
@@ -873,8 +875,12 @@ def run_pipeline(job, plan_override=None, script_override=None):
                     job.log("기사 본문을 읽지 못했습니다 — AI 지식으로 계속합니다")
             job.log("주제: " + job.input)
             kws = (job.base or {}).get("keywords") or []
+            # v2.3.76 — 일상·도시 원리·건강·인포그래픽 등 비역사 편에는 우리역사넷을 붙이지 않는다
+            _use_histnet = not (story_mod.is_health(mode) or story_mod.is_infographic(mode)
+                                or story_mod.is_essay(mode) or story_mod.is_chart(mode)
+                                or story_mod.is_stickman(mode))
             data = collect_for_job(job.input, kws, log=job.log,
-                                   progress=_progress(job, 1, 0, 100))
+                                   progress=_progress(job, 1, 0, 100), historynet=_use_histnet)
             _check_stop(job)
             if yt_pages:                 # 설명란 '참고 자료' 맨 앞에 영상 출처를 남긴다
                 data["pages"] = yt_pages + [p for p in (data.get("pages") or [])
@@ -1014,10 +1020,11 @@ def run_pipeline(job, plan_override=None, script_override=None):
                 mode=mode, preset=preset, folder=job.folder, axis=_axis, channel=_ch_name)
             _check_stop(job)
             # v2.3.56 — 🚦 주제 일관성 가드(curiosity): 딴 주제 문장·장면 제거 — 원 주제 하나만
+            _tg_rep = {}
             if _curio:
                 try:
-                    _grep = curiosity_mod.guard_topic_scenes(scenes, topic_text, plan=plan, log=job.log)
-                    job.result["topicGuard"] = _grep
+                    _tg_rep = curiosity_mod.guard_topic_scenes(scenes, topic_text, plan=plan, log=job.log)
+                    job.result["topicGuard"] = _tg_rep
                 except Exception as ex:
                     job.log("주제 일관성 가드를 건너뜁니다: %s" % str(ex)[:120])
             chars = sum(len(x["text"]) for x in scenes)
@@ -1031,9 +1038,48 @@ def run_pipeline(job, plan_override=None, script_override=None):
                 len(plan["scenes"]),
                 check_chars=not story_mod.is_stickman(mode), mode=mode, preset=preset, settings=s)
             job.log(script_mod.health_text(health))
+            # v2.3.76 — 🚦 주제 일관성 가드가 딴 주제 장면을 덜어내 최소 분량 미달이 되면
+            #   바로 실패로 끝내지 않고, 현재 주제에 맞는 장면만 짧게 1회 보강 생성한 뒤 다시 점검한다.
+            #   (12-30 02:06 경북궁 돌마당: 2,228자(26장면) → 가드가 6문장·3장면 제거 → 1,858자(23장면)
+            #    → 최소 2,200자 실패로 통째 폐기 → 1회 보강으로 살림 · 보강 뒤에도 모자라면 안전 중단)
+            _tg_salvaged = False
+            if _curio and not health.get("ok") and script_mod.topic_guard_shortfall(_tg_rep, health):
+                _tg_salvaged = True
+                _need = max(1, int(health.get("minCharsOriginal") or health.get("minChars") or 0)
+                            - int(health.get("chars") or 0))
+                job.log("주제 일관성 가드로 딴 주제 문장 %d개·장면 %d개가 빠져 대본이 최소 글자 수에 %d자 모자랍니다"
+                        "(%d자 / 최소 %d자) — 현재 주제 장면만 1회 보강합니다"
+                        % (int(_tg_rep.get("removedSentences") or 0), len(_tg_rep.get("droppedScenes") or []),
+                           _need, int(health.get("chars") or 0),
+                           int(health.get("minCharsOriginal") or health.get("minChars") or 0)))
+                try:
+                    _tg_aug = script_mod.augment_short_script(
+                        g, plan, scenes, facts, _need, log=job.log,
+                        should_stop=job.stop.is_set, mode=mode, preset=preset,
+                        extra_rules=extra_rules)
+                    if _tg_aug.get("augmented"):
+                        scenes = _tg_aug.get("scenes") or scenes
+                        job.result["topicGuardSalvage"] = {"augmented": _tg_aug.get("augmented"),
+                                                          "added": _tg_aug.get("added"),
+                                                          "chars": _tg_aug.get("chars"),
+                                                          "picked": _tg_aug.get("picked") or []}
+                        try:
+                            _tg_rep = curiosity_mod.guard_topic_scenes(scenes, topic_text, plan=plan,
+                                                                       log=job.log)
+                            job.result["topicGuardAfterSalvage"] = _tg_rep
+                        except Exception as ex:
+                            job.log("주제 일관성 재점검을 건너뜁니다: %s" % str(ex)[:100])
+                except Exception as ex:
+                    job.log("주제 일관성 보강을 건너뜁니다: %s" % str(ex)[:100])
+                health = script_mod.script_health(
+                    scenes,
+                    _essay_effective_minutes(job.minutes) if story_mod.is_essay(mode) else job.minutes,
+                    len(plan["scenes"]),
+                    check_chars=not story_mod.is_stickman(mode), mode=mode, preset=preset, settings=s)
+                job.log(script_mod.health_text(health))
             # v2.3.74 — 대본이 최소 글자 수에만 살짝 모자라면(90% 이상) 짧은 마무리 보강 1회로 살린다
             #   (12-29 집 PC: 2,126자 / 최소 2,200자 — 74자 부족으로 36분 57초 작업 통째 폐기 → 수리)
-            if not health.get("ok") and script_mod.script_shortfall(scenes, health):
+            if not health.get("ok") and not _tg_salvaged and script_mod.script_shortfall(scenes, health):
                 _need = max(1, int(health.get("minCharsOriginal") or health.get("minChars") or 0)
                             - int(health.get("chars") or 0))
                 job.log("대본이 최소 글자 수에 %d자 모자랍니다(%d자 / 최소 %d자) — 90%% 이상이라 마무리 보강 1회로 살립니다"
@@ -3686,7 +3732,8 @@ def _remote_audio_fix_task(cmd):
 
 
 def _remote_cutaway_shorts_task(cmd):
-    """v2.3.75 — 🏗 AI 설명 그림 건축 고정 프롬프트 제거(비건축 주제 건축 낱말 0 · 핵심 피사체 앵커 · NO BUILDING) — cutaway_shorts 그대로.
+    """v2.3.76 — 🛠 라벨 잘림·도면 '0'·설명란·가드 보강 — cutaway_shorts 그대로.
+    v2.3.75 — 🏗 AI 설명 그림 건축 고정 프롬프트 제거(비건축 주제 건축 낱말 0 · 핵심 피사체 앵커 · NO BUILDING) — cutaway_shorts 그대로.
     v2.3.74 — 🎯 쇼츠 마지막 2.5초 본편 유입 엔딩 훅(0원) · 업로드 직후 첫 댓글 자동 등록(commentThreads.insert) — cutaway_shorts 그대로.
     v2.3.73 — 🛠 연속 유사 구도 자동 수리 · 차단 시 미리보기 배달 · channelId/preset 라벨 수리.
     v2.3.72 — 🎬 cutaway_shorts 0원 9:16 단면도 애니메이션(밝은 배경 · 2K 1440×2560 · 추적 카메라 · CRF 14).
@@ -4632,20 +4679,47 @@ AI_NOTICE = ("[안내] 본 영상 속 장면은 AI로 재현한 이미지·영�
              "기록·줄거리를 바탕으로 재구성한 해설 영상입니다.")
 
 
+def _notice_grams(text):
+    """v2.3.76 — 안내 문구 비교용 2글자 묶음 집합(기호·공백 제거)."""
+    t = re.sub(r"[^0-9A-Za-z가-힣]", "", str(text or "")).lower()
+    return {t[i:i + 2] for i in range(max(0, len(t) - 1))}
+
+
+def _dedupe_notices(blocks):
+    """v2.3.76 — 설명란 안내·면책 블록 중복 제거 — 앞 안내에 이미 담긴 문구는 다시 넣지 않는다."""
+    kept, seen = [], []
+    for blk in blocks or []:
+        text, head = (blk if isinstance(blk, (list, tuple)) else (blk, ""))
+        text = str(text or "").strip()
+        if not text:
+            continue
+        g = _notice_grams(text)
+        if g and any(len(g & sg) / float(len(g)) >= 0.55 for sg in seen):
+            continue
+        kept.append((text, str(head or "")))
+        seen.append(g)
+    return kept
+
+
 def _description_text(meta, chapters, data, credits=None, mode=""):
     """유튜브 설명란(후킹 + AI 안내 + 챕터 타임스탬프 + 자료 + 해시태그 + 이미지 출처)."""
     _chn = str((meta or {}).get("channelName") or "").strip() or None
     _tp = str((meta or {}).get("topic") or "").strip()
     _ps = str((meta or {}).get("preset") or "").strip()      # v2.3.50 — 일상·도시 원리 분기
     desc = [meta.get("description", "").strip(), ""]
-    for notice in story_mod.notices(mode, channel=_chn, topic=_tp, preset=_ps):
-        desc += [notice, ""]
+    # v2.3.76 — 설명란 [안내]·면책 문구 중복 정리: 같은 안내(예: AI 표시 3줄)는 한 번만
+    _nblocks = [(n, "") for n in (story_mod.notices(mode, channel=_chn, topic=_tp, preset=_ps) or [])]
     # v2.3.41 — 채널별 면책 안내 + 헬마드 사실 검증 기준 안내(수치 출처·연도 기준)
     if meta.get("channelDisclaimer"):
-        desc += [str(meta.get("channelDisclaimer")).strip(), ""]
+        _nblocks.append((str(meta.get("channelDisclaimer")).strip(), ""))
     if meta.get("factCheckNote"):
-        desc += ["■ 기준 안내", str(meta.get("factCheckNote")).strip(), ""]
-    desc += [(story_mod.ai_notice(mode, channel=_chn, preset=_ps) or AI_NOTICE), ""]
+        _nblocks.append((str(meta.get("factCheckNote")).strip(), "■ 기준 안내"))
+    _nblocks.append(((story_mod.ai_notice(mode, channel=_chn, preset=_ps) or AI_NOTICE), ""))
+    for _ntext, _nhead in _dedupe_notices(_nblocks):
+        if _nhead:
+            desc += [_nhead, _ntext, ""]
+        else:
+            desc += [_ntext, ""]
     if meta.get("chartNote"):
         desc += ["■ 차트 기준", str(meta.get("chartNote")), ""]
     is_info = story_mod.is_infographic(mode) or story_mod.is_health(mode) or story_mod.is_essay(mode)

@@ -31,6 +31,17 @@ STOPWORDS = {
     "하지만", "그러나", "운명", "선택", "마지막", "처음", "세계", "한국", "대한민국",
 }
 
+# v2.3.76 — 주제와 무관한 낱말(“평범한” 등)이 우리역사넷 검색·발췌 일치로 둔갑해
+#   자동차 영상에 고조선·원광·이색 사료가 붙던 사고를 막는다(평범한·낮고·넓게 …).
+GENERIC_TOPIC_TERMS = {
+    "평범한", "보통", "보통의", "진짜", "정말", "과연", "어떤", "이런", "그런", "저런",
+    "가장", "매우", "아주", "다시", "함께", "모든", "다른", "같은", "새로운", "오래된",
+    "작은", "큰", "높은", "낮은", "낮고", "넓게", "넓은", "빠른", "느린", "많은", "적은",
+    "쉬운", "어려운", "중요한", "특별한", "단순한", "흔한", "신기한", "우리", "사람",
+    "사람들", "이유", "비밀", "방법", "원리", "구조", "문제", "해결", "세상", "한국",
+    "대한", "요즘", "옛날", "매일", "항상", "절대", "만들까", "스포츠카처럼", "만들었을까",
+}
+
 
 def _strip_particle(w):
     """'이순신의' → '이순신', '결단과' → '결단' (2자 이상일 때만)."""
@@ -49,7 +60,7 @@ def split_keywords(text, limit=6):
     out = []
     for raw in re.split(r"[^\w가-힣]+", t):
         w = _strip_particle(raw.strip())
-        if len(w) < 2 or w.lower() in STOPWORDS:
+        if len(w) < 2 or w.lower() in STOPWORDS or w in GENERIC_TOPIC_TERMS:
             continue
         if re.fullmatch(r"[\d.]+|[a-zA-Z]", w):
             continue
@@ -87,11 +98,16 @@ def relevance_terms(text, limit=6):
 
 
 def is_relevant_hit(item, terms):
-    """검색 결과(제목·발췌)가 주제어 중 하나를 담고 있는가 (공백·‘궁’ 띄어쓰기 차이 무시)."""
+    """검색 결과(제목·발췌)가 주제어 중 하나를 담고 있는가 (공백·‘궁’ 띄어쓰기 차이 무시).
+
+    v2.3.76 — '평범한' 같은 수식어·일반 낱말은 발췌에 스쳐도 주제 일치로 치지 않는다.
+    """
     blob = re.sub(r"\s+", "", str((item or {}).get("title") or "") + str((item or {}).get("snippet") or ""))
     for t in terms or []:
         tt = re.sub(r"\s+", "", str(t or ""))
-        if tt and tt in blob:
+        if not tt or tt in GENERIC_TOPIC_TERMS:
+            continue
+        if tt in blob:
             return True
     return False
 
@@ -645,11 +661,13 @@ def fetch_article(url, limit=12000):
             "len": min(len(body), limit)}
 
 
-def collect(user_input, log=print, progress=None, keywords=None):
+def collect(user_input, log=print, progress=None, keywords=None, historynet=True):
     """자료 수집 결과 dict.
 
     긴 AI 제목을 통째로 검색해 0건이 나오면, 조사·수식어를 떼어 낸 핵심어로 다시 찾아
     문서를 합친다. 그래도 없으면 run_pipeline이 AI 지식 개요로 넘어간다.
+    v2.3.76 — historynet=False 면 우리역사넷(국사편찬위원회) 수집을 건너뛴다
+      (일상·도시 원리·건강·인포그래픽 등 역사 주제가 아닌 편에 옛 역사 사료가 섞이지 않게).
     """
     info = split_input(user_input)
     kw = info["value"]
@@ -696,7 +714,8 @@ def collect(user_input, log=print, progress=None, keywords=None):
         log("나무위키가 막혀 있어 위키백과 자료로 대본을 만듭니다.")
 
     # 1-b) 우리역사넷(국사편찬위원회) — 사료·신편 한국사 본문을 함께 가져온다 (v2.2.6)
-    if info["kind"] in ("namu", "wiki", "keyword"):
+    #   v2.3.76 — 역사 주제(historynet=True)일 때만 — 비역사 주제에 딴 역사 사료가 붙지 않게
+    if historynet and info["kind"] in ("namu", "wiki", "keyword"):
         prog(25, "우리역사넷(국사편찬위원회) 찾는 중…")
         try:
             hn = fetch_historynet(search, log)

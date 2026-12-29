@@ -16,7 +16,7 @@ import re
 
 from . import subtitle as sub_mod
 from . import thumbnail as thumb_mod
-from .util import ensure_dir
+from .util import ensure_dir, shorten_words
 
 MODE = "infographic"
 DEFAULT_PRESET = "science"
@@ -247,8 +247,9 @@ def narration_hint(preset=""):
 def _clean_short(text, limit):
     t = re.sub(r"\s+", " ", str(text or "")).strip()
     t = t.replace("**", "").replace("\"", "").replace("'", "").strip(" .·-:;")
+    # v2.3.76 — 낱말 중간 잘림 대신 어절 경계에서 자른다
     if len(t) > limit:
-        t = t[:limit].rstrip()
+        t = shorten_words(t, limit)
     return t
 
 

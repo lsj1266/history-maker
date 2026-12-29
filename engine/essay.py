@@ -29,7 +29,7 @@ import urllib.request
 
 from . import thumbnail as thumb_mod
 from . import video as video_mod
-from .util import ensure_dir
+from .util import ensure_dir, shorten_words
 
 MODE = "essay"
 DEFAULT_PRESET = "philosophy"
@@ -1453,7 +1453,7 @@ def chapter_markers(scene_plan, scenes):
         label = meta.get("chapter_label") or chapter_label(no, title)
         key = (no, title)
         if last is None or key != last:
-            out.append({"t": int(round(acc)), "label": _s(label, 30), "scene": i,
+            out.append({"t": int(round(acc)), "label": shorten_words(label, 30), "scene": i,
                         "sub": _s(meta.get("chapter_sub") or "", 40)})
             last = key
         acc += max(0.0, float((scp or {}).get("duration") or 0.0) - XFADE)

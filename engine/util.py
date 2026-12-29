@@ -27,6 +27,83 @@ def ensure_dir(p):
     return p
 
 
+# ---------------------------------------------------------------- v2.3.76 숫자·단위 낱말 경계
+# 성재님 2026-12-29 — 승용차 편 컷 14: 대사 '평범한 4도어 세단'의 숫자 '4' + 단위 '도' 로 잘라
+#   콜아웃·치수선에 '4도' 가 떴다(원래 낱말은 '4도어'). '4도' 가 '4도어'의 앞부분이면 숫자로 보지 않는다.
+UNIT_TAIL_PARTICLES = (
+    "의", "은", "는", "이", "가", "을", "를", "에", "에게", "에서", "으로", "로", "와", "과",
+    "도", "만", "까지", "부터", "씩", "쯤", "째", "간", "동안", "정도", "가량", "안팎",
+    "이상", "이하", "아래", "넘게", "마다", "나", "마리", "당", "보다", "처럼",
+    "입니다", "이에요", "예요", "이다", "인", "라", "다", "죠", "요", "네", "고", "면",
+    "서", "밖에", "뿐", "이나", "하며", "하면서", "하고", "하면", "해서", "하게", "입",
+    "짜리",
+)
+
+
+def unit_word_boundary(text, end):
+    """숫자+단위 매치 끝이 낱말 경계인가 — '4도어'의 '4도'처럼 더 큰 낱말의 앞부분이면 False."""
+    t = str(text or "")
+    try:
+        i = int(end)
+    except Exception:
+        return True
+    if i >= len(t):
+        return True
+    ch = t[i]
+    if not ("가" <= ch <= "힣"):
+        return True                       # 공백·문장부호·숫자·영문 = 경계
+    rest = t[i:i + 6]
+    return any(rest.startswith(p) for p in UNIT_TAIL_PARTICLES)
+
+
+_TRAILING_PARTICLES = ("의", "에", "에서", "으로", "로", "을", "를", "은", "는", "이", "가",
+                       "와", "과", "도", "만", "까지", "부터", "하고", "이나", "보다", "처럼", "마다")
+
+
+def shorten_words(text, limit=24):
+    """v2.3.76 — 설명란 타임스탬프·라벨을 어절 경계에서 자른다.
+
+    '4도어 세단 — 매일 보는 평범한 4도어 세' 처럼 글자 수로 낱말·조사를 중간에서
+    끊던 것을 공백 경계로 자르고, 끝에 홀로 남은 조사는 걷어낸다.
+    """
+    t = re.sub(r"\s+", " ", str(text or "")).strip()
+    lim = max(4, int(limit or 24))
+    if len(t) <= lim:
+        return t.strip(" .·-—:;,")
+    cut = t[:lim]
+    if " " in cut:
+        cut = cut.rsplit(" ", 1)[0]
+    cut = cut.rstrip(" ,·-—:;")
+    parts = cut.rsplit(" ", 1)
+    if len(parts) == 2 and parts[1] in _TRAILING_PARTICLES:
+        cut = parts[0].rstrip(" ,·-—:;")
+    if len(cut) > lim:
+        cut = cut[:lim]
+    return cut or t[:lim]
+
+
+def whole_word_at(text, token, limit=14):
+    """'4도' 가 대사 '4도어' 의 앞부분일 뿐이면 낱말 전체('4도어')로 — 너무 길면 ''(버림)."""
+    t = str(text or "")
+    b = str(token or "").strip()
+    if not b or not t:
+        return b
+    i = t.find(b)
+    if i < 0:
+        return b
+    j = i + len(b)
+    if j >= len(t) or not ("가" <= t[j] <= "힣"):
+        return b
+    rest = t[j:j + 6]
+    if any(rest.startswith(p) for p in UNIT_TAIL_PARTICLES):
+        return b                          # 조사('6개의')는 낱말이 이어진 게 아니다
+    k = j
+    while k < len(t) and not t[k].isspace() and t[k] not in ",.!?·'\"()[]{}<>:;…—":
+        k += 1
+    word = t[i:k]
+    return word if len(word) <= int(limit) else ""
+
+
 def safe_name(s, limit=60):
     s = re.sub(r"[\\/:*?\"<>|\r\n\t]", " ", str(s))
     s = re.sub(r"\s+", " ", s).strip().strip(".")

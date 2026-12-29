@@ -27,7 +27,7 @@ import re
 import urllib.parse
 import urllib.request
 
-from .util import ensure_dir
+from .util import ensure_dir, whole_word_at, shorten_words
 from . import pace as pace_mod
 from . import curiosity as curiosity_mod   # v2.3.50 — 🏙️ 일상·도시 원리 전용 프리셋
 from . import motion_gfx as motion_gfx_mod  # v2.3.66 — 🎞 0원 모션그래픽(머니체크 막대·콜아웃 등장)
@@ -4504,6 +4504,8 @@ def _curiosity_image_led(plan_specs):
                 if not big:
                     m = _KEY_CARD_NUM_RE.search(txt)
                     big = m.group(0) if m else ""
+                # v2.3.76 — '4도' 가 대사 '4도어' 의 앞부분일 뿐이면 낱말 전체로 / 길면 버린다
+                big = whole_word_at(txt, big, 14)
                 title = str(gsl.get("title") or gsl.get("label") or "").strip()
                 if title and ntx and motion_gfx_mod.norm_text(title) not in ntx:
                     title = _sentence_title(txt, "")
@@ -6143,13 +6145,15 @@ def chapter_markers(scene_plan, scenes, xfade=None):
     last = None
     for i, sc in enumerate(scene_plan or []):
         meta = scenes[i] if i < len(scenes) and isinstance(scenes[i], dict) else {}
-        name = _s(meta.get("heading") or slide_heading(meta.get("slide"), i) or ("장면 %d" % (i + 1)), 24)
+        # v2.3.76 — 글자 수 컷으로 낱말 중간을 자르지 않는다('…평범한 4도어 세' → 어절 경계)
+        name = shorten_words(meta.get("heading") or slide_heading(meta.get("slide"), i)
+                             or ("장면 %d" % (i + 1)), 24)
         if last is None or name != last:
             out.append({"t": int(round(acc)), "label": name, "scene": i, "sub": ""})
             last = name
         acc += max(0.0, float((sc or {}).get("duration") or 0.0) - xf)
     if not out and scenes:
-        out.append({"t": 0, "label": _s(scenes[0].get("heading") or "건강 도표", 24),
+        out.append({"t": 0, "label": shorten_words(scenes[0].get("heading") or "건강 도표", 24),
                     "scene": 0, "sub": ""})
     return out
 
