@@ -3686,7 +3686,8 @@ def _remote_audio_fix_task(cmd):
 
 
 def _remote_cutaway_shorts_task(cmd):
-    """v2.3.74 — 🎯 쇼츠 마지막 2.5초 본편 유입 엔딩 훅(0원) · 업로드 직후 첫 댓글 자동 등록(commentThreads.insert) — cutaway_shorts 그대로.
+    """v2.3.75 — 🏗 AI 설명 그림 건축 고정 프롬프트 제거(비건축 주제 건축 낱말 0 · 핵심 피사체 앵커 · NO BUILDING) — cutaway_shorts 그대로.
+    v2.3.74 — 🎯 쇼츠 마지막 2.5초 본편 유입 엔딩 훅(0원) · 업로드 직후 첫 댓글 자동 등록(commentThreads.insert) — cutaway_shorts 그대로.
     v2.3.73 — 🛠 연속 유사 구도 자동 수리 · 차단 시 미리보기 배달 · channelId/preset 라벨 수리.
     v2.3.72 — 🎬 cutaway_shorts 0원 9:16 단면도 애니메이션(밝은 배경 · 2K 1440×2560 · 추적 카메라 · CRF 14).
     v2.3.71 — 성재님 "배경을밝게해" · "신비한건축같은 글씨체.영상수준으로":

@@ -1347,21 +1347,102 @@ AI_EXPLAIN_CAMERAS = ("zoom_in", "pan_right", "zoom_out", "pan_left")
 # v2.3.72 — 접두어에서 'isometric' 고정을 뺐다. 이제 컷마다 카메라 앵글을
 #   AI_SHOT_ANGLES 풀에서 강제로 돌리므로, 모든 컷이 같은 아이소메트릭 단면도로 나오던
 #   문제(성재님 2026-12-29 ytsFIvWMPmk "같은 그림이 번갈아 나온다")를 근본 수리.
+# v2.3.75 — 건축 고정 프롬프트 제거 (성재님 2026-12-29 승용차 편 202612291737_1b0376)
+#   승용차 주제인데 AI 설명 그림 18컷 + 썸네일이 전부 흰 건물로 나와 자체 검수가 업로드를 차단했다.
+#   원인: 아래 접두어·꼬리에 'architectural' · 'architecture explainer video' · 'architectural and
+#   engineering cutaway' 가 모든 주제에 박혀 있었고, 앵글 문구도 'structure' · 'ground and the
+#   interior' · 'site plan' 이었다 + 승용차·차체·스포츠카 같은 핵심 피사체 낱말이 사전에 없어
+#   VIDEO SUBJECT 앵커가 'a road' 하나뿐이었다.
+#   → 기본(비건축)은 건축 낱말이 없는 engineering explainer 로 두고, 주제가 실제 건축·건물·
+#     아파트·다리·엘리베이터(건물 내부)일 때만 건축 문구(_ARCH)를 쓴다.
 AI_EXPLAIN_STYLE_PREFIX = (
-    "Clean bright 3D architectural and engineering explainer illustration for a premium "
-    "architecture explainer video: "
+    "Clean bright 3D engineering explainer illustration for a premium "
 )
+AI_EXPLAIN_STYLE_PREFIX_PLAIN = AI_EXPLAIN_STYLE_PREFIX + "explainer video: "
+AI_EXPLAIN_STYLE_PREFIX_ARCH = AI_EXPLAIN_STYLE_PREFIX + "architecture explainer video: "
 AI_EXPLAIN_STYLE_TAIL = (
-    "clean architectural and engineering cutaway, crisp sharp detail, soft studio lighting, "
+    "crisp sharp detail, soft studio lighting, "
     "vivid natural colors, light cream-white background, clear separation of parts, "
     "balanced composition, 16:9 widescreen, ultra sharp, high detail, "
     "text-free image, no letters, no words, no numbers, no labels, no captions, "
     "no watermark, no logo, no people, no faces"
 )
+AI_EXPLAIN_STYLE_TAIL_PLAIN = "clean engineering cutaway, " + AI_EXPLAIN_STYLE_TAIL
+AI_EXPLAIN_STYLE_TAIL_ARCH = "clean architectural and engineering cutaway, " + AI_EXPLAIN_STYLE_TAIL
 AI_EXPLAIN_NEGATIVE = (
     "text, letters, words, numbers, labels, captions, subtitles, watermark, logo, "
     "signature, blurry, low quality, dark, people, faces, hands, photorealistic human"
 )
+# v2.3.75 — 비건축 주제 네거티브. Pollinations·HF FLUX 는 negative 인자가 없어 프롬프트 안에도
+#   같은 금지 문구(NO BUILDING …)를 넣는다(ai_prompt_for_cut).
+AI_BUILDING_NEGATIVE = (
+    "building, buildings, apartment, apartment building, house, houses, architectural model, "
+    "architecture, skyscraper, office building, tower, glass facade, city skyline, "
+    "construction site building"
+)
+# 주제가 건축·건물·아파트·다리·엘리베이터(건물 내부)일 때만 True — 건축 문구·건축 네거티브 분기
+ARCH_TOPIC_WORDS = (
+    "건축", "건물", "빌딩", "아파트", "마천루", "초고층", "고층", "주상복합", "오피스텔", "상가",
+    "주택", "한옥", "양옥", "교량", "현수교", "사장교", "교각", "고가도로",
+    "엘리베이터", "승강기", "에스컬레이터", "옥상", "계단", "주차장", "터널", "지하철",
+    "공항", "타워", "성당", "궁궐", "돔", "경기장", "아치", "돌담", "담장",
+)
+_ARCH_HOME_CTX = ("무너", "버티", "짓", "지어", "구조", "기초", "골조", "층", "서 있", "세우")
+# 영문 묘사에 건축물 낱말이 들어 있나 — 비건축 주제 프롬프트에서 걸러 낸다.
+_ARCH_TERM_WORDS = ("building", "apartment", "architect", "skyscraper", "house", "facade",
+                    "window frame", "wall insulation", "concrete wall", "brick wall",
+                    "steel column", "concrete column", "rooftop", "site plan")
+
+
+def is_architecture_topic(topic=""):
+    """v2.3.75 — 주제가 실제 건축·건물·아파트·다리·엘리베이터(건물 내부)인가.
+
+    '평범한 승용차는 왜 …' · '세탁기 탈수 시 …' · '공사장 철판 가림막 …' 은 False(비건축).
+    """
+    t = str(topic or "")
+    if not t.strip():
+        return False
+    for w in ARCH_TOPIC_WORDS:
+        if w and w in t:
+            return True
+    if re.search(r"(?<![가-힣])다리", t):
+        return True
+    if re.search(r"집(?:이|은|는|을|를|의|에서|에)", t) and any(k in t for k in _ARCH_HOME_CTX):
+        return True
+    return False
+
+
+def arch_terms_in(phrase=""):
+    """v2.3.75 — 영문 묘사 안에 건축물 낱말이 있나(없으면 [])."""
+    low = str(phrase or "").lower()
+    return [w for w in _ARCH_TERM_WORDS if w in low]
+
+
+# v2.3.75 — 비건축 주제에서 앵글 문구의 structure · ground and the interior · site plan 을
+#   주제 피사체(subject) 말로 바꾼다(앞 30글자는 그대로 — 기존 계약 유지).
+_ARCH_SHOT_SWAPS = (
+    ("looking up at the structure from ground level, tall vertical perspective, open sky behind",
+     "looking up at the subject from ground level, low camera angle, open sky behind"),
+    ("slicing through the ground and the interior, showing the buried and hidden parts below the surface layer",
+     "slicing through the subject and the ground beneath it, showing the hidden internal parts below the surface layer"),
+    ("spread flat like a site plan", "spread flat like a technical diagram"),
+    ("sweeping against the structure", "sweeping against the subject"),
+    ("standing beside the structure", "standing beside the subject"),
+    ("the whole structure in frame with its surroundings", "the whole subject in frame with its surroundings"),
+)
+
+
+def ai_shot_en_for(shot, topic=""):
+    """v2.3.75 — 주제에 맞는 앵글 문구. 건축 주제는 원문 그대로, 비건축은 structure 를 subject 로."""
+    if isinstance(shot, str):
+        shot = ai_shot_by_id(shot) or {}
+    en = str((shot or {}).get("en") or "")
+    if not en or is_architecture_topic(topic):
+        return en
+    out = en
+    for a, b in _ARCH_SHOT_SWAPS:
+        out = out.replace(a, b)
+    return out
 AI_ANGLE_VARIANTS = (
     "",
     ", alternate three-quarter viewpoint, slightly closer cutaway focus, same clean explainer style",
@@ -1465,6 +1546,26 @@ AI_WEAK_HINTS = (
 
 # 대본 한국어 낱말 → 그림 속 사물·동작 (영문, 글자 없는 시각 묘사만)
 AI_VISUAL_TERMS = (
+    # v2.3.75 — 자동차·생활 기계 핵심 피사체 (비건축 주제에서 주인공이 되게 — 승용차 편 건물 오매칭 수리)
+    ("승용차", "a modern passenger sedan car with four doors and a roof"),
+    ("세단", "a four-door sedan car"),
+    ("스포츠카", "a low wide sleek sports car with a long hood"),
+    ("차체", "a car body shell cutaway showing the roof, floor pan and chassis"),
+    ("자동차", "a car"),
+    ("과속방지턱", "a speed bump across the road with a car passing over it"),
+    ("방지턱", "a speed bump across the road with a car passing over it"),
+    ("서스펜션", "a car suspension with coil springs, shock absorbers and control arms"),
+    ("엔진", "a car engine cutaway with pistons and crankshaft"),
+    ("오일팬", "an engine oil pan bolted under the engine block"),
+    ("배기", "a car exhaust pipe and muffler under the floor"),
+    ("범퍼", "a car front bumper"),
+    ("바퀴", "a car wheel and tire"),
+    ("타이어", "a car tire"),
+    ("공기저항", "airflow streamlines flowing over a car body"),
+    ("와류", "swirling air vortices behind a car"),
+    ("세탁기", "a washing machine cutaway showing the outer tub and spin drum"),
+    ("탈수", "a washing machine spinning at high speed with a shaking drum"),
+    ("드럼", "a washing machine spin drum"),
     ("평형추", "a heavy steel counterweight riding on vertical guide rails beside the elevator car"),
     ("조속기", "a speed governor pulley with a thin tensioned steel rope and rotating flyweights"),
     ("비상정지", "a spring-loaded safety gear clamp biting onto the steel guide rail"),
@@ -1557,6 +1658,15 @@ AI_VISUAL_TERMS = (
     ("강풍", "strong wind lines hitting the tall fence"),
     ("바람", "wind-flow arrows pressing against the fence surface"),
 )
+# v2.3.75 — 가림막 편 전용 낱말·바람 묘사가 다른 주제(승용차 공기저항 등)에 새지 않게 분리한다.
+_AI_FENCE_TOPIC_WORDS = ("가림막", "철판", "판넬", "울타리", "방음벽", "공사장", "펜스")
+_AI_FENCE_ONLY_WORDS = ("가림막", "강판", "판넬", "버팀대", "버팀 파이프", "버팀", "대각선",
+                        "앵커", "지지대", "삼각", "방진망", "살수", "철판")
+_AI_FENCE_WIND_GENERIC = {
+    "태풍": "strong storm wind streaks blowing across the scene",
+    "강풍": "strong wind streaks sweeping past the subject",
+    "바람": "wind-flow arrows flowing around the subject",
+}
 _AI_FLOW_WORDS = ("힘", "하중", "무게", "분산", "당김", "밀", "흐름", "방향", "압력",
                   "전기", "열", "공기", "위로", "아래로", "순환", "이동", "배출", "물")
 
@@ -1660,19 +1770,36 @@ def select_ai_cuts(cuts, max_n=None, min_n=None):
     return [{"index": r["index"], "score": r["score"], "text": r["_clean"]} for r in chosen[:mx]]
 
 
-def ai_visual_terms(text="", limit=4):
-    """한국어 장면 설명 → 영문 시각 묘사 조각(사물·메커니즘)."""
+def is_fence_topic(topic=""):
+    """v2.3.75 — 공사장 철판 가림막 결 주제인가(바람·태풍 묘사를 가림막 말로 쓸 때만)."""
+    t = str(topic or "")
+    return any(w in t for w in _AI_FENCE_TOPIC_WORDS)
+
+
+def ai_visual_terms(text="", limit=4, topic=None):
+    """한국어 장면 설명 → 영문 시각 묘사 조각(사물·메커니즘).
+
+    v2.3.75 — topic 을 주면 가림막 전용 낱말(fence surface 등)을 다른 주제에서는 쓰지 않고,
+    바람·태풍·강풍은 주제 피사체 기준의 일반 바람 묘사로 바꾼다.
+    """
     t = str(text or "")
     out = []
+    _fence = None if topic is None else is_fence_topic(topic)
     for ko, en in AI_VISUAL_TERMS:
         if ko == "레일" and "가이드 레일" in t:
             continue
         if ko == "가이드레일" and "가이드 레일" in t:
             continue
-        if ko and ko in t and en not in out:
-            out.append(en)
-            if len(out) >= int(limit):
-                break
+        if ko and ko in t:
+            if _fence is False and ko in _AI_FENCE_ONLY_WORDS:
+                continue
+            _en = en
+            if _fence is False and ko in _AI_FENCE_WIND_GENERIC:
+                _en = _AI_FENCE_WIND_GENERIC[ko]
+            if _en not in out:
+                out.append(_en)
+                if len(out) >= int(limit):
+                    break
     return out
 
 
@@ -1685,6 +1812,12 @@ def ai_visual_terms(text="", limit=4):
 # → 모든 AI 설명 그림 프롬프트 맨 앞에 **그 영상의 정확한 주제(제목 앞머리)** 를 못 박고,
 #   주제에 없는 다른 시설(지하철·지하 배관·철골 건물·파이프라인·고층 빌딩)은 금지한다.
 SUBJECT_KO_EN = (
+    # v2.3.75 — 자동차 핵심 피사체 (승용차 편 앵커가 'a road' 하나뿐이던 문제 수리)
+    ("승용차", "a modern passenger sedan car with four doors and a roof"),
+    ("세단", "a four-door sedan car"),
+    ("스포츠카", "a low wide sleek sports car with a long hood"),
+    ("자동차", "a car"),
+    ("차체", "a car body shell cutaway showing the roof, floor pan and chassis"),
     ("가림막", "a temporary steel construction hoarding fence made of flat metal panels on posts"),
     ("공사장", "a construction site"),
     ("철판", "a flat steel plate panel"),
@@ -1703,6 +1836,15 @@ SUBJECT_KO_EN = (
     ("터널", "a road tunnel"),
     ("지하철", "a subway train"),
     ("아파트", "an apartment building"),
+    # v2.3.75 — 건축 주제 앵커 (초고층 빌딩 편이 가림막 바람 묘사로 앵커되던 문제 수리)
+    ("초고층", "a very tall supertall skyscraper tower"),
+    ("고층", "a tall high-rise building"),
+    ("빌딩", "a modern high-rise office building"),
+    ("마천루", "a supertall skyscraper tower"),
+    ("건물", "a building"),
+    ("건축", "a building structure"),
+    ("주택", "a house"),
+    ("한옥", "a traditional Korean hanok house"),
     ("아스팔트", "an asphalt road surface"),
     ("도로", "a road"),
     ("신호등", "a traffic light"),
@@ -1718,7 +1860,8 @@ SUBJECT_KO_EN = (
     ("에어컨", "an air conditioner"),
     ("보일러", "a boiler"),
     ("정수기", "a water purifier"),
-    ("세탁기", "a washing machine"),
+    ("세탁기", "a washing machine cutaway showing the outer tub and spin drum"),
+    ("탈수", "a washing machine spinning at high speed with a shaking drum"),
     ("비계", "construction scaffolding"),
     ("크레인", "a construction crane"),
     ("방음벽", "a roadside noise barrier wall"),
@@ -1771,24 +1914,43 @@ def subject_phrase(topic=""):
 
 
 def subject_anchor_en(subject=""):
-    """v2.3.60 — 주제 한 덩이 → 영문 묘사 (아는 낱말만 · 없으면 '')."""
+    """v2.3.60 — 주제 한 덩이 → 영문 묘사 (아는 낱말만 · 없으면 '').
+
+    v2.3.75 — 이미 맞은 한국어 낱말은 다시 붙이지 않고, 가림막 전용 낱말·비건축 주제의
+    건축물 낱말은 앵커에서도 뺀다(초고층 빌딩이 '가림막 바람'으로 앵커되던 문제).
+    """
     s = str(subject or "")
-    out = []
+    arch = is_architecture_topic(s)
+    fence = is_fence_topic(s)
+    out, seen = [], set()
     for ko, en in SUBJECT_KO_EN:
         if ko and ko in s and en not in out:
             out.append(en)
+            seen.add(ko)
             if len(out) >= 3:
                 break
     for ko, en in AI_VISUAL_TERMS:
         if len(out) >= 3:
             break
-        if ko and ko in s and en not in out:
-            out.append(en)
+        if not ko or ko in seen or ko not in s:
+            continue
+        if not fence and ko in _AI_FENCE_ONLY_WORDS:
+            continue
+        _en = en
+        if not fence and ko in _AI_FENCE_WIND_GENERIC:
+            _en = _AI_FENCE_WIND_GENERIC[ko]
+        if not arch and arch_terms_in(_en):
+            continue
+        if _en not in out:
+            out.append(_en)
     return ", ".join(out)
 
 
 def drift_terms_allowed(phrase="", subject=""):
-    """v2.3.60 — 이 영문 묘사가 주제(제목)에 맞나. 딴 시설(지하철·배관·철골…)은 주제에 있을 때만."""
+    """v2.3.60 — 이 영문 묘사가 주제(제목)에 맞나. 딴 시설(지하철·배관·철골…)은 주제에 있을 때만.
+
+    v2.3.75 — 비건축 주제면 건물·아파트·창틀·담장 같은 건축물 낱말도 버린다.
+    """
     low = str(phrase or "").lower()
     subj = str(subject or "")
     for key, kos in _DRIFT_EN_KO:
@@ -1797,11 +1959,16 @@ def drift_terms_allowed(phrase="", subject=""):
                 return False
             if not any(k in subj for k in kos):
                 return False
+    if not is_architecture_topic(subj) and arch_terms_in(low):
+        return False
     return True
 
 
 def ai_negative_for(topic=""):
-    """v2.3.60 — 주제에 없는 딴 시설(지하철·지하 배관·고층 철골 건물)을 네거티브로 막는다."""
+    """v2.3.60 — 주제에 없는 딴 시설(지하철·지하 배관·고층 철골 건물)을 네거티브로 막는다.
+
+    v2.3.75 — 주제가 건축이 아니면 건물·아파트·건축 모형·마천루도 네거티브에 넣는다.
+    """
     subj = subject_phrase(topic)
     extra = []
     for kos, en in ((("지하철", "지하", "터널"),
@@ -1811,6 +1978,8 @@ def ai_negative_for(topic=""):
                      "high-rise steel building frame, skyscraper")):
         if not any(k in subj for k in kos):
             extra.append(en)
+    if not is_architecture_topic(topic):
+        extra.append(AI_BUILDING_NEGATIVE)
     if not extra:
         return AI_EXPLAIN_NEGATIVE
     return AI_EXPLAIN_NEGATIVE + ", " + ", ".join(extra) + ", unrelated facility, off-topic objects"
@@ -1826,13 +1995,22 @@ def ai_prompt_for_cut(text="", topic="", index=0, variant=0, shot=None):
     t = str(text or "")
     tp = str(topic or "")
     subj = subject_phrase(tp)
+    arch = is_architecture_topic(tp) or is_architecture_topic(subj)
     anchor = subject_anchor_en(subj)
-    bits = [b for b in ai_visual_terms(t, limit=4) if drift_terms_allowed(b, subj)]
+
+    def _ok(b):
+        if not b or not drift_terms_allowed(b, subj):
+            return False
+        if not arch and arch_terms_in(b):
+            return False
+        return True
+
+    bits = [b for b in ai_visual_terms(t, limit=4, topic=tp) if _ok(b)]
     if not bits:
-        bits = [b for b in ai_visual_terms(tp, limit=3) if drift_terms_allowed(b, subj)]
+        bits = [b for b in ai_visual_terms(tp, limit=3, topic=tp) if _ok(b)]
     if not bits:
         qs = topic_queries(t + " " + tp, limit=3)
-        bits = ["a cutaway view of " + q for q in qs if q and drift_terms_allowed(q, subj)]
+        bits = ["a cutaway view of " + q for q in qs if q and _ok(q)]
     if not bits:
         if anchor:
             bits = ["a clear cutaway of " + anchor.split(",")[0].strip()]
@@ -1841,7 +2019,7 @@ def ai_prompt_for_cut(text="", topic="", index=0, variant=0, shot=None):
         else:
             bits = ["a clear cutaway view of the everyday urban mechanism described in the scene"]
     # 장면이 주제와 어떻게 이어지는지 한 조각 더 — 같은 편 안 스타일·맥락 유지
-    t_bits = [b for b in ai_visual_terms(tp, limit=1) if drift_terms_allowed(b, subj)]
+    t_bits = [b for b in ai_visual_terms(tp, limit=1, topic=tp) if _ok(b)]
     if t_bits and t_bits[0] not in bits:
         bits = bits[:3] + t_bits
     scene = "; ".join(bits)
@@ -1862,19 +2040,38 @@ def ai_prompt_for_cut(text="", topic="", index=0, variant=0, shot=None):
             _shot = None
     if _shot is None:
         _shot = AI_SHOT_ANGLES[(int(variant or 0) + int(index or 0)) % len(AI_SHOT_ANGLES)]
+    # v2.3.75 — 건축 주제만 건축 문구, 비건축 주제는 건축 낱말 없는 문구 + '건물 금지' 명시
+    if arch:
+        style_prefix = AI_EXPLAIN_STYLE_PREFIX_ARCH
+        style_tail = AI_EXPLAIN_STYLE_TAIL_ARCH
+        shot_en = str(_shot.get("en") or "")
+        rule = (" Stay strictly on this video subject; show only this subject and the scene's own mechanism — "
+                "no other facility, no other structure, no other place.")
+    else:
+        style_prefix = AI_EXPLAIN_STYLE_PREFIX_PLAIN
+        style_tail = AI_EXPLAIN_STYLE_TAIL_PLAIN
+        shot_en = ai_shot_en_for(_shot, tp)
+        rule = (" Stay strictly on this video subject; show only its own mechanism. "
+                "NO BUILDING: no building, no apartment, no house, no architectural model, no skyscraper, "
+                "no city skyline — no other facility, no other place.")
     shot_block = ("CAMERA SHOT (use exactly this angle and scale): %s — %s. "
-                  % (str(_shot.get("id") or "").replace("_", " "), str(_shot.get("en") or "")))
+                  % (str(_shot.get("id") or "").replace("_", " "), shot_en))
     subject_block = ""
     if subj:
         subject_block = "VIDEO SUBJECT (must be the main object in this image): '%s'" % subj
         if anchor:
             subject_block += " — " + anchor
         subject_block += ". "
-    rule = (" Stay strictly on this video subject; show only this subject and the scene's own mechanism — "
-            "no other facility, no other structure, no other place.")
-    prompt = (AI_EXPLAIN_STYLE_PREFIX + subject_block + shot_block + "Scene: " + scene + flow + ", "
-              + AI_EXPLAIN_STYLE_TAIL + AI_ANGLE_VARIANTS[v] + rule)
+    prompt = (style_prefix + subject_block + shot_block + "Scene: " + scene + flow + ", "
+              + style_tail + AI_ANGLE_VARIANTS[v] + rule)
     prompt = re.sub(r"\s+", " ", prompt).strip()
+    # v2.3.75 — 1400자 상한에 걸려 금지 문구(rule)·꼬리(no letters …)가 잘리지 않게 scene 을 먼저 줄인다
+    if len(prompt) > 1400:
+        over = len(prompt) - 1400
+        short_scene = scene[:max(12, len(scene) - over - 1)].rstrip(" ,;")
+        prompt = (style_prefix + subject_block + shot_block + "Scene: " + short_scene + flow + ", "
+                  + style_tail + AI_ANGLE_VARIANTS[v] + rule)
+        prompt = re.sub(r"\s+", " ", prompt).strip()
     return prompt[:1400]
 
 

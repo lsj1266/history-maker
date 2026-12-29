@@ -5010,7 +5010,8 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
                  # v2.3.58 — 무료 스톡 0% 재조립: 기존 ai_explain/ai_cut_*.jpg 재사용(새 호출 0회)
                  "reused": 0, "reusedWon": 0, "reuseOnly": False,
                  # v2.3.72 — 앵글 강제 분산 로테이션 · 실패 시 0원 재시도
-                 "shotIds": [], "retriedFree": 0}
+                 # v2.3.75 — 유료 실패 사유 기록(paidErrors · cut·error)
+                 "shotIds": [], "retriedFree": 0, "paidErrors": []}
     paid_plan = {"requested": 0, "allowed": 0, "budgetWon": 0, "perWon": 0,
                  "estimatedWon": 0, "capped": False, "blocked": False, "line": ""}
     # v2.3.54 — 유료 설명 그림은 health 모드(알고보면 TV curiosity · 머니체크 TV squat)에서 명시 시 동작.
@@ -5226,9 +5227,19 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
                         except Exception:
                             pass
                     _paid_this = bool(paid_engine)
+                    # v2.3.75 — 유료 실패 사유를 기록한다 (전에는 로그에 '유료 실패'만 찍혀
+                    #   왜 18장 모두 실패했는지 알 수 없었다 — 202612291737_1b0376)
+                    _paid_err = str((res or {}).get("error") or "")[:120] if (not ok_ai and paid_engine) else ""
+                    if _paid_err:
+                        try:
+                            ai_report.setdefault("paidErrors", []).append(
+                                {"cut": idx + 1, "error": _paid_err})
+                        except Exception:
+                            pass
                     if not ok_ai and paid_engine and no_stock and _free_gen is not None \
                             and _free_gen is not gen:
                         # v2.3.72 — 유료 실패 컷: 텍스트 카드로 두지 않고 0원 재시도(다른 앵글)
+                        # v2.3.75 — 무료 재시도도 같은 _new_prompt(주제 맞춤 프롬프트)를 쓴다
                         try:
                             shot_r = _cu.ai_shot_for_order(p_rank + 1, prev_id=str(shot.get("id") or ""))
                             prompt_r = _new_prompt(spec.get("text") or "", idx, shot_r)
@@ -5246,8 +5257,9 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
                                 _paid_this = False
                                 ai_report["retriedFree"] = int(ai_report.get("retriedFree") or 0) + 1
                                 try:
-                                    log("핵심 원리 AI 설명 그림 컷 %d 유료 실패 → 0원 무료 재시도 성공 (다른 앵글 %s)"
-                                        % (idx + 1, str(shot.get("id") or "")))
+                                    _tag = (" (%s)" % _paid_err[:80]) if _paid_err else ""
+                                    log("핵심 원리 AI 설명 그림 컷 %d 유료 실패%s → 0원 무료 재시도 성공 (다른 앵글 %s)"
+                                        % (idx + 1, _tag, str(shot.get("id") or "")))
                                 except Exception:
                                     pass
                         except InterruptedError:

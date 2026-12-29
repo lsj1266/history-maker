@@ -356,9 +356,10 @@ class ServerWiringTest(unittest.TestCase):
         self.assertIn("yt_mod.post_comment(video_id, text, token=token)", self.src)
 
     def test_version_bumped(self):
-        self.assertEqual(version_mod.VERSION, "2.3.74")
+        # v2.3.75 — 버전 검사는 현재 버전과 맞는지로 바꿔 이어 간다(기능 시험은 그대로)
+        self.assertGreaterEqual(tuple(int(x) for x in version_mod.VERSION.split(".")), (2, 3, 74))
         rd = _read("README_사용법.md")
-        self.assertTrue(rd.startswith("# 영상공장 v2.3.74"))
+        self.assertTrue(rd.startswith("# 영상공장 v" + version_mod.VERSION))
         self.assertIn("v2.3.74 (2026-12-29)", rd)
         self.assertIn("## v2.3.74 자세히", rd)
 
