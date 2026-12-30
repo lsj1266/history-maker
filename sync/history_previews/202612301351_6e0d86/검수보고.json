@@ -1,0 +1,381 @@
+{
+  "kind": "히스토리메이커 검수보고",
+  "version": "2.3.77",
+  "id": "2026-12-30_1351_정년퇴직 후 자식들한테 퇴직금을 나눠주고 나서, 아내가 쓰러진",
+  "created": "2026-12-30 16:54:20",
+  "title": "세금 대신 살을 내어준 아버지의 기록",
+  "titles": [
+    "세금 대신 살을 내어준 아버지의 기록",
+    "세금 대신 살을 내어던진 조선 백성들의 비극적인 기록",
+    "죽은 자와 갓난아이에게도 부과된 비극적인 세금의 진실",
+    "1205년의 기록: 세금을 피하려 몸을 도려내야 했던 이유"
+  ],
+  "mode": "story",
+  "modeLabel": "웹툰·실화 스토리 (1인칭)",
+  "preset": "senior",
+  "duration": 798,
+  "durationLabel": "13:18",
+  "scenes": 75,
+  "chars": 4420,
+  "charsPerMin": 332.0,
+  "folder": "C:\\히스토리메이커_설치\\히스토리메이커\\영상\\인생사연라디오\\2026-12-30_1351_정년퇴직 후 자식들한테 퇴직금을 나눠주고 나서, 아내가 쓰러진 날 아무도 오지 않았습니다",
+  "video": "본편.mp4",
+  "videoInfo": {
+    "name": "본편.mp4",
+    "bytes": 376648274
+  },
+  "shorts": "",
+  "shortsSec": 0,
+  "thumbnail": "썸네일.png",
+  "subtitle": "자막/자막.srt",
+  "subsOn": true,
+  "subsNote": "하단 자막 자막/자막.srt · 챕터 카드 8장",
+  "chapterCards": 8,
+  "motion": {
+    "seconds": 15.0,
+    "freeClips": 3,
+    "freeErrors": [],
+    "openingSeconds": 0.0,
+    "note": "움직이는 장면 약 15초 (무료 AI 클립 3장)",
+    "known": true,
+    "ok": true
+  },
+  "hfVideoClipsAttempted": 3,
+  "hfVideoClipsSucceeded": 3,
+  "hfVideoSeconds": 15.0,
+  "imageLed": {},
+  "perceptualDuplicateCount": 0,
+  "perceptualPairs": [],
+  "uniqueImageCount": 75,
+  "totalSceneCount": 75,
+  "duplicateImageCount": 0,
+  "duplicateImageScenes": [],
+  "similarImageCount": 0,
+  "similarImageScenes": [],
+  "actualVoiceEngine": "gemini",
+  "renderMode": "kenburns",
+  "renderModeLabel": "고급 렌더(떨림 없는 켄번즈 줌·크로스디졸브)",
+  "paidAiCount": 0,
+  "paidAiUsd": 0.0,
+  "paidAiWon": 0,
+  "aiExplain": {},
+  "blankFrameCount": 0,
+  "blankFrameCuts": [],
+  "mediaDuplicateCount": 0,
+  "crossEpisodeReuseCount": 0,
+  "uniqueSourceImageCount": 0,
+  "repeatedSourceImageCount": 0,
+  "maxConsecutiveSameSource": 0,
+  "sourceImageSceneCount": 0,
+  "sourceSceneCoverage": 0.0,
+  "sourceImageBlocked": false,
+  "sourceImageReasons": [],
+  "strictGateBlocked": false,
+  "strictGateReasons": [],
+  "pictureSceneCount": 0,
+  "pictureSceneRatio": 0.0,
+  "blankCardCuts": 0,
+  "blankCardRatio": 0.0,
+  "similarRunMax": 0,
+  "tail30Coverage": 0.0,
+  "motionOverlay": {},
+  "narrationGraphics": {},
+  "qualityGate": {
+    "uniqueImageCount": 75,
+    "totalSceneCount": 75,
+    "duplicateImageCount": 0,
+    "duplicateImageScenes": [],
+    "similarImageCount": 0,
+    "similarImageScenes": [],
+    "actualVoiceEngine": "gemini",
+    "renderMode": "kenburns",
+    "renderModeLabel": "고급 렌더(떨림 없는 켄번즈 줌·크로스디졸브)",
+    "ok": true,
+    "warnings": [
+      "⚠ [첫 15초 게이트] 질문 없음 — 첫 15초에 반전 질문을 넣어 주세요 · 반전 훅 없음 — 통념을 뒤집는 한 마디가 필요합니다 · 대표 단면·핵심 컷 없음 — 첫 15초에 대표 단면·핵심 컷이 필요합니다"
+    ],
+    "first15Gate": {
+      "ok": false,
+      "windowSec": 15.0,
+      "scenes": 2,
+      "seconds": 18.3,
+      "question": false,
+      "twist": false,
+      "twistHits": [],
+      "keyCut": false,
+      "keyCutTypes": [],
+      "cuts": 0,
+      "issues": [
+        "질문 없음 — 첫 15초에 반전 질문을 넣어 주세요",
+        "반전 훅 없음 — 통념을 뒤집는 한 마디가 필요합니다",
+        "대표 단면·핵심 컷 없음 — 첫 15초에 대표 단면·핵심 컷이 필요합니다"
+      ],
+      "text": "대청마루 위로 세 통의 고지서가 뒹굴고 있었습니다. 낡은 마루 틈새로 찬바람이 스며들었죠. 새벽 공기는 우리 집 마당을 얼렸습니다. 하얀 입김 속에 빚의 근원이 맴돌았죠.",
+      "line": "⚠ [첫 15초 게이트] 질문 없음 — 첫 15초에 반전 질문을 넣어 주세요 · 반전 훅 없음 — 통념을 뒤집는 한 마디가 필요합니다 · 대표 단면·핵심 컷 없음 — 첫 15초에 대표 단면·핵심 컷이 필요합니다"
+    }
+  },
+  "first15Gate": {
+    "ok": false,
+    "windowSec": 15.0,
+    "scenes": 2,
+    "seconds": 18.3,
+    "question": false,
+    "twist": false,
+    "twistHits": [],
+    "keyCut": false,
+    "keyCutTypes": [],
+    "cuts": 0,
+    "issues": [
+      "질문 없음 — 첫 15초에 반전 질문을 넣어 주세요",
+      "반전 훅 없음 — 통념을 뒤집는 한 마디가 필요합니다",
+      "대표 단면·핵심 컷 없음 — 첫 15초에 대표 단면·핵심 컷이 필요합니다"
+    ],
+    "text": "대청마루 위로 세 통의 고지서가 뒹굴고 있었습니다. 낡은 마루 틈새로 찬바람이 스며들었죠. 새벽 공기는 우리 집 마당을 얼렸습니다. 하얀 입김 속에 빚의 근원이 맴돌았죠.",
+    "line": "⚠ [첫 15초 게이트] 질문 없음 — 첫 15초에 반전 질문을 넣어 주세요 · 반전 훅 없음 — 통념을 뒤집는 한 마디가 필요합니다 · 대표 단면·핵심 컷 없음 — 첫 15초에 대표 단면·핵심 컷이 필요합니다"
+  },
+  "abSets": [],
+  "shortsFunnel": {},
+  "playlistAuto": {},
+  "structure": "",
+  "selfQaPass": true,
+  "selfQaIssues": [],
+  "selfQaSummary": "",
+  "selfQa": {},
+  "selfQaBlocked": false,
+  "selfQaBlockReason": "",
+  "uploadBlocked": "",
+  "hashtags": [
+    "#역사다큐",
+    "#조선경제사",
+    "#실화",
+    "#정약용"
+  ],
+  "chapters": [
+    {
+      "t": 0,
+      "label": "고지서가 놓인 대청마루",
+      "scene": 0,
+      "sub": ""
+    },
+    {
+      "t": 108,
+      "label": "봉익대부의 관직",
+      "scene": 10,
+      "sub": ""
+    },
+    {
+      "t": 215,
+      "label": "인동장씨 가문",
+      "scene": 19,
+      "sub": ""
+    },
+    {
+      "t": 323,
+      "label": "전대미문의 사건",
+      "scene": 29,
+      "sub": ""
+    },
+    {
+      "t": 427,
+      "label": "자식을 낳은 재앙",
+      "scene": 38,
+      "sub": ""
+    },
+    {
+      "t": 530,
+      "label": "세금을 내지 않는 자들",
+      "scene": 48,
+      "sub": ""
+    },
+    {
+      "t": 634,
+      "label": "군정의 문란이 극에 달하다",
+      "scene": 57,
+      "sub": ""
+    },
+    {
+      "t": 740,
+      "label": "역사의 기록을 덮으며",
+      "scene": 68,
+      "sub": ""
+    }
+  ],
+  "upload": {
+    "status": "skipped",
+    "reason": "내 PC에만 저장"
+  },
+  "youtubeUrl": "",
+  "shortsUrl": "",
+  "narration": {
+    "scenes": 75,
+    "sentences": 152,
+    "avgLen": 28.6,
+    "longSentences": 0,
+    "banned": 4,
+    "sensory": 27,
+    "dialogueLines": 0,
+    "dialogueScenes": 0,
+    "dialogueRatio": 0.0,
+    "aiTell": 0,
+    "recordMarkers": 0,
+    "behindMarkers": 1,
+    "attributionSeparated": false
+  },
+  "narrationText": "대본 점검: 문장 152개 · 평균 29자 · 45자 초과 0개 · 상투어 4개 · 감각 묘사 27/75장면 · 기록 0 / 해설 1 · 대사 0줄(0/75장면 · 0%) · AI 상투어 0개",
+  "script": "# 세금 대신 살을 내어준 아버지의 기록\n\n(후킹) 세 통의 고지서가 대청마루에 뒹굴고 있었습니다. 그중 두 장은 이미 세상을 떠난 아버지가 대상이었습니다.\n\n[장면: 낡은 한옥 대청마루, 종이 고지서 | old traditional Korean wooden porch with paper tax notices]\n대청마루 위로 세 통의 고지서가 뒹굴고 있었습니다. 낡은 마루 틈새로 찬바람이 스며들었죠.\n\n[장면: 새벽, 차가운 공기, 한옥 마을 | dawn, cold air, traditional Korean village]\n새벽 공기는 우리 집 마당을 얼렸습니다. 하얀 입김 속에 빚의 근원이 맴돌았죠.\n\n[장면: 낡은 장부, 한지, 붓 | old ledger book, traditional paper, brush]\n누런 한지 위로 희미한 먹물 자국이 보였습니다. 쉰두 자의 기록엔 메마른 한숨만 가득했죠.\n\n[장면: 고려시대 문서, 홍패, 붓글씨 | Goryeo dynasty document, red patent, calligraphy]\n가로 구십 센티미터의 붉은 두루마리를 펼쳤습니다. 장양수라는 석 자가 선명하게 박혀 있었습니다.\n\n[장면: 장양수 홍패, 국보, 두루마리 | historic red scroll, ancient certificate, old paper]\n황색 마지 두루마리에는 당대 재상들의 서명이 촘촘했습니다. 그들은 어떤 마음으로 이 이름을 적었을까요?\n\n[장면: 가문, 족보, 오래된 집 | family tree, ancient book, old house]\n손끝에 낡은 종이 한 장의 무게가 전해졌습니다. 장부에 남은 이 숫자는 무엇을 말해 줄까요.\n\n[장면: 실측, 두루마리, 유물 | measured scroll, historical relic, old paper]\n가로 구십 센티미터의 누렇게 바랜 마지 두루마리였습니다. 흐릿한 먹물 자국 위로 찬 서리가 내려앉았습니다.\n\n[장면: 월계서원의 풍경 | historic shrine, tiled roof building, traditional architecture]\n경북 울진의 월계서원 안 경덕사입니다. 기와지붕 아래 매달린 풍경 소리가 시리게 울렸습니다.\n\n[장면: 영조 시대의 주기 | Joseon era note, additional writing, calligraphy]\n천칠백삼십팔년의 먹물이 종이에 덧붙여졌습니다. 등불 아래 퀴퀴한 먹물 냄새가 진동했죠.\n\n[장면: 장만시의 감회 | descendant, reflection, ancient paper]\n조상 장만시가 직접 적어 내려간 감회였습니다. 종이엔 백 년 전의 한숨이 고스란히 남았죠.\n\n[장면: 고려 관직, 추밀원, 판서 | high official title, ancient government post, scroll]\n봉익대부 추밀원 부사라는 높은 관직 이름이었습니다. 낡은 문서 속 직함은 무거운 갑옷 같았습니다.\n\n[장면: 시조, 초상화, 고려 | ancestor portrait, historical figure, Goryeo era]\n고려 개국공신 장정필의 열두 번째 후손이었습니다. 우리 가문의 뿌리가 뻗어난 아득한 세월이었지요.\n\n[장면: 초압, 서명, 관료 | official signatures, bureaucratic seals, ancient document]\n재상들의 서명은 이름 아래 자필로 깊게 남겨졌습니다. 푸른 먹물 냄새에는 무거운 책임이 담겨 있었죠.\n\n[장면: 최충헌, 권력자, 역사서 | powerful military leader, historical name, old book]\n그 문서 한가운데에는 최충헌의 이름이 당당히 적혀 있었습니다. 판병부어사대사라는 직함 위로 드리워진 그의 그림자는 서늘했지요.\n\n[장면: 과거 시험, 시험장, 유생 | state examination, testing hall, scholars]\n국자감시와 예부시의 좁은 시험장에는 긴장된 공기가 가득했습니다. 수백 명의 유생들이 뿜어내는 입김이 차가운 벽을 적셨지요.\n\n[장면: 연호, 문서 날짜, 역사 학자 | era name, document date, historical debate]\n태화 오년이라는 연호를 두고 학자들의 논란이 이어졌습니다. 1205년이라는 정확한 날짜 뒤에 숨겨진 비밀은 무엇이었을까요.\n\n[장면: 원나라 영향, 제도 변화, 홍패 | foreign influence era, institutional change, red patent]\n원나라의 거친 간섭기는 문서의 양식마저 바꾸어 놓았습니다. 붉은색 마지에 새겨진 홍패의 형식 속에는 시대의 아픔이 스며 있었죠.\n\n[장면: 장계 홍패, 보물, 영주 | historical red patent, treasure, traditional house]\n가로 육십일 센티미터의 좁은 종이 위에 새겨진 이름. 가문이 보물로 품어온 붉은 홍패가 차갑게 빛납니다.\n\n[장면: 문서 크기, 규격, 전통 한지 | document size, standard format, traditional paper]\n가로 육십일 센티미터의 좁은 종이 위에 글자들이 빽빽합니다. 우리 집 냉동실보다 훨씬 좁은 틈새에 한 세대의 운명이 적혔지요.\n\n[장면: 종택, 영주, 유물 보관 | clan estate, traditional home, heritage preservation]\n경상북도 영주의 오래된 종택 안방에는 대를 이어 지킨 유물이 숨어 있습니다. 찬 바람이 스며드는 마루 끝에서 그 문서를 꺼내 듭니다.\n\n[장면: king's reign year, date record, royal decree | king's reign year, date record, royal decree]\n충렬왕 삼십일 년이라는 글자가 희미하게 눈에 들어옵니다. 보일러 온도를 높이듯 서늘한 방 안을 데우며 연도를 곱씹어 봅니다.\n\n[장면: exam chief, official signature, government record | exam chief, official signature, government record]\n시험의 책임을 맡았던 지공거 송린의 서명이 문서 아래에 또렷합니다. 먹물 냄새가 채 가시지 않은 듯 그날의 붓놀림이 선명했지요.\n\n[장면: successful candidates list, historical record book | successful candidates list, historical record book]\n방목에 적힌 서른세 명의 급제자 이름 속에서 그 시절을 읽습니다. 좁은 방 한구석을 채우던 숨소리가 종이 위에서 겹쳐집니다.\n\n[장면: system evolution, historical study, desk | system evolution, historical study, desk]\n제도가 바뀌어 가는 낡은 책상 위에서 역사의 흔적을 더듬습니다. 세월의 무게는 오늘도 우리 어깨 위 장부처럼 고스란히 남아 있습니다.\n\n[장면: 과거, 신분 증명, 문서 | state exam, status proof, official document]\n종이 한 장이 삶을 증명했습니다. 닥나무 종이 위 먹물 자국이 유일한 방패였습니다.\n\n[장면: 조선 후기, 초가집, 가난한 마을 | late Joseon village, thatched huts, poor countryside]\n초가집 이엉마다 서리가 내려앉았습니다. 솥단지 앞에서는 빚 독촉장에 한숨만 가득합니다.\n\n[장면: 통곡, 여인, 마을 입구 | crying woman, village entrance, sorrow]\n마을 어귀에서 여인의 통곡 소리가 울려 퍼졌습니다. 차가운 바람에 머리칼이 매섭게 흔들렸지요.\n\n[장면: 관아 문, 원주민, 억울함 | government office gate, local resident, appeal]\n관아 문 앞 붉은 칠이 벗겨진 곳에 사람들이 엎드렸습니다. 서슬 퍼런 호통에 주민들은 쫓겨났지요.\n\n[장면: 군대 징집, 전쟁, 떠나는 백성 | military draft, conscription, leaving soldier]\n징집 영장을 쥔 남편은 싸움터로 끌려갔습니다. 어린 자식을 품은 아내의 길 위로 바람이 붑니다.\n\n[장면: 충격적인 선택, 방 안, 피 | shocking choice, indoor room, tragic moment]\n방 안의 어둠 속에서 붉은 피가 흘러내렸습니다. 세금을 피하려고 몸을 도려내야 했던 그날 밤, 여러분이라면 어떻게 하셨을까요?\n\n[장면: 상복, 삼년상, 슬픔 | mourning clothes, grief, family loss]\n시아버지를 여읜 상복이 아직 채 마르지도 않았지요. 마당에는 하얀 짚신 소리가 스산하게 내려앉았습니다.\n\n[장면: 갓난아기, 포대기, 어머니 | newborn baby, infant wrapping, mother]\n방 안에서는 갓난아기의 울음소리가 쉴 새 없이 새어 나왔습니다. 젖먹이 포대기는 아직 찬기가 채 가시지 않은 상태였지요.\n\n[장면: 군적 장부, 세금 명단, 관청 | military roster, tax list, government ledger]\n하지만 관청의 군적 장부에는 삼대의 이름이 모두 올라 있었습니다. 세 장의 누런 종이 위로 차가운 먹물이 번져 있었지요.\n\n[장면: 관아 문지기, 위압감, 거절 | office guard, intimidating posture, refusal]\n현문 앞을 지키던 문지기는 호랑이처럼 눈을 부릅떴습니다. 억울함을 아뢰려던 발걸음은 철문 앞에서 매몰차게 가로막혔지요.\n\n[장면: 이정, 마을 책임자, 호통 | local official, shouting, village head]\n마을을 관리하는 이정이 마당에서 목청을 높여 호통을 쳤습니다. 담벼락 밑에는 찬바람이 매섭게 파고들고 있었지요.\n\n[장면: 소 압류, 강제 징수, 마구간 | cow seizure, forced tax collection, stable]\n마구간으로 들이닥친 손길은 늙은 소 한 마저 끌고 갔습니다. 텅 빈 여물통 위로 하얀 입김만이 쓸쓸하게 흩어졌지요.\n\n[장면: 칼, 숫돌, 결심 | blade, sharpening stone, grim resolution]\n싸늘한 방안에서 놋쇠 숫돌에 칼을 갈았습니다. 서걱서걱 소리와 함께 차가운 불빛이 벼려졌죠. 세금을 면할 길이 그것뿐이었습니다.\n\n[장면: 방 안, 어두운 조명, 참혹함 | dark room, dim lighting, tragic scene]\n자리에 붉은 피가 가득 고였습니다. 캄캄한 방 안은 숨이 막힐 듯 무거운 온도로 가득 찼지요. 스스로 몸을 끊어낸 절망의 자리였습니다.\n\n[장면: 한탄, 부모의 심정, 절망 | despair, parental sorrow, hopeless situation]\n갓난아이마저 군포를 내야 하는 끔찍한 비극이었습니다. 어째서 삶의 터전이 지옥으로 변했을까요.\n\n[장면: 역사적 형벌, 환관, 중국 사료 | historical punishment, palace eunuch, old records]\n당나라 민 땅의 아이들이 거세당하던 풍속과 같았습니다. 어쩌다 사람이 그런 형벌을 스스로 택했을까요.\n\n[장면: 당나라, 어린 환관, 복건성 | Tang dynasty, young eunuchs, historical tale]\n당나라 민 땅의 아이들이 거세당했습니다. 그 비극이 우리 백성에게 닥쳤지요.\n\n[장면: 청대 역사가, 기록, 책 | historian notes, historical writings, book]\n이십이사차기 책갈피마다 통곡이 묻어납니다. 지배층의 장부에는 왜 이 아픔이 적히지 않았을까요.\n\n[장면: 시작품, 옛 시인, 전당시 | poetry book, ancient poet, literary collection]\n시린 객창에서 시구를 되뇌던 다산은 붓을 들었습니다. 전당시 책갈피 속 옛 시인의 구절이 귓가를 맴돌았죠.\n\n[장면: 노비, 죄인, 가혹한 운명 | forced servants, captives, harsh fate]\n머나먼 옛날 민 땅의 아이들은 관리에게 팔렸습니다. 생식기를 잘린 그들은 장획이라는 이름의 노비가 되었죠.\n\n[장면: 생명의 순리, 자연, 농촌 풍경 | natural order, nature, rural landscape]\n자식을 낳고 기르는 것은 하늘이 정한 순리였습니다. 乾道成男 坤道女라는 이치대로 자연스러운 삶이었죠.\n\n[장면: 가축, 거세, 슬픔 | farm animals, sorrow, rural farm]\n말과 돼지를 거세하는 일조차 가슴이 미어지는 슬픔입니다. 하물며 대를 잇는 사람의 일이야 오죽했을까요.\n\n[장면: 인간의 존엄성, 고뇌, 질문 | human dignity, deep contemplation, question]\n그런데 그 부호들은 한 해가 가도록 풍류만 즐겼습니다. 똑같은 백성인데 누구는 낟알 한 톨 없었죠.\n\n[장면: 양반 저택, 기와집, 악기 연주 | aristocratic mansion, tile-roof house, music feast]\n차가운 달빛이 기와집 위로 내려앉았습니다. 여러분이라면 이 불공평한 장부를 과연 어떻게 바라보시겠습니까.\n\n[장면: 특권층, 면세, 잔치 | privileged class, tax exemption, banquet]\n사랑채에서는 매일 밤 비단옷을 스치는 소리가 흘렀습니다. 촛농이 바닥에 떨어지는 동안에도 부호들은 세금을 한 푼도 내지 않았습니다.\n\n[장면: 객창에서 외우는 시 | guest room, classic poetry, reading book]\n차가운 방에 앉아 낡은 책장을 넘겼습니다. 군자의 마음이 공평하다는 시구를 읽을수록 속은 더 타들어 갔습니다.\n\n[장면: 다산 정약용의 고발 | Joseon scholar, historical figure, writings]\n그런데 그날 밤, 정약용의 붓끝이 향한 곳은 남쪽의 작은 마을이었습니다. 벼슬아치들의 탐학 속에서 백성들은 피눈물을 흘리고 있었습니다.\n\n[장면: 여유당전서의 기록 | literary anthology, classical poem, original text]\n여유당전서의 한 페이지에는 차가운 글자들이 촘촘히 박혔습니다. 세금을 견디지 못한 이들이 스스로를 해치는 지긋지긋한 기록이었습니다.\n\n[장면: 칠언이십구의 한시 | classical poem verses, vertical text, old book]\n세로로 적힌 스무 줄의 한시는 칼날처럼 날카로웠습니다. 비단옷 입은 이들의 잔치와 대비되며 귓가를 때렸습니다.\n\n[장면: 백골징포의 참상 | tax on dead bodies, historical tragedy, ghost tax]\n죽은 사람의 이름으로 고지서가 날아드는 세상이었습니다. 이 비참한 장부를 과연 어디까지 견디실 수 있겠습니까.\n\n[장면: 황구첨정, 갓난아기 세금, 가혹함 | infant tax conscription, severe injustice, rural pain]\n어머니는 품에 안긴 갓난아이의 이름을 벼슬아치 앞에 올렸습니다. 태어난 지 보름도 안 된 사내아이에게 군포가 매겨졌죠.\n\n[장면: 인징, 족징, 친척 세금 | neighbor tax burden, relative collection, distress]\n이웃이 도망간 빈자리는 남은 이들이 고스란히 채워야 했습니다. 담벼락을 사이에 두고 친척의 명단까지 쥐어짜는 세금이 날아들었죠.\n\n[장면: 나이 속이기, 면제 세금, 부패 | age manipulation, exemption fee, corruption]\n예순 살이 넘어 세금을 면제받아야 할 노인의 나이도 억지로 낮춰졌습니다. 서류 위에서는 누구나 세금을 내야 하는 청년일 뿐이었죠.\n\n[장면: 군정 문란, 탐관오리, 농민의 분노 | military tax corruption, greedy officials, peasant anger]\n지방 관아의 마당마다 백성들의 통곡 소리가 마르지 않았습니다. 할당된 세금 액수를 채우려는 아전들의 몽둥이가 춤을 췄죠.\n\n[장면: 당나라 시, 절비옹, 팔을 자른 노인 | Tang poem, injured arm, historical parallel]\n조선의 논밭에서 절비옹의 비극이 그대로 재현되었습니다. 세금을 피하려 제 팔을 자르던 심정은 어떤 것이었을까요.\n\n[장면: 조선 중기 시, 매화나무, 저항 | Joseon poetry, plum tree, resistance theme]\n매화나무 가지를 꺾어버린 참담한 정경이 붓끝에 담겼습니다. 이 불합리한 세금 지옥을 끝내 바꾼 그날의 숫자는 다음 편에서 이어집니다.\n\n[장면: 신분제 변화, 양반 증가, 양인 감소 | class system collapse, social shift, peasant decline]\n장부에 적힌 양반의 자리는 눈덩이처럼 불어났습니다. 하지만 세금을 낼 손길은 점점 줄어들었죠.\n\n[장면: 유학호, 가짜 양반, 세금 회피 | fake scholar households, tax evasion, registry]\n붓을 들어 유학호라는 이름을 샀습니다. 마당의 서류 위로 차가운 밤안개가 내렸죠.\n\n[장면: 농민 부담, 과도한 세금, 빈곤 | heavy peasant burden, excessive taxes, poverty]\n도망친 이들의 몫까지 짊어져야 했습니다. 얇은 저고리를 파고드는 겨울바람이 시렸습니다.\n\n[장면: 목표액, 착취, 지방관 | tax quota, exploitation, local magistrate]\n관아가 채워야 할 목표액은 줄지 않았습니다. 매서운 독촉이 좁은 골목을 차갑게 채웁니다.\n\n[장면: 균역법 시행 전후의 기록 | tax reform law, historical study papers, desk]\n반쪽짜리 개혁이 지나간 자리에 구멍이 뚫렸습니다. 누렇게 바랜 종이 냄새가 코끝을 스쳤지요.\n\n[장면: 다산 정약용, 현실 참여, 비판 | scholarly spirit, social critique, historical legacy]\n시 한 편에 담긴 통곡이 백 년을 건너 우리에게 닿았습니다. 이 가혹한 장부 앞에서 어떤 이름으로 살아가시겠습니까.\n\n[장면: 탐학, 지배층, 백성의 고통 | ruling class greed, peasant suffering, injustice]\n양반들은 낟알 한 톨 바치지 않았지요. 관아의 담벼락 아래엔 차가운 바람만 맴돌았습니다.\n\n[장면: 역총, 양역 변통, 역사 논문 | tax system management, historical monograph, books]\n장부마다 할당된 목표액이 적혀 있었죠. 지방관의 개인적인 축재까지 얹혀졌습니다.\n\n[장면: 장부 덮기, 마무리, 생각 | closing ledger, conclusion, reflection]\n빛바랜 기록 속 숫자를 가만히 덮었습니다. 먹물로 눌러쓴 아픔이 서늘하게 묻어났지요.\n\n[장면: 현대 고지서, 우편함, 아파트 | modern tax bill, mailbox, apartment entrance]\n퇴근길 아파트 우편함을 열어봅니다. 우리 집 현관 앞에도 누런 고지서가 꽂혀 있었죠.\n\n[장면: 세금 고지서, 현대인의 삶, 고민 | tax bill, modern life burden, contemplation]\n보일러 온도를 올리듯 한숨이 깊어집니다. 이 세금의 무게는 어디까지 닿을까요.\n\n[장면: 숫자, 가계부, 현대 세금 | numbers, household budget, modern taxes]\n오늘 밤 우리 가계부의 마지막 줄을 봅니다. 여러분의 삶에는 어떤 숫자가 남아 있습니까?\n\n[장면: 시간의 흐름, 역사, 기록 | passage of time, history, records]\n빛바랜 두루마리가 대청마루에 조용히 머물렀습니다. 칠순 노인의 눈앞에 오래된 기록들이 겹겹이 쌓였습니다.\n\n[장면: 장부 마지막 줄, 이름, 여운 | ledger final line, name, lingering emotion]\n마지막 줄의 이름이 내 숨소리를 마주했습니다. 서늘한 바람이 먹물 위를 스쳐 갔죠.\n\n[장면: 시청자 질문, 공감, 마무리 | viewer question, empathy, closing scene]\n여러분은 오늘 밤 어떤 장부를 펼쳐 들고 지친 숨을 고르시겠습니까. 이 불합리한 수치와 기록의 비밀은 다음 이야기로 깊숙이 이어집니다.\n",
+  "warnings": [
+    "[첫 15초 게이트] 질문 없음 — 첫 15초에 반전 질문을 넣어 주세요 · 반전 훅 없음 — 통념을 뒤집는 한 마디가 필요합니다 · 대표 단면·핵심 컷 없음 — 첫 15초에 대표 단면·핵심 컷이 필요합니다",
+    "16:53:51  [첫 15초 게이트 경고] 질문 없음 — 첫 15초에 반전 질문을 넣어 주세요 · 반전 훅 없음 — 통념을 뒤집는 한 마디가 필요합니다 · 대표 단면·핵심 컷 없음 — 첫 15초에 대표 단면·핵심 컷이 필요합니다"
+  ],
+  "logTail": [
+    "16:17:41  하단 자막 20줄을 영상에 얹었습니다 (구간 3개)",
+    "16:17:41  영상 묶음 12/19 렌더링 (45초 분량)",
+    "16:19:15  하단 자막 8줄을 영상에 얹습니다 (0~17초)",
+    "16:19:55  하단 자막 8줄을 영상에 얹습니다 (17~35초)",
+    "16:20:12  하단 자막 4줄을 영상에 얹습니다 (35~45초)",
+    "16:20:12  하단 자막 20줄을 영상에 얹었습니다 (구간 3개)",
+    "16:20:12  영상 묶음 13/19 렌더링 (50초 분량)",
+    "16:21:45  하단 자막 8줄을 영상에 얹습니다 (0~15초)",
+    "16:22:25  하단 자막 8줄을 영상에 얹습니다 (15~34초)",
+    "16:22:55  하단 자막 7줄을 영상에 얹습니다 (34~50초)",
+    "16:22:55  하단 자막 23줄을 영상에 얹었습니다 (구간 3개)",
+    "16:22:55  영상 묶음 14/19 렌더링 (44초 분량)",
+    "16:24:17  하단 자막 8줄을 영상에 얹습니다 (0~13초)",
+    "16:24:48  하단 자막 8줄을 영상에 얹습니다 (13~28초)",
+    "16:25:23  하단 자막 8줄을 영상에 얹습니다 (28~44초)",
+    "16:25:23  하단 자막 24줄을 영상에 얹었습니다 (구간 3개)",
+    "16:25:23  영상 묶음 15/19 렌더링 (48초 분량)",
+    "16:26:53  하단 자막 8줄을 영상에 얹습니다 (0~14초)",
+    "16:27:25  하단 자막 8줄을 영상에 얹습니다 (14~29초)",
+    "16:27:59  하단 자막 8줄을 영상에 얹습니다 (29~44초)",
+    "16:28:05  하단 자막 1줄을 영상에 얹습니다 (44~48초)",
+    "16:28:05  하단 자막 25줄을 영상에 얹었습니다 (구간 4개)",
+    "16:28:05  영상 묶음 16/19 렌더링 (37초 분량)",
+    "16:29:26  하단 자막 8줄을 영상에 얹습니다 (0~17초)",
+    "16:30:07  하단 자막 8줄을 영상에 얹습니다 (17~37초)",
+    "16:30:08  하단 자막 16줄을 영상에 얹었습니다 (구간 2개)",
+    "16:30:08  영상 묶음 17/19 렌더링 (39초 분량)",
+    "16:31:34  하단 자막 8줄을 영상에 얹습니다 (0~17초)",
+    "16:32:08  하단 자막 8줄을 영상에 얹습니다 (17~32초)",
+    "16:32:18  하단 자막 3줄을 영상에 얹습니다 (32~39초)",
+    "16:32:18  하단 자막 19줄을 영상에 얹었습니다 (구간 3개)",
+    "16:32:18  영상 묶음 18/19 렌더링 (34초 분량)",
+    "16:33:33  하단 자막 8줄을 영상에 얹습니다 (0~15초)",
+    "16:34:13  하단 자막 8줄을 영상에 얹습니다 (15~34초)",
+    "16:34:13  하단 자막 16줄을 영상에 얹었습니다 (구간 2개)",
+    "16:34:13  영상 묶음 19/19 렌더링 (32초 분량)",
+    "16:35:27  하단 자막 8줄을 영상에 얹습니다 (0~16초)",
+    "16:36:02  하단 자막 8줄을 영상에 얹습니다 (16~32초)",
+    "16:36:03  하단 자막 16줄을 영상에 얹었습니다 (구간 2개)",
+    "16:36:03  영상 합치는 중 1단계 1/5",
+    "16:37:17  영상 합치는 중 1단계 2/5",
+    "16:38:39  영상 합치는 중 1단계 3/5",
+    "16:40:03  영상 합치는 중 1단계 4/5",
+    "16:41:22  영상 합치는 중 1단계 5/5",
+    "16:42:09  영상 합치는 중 2단계 1/2",
+    "16:47:21  영상 합치는 중 3단계 1/1",
+    "16:53:48  본편 영상 완성: C:\\히스토리메이커_설치\\히스토리메이커\\영상\\인생사연라디오\\2026-12-30_1351_정년퇴직 후 자식들한테 퇴직금을 나눠주고 나서, 아내가 쓰러진 날 아무도 오지 않았습니다\\본편_무음.mp4 (799초 · 1920×1080 · 음성 포함)",
+    "16:53:48  영상 확인: 799초 · 1920×1080 · 음성 포함 (본편.mp4)",
+    "16:53:51  품질 게이트 통과: 그림 75/75 고유 · 중복 0 · 성우 gemini · 렌더 kenburns",
+    "16:53:51  [첫 15초 게이트 경고] 질문 없음 — 첫 15초에 반전 질문을 넣어 주세요 · 반전 훅 없음 — 통념을 뒤집는 한 마디가 필요합니다 · 대표 단면·핵심 컷 없음 — 첫 15초에 대표 단면·핵심 컷이 필요합니다",
+    "16:54:03  무료 Gemini 모델: gemini-3.5-flash, gemini-3.5-flash-lite, gemini-3.6-flash, gemini-3.7-flash",
+    "16:54:03  무료 한도(429 · gemini-3.5-flash) — 이 키는 오늘 한도 소진 [GenerateRequestsPerDayPerProjectPerModel-FreeTier]",
+    "16:54:04  무료 한도(429 · gemini-3.5-flash) — 이 키는 오늘 한도 소진 [GenerateRequestsPerDayPerProjectPerModel-FreeTier]",
+    "16:54:18  무료 한도(429 · gemini-3.5-flash) — 이 키는 오늘 한도 소진 [GenerateRequestsPerDayPerProjectPerModel-FreeTier]",
+    "16:54:18  무료 한도(429 · gemini-3.5-flash) — 이 키는 오늘 한도 소진 [GenerateRequestsPerDayPerProjectPerModel-FreeTier]",
+    "16:54:18  무료 한도(429 · gemini-3.5-flash) — 이 키는 오늘 한도 소진 [GenerateRequestsPerDayPerProjectPerModel-FreeTier]",
+    "16:54:18  무료 한도(429) — gemini-3.5-flash 모델은 지금 못 씁니다. 다음 모델 gemini-3.5-flash-lite 로 넘어갑니다",
+    "16:54:19  썸네일 배경: 얼굴 클로즈업을 뺀 넓은 장면으로 골랐습니다",
+    "16:54:20  썸네일 2종 완성 (A/B 테스트용)",
+    "16:54:20  완성: C:\\히스토리메이커_설치\\히스토리메이커\\영상\\인생사연라디오\\2026-12-30_1351_정년퇴직 후 자식들한테 퇴직금을 나눠주고 나서, 아내가 쓰러진 날 아무도 오지 않았습니다\\본편.mp4 (약 13분 18초)"
+  ],
+  "settings": {
+    "mode": "story",
+    "storyPreset": "senior",
+    "imageEngine": "free",
+    "imageFallback": true,
+    "veoOpening": false,
+    "openingClips": 1,
+    "voiceEngine": "gemini",
+    "voice": "ko-KR-InJoonNeural",
+    "rate": "+0%",
+    "pitch": "+0Hz",
+    "bgmVolume": 0.11,
+    "sceneSec": 12,
+    "storySubs": true,
+    "autoComment": true,
+    "hfMotion": true,
+    "explainImageEngine": "nano3",
+    "paidExplainCount": 28,
+    "typecastVoiceId": "tc_5feb2085cca1a479e73bac37",
+    "typecastModel": "ssfm-v30",
+    "typecastTempo": 0.9,
+    "typecastEmotion": "smart",
+    "hf": true,
+    "paidImage": true,
+    "eleven": false
+  },
+  "frames": [
+    {
+      "file": "frame_01.jpg",
+      "t": 33.25,
+      "label": "0:33"
+    },
+    {
+      "file": "frame_02.jpg",
+      "t": 99.75,
+      "label": "1:39"
+    },
+    {
+      "file": "frame_03.jpg",
+      "t": 166.25,
+      "label": "2:46"
+    },
+    {
+      "file": "frame_04.jpg",
+      "t": 232.75,
+      "label": "3:52"
+    },
+    {
+      "file": "frame_05.jpg",
+      "t": 299.25,
+      "label": "4:59"
+    },
+    {
+      "file": "frame_06.jpg",
+      "t": 365.75,
+      "label": "6:05"
+    },
+    {
+      "file": "frame_07.jpg",
+      "t": 432.25,
+      "label": "7:12"
+    },
+    {
+      "file": "frame_08.jpg",
+      "t": 498.75,
+      "label": "8:18"
+    },
+    {
+      "file": "frame_09.jpg",
+      "t": 565.25,
+      "label": "9:25"
+    },
+    {
+      "file": "frame_10.jpg",
+      "t": 631.75,
+      "label": "10:31"
+    },
+    {
+      "file": "frame_11.jpg",
+      "t": 698.25,
+      "label": "11:38"
+    },
+    {
+      "file": "frame_12.jpg",
+      "t": 764.75,
+      "label": "12:44"
+    }
+  ],
+  "sheet": "콘택트시트.jpg"
+}
