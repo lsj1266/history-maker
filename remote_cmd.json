@@ -1,5 +1,5 @@
 {
-  "id": "2026-12-30-senior-story-pilot-15m-v2376",
+  "id": "2026-12-30-senior-story-pilot-15m-v2376-r2",
   "approved": true,
   "kind": "auto_batch",
   "channel_id": "algobomyeon",
@@ -14,8 +14,8 @@
   "freeOnly": true,
   "paidImage": false,
   "noStockFallback": false,
-  "publishMode": "youtube_unlisted",
-  "upload": true,
+  "publishMode": "local",
+  "upload": false,
   "shorts": false,
   "oneShot": true,
   "minVersion": "2.3.76"
