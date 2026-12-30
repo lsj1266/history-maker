@@ -19,7 +19,7 @@ def _short(p, width):
     return cut.rstrip(" ,.·-")
 
 
-def fallback_lines(title="", hook="", limit=2, width=16):
+def fallback_lines(title="", hook="", limit=2, width=16, default="인생사연"):
     """제목·훅에서 썸네일 카피 1~2줄을 뽑는다 (고정 문구 금지)."""
     out = []
     for src in (title, hook):
@@ -32,7 +32,7 @@ def fallback_lines(title="", hook="", limit=2, width=16):
                 out.append(p)
             if len(out) >= limit:
                 return out
-    return out or ["역사 다큐"]
+    return out or [default]
 
 FONT_CANDIDATES = [
     r"C:\Windows\Fonts\malgunbd.ttf",
@@ -315,10 +315,10 @@ def doc_copy(lines=None, title="", hook="", tag="", subject="", minutes=0, limit
             mins = int(minutes or 0)
         except Exception:
             mins = 0
-        tag = ("%s · %d분" % (base, mins)) if (base and mins) else (base or "역사 다큐")
+        tag = ("%s · %d분" % (base, mins)) if (base and mins) else (base or "이야기")
     subject = re.sub(r"\s+", " ", str(subject or "")).strip(" .,·-")
     if not subject:
-        subject = _short(title, 26) or "역사 다큐"
+        subject = _short(title, 26) or "이야기"
     return tag[:28], out, subject[:30]
 
 
@@ -535,7 +535,7 @@ def rects_hit_replay_badge(rects, w=1280, h=720, zone=None):
 
 
 def make_photo_thumbnail(image_path, out_path, lines=None, badge="", w=1280, h=720,
-                         accent=TITLE_YELLOW, variant="a", layout_out=None):
+                         accent=TITLE_YELLOW, variant="a", layout_out=None, default_text=""):
     """v2.3.45 — 건강·생활 정보 기본 썸네일: 밝은 전체 실사 사진 + 안전 여백 안 1~2줄 제목.
 
     · 왼쪽 검은 분할 반쪽·스틱맨 도표·경계에서 잘리는 거대한 글자를 쓰지 않는다.
@@ -548,7 +548,7 @@ def make_photo_thumbnail(image_path, out_path, lines=None, badge="", w=1280, h=7
     lines = [re.sub(r"\s+", " ", str(x)).strip() for x in (lines or []) if str(x).strip()]
     lines = lines[:PHOTO_TITLE_MAX_LINES]
     if not lines:
-        lines = fallback_lines("", "", limit=2, width=14)
+        lines = fallback_lines(default_text or "", "", limit=2, width=14)
     # v2.3.74 — 고클릭(CTR) 공식: 3~5단어 임팩트 카피로 압축
     lines = compact_ctr_lines(lines, limit=PHOTO_TITLE_MAX_LINES) or lines
     img = _cover(Image.open(image_path), w, h)
@@ -711,7 +711,8 @@ def make_thumbnail(image_path, out_path, lines, w=1280, h=720,
             if not ls:
                 ls = fallback_lines(default_text, "", limit=2, width=14)
             return make_photo_thumbnail(image_path, out_path, lines=ls, badge=badge, w=w, h=h,
-                                        accent=accent, variant=variant, layout_out=layout_out)
+                                        accent=accent, variant=variant, layout_out=layout_out,
+                                        default_text=default_text)
         t, ls, subj = doc_copy(lines, title=default_text, tag=tag, subject=subject,
                                minutes=minutes)
         return make_documentary_split(image_path, out_path, tag=t, lines=ls, subject=subj,

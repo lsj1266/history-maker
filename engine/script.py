@@ -1077,6 +1077,71 @@ def _plan_fill(g, scenes, facts, keyword, minutes, n_scenes, log=print, cat="",
     return scenes
 
 
+class ModernLeakError(RuntimeError):
+    """v2.3.78 — 현대 사연 하드 잠금: 1회 재생성 뒤에도 과거·시대극 단어가 남아 중단."""
+
+
+def story_lock_active(mode, preset, topic=""):
+    """현대 인생사연(story 기본/senior) 하드 잠금을 걸 모드인가 — 요청 제목이 현대일 때만."""
+    if not story_mod.is_story(mode):
+        return False
+    if story_mod.normalize_preset(preset, story_mod.MODE_STORY) != story_mod.SENIOR_PRESET:
+        return False
+    return not story_mod.history_leak_hits(topic)
+
+
+def _lock_hits_from_fields(rows, where, out):
+    for field, val in rows:
+        if not val:
+            continue
+        for w in story_mod.history_leak_hits(val):
+            out.append({"where": where, "field": field, "word": w, "text": str(val)[:80]})
+
+
+def plan_lock_report(plan):
+    """설계도(제목·훅·장면 제목·그림 프롬프트)에 과거·시대극 금지어가 남았는지 점검."""
+    plan = plan or {}
+    hits = []
+    for field in ("title", "hook"):
+        for w in story_mod.history_leak_hits(plan.get(field) or ""):
+            hits.append({"where": "plan", "field": field, "word": w,
+                         "text": str(plan.get(field) or "")[:80]})
+    for i, s in enumerate(plan.get("scenes") or []):
+        if not isinstance(s, dict):
+            continue
+        _lock_hits_from_fields(
+            (("heading", s.get("heading") or ""), ("keyword_ko", s.get("keyword_ko") or ""),
+             ("keyword_en", s.get("keyword_en") or ""), ("imagePromptEn", s.get("imagePromptEn") or "")),
+            "scene %d" % (i + 1), hits)
+    return {"ok": not hits, "hits": hits[:40], "count": len(hits)}
+
+
+def script_lock_report(plan, scenes):
+    """대본·제목·챕터(장면 제목)에 과거·시대극 금지어가 남았는지 점검."""
+    hits = []
+    for field in ("title", "hook"):
+        for w in story_mod.history_leak_hits((plan or {}).get(field) or ""):
+            hits.append({"where": "plan", "field": field, "word": w,
+                         "text": str((plan or {}).get(field) or "")[:80]})
+    for i, s in enumerate(scenes or []):
+        if not isinstance(s, dict):
+            continue
+        _lock_hits_from_fields(
+            (("heading", s.get("heading") or ""), ("text", s.get("text") or ""),
+             ("keyword_ko", s.get("keyword_ko") or ""), ("imagePromptEn", s.get("imagePromptEn") or "")),
+            "scene %d" % (i + 1), hits)
+    return {"ok": not hits, "hits": hits[:40], "count": len(hits)}
+
+
+def _lock_hits_text(hits, limit=6):
+    return ", ".join("%s %s" % (h.get("word"), h.get("where")) for h in (hits or [])[:limit])
+
+
+def modern_lock_error(kind, hits):
+    return ("[현대 사연 하드 잠금] 1회 재생성 뒤에도 %s에 과거·시대극 단어가 남아 중단합니다(0원): %s"
+            % (kind, _lock_hits_text(hits)))
+
+
 def plan_scenes(g: Gemini, facts, keyword, minutes, n_scenes, log=print, category="",
                 extra_rules="", mode="", preset="", folder="", axis="", channel="", settings=None):
     """장면 설계도. extra_rules에는 v2.2.6 참고 자료 재창작 규칙이 들어온다.
@@ -1093,8 +1158,15 @@ def plan_scenes(g: Gemini, facts, keyword, minutes, n_scenes, log=print, categor
     pkey = _plan_key(keyword, minutes, n_scenes, mode, preset)
     cached = _load_plan(folder, pkey)
     if cached:
-        log("이미 만든 설계도를 그대로 씁니다 — 장면 %d개" % len(cached.get("scenes") or []))
-        return cached
+        if story_lock_active(mode, preset, keyword):
+            _clk = plan_lock_report(cached)
+            if not _clk["ok"]:
+                log("⚠ [현대 사연 하드 잠금] 저장된 설계도에 과거·시대극 단어가 있어 버리고 새로 만듭니다: %s"
+                    % _lock_hits_text(_clk["hits"]))
+                cached = None
+        if cached:
+            log("이미 만든 설계도를 그대로 씁니다 — 장면 %d개" % len(cached.get("scenes") or []))
+            return cached
     prompt = _plan_prompt(facts, keyword, minutes, n_scenes, cat, extra_rules, mode, preset, axis=axis,
                           channel=channel, settings=settings)
     chart_mode = story_mod.is_chart(mode)
@@ -1215,7 +1287,31 @@ def plan_scenes(g: Gemini, facts, keyword, minutes, n_scenes, log=print, categor
             for i in range(n_scenes)]}
     if d is None:
         log("설계도 JSON을 세 번 받지 못해 줄글 설계도로 계속합니다")
-        d = _plan_from_lines_safe(g, facts, keyword, minutes, n_scenes, log=log, cat=cat)
+        d = _plan_from_lines_safe(g, facts, keyword, minutes, n_scenes, log=log, cat=cat,
+                                  mode=mode, preset=preset)
+    # v2.3.78 — 현대 사연 하드 잠금: 역사·시대극 단어가 1개라도 있으면 1회 재생성, 또 남으면 중단(0원)
+    _history_guard = {"regenerated": False, "firstHits": []}
+    if d is not None and story_lock_active(mode, preset, keyword):
+        _lk = plan_lock_report(d)
+        if not _lk["ok"]:
+            log("⚠ [현대 사연 하드 잠금] 설계도·제목에 과거·시대극 단어가 섞였습니다 (%s) — 1회 재생성합니다"
+                % _lock_hits_text(_lk["hits"]))
+            _history_guard["firstHits"] = _lk["hits"][:10]
+            _ask2 = prompt + "\n\n" + story_mod.history_lock_retry_rule() + JSON_STRICT
+            _d2 = None
+            try:
+                _d2 = _plan_call(g, _ask2, 0.5, log)
+            except Exception as ex:
+                log("현대 사연 하드 잠금 재생성 요청 실패: %s" % str(ex)[:100])
+            if isinstance(_d2, dict) and _d2.get("scenes"):
+                d = _d2
+            _lk2 = plan_lock_report(d)
+            if not _lk2["ok"]:
+                _msg = modern_lock_error("설계도·제목", _lk2["hits"])
+                log(_msg)
+                raise ModernLeakError(_msg)
+            _history_guard["regenerated"] = True
+            log("현대 사연 하드 잠금 통과 — 1회 재생성으로 깨끗한 설계도를 받았습니다")
     if health_mode:
         board = d.get("_board") or health_mod.normalize_board(
             d.get("board") or d, keyword, n_scenes, preset) \
@@ -1257,8 +1353,12 @@ def plan_scenes(g: Gemini, facts, keyword, minutes, n_scenes, log=print, categor
         en = str(s.get("keyword_en") or "").strip()
         ip = str(s.get("imagePromptEn") or "").strip()
         if not ip and not stick:
-            ip = ("calm cinematic night background, no people, no faces, no text" if sleep_mode
-                  else "%s, historical scene" % (en or ko))
+            if sleep_mode:
+                ip = "calm cinematic night background, no people, no faces, no text"
+            elif story_mod.is_story(mode) and story_mod.normalize_preset(preset, story_mod.MODE_STORY) == story_mod.SENIOR_PRESET:
+                ip = story_mod.senior_default_image_prompt()
+            else:
+                ip = "%s, historical scene" % (en or ko)
         item = {
             "no": i + 1,
             "heading": str(s.get("heading") or "장면 %d" % (i + 1)).strip()[:40],
@@ -1304,6 +1404,8 @@ def plan_scenes(g: Gemini, facts, keyword, minutes, n_scenes, log=print, categor
         title = curiosity_mod.guard_title(title, keyword) or title
     plan = {"title": title, "hook": (d.get("hook") or "").strip(),
             "category": cat, "scenes": out, "mode": mode, "preset": preset,
+            "topic": str(keyword or ""),
+            "historyGuard": _history_guard,
             "axis": (helmand_mod.normalize_axis(axis, default="health") if health_mode else "")}
     if chart_mode:
         plan["chart"] = d.get("_chart") or chart_mod.normalize_chart(
@@ -1414,12 +1516,14 @@ def _plan_scenes_sleep_chunked(g, facts, keyword, minutes, n_scenes, cat, extra_
     return plan
 
 
-def _plan_from_lines_safe(g, facts, keyword, minutes, n_scenes, log=print, cat="", tries=2):
+def _plan_from_lines_safe(g, facts, keyword, minutes, n_scenes, log=print, cat="", tries=2,
+                          mode="", preset=""):
     """줄글 설계도 — 응답이 늦어도 한 번은 더 받아 본다 (v2.3.18)."""
     last = None
     for attempt in range(max(1, int(tries))):
         try:
-            return _plan_from_lines(g, facts, keyword, minutes, n_scenes, log=log, cat=cat)
+            return _plan_from_lines(g, facts, keyword, minutes, n_scenes, log=log, cat=cat,
+                                    mode=mode, preset=preset)
         except Exception as ex:
             last = ex
             if not is_net_error(ex) or attempt >= int(tries) - 1:
@@ -1470,8 +1574,41 @@ def _plan_prompt(facts, keyword, minutes, n_scenes, cat, extra_rules, mode, pres
         return essay_mod.plan_prompt(facts, keyword, minutes, n_scenes, preset=preset,
                                      extra_rules=extra)
     if story_mod.is_story(mode):
+        _sp = story_mod.normalize_preset(preset, story_mod.MODE_STORY)
+        if _sp == story_mod.SENIOR_PRESET:
+            # v2.3.78 — story 기본 = 현대 인생사연: 과거 시대 기본값 없이 현대 배경만
+            _facts = story_mod.clean_modern_facts(facts)
+            _tail = ("\n\n" + str(extra_rules).strip()) if extra_rules else ""
+            return story_mod.script_rules(mode, preset, minutes=minutes) + ALGO_RULES + f"""
+[임무] 아래 자료와 [주제]로 유튜브 '현대 인생사연' 영상의 설계도를 만든다. 60~70대 화자 한 명의 1인칭 시점으로 현대 대한민국의 가족·노후 사연을 따라간다.
+[주제 — 반드시 이 주제로 만든다] {keyword}
+  · 이 주제를 다른 시대로 바꾸거나 다른 사연으로 만들지 않는다. 자료에 이 주제와 다른 내용이 섞여 있으면 이 주제에 관한 것만 쓴다.
+[영상 길이] 약 {minutes}분, 총 {n_scenes}개 장면
+[자료]
+{_facts}
+
+[출력] JSON 하나만. 다른 말 금지.
+{{
+ "title": "클릭하고 싶은 한국어 제목 (28자 이내, 현대 사연 그대로 · 스포일러 없이 궁금증 유발)",
+ "hook": "화자의 1인칭 첫 문장 (숫자·갈등·의문 중 둘 이상. 예: '퇴직금 이억이 사라지는 데는 사흘이 걸리지 않았습니다.')",
+ "scenes": [
+   {{"heading": "장면 제목 (한국어 14자 이내 · 현대 배경)",
+     "keyword_ko": "이미지 검색용 한국어 명사 2~3개",
+     "keyword_en": "English image search terms 2-4 words",
+     "shot": "wide / medium / back-view / hands / landscape 중 하나",
+     "imagePromptEn": "English visual prompt for a warm cinematic present-day Korean life-story still: back view or distant silhouette, hands holding an object, empty room or warm landscape, modern apartment or street, 20-35 words, people seen from behind or far away only."}}
+ ]
+}}
+- scenes는 정확히 {n_scenes}개. 사건의 시간 순서를 따라 자연스럽게 이어지게 구성한다.
+- [현대 배경] 모든 장면은 2020년대 대한민국(아파트, 병원 복도, 거실 식탁, 통장, 전화기, 공원 벤치, 마트, 버스, 창가, 찻잔, 노을)에서 일어난다. 과거·옛 시대 배경은 쓰지 않는다.
+- [장면 그림] imagePromptEn은 반드시 영어. 사람을 정면으로 크게 그리지 않는다. 뒷모습(back view)·멀리서 본 실루엣(distant silhouette)·손(hands)·빈 공간·정물·풍경만 쓴다.
+{story_mod.image_prompt_rules(mode, preset)}
+- 같은 인물이 다시 나오면 같은 외형 묘사(나이·머리·복장·체형)를 그대로 반복한다.
+- 자료에 없는 사실·수치를 지어내지 않는다. 창작·각색 사연이므로 요청 제목의 인물·사건을 그대로 살린다.
+- imagePromptEn에는 피·시체·유혈·상해·총구를 사람에게 겨누는 장면을 넣지 않는다.""" + _tail
         return story_mod.script_rules(mode, preset, minutes=minutes) + ALGO_RULES + f"""
 [임무] 아래 자료로 유튜브 '웹툰·실화 스토리' 영상의 설계도를 만든다. 화자 한 명의 1인칭 시점으로 사건을 따라간다.
+[주제 — 반드시 이 주제로 만든다] {keyword}
 [영상 길이] 약 {minutes}분, 총 {n_scenes}개 장면
 [자료]
 {facts}
@@ -1551,9 +1688,27 @@ def _plan_prompt(facts, keyword, minutes, n_scenes, cat, extra_rules, mode, pres
 - imagePromptEn에는 피(blood)·시체(corpse)·유혈(gore)·상해(graphic injury)·총구를 사람에게 겨누는 장면(gun pointing at a person)을 넣지 않는다. 긴장감은 시대 배경·실루엣·얼굴의 표정·신문 호외·어두운 거리·사건 전후의 공기로 만든다."""
 
 
-def _plan_from_lines(g, facts, keyword, minutes, n_scenes, log=print, cat=""):
+def _plan_from_lines(g, facts, keyword, minutes, n_scenes, log=print, cat="", mode="", preset=""):
     """JSON이 계속 깨질 때 쓰는 마지막 수단 — 줄글 목록으로 장면 설계를 받는다."""
-    prompt = f"""한국 유튜브 역사 다큐 영상의 장면 설계를 '줄글 목록'으로 만든다.
+    _senior = (story_mod.is_story(mode)
+               and story_mod.normalize_preset(preset, story_mod.MODE_STORY) == story_mod.SENIOR_PRESET)
+    if _senior:
+        facts = story_mod.clean_modern_facts(facts)
+        prompt = f"""한국 유튜브 '현대 인생사연' 영상의 장면 설계를 '줄글 목록'으로 만든다.
+[영상 길이] 약 {minutes}분, 총 {n_scenes}개 장면
+[주제 — 반드시 이 주제로 만든다] {keyword}
+[자료]
+{facts}
+
+[출력] 다른 말·설명·번호 머리말 없이 아래 형식의 줄을 정확히 {n_scenes}개.
+장면 제목 | 한국어 검색어 | English image search terms
+- 장면 제목은 14자 이내. 2020년대 대한민국 현대 배경(아파트, 병원 복도, 거실 식탁, 통장, 전화기, 공원 벤치, 창가, 찻잔, 노을)만 쓴다.
+- 검색어는 명사 2~3개. 영어 검색어는 2~4단어.
+- 요청 제목의 사연을 그대로 따른다. 과거·옛 시대 배경은 절대로 쓰지 않는다.
+- 자료에 없는 사실을 지어내지 않는다.
+"""
+    else:
+        prompt = f"""한국 유튜브 역사 다큐 영상의 장면 설계를 '줄글 목록'으로 만든다.
 [영상 길이] 약 {minutes}분, 총 {n_scenes}개 장면
 [주제] {keyword}
 [자료]
@@ -1578,8 +1733,13 @@ def _plan_from_lines(g, facts, keyword, minutes, n_scenes, log=print, cat=""):
         heading = parts[0][:40]
         ko = parts[1] if len(parts) > 1 and parts[1] else keyword
         en = parts[2] if len(parts) > 2 else ""
+        if _senior:
+            ip = story_mod.sanitize_senior_prompt(
+                "%s, back view, distant silhouette, hands, empty room, warm atmospheric landscape" % (en or ko))
+        else:
+            ip = "%s, historical documentary scene" % (en or ko)
         scenes.append({"heading": heading, "keyword_ko": ko, "keyword_en": en,
-                       "imagePromptEn": "%s, historical documentary scene" % (en or ko),
+                       "imagePromptEn": ip,
                        "shot": "", "category": cat})
         if len(scenes) >= n_scenes:
             break
@@ -1741,7 +1901,8 @@ def _save_sleep_plan_partial(folder, key, title, hook, scenes):
 
 
 def write_scenes(g: Gemini, plan, facts, minutes, chars_per_scene, log=print, progress=None,
-                 should_stop=None, extra_rules="", mode="", preset="", folder="", axis="", channel=""):
+                 should_stop=None, extra_rules="", mode="", preset="", folder="", axis="", channel="",
+                 _lock_retry=False):
     """장면 6개씩 나눠 집필하고 이어 붙인다.
 
     v2.3.3 — 잘린 응답·빠진 장면을 그대로 통과시키지 않는다.
@@ -2345,6 +2506,33 @@ def write_scenes(g: Gemini, plan, facts, minutes, chars_per_scene, log=print, pr
             full = ensure_dialogue(g, plan, full, facts, chars_per_scene, log=log,
                                    should_stop=should_stop, mode=mode, preset=preset,
                                    extra_rules=extra_rules)
+    # v2.3.78 — 현대 사연 하드 잠금: 대본·제목·장면 제목에 과거·시대극 단어가 1개라도 있으면 1회 재생성, 또 남으면 중단(0원)
+    _topic_req = str((plan or {}).get("topic") or (plan or {}).get("title") or "")
+    if story_lock_active(mode, preset, _topic_req):
+        _slk = script_lock_report(plan, full)
+        if not _slk["ok"]:
+            log("⚠ [현대 사연 하드 잠금] 대본·제목에 과거·시대극 단어가 섞였습니다 (%s) — 1회 재생성합니다"
+                % _lock_hits_text(_slk["hits"]))
+            if _lock_retry:
+                _msg = modern_lock_error("대본·제목", _slk["hits"])
+                log(_msg)
+                raise ModernLeakError(_msg)
+            if folder:
+                try:
+                    os.remove(os.path.join(folder, PROGRESS_FILE))
+                except Exception:
+                    pass
+            _extra2 = ((extra_rules + "\n\n") if extra_rules else "") + story_mod.history_lock_retry_rule()
+            fresh = write_scenes(g, plan, facts, minutes, chars_per_scene, log=log, progress=progress,
+                                 should_stop=should_stop, extra_rules=_extra2, mode=mode, preset=preset,
+                                 folder=folder, axis=axis, channel=channel, _lock_retry=True)
+            _slk2 = script_lock_report(plan, fresh)
+            if not _slk2["ok"]:
+                _msg = modern_lock_error("대본·제목", _slk2["hits"])
+                log(_msg)
+                raise ModernLeakError(_msg)
+            log("현대 사연 하드 잠금 통과 — 1회 재생성으로 깨끗한 대본을 받았습니다 (과거 단어 0개)")
+            return fresh
     return full
 
 

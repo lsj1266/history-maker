@@ -17,6 +17,7 @@
 import hashlib
 import math
 import os
+import re
 
 # ---- 백지·단색 판정 기준 (내부 영역만 본다 — 좌상단 배지·우상단 번호 칩은 제외) ----
 CENTRE_BOX = (0.15, 0.28, 0.85, 0.72)      # x0, y0, x1, y1 (비율) — 배지·번호 칩·카드 테두리 밖
@@ -303,14 +304,21 @@ _QUESTION_WORDS = ("?", "？", "까요", "나요", "일까", "을까", "인가�
 
 
 def first15_report(scene_plan=None, scenes=None, records=None, window_sec=FIRST15_SEC,
-                   xfade=0.8):
+                   xfade=0.8, mode="", preset=""):
     """첫 15초 안에 ① 질문 ② 반전 훅 ③ 대표 단면·핵심 컷 이 있는지 자동 점검.
 
     · scene_plan(scene_plan) 과 scenes(대사·text) 로 첫 window_sec 초에 해당하는 장면을 고른다.
     · records(scene_images) 에서 그 장면 컷들(또는 cut_no 1) 중 AI 설명 그림·도면·첫 컷을 대표 컷으로 본다.
+    · v2.3.78 — story(현대 인생사연) 모드: 단면도 검사 조건을 빼고, 사연 훅(대사·숫자·갈등)으로만 점검한다.
     반환: {ok, windowSec, scenes, seconds, question, twist, twistHits, keyCut, keyCutTypes,
            cuts, issues[], line}
     """
+    story_mode = False
+    try:
+        from . import story as _story_mod
+        story_mode = _story_mod.is_story(mode)
+    except Exception:
+        story_mode = str(mode or "").strip().lower() == "story"
     rows_plan = list(scene_plan or [])
     rows_sc = list(scenes or [])
     recs = [r for r in (records or []) if isinstance(r, dict)]
@@ -352,6 +360,26 @@ def first15_report(scene_plan=None, scenes=None, records=None, window_sec=FIRST1
     key_types = list(dict.fromkeys(key_types))
     key_cut = bool(key_types)
     issues = []
+    if story_mode:
+        # v2.3.78 — 사연 모드: 단면도 검사 없음. 첫 15초에 대사·숫자·갈등 훅이 있으면 통과
+        has_num = bool(re.search(r"\d|[영일이삼사오육칠팔구십백천만억]+\s*(?:원|만|억|년|살|세|개월|일|명|번)",
+                                 text_blob))
+        has_quote = bool(re.search(r"[\"“”「『'][^\"“”「』』\n]{2,}[\"“”」』']", text_blob))
+        has_conflict = any(w in text_blob for w in (
+            "퇴직금", "돈", "빚", "병원", "수술", "쓰러", "돌아가", "유언", "상속", "장례", "소송",
+            "이혼", "파산", "빼앗", "속았", "후회", "떠났", "몰랐", "그날", "새벽", "집", "자식",
+            "아들", "딸", "며느리", "사위", "아내", "남편"))
+        hook_ok = bool(question or twist or has_num or has_quote or has_conflict)
+        twist = bool(twist or has_num or has_quote or has_conflict)
+        if not hook_ok:
+            issues.append("첫 15초 사연 훅 없음 — 대사·숫자·갈등 중 하나로 시작해 주세요")
+        return {"ok": not issues, "windowSec": float(window_sec), "scenes": n_sc,
+                "seconds": secs[-1] if secs else 0.0, "question": bool(question),
+                "twist": bool(twist), "twistHits": twist_hits[:4], "keyCut": False,
+                "keyCutTypes": [], "cuts": len(cut_rows), "issues": issues,
+                "text": text_blob[:180], "mode": "story",
+                "line": ("첫 15초 게이트 ✓ — 사연 훅(대사·숫자·갈등) 있음" if not issues else
+                         "⚠ [첫 15초 게이트] " + " · ".join(issues))}
     if not question:
         issues.append("질문 없음 — 첫 15초에 반전 질문을 넣어 주세요")
     if not twist:

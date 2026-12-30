@@ -86,7 +86,9 @@ class StoryStyleTest(unittest.TestCase):
         self.assertFalse(story_mod.is_story(""))
         self.assertEqual(story_mod.normalize_preset("business", "story"), "business")
         self.assertEqual(story_mod.normalize_preset("business", "history"), "")
-        self.assertEqual(story_mod.normalize_preset("", "story"), "issue")
+        # v2.3.78 — story 기본 프리셋 = 현대 인생사연(senior), issue 는 명시할 때만
+        self.assertEqual(story_mod.normalize_preset("", "story"), "senior")
+        self.assertEqual(story_mod.normalize_preset("issue", "story"), "issue")
 
     def test_webtoon_prompt_person(self):
         sc = {"imagePromptEn": "a Korean sales manager in his 50s holding receipts in a small office",
@@ -112,16 +114,21 @@ class StoryStyleTest(unittest.TestCase):
 
     def test_paid_prompt_uses_webtoon_style_in_story_only(self):
         sc = {"imagePromptEn": "a Korean owner at a shop counter", "shot": "medium"}
-        story_p = img_mod.scene_prompt(sc, 0, mode="story")
+        story_p = img_mod.scene_prompt(sc, 0, mode="story", preset="issue")
         self.assertIn("Korean webtoon style digital illustration", story_p)
         self.assertIn("no speech bubble", story_p)
         self.assertNotIn("cinematic film still", story_p)
+        # v2.3.78 — story 기본(현대 인생사연)은 웹툰 화풍이 아니라 뒷모습·실루엣·풍경 스틸
+        senior_p = img_mod.scene_prompt(sc, 0, mode="story")
+        self.assertIn("back view", senior_p)
+        self.assertNotIn("webtoon", senior_p.lower())
         hist_p = img_mod.scene_prompt(sc, 0, mode="history")
         self.assertIn("modern high-definition historical documentary illustration", hist_p)
 
     def test_free_prompt_switches_style(self):
         sc = {"imagePromptEn": "a Korean manager in a small office", "shot": "medium"}
-        self.assertIn("manhwa webtoon panel", img_mod.free_ai_prompt(sc, 0, mode="story"))
+        self.assertIn("manhwa webtoon panel", img_mod.free_ai_prompt(sc, 0, mode="story", preset="issue"))
+        self.assertIn("back view", img_mod.free_ai_prompt(sc, 0, mode="story"))
         self.assertIn("modern Korean historical documentary illustration",
                       img_mod.free_ai_prompt(sc, 0, mode="history"))
 
@@ -135,9 +142,14 @@ class StoryStyleTest(unittest.TestCase):
         self.assertEqual(story_mod.script_rules("history"), "")
 
     def test_notices_and_comments(self):
+        # v2.3.78 — story 기본(현대 인생사연)은 SENIOR_NOTICE 한 줄
         n = story_mod.notices("story")
-        self.assertTrue(any(story_mod.FICTION_NOTICE in x for x in n))
+        self.assertEqual(n, [story_mod.SENIOR_NOTICE])
         self.assertTrue(any("AI" in x for x in n))
+        # issue 프리셋은 기존 고지 2줄 그대로
+        n_issue = story_mod.notices("story", preset="issue")
+        self.assertTrue(any(story_mod.FICTION_NOTICE in x for x in n_issue))
+        self.assertTrue(any("AI" in x for x in n_issue))
         self.assertEqual(story_mod.notices("history"), [])
         c = story_mod.first_comment("story", "제목", "https://youtu.be/x")
         self.assertIn("댓글", c)
@@ -288,7 +300,7 @@ class AutoTest(unittest.TestCase):
         self.assertIn("황금", plan["label"])
 
     def test_upload_payload_story_notice_and_hashtags(self):
-        r = {"title": "제목", "titles": ["제목"], "description": "설명",
+        r = {"title": "제목", "titles": ["제목"], "description": "설명", "preset": "issue",
              "hashtags": ["#1", "#2", "#3", "#4", "#5", "#6"], "mode": "story",
              "folder": "/tmp"}
         p = auto_mod.upload_payload(r)
@@ -423,7 +435,7 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(ch, sorted(ch, key=lambda c: c["t"]))
 
     def test_description_has_chapters_notices_hashtags(self):
-        meta = {"description": "설명", "hashtags": ["#1", "#2", "#3", "#4", "#5", "#6"]}
+        meta = {"description": "설명", "preset": "issue", "hashtags": ["#1", "#2", "#3", "#4", "#5", "#6"]}
         chapters = [{"t": 0, "label": "시작"}, {"t": 130, "label": "반전"}]
         d = srv._description_text(meta, chapters, {"pages": []}, None, mode="story")
         self.assertIn("00:00 시작", d)

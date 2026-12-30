@@ -438,6 +438,9 @@ def _scene_prompt_core(scene, i=0, category="", mode="", preset="", engine="free
     shot = (scene.get("shot") or SHOTS[i % len(SHOTS)]).strip()
     cat = category or scene.get("category") or ""
     if story_mod.is_story(mode):
+        # v2.3.78 — story 기본(senior)은 현대 인생사연 프롬프트(sanitizer 통과)으로 단일 출구
+        if story_mod.normalize_preset(preset, story_mod.MODE_STORY) == story_mod.SENIOR_PRESET:
+            return story_mod.senior_prompt(scene, i)
         style = (story_mod.webtoon_hf_style(preset) if str(engine) == "hf"
                  else story_mod.webtoon_scene_style(preset))
         neg = story_mod.WEBTOON_NEGATIVE
@@ -1376,8 +1379,13 @@ def _save_hf_image(raw, path):
 
 
 def generate_hf_image(prompt, path, token, seed=None, log=None, should_stop=None,
-                      width=HF_W, height=HF_H, steps=HF_STEPS):
-    """Hugging Face FLUX.1-schnell 그림 1장 (0원) — Space 대기·혼잡을 스스로 풀어 간다."""
+                      width=HF_W, height=HF_H, steps=HF_STEPS, sanitizer=None):
+    """Hugging Face FLUX.1-schnell 그림 1장 (0원) — Space 대기·혼잡을 스스로 풀어 간다.
+
+    v2.3.78 — sanitizer 가 있으면 실제 요청 직전 최종 프롬프트를 한 번 더 정화한다.
+    """
+    if callable(sanitizer):
+        prompt = sanitizer(prompt)
     if not str(token or "").strip():
         raise HFError("Hugging Face 토큰이 없습니다", fatal=True)
     last = None
@@ -1565,6 +1573,7 @@ def _hf_images(scenes, img_dir, token, log=print, progress=None, should_stop=Non
     if not total:
         return {}
     ledger = _get_ledger(ledger)
+    _san = prompt_sanitizer_for(mode, preset)
     log("Hugging Face FLUX.1-schnell 그림 %d장 (무료 토큰 · 장당 5~15초)" % total)
     result = {}
     fatal = None
@@ -1586,7 +1595,8 @@ def _hf_images(scenes, img_dir, token, log=print, progress=None, should_stop=Non
                 for attempt in range(3):
                     prompt = scene_prompt(scene, gi, scene.get("category") or "", mode=mode,
                                           preset=preset, engine="hf", variant=attempt)
-                    p = generate_hf_image(prompt, path, token, log=log, should_stop=should_stop)
+                    p = generate_hf_image(prompt, path, token, log=log, should_stop=should_stop,
+                                          **_san_kw(_san))
                     if not p:
                         break
                     if ledger is None or ledger.accept(gi, p):
@@ -1711,14 +1721,30 @@ def hf_check(token):
     return {"ok": True, "name": name, "type": d.get("type") or "user"}
 
 
+def prompt_sanitizer_for(mode="", preset=""):
+    """v2.3.78 — 이미지 생성 API 직전에 부를 단일 출구 sanitizer (현대 인생사연일 때만)."""
+    if story_mod.is_story(mode) and \
+            story_mod.normalize_preset(preset, story_mod.MODE_STORY) == story_mod.SENIOR_PRESET:
+        return story_mod.sanitize_senior_prompt
+    return None
+
+
+def _san_kw(san):
+    """sanitizer 가 있을 때만 넘긴다(기존 monkeypatch 대역과 호환)."""
+    return {"sanitizer": san} if callable(san) else {}
+
+
 def generate_free_ai_image(prompt, path, seed=None, log=None, should_stop=None,
-                           gap=FREE_AI_GAP):
+                           gap=FREE_AI_GAP, sanitizer=None):
     """무료 AI 그림 1장. 한도·오류를 스스로 풀어 가며 끝까지 시도한다.
 
     · 45초에 1장 한도라 요청 사이를 gap초씩 벌린다(여러 장을 이어 그릴 때 필수)
     · 402/503 본문의 "Retry after Ns" 를 그대로 존중한다
     · 한 장에 FREE_AI_MAX_WAIT(약 5분) 넘게 매달리지 않는다 → 그 칸은 대체 카드로
+    · v2.3.78 — sanitizer 가 있으면 실제 요청 직전 최종 프롬프트를 한 번 더 정화한다.
     """
+    if callable(sanitizer):
+        prompt = sanitizer(prompt)
     deadline = time.time() + FREE_AI_MAX_WAIT
     hard = 0
     soft = 0
@@ -1833,7 +1859,8 @@ def _review_scene_image(scene, gi, path, log, should_stop, gap, mode, preset, re
         prompt = free_ai_prompt(scene, gi, cat, mode=mode, preset=preset,
                                 strict=strict, no_people=no_people)
         got = generate_free_ai_image(prompt, path, seed=5000 + gi * 71 + attempt * 13,
-                                     log=log, should_stop=should_stop, gap=gap)
+                                     log=log, should_stop=should_stop, gap=gap,
+                                     **_san_kw(prompt_sanitizer_for(mode, preset)))
         if not got:
             continue
         again = _image_problems(path, scene, reviewer)
@@ -1861,6 +1888,7 @@ def _free_ai_images(scenes, data, img_dir, log=print, progress=None, should_stop
     if not total:
         return {}
     ledger = _get_ledger(ledger)
+    _san = prompt_sanitizer_for(mode, preset)
     mins = int(round(total * gap / 60.0))
     log("무료 AI 그림 %d장을 그립니다 (0원 · 열쇠 없음 · 장당 약 %.0f초, 약 %d분)"
         % (total, gap, mins))
@@ -1894,7 +1922,7 @@ def _free_ai_images(scenes, data, img_dir, log=print, progress=None, should_stop
                 prompt = free_ai_prompt(scene, gi, data.get("category") or scene.get("category") or "",
                                         mode=mode, preset=preset, variant=attempt)
                 p = generate_free_ai_image(prompt, path, seed=seed + attempt * 173, log=log,
-                                           should_stop=should_stop, gap=gap)
+                                           should_stop=should_stop, gap=gap, **_san_kw(_san))
                 if not p:
                     break
                 # v2.3.9 — 0원 자동 검수(얼굴 뭉개짐·기모노·유럽 성·현대 원룸·글자)
@@ -1941,7 +1969,8 @@ def _free_ai_images(scenes, data, img_dir, log=print, progress=None, should_stop
                 prompt = free_ai_prompt(scene, gi, data.get("category") or scene.get("category") or "",
                                         mode=mode, preset=preset, variant=attempt + 1)
                 p2 = generate_free_ai_image(prompt, path, seed=seed + attempt * 97, log=log,
-                                            should_stop=should_stop, gap=min(gap, 20.0))
+                                            should_stop=should_stop, gap=min(gap, 20.0),
+                                            **_san_kw(_san))
                 if not p2:
                     continue
                 if ledger is None or ledger.accept(gi, p2):
@@ -2579,6 +2608,7 @@ def _unique_fill_one(gi, scene, category, data, img_dir, ledger, log, should_sto
     """
     path = os.path.join(img_dir, "scene_%03d.jpg" % (gi + 1))
     is_story = story_mod.is_story(mode)
+    _san = prompt_sanitizer_for(mode, preset)
     gap = (settings or {}).get("freeAiGap")
     # 1) 0원 고화질 (Z-Image-Turbo → Qwen-Image)
     if hf_token and not is_story:
@@ -2617,7 +2647,7 @@ def _unique_fill_one(gi, scene, category, data, img_dir, ledger, log, should_sto
                                       engine="hf", variant=attempt + 1)
                 p = generate_hf_image(prompt, path, hf_token,
                                       seed=7000 + gi * 41 + attempt * 113,
-                                      log=log, should_stop=should_stop)
+                                      log=log, should_stop=should_stop, **_san_kw(_san))
                 if not p:
                     break
                 if ledger.accept(gi, p):
@@ -2637,7 +2667,7 @@ def _unique_fill_one(gi, scene, category, data, img_dir, ledger, log, should_sto
                                 variant=attempt + 1)
         try:
             p = generate_free_ai_image(prompt, path, seed=5000 + gi * 59 + attempt * 211,
-                                       log=log, should_stop=should_stop, gap=gap)
+                                       log=log, should_stop=should_stop, gap=gap, **_san_kw(_san))
         except Exception as ex:
             log("Pollinations 재시도 실패: %s" % str(ex)[:100])
             p = None

@@ -710,6 +710,71 @@ def collect_for_job(user_input, keywords=None, log=print, progress=None, history
         return src_mod.knowledge_stub(user_input)
 
 
+def _senior_modern_lock(mode, preset, topic, plan=None, scenes=None, meta=None):
+    """v2.3.78 — 현대 인생사연 하드 잠금 점검(설계도·대본·메타).
+
+    story 기본(senior) + 현대 제목일 때만 동작한다. 금지어가 1개라도 있으면 ok=False.
+    """
+    try:
+        active = bool(script_mod.story_lock_active(mode, preset, topic))
+    except Exception:
+        active = False
+    if not active:
+        return {"ok": True, "hits": [], "count": 0, "active": False}
+    hits = []
+    if plan is not None:
+        hits.extend(script_mod.plan_lock_report(plan).get("hits") or [])
+    if scenes is not None:
+        hits.extend(script_mod.script_lock_report(plan or {}, scenes).get("hits") or [])
+    if meta:
+        for k in ("titles", "thumbnail_lines", "thumbnail_alt_lines", "hashtags", "description",
+                  "playlist", "pinned_comment"):
+            v = meta.get(k)
+            vals = v if isinstance(v, list) else [v]
+            for x in vals:
+                for w in story_mod.history_leak_hits(str(x or "").lstrip("#")):
+                    hits.append({"where": "meta", "field": k, "word": w, "text": str(x or "")[:80]})
+    return {"ok": not hits, "hits": hits[:40], "count": len(hits), "active": True}
+
+
+def _clean_senior_meta(out, plan, scenes, preset=""):
+    """v2.3.78 — 현대 사연(senior) 메타의 제목·해시태그·썸네일 카피·고정댓글에서 과거 오염을 덜어낸다."""
+    if not (story_mod.is_story((plan or {}).get("mode") or "story")
+            and story_mod.normalize_preset(preset, story_mod.MODE_STORY) == story_mod.SENIOR_PRESET):
+        return out
+    out = dict(out or {})
+    _pt = str((plan or {}).get("title") or "").strip()
+    titles = [t for t in (out.get("titles") or []) if str(t).strip()]
+    clean_t = [t for t in titles if not story_mod.history_leak_hits(t)]
+    if _pt and not story_mod.history_leak_hits(_pt) and _pt not in clean_t:
+        clean_t = [_pt] + clean_t
+    if not clean_t:
+        clean_t = [t for t in [_pt] if t and not story_mod.history_leak_hits(t)]
+    if clean_t:
+        out["titles"] = clean_t[:4]
+    for k in ("thumbnail_lines", "thumbnail_alt_lines"):
+        lines = [x for x in (out.get(k) or []) if not story_mod.history_leak_hits(x)]
+        if lines:
+            out[k] = lines
+        else:
+            out[k] = thumb_mod.fallback_lines(_pt, (plan or {}).get("hook") or "", limit=2, width=12)
+    hs = [h for h in (out.get("hashtags") or [])
+          if not story_mod.history_leak_hits(str(h or "").lstrip("#"))
+          and "역사" not in str(h) and "다큐" not in str(h)]
+    if len(hs) < 3:
+        hs = list(story_mod.hashtags("story", "senior"))
+    out["hashtags"] = hs[:5]
+    if story_mod.history_leak_hits(out.get("description") or ""):
+        body = " ".join(str((s or {}).get("text") or "") for s in (scenes or [])[:3])
+        out["description"] = (body[:220] + "\n\n" + story_mod.SENIOR_NOTICE).strip()
+    if story_mod.history_leak_hits(out.get("playlist") or "") or not str(out.get("playlist") or "").strip():
+        out["playlist"] = story_mod.playlist("story", "senior")
+    if story_mod.history_leak_hits(out.get("pinned_comment") or ""):
+        out["pinned_comment"] = story_mod.senior_pinned_comment(
+            out.get("viewerQuestion") or story_mod.ending_question(scenes))
+    return out
+
+
 def run_pipeline(job, plan_override=None, script_override=None):
     ref_block = ""
     try:
@@ -891,7 +956,9 @@ def run_pipeline(job, plan_override=None, script_override=None):
             job.log("주제: " + job.input)
             kws = (job.base or {}).get("keywords") or []
             # v2.3.76 — 일상·도시 원리·건강·인포그래픽 등 비역사 편에는 우리역사넷을 붙이지 않는다
-            _use_histnet = not (story_mod.is_health(mode) or story_mod.is_infographic(mode)
+            # v2.3.78 — story(현대 인생사연·웹툰) 모드도 옛 공공 사료를 붙이지 않는다
+            _use_histnet = not (story_mod.is_story(mode) or story_mod.is_health(mode)
+                                or story_mod.is_infographic(mode)
                                 or story_mod.is_essay(mode) or story_mod.is_chart(mode)
                                 or story_mod.is_stickman(mode))
             data = collect_for_job(job.input, kws, log=job.log,
@@ -960,6 +1027,9 @@ def run_pipeline(job, plan_override=None, script_override=None):
                 extra_rules = "\n\n".join(x for x in (ebook_mod.REWRITE if ebook_used else "",
                                                        yt_rules) if x) or ebook_mod.REWRITE
                 job.log("참고 자료 + 공공 사료를 합쳐 새 대본을 씁니다 (원문 표현 0%)")
+            if story_mod.is_story(mode):
+                # v2.3.78 — story 기본(현대 인생사연): [자료]에 과거·시대극 문장이 섞이지 않게 정화
+                facts = story_mod.clean_modern_facts(facts)
             # v2.3.57 — ⑩ 전개 구조 자동 로테이션(주제 큐·벤치마킹) → 대본 규칙에 반영
             _structure = str((job.base or {}).get("structure") or "").strip()
             if _structure:
@@ -982,6 +1052,14 @@ def run_pipeline(job, plan_override=None, script_override=None):
                                           channel=_ch_name, settings=s)
             plan["_data"] = data
             plan["_folder"] = job.folder
+            # v2.3.78 — 현대 사연 하드 잠금(방어 2차): 설계도·제목에 과거·시대극 단어 0 확인
+            _lg_plan = _senior_modern_lock(mode, preset, topic_text, plan=plan)
+            if not _lg_plan["ok"]:
+                _lmsg = script_mod.modern_lock_error("설계도·제목", _lg_plan["hits"])
+                job.log(_lmsg)
+                raise script_mod.ModernLeakError(_lmsg)
+            if _lg_plan.get("active") and (plan.get("historyGuard") or {}).get("regenerated"):
+                job.result["historyGuardPlan"] = plan.get("historyGuard")
             job.log("제목: %s · 장면 %d개" % (plan["title"], len(plan["scenes"])))
             # v2.3.3 — 실제 장면 수에 맞춰 장면당 글자 수를 다시 계산한다
             #  (설계도가 모자라 이어 받았다면 장면 수가 달라질 수 있다)
@@ -1034,6 +1112,13 @@ def run_pipeline(job, plan_override=None, script_override=None):
                 should_stop=job.stop.is_set, extra_rules=extra_rules,
                 mode=mode, preset=preset, folder=job.folder, axis=_axis, channel=_ch_name)
             _check_stop(job)
+            # v2.3.78 — 현대 사연 하드 잠금(방어 2차): 대본·제목·챕터에 과거·시대극 단어 0 확인
+            _lg_script = _senior_modern_lock(mode, preset, topic_text, plan=plan, scenes=scenes)
+            if not _lg_script["ok"]:
+                _lmsg2 = script_mod.modern_lock_error("대본·제목", _lg_script["hits"])
+                job.log(_lmsg2)
+                raise script_mod.ModernLeakError(_lmsg2)
+            job.result["historyGuardScript"] = {"ok": True, "active": bool(_lg_script.get("active"))}
             # v2.3.77 — 0초 인사 금지: 인생사연 라디오 첫 장면이 "안녕하세요. 오늘은…"으로 시작하면 자동 교정
             if _senior_story:
                 try:
@@ -1892,7 +1977,8 @@ def run_pipeline(job, plan_override=None, script_override=None):
 
         # v2.3.57 — ④ 첫 15초 이탈 방지 게이트: 질문 + 반전 훅 + 대표 단면·핵심 컷 자동 점검·경고
         try:
-            _f15 = quality_guard_mod.first15_report(scene_plan, scenes, scene_images)
+            _f15 = quality_guard_mod.first15_report(scene_plan, scenes, scene_images,
+                                                    mode=mode, preset=preset)
             qgate["first15Gate"] = _f15
             job.result["first15Gate"] = _f15
             if _f15.get("ok"):
@@ -1989,6 +2075,12 @@ def run_pipeline(job, plan_override=None, script_override=None):
                             job.log("건강창고 썸네일 배경: 글자·배지 없는 원본 실사 사진으로 고름")
             except Exception as ex:
                 job.log("건강창고 썸네일 원본 사진을 고르지 못해 컷으로 계속합니다: %s" % str(ex)[:80])
+        # v2.3.78 — senior 썸네일 배지: 채널명(인생사연 라디오) 기본 · 설정 thumbnailBadge=none/off/빼기 면 뺀다
+        _sb_test = str(s.get("thumbnailBadge") or "").strip().lower()
+        _thumb_badge = ((str((_ch or {}).get("name") or "").strip()
+                         or story_mod.SENIOR_CHANNEL_NAME) if _senior_story else "")
+        if _senior_story and _sb_test in ("none", "off", "no", "빼기", "숨김"):
+            _thumb_badge = ""
         thumbs = thumb_mod.make_variants(thumb_img, job.folder,
                                          meta.get("thumbnail_lines") or [],
                                          meta.get("thumbnail_alt_lines") or [],
@@ -1997,10 +2089,7 @@ def run_pipeline(job, plan_override=None, script_override=None):
                                          subject=meta.get("thumbnail_subject") or "",
                                          minutes=job.minutes, safe=bool(health_on or _senior_story),
                                          full=bool(health_on or _senior_story),
-                                         badge=(health_wm if health_on else
-                                                ((str((_ch or {}).get("name") or "").strip()
-                                                  or story_mod.SENIOR_CHANNEL_NAME)
-                                                 if _senior_story else "")))
+                                         badge=(health_wm if health_on else _thumb_badge))
         thumb_path = thumbs.get("a") or ""
         thumb_b = thumbs.get("b") or ""
         if not thumb_path:
@@ -3805,7 +3894,8 @@ def _remote_audio_fix_task(cmd):
 
 
 def _remote_cutaway_shorts_task(cmd):
-    """v2.3.77 — ⚡ 인생사연 라디오 프리셋·4대 알고리즘 공식·쇼츠 하단 UI 안전 구역(62%)·쇼츠 기본 2D 졸라맨 — cutaway_shorts 그대로.
+    """v2.3.78 — 🧹 story 기본 포맷 = 현대 인생사연 · 역사 오염 하드 잠금 · 이미지 프롬프트 sanitizer — cutaway_shorts 그대로.
+    v2.3.77 — ⚡ 인생사연 라디오 프리셋·4대 알고리즘 공식·쇼츠 하단 UI 안전 구역(62%)·쇼츠 기본 2D 졸라맨 — cutaway_shorts 그대로.
     v2.3.76 — 🛠 라벨 잘림·도면 '0'·설명란·가드 보강 — cutaway_shorts 그대로.
     v2.3.75 — 🏗 AI 설명 그림 건축 고정 프롬프트 제거(비건축 주제 건축 낱말 0 · 핵심 피사체 앵커 · NO BUILDING) — cutaway_shorts 그대로.
     v2.3.74 — 🎯 쇼츠 마지막 2.5초 본편 유입 엔딩 훅(0원) · 업로드 직후 첫 댓글 자동 등록(commentThreads.insert) — cutaway_shorts 그대로.
@@ -4361,6 +4451,8 @@ def _make_meta(s, plan, scenes, data, minutes, mode="", preset="", axis="", chan
             # v2.3.77 — story 모드에도 CTR 썸네일 공식(3~5단어 압축 카피 + 노란/흰 고대비) 적용 ·
             #   인생사연 라디오(senior)는 시청자 공감 질문 1줄을 설명란·첫 댓글용으로 박는다
             if story_mod.is_story(mode):
+                out["preset"] = str(preset or "")
+                out["topic"] = _topic_txt
                 try:
                     _tl = thumb_mod.compact_ctr_lines(out.get("thumbnail_lines") or [],
                                                       title=_topic_txt, limit=2)
@@ -4376,7 +4468,7 @@ def _make_meta(s, plan, scenes, data, minutes, mode="", preset="", axis="", chan
                     out["ctrFormula"] = "v2.3.74-extraBold-yellow-white-thick-outline-shadow"
                 except Exception:
                     pass
-                if story_mod.is_senior_preset(preset):
+                if story_mod.normalize_preset(preset, story_mod.MODE_STORY) == story_mod.SENIOR_PRESET:
                     try:
                         _q = story_mod.ending_question(scenes)
                         _chn = str((channel or {}).get("name") or "").strip() if isinstance(channel, dict) else ""
@@ -4388,6 +4480,8 @@ def _make_meta(s, plan, scenes, data, minutes, mode="", preset="", axis="", chan
                         out["preset"] = str(preset or "")
                     except Exception:
                         pass
+                # v2.3.78 — 현대 사연 메타에서 과거·시대극 오염 제거(제목·해시태그·카피·고정댓글)
+                out = _clean_senior_meta(out, plan, scenes, preset)
             return out
         out["channelName"] = _ch_name
         out["channelId"] = str((channel or {}).get("id") or "") if isinstance(channel, dict) else ""
@@ -4478,9 +4572,13 @@ def _make_meta(s, plan, scenes, data, minutes, mode="", preset="", axis="", chan
         g = _script_gemini(s, log=lambda *_: None)
         body = "\n".join(x["text"] for x in scenes)[:9000]
         cat = plan.get("category") or topics_mod.detect_category(plan.get("title", ""))
-        tone = ("\n" + topics_mod.category_tone(cat) + "\n") if topics_mod.category_tone(cat) else ""
+        _senior_meta = bool(story_mod.is_story(mode)
+                            and story_mod.normalize_preset(preset, story_mod.MODE_STORY) == story_mod.SENIOR_PRESET)
+        tone = "" if _senior_meta else (("\n" + topics_mod.category_tone(cat) + "\n")
+                                         if topics_mod.category_tone(cat) else "")
+        _story_kind = "현대 인생사연" if _senior_meta else "실화 스토리"
         kind = ("스틱맨 비교·설명" if story_mod.is_stickman(mode)
-                else ("실화 스토리" if story_mod.is_story(mode)
+                else (_story_kind if story_mod.is_story(mode)
                       else ("수면 낭독" if story_mod.is_sleep(mode)
                             else ("랭킹·비교 차트" if story_mod.is_chart(mode)
                                   else ("인포그래픽 다큐" if story_mod.is_infographic(mode)
@@ -4488,6 +4586,11 @@ def _make_meta(s, plan, scenes, data, minutes, mode="", preset="", axis="", chan
                                               else ("건강 정보 도표" if story_mod.is_health(mode)
                                                     else ("교양·철학 만화 정리" if story_mod.is_essay(mode)
                                                           else "역사 다큐"))))))))
+        _hash_ex = ("#인생사연", "#시니어", "#가족이야기") if _senior_meta else ("#역사", "#다큐", "#미스터리")
+        _tag_ex = ("예: '퇴직금 2억', '아내가 쓰러진 날'" if _senior_meta
+                   else "예: '임꺽정 10권을 30분에', '3만 대군을 막은 12척'")
+        _subj_ex = ("예: '68세 아버지 · 퇴직금 2억'" if _senior_meta
+                    else "예: '홍명희 「임꺽정」', '이순신 · 명량 1597'")
         _curio = bool(story_mod.is_health(mode) and curiosity_mod.is_curiosity_preset(preset))
         ref_schema = ""
         if story_mod.is_infographic(mode) or story_mod.is_health(mode) or story_mod.is_essay(mode):
@@ -4505,10 +4608,10 @@ def _make_meta(s, plan, scenes, data, minutes, mode="", preset="", axis="", chan
 {{"titles": ["메인 제목 + 대체 제목 3개, 총 4개. 각 32자 이내. 낚시 금지, 사실에 근거"],
  "thumbnail_lines": ["썸네일용 굵은 카피 2~3줄. 각 10자 이내, 강렬하게. 3~5어절로 끊는다"],
  "thumbnail_alt_lines": ["결이 다른 대체 썸네일 카피 2~3줄. 각 10자 이내"],
- "thumbnail_tag": "썸네일 왼쪽 위작은 서브 태그 한 줄 — 분량·범위의 약속. 26자 이내. 예: '임꺽정 10권을 30분에', '3만 대군을 막은 12척'. 숫자가 들어가면 더 좋다",
- "thumbnail_subject": "썸네일 왼쪽 아래 테두리 박스에 넣을 인물·작품·사건 이름. 26자 이내. 예: '홍명희 「임꺽정」', '이순신 · 명량 1597'",
+ "thumbnail_tag": "썸네일 왼쪽 위작은 서브 태그 한 줄 — 분량·범위의 약속. 26자 이내. {_tag_ex}. 숫자가 들어가면 더 좋다",
+ "thumbnail_subject": "썸네일 왼쪽 아래 테두리 박스에 넣을 인물·작품·사건 이름. 26자 이내. {_subj_ex}",
  "description": "설명란 3~5문장. 첫 문장은 핵심 사실로 시작. 마지막에 구독·댓글 유도 한 문장.",
- "hashtags": ["#역사", "#다큐", "#미스터리"],
+ "hashtags": ["{_hash_ex[0]}", "{_hash_ex[1]}", "{_hash_ex[2]}"],
  "tags": ["유튜브 검색 태그 10개. 실제로 검색할 법한 명사형 키워드, 15자 이내, # 없이"],
  "playlist": "이 영상을 넣으면 좋은 재생목록 이름 (12자 이내)",
  "pinned_comment": "고정 댓글 초안 2~3문장. 시청자에게 질문을 던져 댓글을 유도"{ref_schema}}}

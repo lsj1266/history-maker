@@ -695,7 +695,7 @@ class EngineBranchTest(unittest.TestCase):
 
     def test_hf_prompt_has_webtoon_look_and_no_lettering(self):
         prompt = img_mod.scene_prompt({"keyword_ko": "아침", "imagePromptEn": "a tired Korean man"},
-                                      0, "", mode="story", preset="habit", engine="hf")
+                                      0, "", mode="story", preset="issue", engine="hf")
         self.assertIn("webtoon", prompt.lower())
         self.assertIn("no lettering", prompt)
         self.assertIn("no signboards", prompt)

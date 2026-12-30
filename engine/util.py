@@ -201,7 +201,7 @@ DEFAULT_SETTINGS = {
     "sceneSec": 12,
     # v2.3.0 — 제작 모드: history(역사 다큐·밝은 다큐 일러스트) | story(웹툰·실화 스토리 1인칭)
     "mode": "history",
-    "storyPreset": "issue",     # issue(1인칭 이슈·실화) | business(사업·장부 팩트 분석)
+    "storyPreset": "senior",    # senior(현대 인생사연 기본) | issue(1인칭 이슈·실화) | business(사업·장부 팩트 분석)
     "storySubs": True,          # 스토리 모드 하단 핵심 단어 강조 자막
     # v2.3.44 — 건강창고 실사 컷 가운데 큰 글씨(노란 키워드) 기본 OFF (자막 겹침 방지)
     "healthPhotoText": False,

@@ -29,14 +29,14 @@ MODE_ESSAY = "essay"
 MODES = (MODE_HISTORY, MODE_STORY, MODE_STICKMAN, MODE_SLEEP, MODE_CHART, MODE_INFOGRAPHIC,
          MODE_HEALTH, MODE_ESSAY)
 MODE_LABEL = {MODE_HISTORY: "역사 다큐 (밝은 현대 다큐 일러스트)",
-              MODE_STORY: "웹툰·실화 스토리 (1인칭)",
+              MODE_STORY: "현대 인생사연 (시니어·가족·노후)",
               MODE_STICKMAN: "스틱맨 비교·설명 (0원 벡터)",
               MODE_SLEEP: "수면 낭독 (0원 잠잘 때 듣는 긴 이야기)",
               MODE_CHART: "랭킹·비교 차트 (0원 움직이는 그래프)",
               MODE_INFOGRAPHIC: "인포그래픽 다큐 (요약카드·핵심라벨)",
               MODE_HEALTH: "건강·운동 도표 (0원 스틱맨·도표 · 알고보면 TV)",
               MODE_ESSAY: "📚 교양·철학 만화 정리 (이클립스식 다크 일러스트 비교)"}
-MODE_SHORT = {MODE_HISTORY: "역사 다큐", MODE_STORY: "웹툰·실화 스토리",
+MODE_SHORT = {MODE_HISTORY: "역사 다큐", MODE_STORY: "현대 인생사연",
               MODE_STICKMAN: "스틱맨 비교", MODE_SLEEP: "수면 낭독", MODE_CHART: "랭킹 차트",
               MODE_INFOGRAPHIC: "인포그래픽 다큐", MODE_HEALTH: "건강 도표",
               MODE_ESSAY: "교양 만화"}
@@ -44,7 +44,7 @@ MODE_EMOJI = {MODE_HISTORY: "🏛️", MODE_STORY: "🏢", MODE_STICKMAN: "🏃"
               MODE_SLEEP: "🌙", MODE_CHART: "📊", MODE_INFOGRAPHIC: "📋", MODE_HEALTH: "💪",
               MODE_ESSAY: "📚"}
 # 모드별 출력 폴더(영상 폴더 아래) — 결과물이 섞이지 않게
-MODE_DIR = {MODE_HISTORY: "", MODE_STORY: "웹툰스토리", MODE_STICKMAN: "스틱맨",
+MODE_DIR = {MODE_HISTORY: "", MODE_STORY: "인생사연", MODE_STICKMAN: "스틱맨",
             MODE_SLEEP: "수면낭독", MODE_CHART: "랭킹차트", MODE_INFOGRAPHIC: "인포그래픽다큐",
             MODE_HEALTH: "건강창고", MODE_ESSAY: "교양만화"}
 # 모드별 유튜브 채널 슬롯(토큰 파일) — 채널이 섞이지 않게 1:1로 묶는다
@@ -142,6 +142,7 @@ def label(mode):
 # ------------------------------------------------------------------ 프리셋
 # v2.3.77 — 3호 채널 「인생사연 라디오」 전용 프리셋 (시니어 인생·가족·노후 사연 오디오북 · 15분 본편 집중)
 SENIOR_PRESET = "senior"
+STORY_DEFAULT_PRESET = SENIOR_PRESET      # v2.3.78 — story 모드 기본 포맷 = 현대 인생사연
 SENIOR_CHANNEL_NAME = "인생사연 라디오"
 SENIOR_ALIASES = ("senior", "senior_radio", "seniorradio", "인생사연", "인생사연 라디오", "인생사연라디오",
                   "시니어", "시니어 라디오", "시니어사연", "노후사연", "사연라디오")
@@ -197,7 +198,8 @@ def normalize_preset(preset, mode=None):
         p = SENIOR_PRESET
     if p in stick_mod.PRESETS and m == MODE_STICKMAN:
         return p
-    return p if p in PRESETS else "issue"
+    # v2.3.78 — story 기본 프리셋 = 현대 인생사연(senior). 과거 기본값(issue)은 명시할 때만
+    return p if p in PRESETS else STORY_DEFAULT_PRESET
 
 
 def has_preset_key(preset, mode=""):
@@ -235,7 +237,7 @@ def preset_label(preset, mode=None):
     if m == MODE_ESSAY:
         return essay_mod.preset_label(preset)
     p = normalize_preset(preset, mode)
-    return PRESET_LABEL.get(p, PRESET_LABEL["issue"])
+    return PRESET_LABEL.get(p, PRESET_LABEL[STORY_DEFAULT_PRESET])
 
 
 def preset_list(mode):
@@ -254,8 +256,11 @@ def preset_list(mode):
     if m == MODE_ESSAY:
         return essay_mod.preset_list()
     if m == MODE_STORY:
-        return [{"key": k, "label": v["label"], "desc": v["desc"], "hints": v["topicHints"]}
-                for k, v in PRESETS.items()]
+        # v2.3.78 — 화면 첫 자리에 현대 인생사연(senior)을 둔다 (story 기본 포맷)
+        keys = [STORY_DEFAULT_PRESET] + [k for k in PRESETS if k != STORY_DEFAULT_PRESET]
+        return [{"key": k, "label": PRESETS[k]["label"], "desc": PRESETS[k]["desc"],
+                 "hints": PRESETS[k]["topicHints"]}
+                for k in keys if k in PRESETS]
     return []
 
 
@@ -345,12 +350,161 @@ def _clip(text, n):
     return cut or text[:n]
 
 
-def webtoon_prompt(scene, i=0, preset="issue"):
-    """장면 → 무료 AI(FLUX)용 한 줄 영문 웹툰 프롬프트. 700자 이내.
+# ================================================================== v2.3.78 — 현대 인생사연 화풍
+# 성재님 지시("역사안하니 포맷바꿔" · "안튀게만들어. 한번에작업되게") — story 기본 화풍/시안.
+#   얼굴 클로즈업·말풍선·웹툰 분할을 쓰지 않고 뒷모습·실루엣·손·빈 공간·따뜻한 풍경만 쓴다.
+SENIOR_HF_STYLE = ("warm cinematic atmospheric still life photograph, soft natural window light, "
+                   "muted warm tones, back view, distant silhouette, empty room, warm atmospheric landscape, "
+                   "present-day Korean family everyday setting, single full-frame scene, "
+                   "no text, no watermark, no lettering, not a drawing")
+SENIOR_STYLE_PAID = ("warm cinematic atmospheric still life illustration, digital painting with soft window light, "
+                     "muted warm film tones, back view, distant silhouette, hands in frame, empty room, "
+                     "warm atmospheric landscape, contemporary Korean apartment and everyday interiors, "
+                     "single full-frame composition, no text, no lettering, no watermark")
+# 최종 이미지 프롬프트에 반드시 붙는 긍정 규칙(금지 패턴 단어를 하나도 포함하지 않는다)
+SENIOR_SAFE_TAIL = ("warm cinematic atmospheric still, back view, distant silhouette, hands holding a warm ceramic mug, "
+                    "empty room, empty dining table, warm window light, warm atmospheric landscape, "
+                    "modern Korean apartment and present-day everyday setting, people seen from behind or far away, "
+                    "single full-frame composition, no text, no lettering, no watermark")
+SENIOR_ANCHORS = ("back view", "distant silhouette", "hands", "empty room", "warm atmospheric landscape")
+SENIOR_ANCHOR_VARIANTS = (
+    "back view, distant silhouette, hands holding a warm ceramic mug, empty room, warm atmospheric landscape",
+    "back view at a warm window, distant silhouette, hands holding a phone, empty dining table, warm atmospheric landscape",
+    "distant silhouette in a hospital corridor, hands holding an envelope, empty bench, warm atmospheric landscape",
+    "back view on a park bench, hands folded, empty room, autumn park, warm atmospheric landscape",
+)
+# 최종 프롬프트에서 강제 제거하는 금지 패턴(긍정 사용이든 부정 사용이든 남기지 않는다)
+MODERN_IMAGE_BAN_RE = re.compile(
+    r"(?:close[-\s]?up\s+(?:on\s+)?(?:the\s+|a\s+)?(?:human\s+|person'?s?\s+|woman'?s?\s+|man'?s?\s+|elderly\s+)?face"
+    r"|closeup\s+face|close[-\s]?up\s+(?:bust|portrait|shot)|bust\s+shot|headshot|portrait"
+    r"|speech\s+bubble|comic\s+panel|split[-\s]?screen|webtoon|manhwa|hanok|joseon|goryeo|hanbok"
+    r"|historical\s+costume|korean\s+palace|dynasty|looking\s+at\s+(?:the\s+)?camera"
+    r"|클로즈업|말풍선|웹툰|만화|분할|한옥|조선|고려|한복|사극)", re.I)
+# story 기본(현대 사연)에서 역사·시대극 오염을 잡는 금지어
+HISTORY_LEAK_WORDS = (
+    "역사", "고려사", "고려시대", "고려 시대", "고려 왕조", "백제", "고구려", "발해",
+    "한옥", "한복", "궁궐", "궁정", "왕조", "관직", "벼슬", "봉익대부", "아전", "군정", "대청마루",
+    "백골징포", "실록", "승정원일기", "일성록", "삼국사기", "삼국유사", "연대기", "사료",
+    "포도청", "의금부", "한양", "한성", "사극", "전근대", "개화기", "임진왜란", "병자호란", "훈민정음",
+    "성균관", "사헌부", "사간원", "홍문관", "영의정", "좌의정", "우의정", "도승지", "암행어사", "관찰사",
+    "경복궁", "창덕궁", "창경궁", "경희궁", "수강궁", "인경궁", "종묘", "관아", "읍성",
+    "저고리", "두루마기", "우리역사넷", "국사편찬위원회",
+    "joseon", "hanok", "goryeo", "hanbok", "silla", "baekje", "goguryeo", "balhae",
+)
+# 동음·현대어 오탐을 막는 정규식(고려=고려하다, 조선=조선소, 신라=신라면, 가야=가야 합니다, 옛 연도)
+HISTORY_LEAK_PATTERNS = (
+    re.compile(r"(?<![가-힣])고려(?!\s?(?:하|해|할|함|합|했|되|돼|드|보|요|서|시|선|문|사항))"),
+    re.compile(r"조선(?!\s?(?:소|일보|업|대|제강|신문|비료|공업|조선))"),
+    re.compile(r"(?<![가-힣])신라(?![가-힣])"),
+    re.compile(r"가야\s?(?:시대|연맹|왕국|고분|인)"),
+    re.compile(r"(?<![\d])(?:1[0-8]\d\d|[3-9]\d\d)\s?년"),
+    re.compile(r"(?:기원전|서기\s?\d{3,4}년)"),
+    re.compile(r"(?:세금\s*대신\s*살|살을\s*내어준|몸을\s*도려|도려낸\s*기록)"),
+)
+MODERN_BACKGROUND_WORDS = ("아파트", "병원 복도", "거실 식탁", "통장", "전화기", "공원 벤치", "창가",
+                           "찻잔", "빈 식탁", "노을", "벽시계", "휴대폰", "마트", "버스", "형광등")
+
+
+def history_leak_hits(text, limit=0):
+    """v2.3.78 — 글에 섞인 과거·시대극 금지어를 찾는다(없으면 [])."""
+    t = str(text or "")
+    if not t.strip():
+        return []
+    low = t.lower()
+    hits = []
+    for w in HISTORY_LEAK_WORDS:
+        if w.lower() in low and w not in hits:
+            hits.append(w)
+    for rx in HISTORY_LEAK_PATTERNS:
+        m = rx.search(t)
+        if m and m.group(0) not in hits:
+            hits.append(m.group(0))
+    return hits[:int(limit)] if limit else hits
+
+
+def has_history_leak(text):
+    return bool(history_leak_hits(text))
+
+
+def clean_modern_facts(facts, budget=22000):
+    """현대 사연 [자료]에서 과거·시대극 금지어가 든 문장을 덜어낸다(프롬프트 오염 원천 차단)."""
+    raw = str(facts or "")
+    out_paras = []
+    for para in re.split(r"\n\s*\n|\n", raw):
+        sents = re.split(r"(?<=[.!?。])\s+", para)
+        keep = [s for s in sents if s.strip() and not history_leak_hits(s)]
+        if keep:
+            out_paras.append(" ".join(keep).strip())
+    t = "\n\n".join(out_paras).strip()
+    if not t:
+        return ("[자료 없음] 요청 제목의 현대 대한민국 가족·노후 사연이다. "
+                "별도의 과거 배경 없이 요청 제목의 인물과 사건만으로 쓴다.")
+    return t[:int(budget)]
+
+
+def history_lock_retry_rule():
+    """1회 재생성 때 프롬프트에 덧붙이는 하드 잠금 규칙."""
+    return ("[하드 잠금 — 이전 응답 오염] 이전 응답에 현대 사연과 맞지 않는 과거·시대극 단어가 섞였다. "
+            "다음 단어를 제목·장면 제목·본문·그림 설명에 절대 쓰지 않는다: 조선, 고려시대, 신라, 백제, "
+            "고구려, 한옥, 한복, 궁궐, 관직, 벼슬, 아전, 군정, 대청마루, 백골징포, 실록, 사료, 역사, 연대기. "
+            "2020년대 대한민국(아파트, 병원 복도, 거실 식탁, 통장, 전화기, 공원 벤치, 창가, 찻잔, 노을) "
+            "현대 배경만 쓴다. 요청 제목의 인물과 사건을 그대로 따르고 다른 시대로 바꾸지 않는다.")
+
+
+def senior_default_image_prompt():
+    return ("warm cinematic still life of present-day Korean family life, back view, distant silhouette, "
+            "hands, empty room, warm atmospheric landscape")
+
+
+def sanitize_senior_prompt(prompt, limit=900):
+    """v2.3.78 — 실제 이미지 API 직전 단일 출구 sanitizer.
+
+    최종 프롬프트에서 금지 패턴(웹툰·만화·말풍선·분할·얼굴 클로즈업·초상·한옥·조선 등)을
+    긍정/부정 구분 없이 강제 제거하고, 긍정 규칙(back view / distant silhouette / hands /
+    empty room / warm atmospheric landscape)을 반드시 붙인다. 두 번 돌려도 같은 결과(멱등).
+    """
+    p = re.sub(r"\s+", " ", str(prompt or "")).strip().rstrip(" .,")
+    if p.endswith(SENIOR_SAFE_TAIL):
+        p = p[:-len(SENIOR_SAFE_TAIL)].rstrip(" .,")
+    parts = [x.strip(" .;") for x in re.split(r"\s*[,.;]\s*", p) if x.strip(" .;")]
+    keep = []
+    for c in parts:
+        if MODERN_IMAGE_BAN_RE.search(c):
+            continue
+        if re.match(r"^(?:no|without|never|not)\b", c.lower()):
+            continue
+        keep.append(c)
+    base = ", ".join(keep).strip(" ,")
+    if len(base) < 8:
+        base = "quiet present-day Korean family life moment"
+    room = max(120, int(limit) - len(SENIOR_SAFE_TAIL) - 2)
+    if len(base) > room:
+        base = base[:room].rsplit(" ", 1)[0].rstrip(" ,")
+    out = base + ", " + SENIOR_SAFE_TAIL
+    return out[:int(limit)].rstrip(" .,")
+
+
+def senior_prompt(scene, i=0):
+    """v2.3.78 — 현대 인생사연 장면 → 최종 이미지 프롬프트(항상 sanitizer 를 거친다)."""
+    scene = scene or {}
+    base = re.sub(r"\s+", " ", str(scene.get("imagePromptEn") or "").strip())
+    if not base:
+        base = re.sub(r"\s+", " ", str(scene.get("keyword_en") or scene.get("heading") or "").strip())
+    if not base:
+        base = "quiet present-day Korean family life moment, hands holding a warm ceramic mug"
+    base = _clip(base, 240)
+    anchor = SENIOR_ANCHOR_VARIANTS[int(i or 0) % len(SENIOR_ANCHOR_VARIANTS)]
+    return sanitize_senior_prompt(base + ", " + anchor)
+
+
+def webtoon_prompt(scene, i=0, preset=""):
+    """장면 → 무료 AI(FLUX)용 한 줄 영문 프롬프트. 700자 이내.
 
     v2.3.3 — '미소녀 얼굴 클로즈업'·'텅 빈 네모 건물'이 나오던 프롬프트를 고쳤다.
-    장면 설명(인물·행동·장소)을 길게 살리고, 구도를 돌려 쓰며, 빈 벽 배경을 요구하지 않는다.
+    v2.3.78 — story 기본(senior)은 현대 인생사연 화풍(뒷모습·실루엣·손·빈 공간·풍경)으로 보낸다.
     """
+    if normalize_preset(preset, MODE_STORY) == SENIOR_PRESET:
+        return senior_prompt(scene, i)
     base = re.sub(r"\s+", " ", str(scene.get("imagePromptEn") or "").strip())
     if not base:
         base = str(scene.get("keyword_en") or scene.get("heading") or "a modern Korean shop scene")
@@ -368,16 +522,20 @@ def webtoon_prompt(scene, i=0, preset="issue"):
     return p[:700].rstrip(" .,")
 
 
-def webtoon_hf_style(preset="issue"):
-    """Hugging Face FLUX.1-schnell 용 웹툰 화풍 — 짧고 선명한 선화 중심."""
+def webtoon_hf_style(preset=""):
+    """Hugging Face FLUX.1-schnell 용 화풍 — story 기본은 현대 인생사연 스틸."""
+    if normalize_preset(preset, MODE_STORY) == SENIOR_PRESET:
+        return SENIOR_HF_STYLE
     s = WEBTOON_LOOK_HF
     if preset == "business":
         s += ", small business office with a ledger and a calculator"
     return s
 
 
-def webtoon_scene_style(preset="issue"):
-    """유료 AI 그림 프롬프트에 붙는 웹툰 화풍 문구."""
+def webtoon_scene_style(preset=""):
+    """유료 AI 그림 프롬프트에 붙는 화풍 문구 — story 기본은 현대 인생사연 스틸."""
+    if normalize_preset(preset, MODE_STORY) == SENIOR_PRESET:
+        return SENIOR_STYLE_PAID
     s = WEBTOON_STYLE_PAID
     if preset == "business":
         s += ", small business office with ledgers and a calculator on the desk"
@@ -505,6 +663,67 @@ SENIOR_SCRIPT = """[인생사연 라디오 — 시니어 인생·가족·노후 
 - 숫자는 말하듯 풀어 쓴다. (예: 2억 → 이억 원, 68세 → 예순여덟)
 - 잔잔하게 시작하되 지루하지 않게: 장면마다 소리·냄새·온도·빛 중 하나를 넣어 귀로 그려지게 한다.
 - 창작·각색 사연이므로 실제 인물을 저격하거나 특정 기업·기관을 비방하지 않는다.
+"""
+
+# ================================================================== v2.3.78 — story 기본 포맷 = 현대 인생사연
+# 성재님 지시("역사안하니 포맷바꿔" · "안튀게만들어. 한번에작업되게") — story 모드 기본 시스템 프롬프트에서
+#   과거 시대·궁궐·사료·관직 등 역사 기본값을 완전히 빼고 현대 시니어·가족·노후 인생사연으로 갈아끼운다.
+LIFE_STORY_SCRIPT = """당신은 한국 유튜브 '현대 인생사연' 채널의 메인 작가입니다. 60~70대 시니어 시청자가 0초부터 멈추고 15분을 끝까지 듣게 쓰는 것이 유일한 목표입니다. 요청된 제목의 사연을 그대로 따르며, 그 자리에 있던 한 사람의 1인칭으로 현대 대한민국의 가족·노후·돈·건강 이야기를 씁니다.
+
+[1인칭 — 화자는 한 사람]
+- 내레이션은 그 사연을 겪은 시니어 한 명의 1인칭이다. (예: "나는 예순여덟에 정년퇴직한 사람입니다", "우리 집 거실 식탁 위에는 아직 그 통장이 놓여 있습니다")
+- 화자는 영상 끝까지 같은 사람이다. 장면마다 화자가 바뀌지 않는다.
+- 화자의 나이·가족관계·형편이 첫 3문장 안에 드러난다. 시청자가 "이 사람이 왜 이 이야기를 하는가"를 바로 안다.
+- 인물 이름은 요청 제목에 있으면 쓰고, 없으면 역할로 부른다("아버지", "아내", "막내아들", "며느리"). 없는 실명을 만들지 않는다.
+- 요청 제목이 현대의 퇴직·가족·노후 사연이면 그 제목의 주인공·사건을 다른 이야기로 바꾸지 않는다.
+
+[현대 배경 고정 — 필수]
+- 이 사연은 지금(2020년대) 대한민국의 이야기다. 아파트·병원 복도·거실 식탁·통장·전화기·공원 벤치·마트·버스·휴대폰·창가·찻잔·노을 같은 현대의 일상만 나온다.
+- 과거 봉건 시대·옛 관청·전통 가옥·옛 복식·옛 기록·옛 시대극 같은 과거 배경과 단어는 어떤 이유로도 쓰지 않는다. (연도는 1950년대~2020년대만 쓴다)
+- [자료]에 요청 제목과 다른 내용이 섞여 있으면 요청 제목에 관한 것만 쓴다.
+
+[첫 문장 — 숫자·갈등·의문]
+- 첫 문장은 인사·정의·연도 나열이 아니라 그날의 장면이다. 숫자·갈등·의문 중 최소 둘을 첫 두 문장에 넣는다.
+  (예: "퇴직금 이억이 사라지는 데는 사흘이 걸리지 않았습니다.")
+- 예시는 형태만 참고하고 주제에 맞게 새로 쓴다. 예시 문장을 그대로 쓰지 않는다.
+- 첫 15초(첫 2~3문장)에 "무엇이 잘못됐는가"를 보여 주고, 답은 영상 중반까지 미룬다.
+
+[창작·각색 사연 — 사실과 예의]
+- 이 사연은 창작·각색된 인생 이야기다. 실제 인물·기업·기관을 저격하거나 비방하지 않는다.
+- 나이·금액·병명·날짜는 2020년대 대한민국 기준으로 현실적으로 쓴다. 실제 연금·보험·지원금 제도를 단정해 안내하지 않는다.
+- 대화·표정·심리·그날의 공기는 살려 쓴다. 단, 실제 사건을 사실처럼 꾸며 내지 않는다.
+
+[말투 — 성우가 읽는 1인칭 구어]
+- "~했습니다"와 "~였지요"를 섞고, 세 문장에 한 번은 10자 안팎의 짧은 문장으로 숨을 끊는다.
+- 한 문장은 25자 안팎, 길어도 45자를 넘기지 않는다. 쉼표는 한 문장에 두 개까지.
+- 보고서체·번역투 금지: "~에 따르면", "~로 알려져 있다", "따라서", "즉", "또한", "이와 같이"를 쓰지 않는다.
+- AI 상투어 금지: "충격적입니다", "경악을 금치 못합니다", "놀랍게도", "지금부터 알아보겠습니다", "살펴보겠습니다", "여러분", "운명의 장난".
+- 추상 요약 금지. "상황은 급박했습니다" 대신 그날의 시간·날씨·표정·숫자로 보여 준다.
+- 장면마다 소리·냄새·온도·빛 중 최소 하나를 넣는다. (예: "식탁 위 형광등이 떨렸습니다")
+
+[알고리즘 — 이탈 방지]
+- 30%(약 8~10문장)마다 새 질문을 하나 심는다. 답을 다 주지 않고 넘어가 다음 장면에서 회수한다.
+- 40~60% 지점에는 반전·재환기를 둔다. 앞에서 믿게 한 것을 뒤집거나, 예상 밖 숫자를 꺼낸다. ("그런데 장부의 마지막 줄은 달랐습니다")
+- 같은 표현·같은 문장 구조를 반복하지 않는다. "그런데"도 세 번 넘게 쓰지 않는다.
+- 마지막 문장은 여운·반전 질문·다음 사연 연결 훅이다. "시청해 주셔서 감사합니다", "구독과 좋아요 부탁드립니다", "다음 영상에서 만나요" 같은 마무리 인사를 절대 쓰지 않는다.
+- 모든 문장은 완결한다. 단어·문장 중간에서 자르지 않는다(마지막 문장도 마침표·물음표로 끝난다).
+
+[출력]
+- 내레이션만 쓴다. 지문·괄호·영어·이모지·마크다운(**, ##) 금지.
+- 숫자는 말하듯 읽는다. (예: 3,200만 원 → 삼천이백만 원)
+"""
+
+SENIOR_SERIES_RULES = """[시리즈·습관형 마무리 — 구독 전환 기준]
+- 마지막 문장은 억지 '구독과 좋아요' 홍보가 아니라 다음 사연 예고로 자연스럽게 잇는 1문장 클로징으로 끝낸다. (예: "다음 사연에서는 ~한 어머니의 이야기를 들려드리겠습니다.")
+- 도입부와 마무리에서 오늘날 시청자의 삶·돈·습관과 연결되는 한 줄을 자연스럽게 넣는다.
+- 단발성보다 매일 이어 들을 수 있는 '인생사연' 시리즈로 묶는다.
+- **[일상 체감 숫자 비유 — 필수]** 추상 수치만 말하지 말고 시청자가 바로 체감할 일상 비교로 바꿔 말한다. (예: "사과 한 봉지값", "한 달 관리비")
+"""
+
+MODERN_ONLY_RULES = """[현대 배경 고정 — 필수]
+- 이 사연은 지금(2020년대) 대한민국의 이야기다. 아파트·병원 복도·거실 식탁·통장·전화기·공원 벤치·마트·버스·휴대폰·창가·찻잔·노을 같은 현대의 일상만 나온다.
+- 과거 봉건 시대·옛 관청·전통 가옥·옛 복식·옛 기록·옛 시대극 같은 과거 배경과 단어는 어떤 이유로도 쓰지 않는다. (연도는 1950년대~2020년대만 쓴다)
+- 요청 제목이 현대 사연이면 제목·화자·사건을 그대로 따르고, 다른 시대·다른 이야기로 바꾸지 않는다.
 """
 
 
@@ -648,14 +867,20 @@ def script_rules(mode, preset="", topic="", title="", minutes=None):
     if m != MODE_STORY:
         return ""
     p = normalize_preset(preset, MODE_STORY)
-    out = STORY_SCRIPT + "\n" + SERIES_RULES + "\n" + OPENING_HOOK_RULES
-    if _long_form(minutes) or p == SENIOR_PRESET:
+    if p == SENIOR_PRESET:
+        # v2.3.78 — story 기본(senior): 현대 인생사연 프롬프트(과거 시대 기본값 0)
+        out = LIFE_STORY_SCRIPT + "\n" + SENIOR_SERIES_RULES + "\n" + OPENING_HOOK_RULES
         out += "\n" + retention_rules(minutes if _long_form(minutes) else 15)
+        out += "\n" + ENDING_QUESTION_RULES
+        out += "\n" + SENIOR_SCRIPT
+        out += "\n" + MODERN_ONLY_RULES
+        return out
+    out = STORY_SCRIPT + "\n" + SERIES_RULES + "\n" + OPENING_HOOK_RULES
+    if _long_form(minutes):
+        out += "\n" + retention_rules(minutes)
         out += "\n" + ENDING_QUESTION_RULES
     if p == "business":
         out += "\n" + BUSINESS_SCRIPT
-    if p == SENIOR_PRESET:
-        out += "\n" + SENIOR_SCRIPT
     return out
 
 
@@ -683,6 +908,18 @@ def image_prompt_rules(mode, preset=""):
                 "슬레이트·앰버 조명, 글자·말풍선·워터마크 없음(no text, no speech bubbles, no watermark).")
     if m != MODE_STORY:
         return ""
+    if normalize_preset(preset, MODE_STORY) == SENIOR_PRESET:
+        # v2.3.78 — story 기본(senior): 현대 인생사연 화풍 · 뒷모습/실루엣/손/빈 공간/풍경만
+        return ("- [현대 인생사연 화풍] imagePromptEn은 현대 대한민국의 가족·노후 사연 한 장면을 따뜻한 시네마틱 실사풍 스틸로 그릴 영어 20~35단어다. "
+                "반드시 ①현대 대한민국 배경(아파트 거실, 병원 복도, 거실 식탁, 통장, 전화기, 공원 벤치, 창가, 찻잔, 빈 식탁, 벽시계, 노을 풍경) "
+                "②사람은 뒷모습(back view)이나 멀리서 본 실루엣(distant silhouette), 또는 손(hands holding a mug, envelope or phone)만 "
+                "③빈 공간·정물·풍경 중 하나를 넣는다. "
+                "얼굴 클로즈업 금지 — 눈·코·입·정면 얼굴을 묘사하지 않는다. 사람은 카메라를 등지거나 화면 밖 실루엣으로만 그린다. "
+                "대사 상자·글자·좌우 나뉜 구도·여러 칸 배열은 절대 넣지 않는다(no text, no lettering, no watermark). "
+                "긍정 규칙(반드시 포함): back view, distant silhouette, hands, empty room, empty dining table, "
+                "warm window light, warm atmospheric landscape. "
+                "과거 봉건 시대·전통 가옥·옛 복식·옛 시대극 배경은 절대 넣지 않는다. 현대 물건만 쓴다. "
+                "사진·3D·일본 애니 느낌은 쓰지 않는다.")
     base = ("- [웹툰 화풍] imagePromptEn은 한국 웹툰(2D 디지털 일러스트)으로 그릴 **한 장면**을 영어 20~35단어로 쓴다. "
             "반드시 ①누가(나이·역할·복장) ②무엇을 하는 중인지(행동·표정) ③어디서(구체적 장소: 3평 토스트 가게 철판 앞, "
             "학원가 골목, 사무실 책상, 아파트 주방, 편의점 계산대) ④시간·날씨·빛을 넣는다. "
@@ -720,7 +957,7 @@ def notices(mode, channel=None, topic="", preset=""):
     if m != MODE_STORY:
         return []
     # v2.3.77 — 인생사연 라디오(시니어 사연)는 창작·각색 + AI 안내를 깔끔한 한 줄로
-    if is_senior_preset(preset):
+    if normalize_preset(preset, MODE_STORY) == SENIOR_PRESET:
         return [SENIOR_NOTICE]
     return [FICTION_NOTICE, STORY_AI_NOTICE]
 
@@ -740,7 +977,7 @@ def ai_notice(mode, channel=None, preset=""):
         return health_mod.ai_notice(channel or health_mod.DEFAULT_CHANNEL_NAME, preset=preset)
     if m == MODE_ESSAY:
         return essay_mod.ai_notice()
-    if m == MODE_STORY and is_senior_preset(preset):
+    if m == MODE_STORY and normalize_preset(preset, MODE_STORY) == SENIOR_PRESET:
         return SENIOR_NOTICE
     return ""
 
@@ -783,10 +1020,11 @@ def thumbnail_hint(mode, topic="", channel="", handle="", preset=""):
     if is_essay(mode):
         return essay_mod.thumbnail_hint()
     if is_story(mode):
-        if is_senior_preset(preset):
+        if normalize_preset(preset, MODE_STORY) == SENIOR_PRESET:
             return ("thumbnail_lines는 3~4단어의 노란·흰 큰 글씨 카피 1~2줄(각 10자 이내) — 감정 단어 + 숫자/돈을 박는다 "
                     "(예: '퇴직금 2억', '아내가 쓰러진 날', '며느리 계산기'). 설명·조사로 끝내지 않는다. "
-                    "thumbnail_alt_lines에는 결이 다른 대체 카피 1~2줄.")
+                    "thumbnail_alt_lines에는 결이 다른 대체 카피 1~2줄. "
+                    "썸네일 배경은 현대 따뜻한 창가·빈 식탁·노을 풍경·뒷모습 위주다.")
         return ("thumbnail_lines는 2~4어절의 굵은 카피 1~2줄(각 10자 이내). 모바일에서도 한눈에 읽히게. "
                 "숫자나 대비가 들어가면 더 좋다. thumbnail_alt_lines에는 결이 다른 대체 카피 1~2줄.")
     return ("thumbnail_lines는 2~4어절의 굵은 카피 1~2줄(각 10자 이내). 모바일에서도 한눈에 읽히게. "
@@ -845,7 +1083,7 @@ def hashtags(mode, preset="", topic="", channel=""):
     if m == MODE_ESSAY:
         return essay_mod.hashtags(preset)
     if m == MODE_STORY:
-        if is_senior_preset(preset):
+        if normalize_preset(preset, MODE_STORY) == SENIOR_PRESET:
             return ["#인생사연", "#시니어", "#가족이야기", "#노후", "#라디오"]
         return ["#웹툰", "#실화", "#이슈"]
     return ["#역사", "#다큐"]
@@ -867,7 +1105,7 @@ def playlist(mode, preset="", topic="", channel=""):
     if m == MODE_ESSAY:
         return essay_mod.playlist(preset)
     if m == MODE_STORY:
-        if is_senior_preset(preset):
+        if normalize_preset(preset, MODE_STORY) == SENIOR_PRESET:
             return "인생사연 라디오"
         return "실화 스토리"
     return "역사 미스터리"
@@ -887,7 +1125,7 @@ def meta_extra(mode, preset="", topic="", channel="", handle=""):
                                             handle=handle or health_mod.CHANNEL_HANDLE, preset=preset)
     if m == MODE_ESSAY:
         return essay_mod.meta_prompt_extra()
-    if m == MODE_STORY and is_senior_preset(preset):
+    if m == MODE_STORY and normalize_preset(preset, MODE_STORY) == SENIOR_PRESET:
         return ("- 인생사연 라디오(senior): pinned_comment는 시청자 공감 질문(\"%s\") 한 줄로 시작해 "
                 "비슷한 경험을 댓글로 들려달라는 1~2문장으로 쓴다. description도 따뜻한 존댓말로."
                 % SENIOR_QUESTION)
