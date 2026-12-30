@@ -1,6 +1,6 @@
 {
-  "id": "2026-12-31-algobomyeon-senior-story-15m-public-upload",
-  "title": "시니어 사연 15분 완성편 → 알고보면 TV 공개 업로드 (재렌더 없음)",
+  "id": "2026-12-31-algobomyeon-senior-story-15m-public-upload-r2",
+  "title": "시니어 사연 15분 완성편 → 알고보면 TV 공개 업로드 재시도 (v2.3.80 · 재렌더 없음)",
   "approved": true,
   "kind": "upload_task",
   "taskId": "auto261231-012400-301",
@@ -9,7 +9,7 @@
   "upload": true,
   "shorts": false,
   "comment": true,
-  "minVersion": "2.3.79",
-  "createdAt": "2026-12-30T22:35:00Z",
-  "note": "성재님 2026-12-31 07:25 아침 브리핑 후 「전부진행」 승인 — v2.3.79 현대 시니어 사연 15분 완성편(auto261231-012400-301 · 202612310124_fb662d · 14:16 · 75장면 고유 · 0원)을 로컬 폴더 그대로 1호 알고보면 TV(@algobomyeon_tv)에 공개 업로드. 재렌더·재제작 없음(upload_task)."
+  "minVersion": "2.3.80",
+  "createdAt": "2026-12-30T23:09:00Z",
+  "note": "성재님 2026-12-31 「전부진행」 승인 · 1차(oath_missing youtube_token_story.json) 뒤 v2.3.80 배포(08:07:37 자동 업데이트 확인) — story 슬롯 없으면 1호 알고보면 TV 슬롯(youtube_token_health.json) 폴백. 로컬 완성편(auto261231-012400-301 · 202612310124_fb662d · 14:16 · 75장면 고유 · 0원)을 재렌더 없이 1호 알고보면 TV(@algobomyeon_tv)에 공개 업로드."
 }
