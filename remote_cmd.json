@@ -1,10 +1,13 @@
 {
-  "id": "2026-12-30-senior-story-pilot-15m-v2376-r2",
+  "id": "2026-12-30-senior-story-v2377-real-test",
   "approved": true,
   "kind": "auto_batch",
-  "channel_id": "algobomyeon",
-  "channelId": "algobomyeon",
+  "channel_id": "senior_radio",
+  "channelId": "senior_radio",
+  "preset": "senior",
+  "subtitlePreset": "senior",
   "mode": "story",
+  "format": "story",
   "minutes": 15,
   "targetMinutes": 15,
   "count": 1,
@@ -13,10 +16,9 @@
   "geminiVoice": "Charon",
   "freeOnly": true,
   "paidImage": false,
-  "noStockFallback": false,
+  "shorts": false,
   "publishMode": "local",
   "upload": false,
-  "shorts": false,
   "oneShot": true,
-  "minVersion": "2.3.76"
+  "minVersion": "2.3.77"
 }
