@@ -1,5 +1,5 @@
 {
-  "id": "2026-12-30-senior-story-v2377-real-test",
+  "id": "2026-12-30-senior-story-v2378-real-test",
   "approved": true,
   "kind": "auto_batch",
   "channel_id": "senior_radio",
@@ -20,5 +20,6 @@
   "publishMode": "local",
   "upload": false,
   "oneShot": true,
-  "minVersion": "2.3.77"
+  "thumbnailBadge": "off",
+  "minVersion": "2.3.78"
 }
