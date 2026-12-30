@@ -140,8 +140,23 @@ def make_bgm(path, seconds, volume=0.11, style="doc", seed=7):
 
     v2.3.23 — style 이 sleep/rain/fireplace/night 면 수면용 앰비언트(빗소리·모닥불·밤 공기)로 만든다.
     수면용은 30~60분 길이에서도 메모리를 적게 쓰도록 30초씩 나눠 쓴다.
+    v2.3.77 — style 이 shorts/calm/stickman/96bpm 이면 96BPM 잔잔한 쇼츠 기본 BGM(0원 자체 합성).
     """
     st = str(style or "doc").strip().lower()
+    if st in CALM_SHORTS_STYLES:
+        mix, loop_s = _make_calm_shorts(seconds, seed)
+        reps = int(math.ceil(max(1.0, seconds) / loop_s)) + 1
+        full = np.tile(mix, (reps, 1))[:int(seconds * SR)]
+        full = full - np.mean(full, axis=0, keepdims=True)
+        peak = float(np.max(np.abs(full))) or 1.0
+        full = full / peak * 0.5
+        data = (np.clip(full, -1, 1) * 32767).astype("<i2")
+        with wave.open(path, "wb") as w:
+            w.setnchannels(2)
+            w.setsampwidth(2)
+            w.setframerate(SR)
+            w.writeframes(data.tobytes())
+        return path
     if st in ("sleep", "rain", "fireplace", "night", "ambient", "lofi"):
         variant = st if st in ("rain", "fireplace", "night") else "rain"
         loop = _make_sleep_loop(variant, seed)
@@ -164,6 +179,60 @@ def make_bgm(path, seconds, volume=0.11, style="doc", seed=7):
         w.setframerate(SR)
         w.writeframes(data.tobytes())
     return path
+
+
+# ------------------------------------------------------------------ v2.3.77 — 쇼츠 기본 BGM (96BPM 잔잔)
+SHORTS_BPM = 96.0
+CALM_SHORTS_STYLES = ("shorts", "calm", "stickman", "96bpm")
+
+
+def _make_calm_shorts(seconds, seed=7):
+    """96BPM 잔잔한 쇼츠 BGM — 부드러운 패드 + 낮은 아르페지오(C–Am–F–G 순환 · 0원 자체 합성 · DC 0).
+
+    반환: (스테레오 float32 배열 [n,2], 루프 길이 초).
+    """
+    beat = 60.0 / SHORTS_BPM                    # 0.625초
+    n = int(max(1.0, seconds) * SR)
+    x = np.zeros(n, dtype=np.float64)
+    chords = ((72, 76, 79), (69, 72, 76), (65, 69, 72), (67, 71, 74))
+
+    def _hz(m):
+        return 440.0 * (2.0 ** ((m - 69) / 12.0))
+
+    bar = beat * 8                              # 한 코드 = 8박 = 5초
+    k = 0
+    while k * bar < seconds + 1.0:
+        ch = chords[k % len(chords)]
+        t0 = k * bar
+        pad = np.zeros(int(bar * SR), dtype=np.float64)
+        tt = np.arange(len(pad)) / float(SR)
+        for m in ch:
+            pad += np.sin(2 * np.pi * _hz(m - 12) * tt)
+        pad = pad / float(len(ch)) * _env(len(pad), 0.4, 0.7)
+        a = int(t0 * SR)
+        b = min(n, a + len(pad))
+        if a < n:
+            x[a:b] += pad[:b - a] * 0.5
+        for j in range(16):                     # 96BPM · 반박마다 잔잔한 아르페지오
+            t1 = t0 + j * beat / 2.0
+            if t1 >= seconds:
+                break
+            m = ch[j % len(ch)]
+            d = beat * 1.6
+            ar = np.arange(int(d * SR)) / float(SR)
+            tone = (np.sin(2 * np.pi * _hz(m) * ar) * np.exp(-ar * 3.2)
+                    + 0.30 * np.sin(2 * np.pi * _hz(m) * 2 * ar) * np.exp(-ar * 5.5))
+            a = int(t1 * SR)
+            b = min(n, a + len(tone))
+            if a < n:
+                x[a:b] += tone[:b - a] * 0.22
+        k += 1
+    x = _lowpass(x, 4200, 2)
+    x = _reverb(x, delays=(0.083, 0.131, 0.197), gains=(0.18, 0.12, 0.07))
+    x = x - float(np.mean(x))
+    stereo = np.stack([x, np.roll(x, 241) * 0.97], axis=1).astype(np.float32)
+    stereo = stereo - np.mean(stereo, axis=0, keepdims=True)
+    return stereo, bar * len(chords)
 
 
 # ------------------------------------------------------------------ 수면 앰비언트 (v2.3.23)

@@ -270,7 +270,8 @@ class SceneStyleTest(Base):
         self.assertEqual(sp["safeZone"]["badgeMinY"], 122)
         self.assertEqual(sp["safeZone"]["titleTop"], 179)
         self.assertEqual(sp["safeZone"]["titleBottom"], 307)
-        self.assertEqual(sp["safeZone"]["subBottom"], 864)
+        # v2.3.77 — 864(0.675H) → 653(0.51H): 유튜브 쇼츠 하단 UI(화면 위 65%) 위로 자막을 올림
+        self.assertEqual(sp["safeZone"]["subBottom"], 653)
         self.assertEqual(sp["safeZone"]["left"], 58)
         self.assertEqual(sp["safeZone"]["right"], 605)
         self.assertEqual(sp["badge"], "알고보면")
@@ -519,7 +520,8 @@ class ServerRegressionTest(Base):
         self.assertEqual(health_mod.HEALTH_BRIGHT_GOOD, 105.0)
         self.assertEqual(health_mod.DEFAULT_CHANNEL_NAME, "알고보면 TV")
         self.assertEqual(health_mod.CHANNEL_HANDLE, "@algobomyeon_tv")
-        self.assertEqual(shorts_mod.vertical_safe_zone()["subBottom"], 864)
+        # v2.3.77 — 864 → 653 (유튜브 쇼츠 하단 UI 위 62% 안전선)
+        self.assertEqual(shorts_mod.vertical_safe_zone()["subBottom"], 653)
         # 교양 만화(essay) 모드 그대로
         from engine import essay as essay_mod
         self.assertTrue(hasattr(essay_mod, "make_essay_frame"))

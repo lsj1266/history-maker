@@ -439,7 +439,7 @@ class QualityTest(unittest.TestCase):
 
     def test_server_uses_raw_photo_and_safe_thumbnail_for_health(self):
         src = _read("서버.py")
-        for token in ("photo_path", "safe=bool(health_on)", "원본 실사 사진으로 고름"):
+        for token in ("photo_path", "safe=bool(health_on or _senior_story)", "원본 실사 사진으로 고름"):  # v2.3.77 senior 안전 썸네일
             self.assertIn(token, src, token)
         self.assertIn("used_media_mod.remember", src)
 

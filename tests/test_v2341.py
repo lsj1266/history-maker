@@ -212,9 +212,12 @@ class GoldenAxesQueueTest(unittest.TestCase):
 # ---------------------------------------------------------------- ③ 다채널 프로필
 class ChannelsProfileTest(unittest.TestCase):
     def test_two_channel_seeds_separated(self):
+        # v2.3.77 — 3호 인생사연 라디오(senior_radio) 씨드가 뒤에 추가된다 · 1·2호 설정은 그대로
         ps = ch_mod.normalize({})
-        self.assertEqual([p["id"] for p in ps], ["algobomyeon", "moneycheck"])
-        a, m = ps
+        self.assertEqual([p["id"] for p in ps], ["algobomyeon", "moneycheck", "senior_radio"])
+        self.assertEqual(ps[2]["no"], 3)
+        self.assertEqual(ps[2]["name"], "인생사연 라디오")
+        a, m = ps[0], ps[1]
         self.assertEqual(a["name"], "알고보면 TV")
         self.assertEqual(a["handle"], "@algobomyeon_tv")
         self.assertEqual(a["youtube_channel_id"], "UCDzu0AlMNMF4VlOR70bCafA")
@@ -248,10 +251,10 @@ class ChannelsProfileTest(unittest.TestCase):
     def test_add_select_update_and_used(self):
         s = {"geminiKeys": ["k"]}
         p3 = ch_mod.add_channel(s, {"name": "건강백과 TV", "handle": "@health_bible"})
-        self.assertEqual(p3["no"], 3)
+        self.assertEqual(p3["no"], 4)            # v2.3.77 — 1·2·3호 씨드 뒤 4호
         self.assertTrue(p3["token_path"].startswith("youtube_token_"))
         self.assertTrue(p3["output_dir"])
-        self.assertEqual(len(ch_mod.normalize(s)), 3)
+        self.assertEqual(len(ch_mod.normalize(s)), 4)
         self.assertEqual(ch_mod.resolve_id(s, "건강백과 TV"), p3["id"])
         ch_mod.set_active(s, p3["id"])
         self.assertEqual(ch_mod.active_id(s), p3["id"])
@@ -269,7 +272,7 @@ class ChannelsProfileTest(unittest.TestCase):
         self.assertEqual(dg["count"], 1)
         self.assertTrue(ch_mod.daily_guard(ch_mod.resolve(s, "algobomyeon"))["allowed"])
         summ = ch_mod.summary(s)
-        self.assertEqual(len(summ["channels"]), 3)
+        self.assertEqual(len(summ["channels"]), 4)
         self.assertIn("알고보면 TV", summ["line"])
         self.assertIn("머니체크 TV", summ["line"])
 

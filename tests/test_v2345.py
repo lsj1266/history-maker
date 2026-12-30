@@ -363,8 +363,9 @@ class MoneycheckChannelTest(unittest.TestCase):
         for tok in ("_ch_name = _channel_display_name(s, _ch)",
                     "health_wm = _channel_display_name(s, _ch)",
                     "watermark=health_wm",
-                    "badge=(health_wm if health_on else \"\")",
-                    "full=bool(health_on)",
+                    # v2.3.77 — 인생사연 라디오(senior) 배지까지: health 아니면 senior 채널명, 그 밖은 ""
+                    "badge=(health_wm if health_on else",
+                    "full=bool(health_on or _senior_story)",
                     "badge=health_mod.channel_badge(health_wm)",
                     "channel=_ch",
                     "channel=_ch_name"):

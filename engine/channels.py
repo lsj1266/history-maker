@@ -79,11 +79,40 @@ MONEY_TAX = {
     "enabled": True,
 }
 
-DEFAULT_CHANNELS = (ALGOBOMYEON, MONEY_TAX)
+# 3호 — 인생사연 라디오 (@· 2026-12-30 신설) 시니어 인생·가족·노후 사연 오디오북 · 15분 본편 집중
+#   · mode=story · senior 프리셋 · shorts=False(본편 집중) · freeOnly=True(0원) · Gemini Charon 성우
+#   · 기존 1호·2호의 설정·토큰 이름은 건드리지 않는다.
+SENIOR_RADIO = {
+    "id": "senior_radio", "no": 3, "name": "인생사연 라디오", "handle": "",
+    "youtube_channel_id": "", "mode": "story",
+    "client_secrets_path": "client_secrets_senior_radio.json",
+    "token_path": "youtube_token_senior_radio.json",
+    "inherit_mode_tokens": False,
+    "axes": ["인생사연", "가족", "노후"], "goldenAxes": ["인생사연"],
+    "axesNote": "시니어 인생·가족·노후 사연 오디오북 (15분 본편 집중)",
+    "defaultPreset": "senior",
+    "defaultFormat": "story",
+    "theme": "bright_ivory",
+    # v2.3.77 — 설명란 창작·각색 고지 1줄은 engine/story.py SENIOR_NOTICE 가 맡는다(중복 방지) → 면책 빈 값
+    "disclaimer": "",
+    "output_dir": "인생사연라디오", "state_file": ".auto_state_senior_radio.json",
+    "history_file": "제작이력_senior_radio.json",
+    "used_topics": [], "upload_history": [],
+    "daily_limit_guard": {"enabled": True, "maxPerDay": 1},
+    "upload_pace": {"enabled": True, "mainEveryDays": 2, "shortsEveryDays": 1},
+    "shorts": False, "freeOnly": True,
+    "voiceEngine": "gemini", "geminiVoice": "Charon",
+    "monetization": {"subscribers": 0, "watchHours": 0.0, "targetSubscribers": 1000,
+                     "targetWatchHours": 4000, "source": "manual", "updatedAt": ""},
+    "enabled": True,
+}
+
+DEFAULT_CHANNELS = (ALGOBOMYEON, MONEY_TAX, SENIOR_RADIO)
 
 _EDITABLE = ("name", "handle", "youtube_channel_id", "client_secrets_path", "token_path",
              "axes", "goldenAxes", "axesNote", "theme", "disclaimer", "output_dir", "mode",
-             "defaultPreset", "enabled", "daily_limit_guard", "upload_pace", "monetization")
+             "defaultPreset", "enabled", "daily_limit_guard", "upload_pace", "monetization",
+             "shorts", "freeOnly", "voiceEngine", "geminiVoice")
 _LIST_CAP = 500
 
 
@@ -544,6 +573,10 @@ def summary(settings=None):
             "uploadCount": len(p.get("upload_history") or []),
             "dailyLimitGuard": dict(p.get("daily_limit_guard") or {}),
             "uploadPace": dict(p.get("upload_pace") or {}),
+            "shorts": (bool(p.get("shorts")) if p.get("shorts") is not None else True),
+            "freeOnly": (bool(p.get("freeOnly")) if p.get("freeOnly") is not None else False),
+            "voiceEngine": str(p.get("voiceEngine") or ""),
+            "geminiVoice": str(p.get("geminiVoice") or ""),
             "monetization": gz,
             "enabled": bool(p.get("enabled", True)),
             "active": p["id"] == act,
@@ -572,3 +605,27 @@ def channel_line(profile):
         return ""
     return "%d호 %s%s" % (int(profile.get("no") or 0), profile.get("name") or "",
                           (" " + str(profile.get("handle"))) if profile.get("handle") else "")
+
+
+def production_defaults(profile):
+    """v2.3.77 — 채널 프로필의 제작 기본값(모드 · 프리셋 · 쇼츠 · 0원 · 성우). 없으면 빈 값.
+
+    예) 3호 인생사연 라디오 → {"mode": "story", "preset": "senior", "shorts": False,
+                               "freeOnly": True, "voiceEngine": "gemini", "geminiVoice": "Charon"}
+    기존 1호·2호(건강)는 mode/preset 만 돌려주므로 동작이 그대로다.
+    """
+    p = profile if isinstance(profile, dict) else {}
+    out = {}
+    if str(p.get("mode") or "").strip():
+        out["mode"] = str(p.get("mode")).strip()
+    if str(p.get("defaultPreset") or "").strip():
+        out["preset"] = str(p.get("defaultPreset")).strip()
+    for k in ("shorts", "freeOnly"):
+        if p.get(k) is not None:
+            out[k] = bool(p.get(k))
+    if str(p.get("voiceEngine") or "").strip():
+        out["voiceEngine"] = str(p.get("voiceEngine")).strip()
+    if str(p.get("geminiVoice") or "").strip():
+        out["geminiVoice"] = str(p.get("geminiVoice")).strip()
+    return out
+

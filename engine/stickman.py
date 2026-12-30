@@ -896,6 +896,69 @@ def shorts_seconds(scene_plan):
                      for s in scene_plan), 2) if scene_plan else 0.0
 
 
+# ================================================================== v2.3.77 — 쇼츠 기본 비주얼: 2D 졸라맨(0원 벡터 · 9:16)
+# 성재님 11:08 "앞으로 쇼츠는 그 2D 졸라맨 나오는 거 있지, 그걸로 기본으로 갈 거야."
+SHORTS_VISUAL_DEFAULT = "stickman"
+SHORTS_BGM_BPM = 96
+SHORTS_VISUAL_CHOICES = ("stickman", "card", "crop", "health")
+
+
+def shorts_visual_default(settings=None):
+    """쇼츠 비주얼 기본값 — 'stickman'(2D 졸라맨 · 0원 벡터).
+
+    settings.shortsVisual 로 바꿀 수 있다(기존 옵션 card · crop · health 등 그대로 유지).
+    """
+    s = settings if isinstance(settings, dict) else {}
+    v = str(s.get("shortsVisual") or "").strip().lower()
+    return v or SHORTS_VISUAL_DEFAULT
+
+
+def render_shorts_frame(text, path, title="", index=0, w=1080, h=1920):
+    """v2.3.77 — 본편 대사 1문장 → 9:16 2D 졸라맨 프레임 1장(0원 벡터 · 기존 stickman 그리기 재사용).
+
+    · 위: 후킹 제목(draw_title)  · 가운데 흰 카드: 칼라 배너(대사 핵심 구절) + 졸라맨 1명
+    · 카드·졸라맨은 화면 위 54.5% 안에서 끝난다 → 그 아래는 큰 자막(≤62%)·유튜브 쇼츠 UI(65%+).
+    """
+    from PIL import Image, ImageDraw
+    im = Image.new("RGB", (w * SS, h * SS), BG)
+    d = ImageDraw.Draw(im)
+    big = dict(SHORT)
+    big["size"] = (w * SS, h * SS)
+    for key in ("margin", "gap", "title_top", "title_h", "bottom_pad", "banner_h", "banner_size",
+                "banner_radius", "cap_h", "cap_size", "gauge_h", "gauge_size", "bar_h", "head_r",
+                "vs_r", "card_radius", "pad", "title_size"):
+        big[key] = int(SHORT[key] * SS)
+    ttl = _clip(title or "", 34)
+    if ttl:
+        draw_title(d, big, ttl)
+    y0 = big["title_h"] + 16
+    y1 = int(h * SS * 0.545)                      # 1080×1920 → 1046 · 자막(≈1068~1188) 위 · 겹침 0
+    x0, x1 = big["margin"], w * SS - big["margin"]
+    color = [RED, BLUE, GREEN, (230, 120, 20)][int(index) % 4]
+    d.rounded_rectangle([x0, y0, x1, y1], radius=big["card_radius"], fill=CARD,
+                        outline=(232, 226, 212), width=max(3, int(2 * SS)))
+    phrase = _clip(re.sub(r"\s+", " ", str(text or "")).strip(), 26)
+    bh = big["banner_h"]
+    d.rounded_rectangle([x0 + big["pad"], y0 + big["pad"], x1 - big["pad"], y0 + big["pad"] + bh],
+                        radius=big["banner_radius"], fill=color)
+    _draw_text_block(d, (x0 + big["pad"] + 12, y0 + big["pad"] + 4, x1 - big["pad"] - 12,
+                         y0 + big["pad"] + bh - 4), phrase, big["banner_size"],
+                     (255, 255, 255), True, 1, "center", 1.0, 20)
+    faces = ("surprised", "angry", "smile", "focus", "tired")
+    face = face_of(text, faces[int(index) % len(faces)])
+    prop = prop_of(text, "")
+    fy0 = y0 + big["pad"] + bh + 10
+    fy1 = y1 - big["pad"]
+    lift = LIFT.get(face, 0.0)
+    r = max(24, min(int(big["head_r"] * 1.45), (fy1 - fy0) / (6.95 + lift)))
+    head_cy = fy0 + lift * r + r + max(0.0, (fy1 - fy0) - r * (6.9 + lift)) * 0.40
+    draw_stickman(d, (x0 + x1) / 2.0, head_cy, r, face, prop)
+    im = im.resize((w, h), Image.LANCZOS)
+    ensure_dir(os.path.dirname(os.path.abspath(path)))
+    im.save(path, "PNG")
+    return path
+
+
 # ---------------------------------------------------------------- 대본 규칙
 STICKMAN_SCRIPT = """당신은 한국 유튜브 '스틱맨 비교·설명' 채널의 작가입니다. 화면은 두 사람(왼쪽·오른쪽)의 같은 상황을 나란히 보여 줍니다. 시청자가 3초에 멈추고 끝까지 보면서 "나는 어느 쪽이지?"를 생각하게 만드는 것이 목표입니다. 역사·경제·심리·생활 잡학처럼 누구나 겪는 주제를 모두 다룹니다.
 

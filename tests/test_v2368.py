@@ -136,8 +136,10 @@ class ResolutionAndQualityTest(unittest.TestCase):
         # 자막이 그려진 프레임에서 자막 글자 영역의 어두운 캡슐-흰 글씨 명암 차이가 크다(뭉개짐 없음)
         im = ca.render_frame(self.sc, self.bg, 2.8, self.tl)
         a = np.asarray(im.convert("L"), dtype=np.float32)
-        # v2.3.69 — 안전 영역 캡슐 자막(좌표 1080×1920 의 y≈1366~1528 → 2K y≈1820~2040)
-        patch = a[int(1840):int(2030), int(340):int(1100)]
+        # v2.3.77 — 안전 영역 캡슐 자막이 유튜브 쇼츠 UI 위(SUB_BOTTOM=1190 · 1080×1920)로 올라갔다
+        _s = ca.CUTAWAY_OUT_H / float(ca.H)
+        _y1 = int((ca.SUB_BOTTOM + 2) * _s)
+        patch = a[_y1 - 190:_y1, int(340):int(1100)]
         self.assertLess(float(patch.min()), 80.0)        # 진한 글자
         self.assertGreater(float(patch.max()), 220.0)    # 밝은 바탕
         # 글자 가장자리 기울기(선명도) — 10~90 백분위 차이가 충분히 큼

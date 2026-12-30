@@ -247,6 +247,44 @@ CAP_W, CAP_H = 1920, 1080
 CAP_SIZE = 52
 CAP_MARGIN_V = 54
 
+# ================================================================== v2.3.77 — 시니어 가독성 큰 자막 프리셋
+# 성재님 2026-12-30 "시니어 위한 크고 또렷한 자막 프리셋 옵션" — 인생사연 라디오(senior)에서만 쓴다.
+# 기본 모드(size 52 · margin 54 · 한 줄 18자 · 외곽선 0)는 완전히 그대로다.
+SENIOR_SIZE = 70              # 52 → 70 (약 +35%)
+SENIOR_MARGIN_V = 66
+SENIOR_CUE_LIMIT = 14         # 한 줄 글자 수를 줄여 글씨를 더 크게
+SENIOR_STROKE = 4             # 검정 외곽선 4px — 밝은 배경에서도 또렷하게
+SENIOR_PRESET = "senior"
+CAPTION_PRESETS = {
+    "default": {"key": "default", "label": "기본 자막 (모바일 가독)",
+                 "size": CAP_SIZE, "marginV": CAP_MARGIN_V, "cueLimit": CUE_LIMIT, "stroke": 0},
+    "senior": {"key": "senior", "label": "시니어 큰 자막 (크고 또렷하게)",
+                "size": SENIOR_SIZE, "marginV": SENIOR_MARGIN_V, "cueLimit": SENIOR_CUE_LIMIT,
+                "stroke": SENIOR_STROKE},
+}
+
+
+def normalize_caption_preset(preset=""):
+    """v2.3.77 — 자막 프리셋 이름 → "default" | "senior"."""
+    p = str(preset or "").strip().lower()
+    if p in ("senior", "large", "big", "시니어", "큰자막", "큰 자막", "큰글씨"):
+        return "senior"
+    return "default"
+
+
+def caption_style(preset="", settings=None, mode=""):
+    """v2.3.77 — 자막 렌더 스타일 선택. senior(인생사연 라디오)나 settings.subtitlePreset='senior' 만 큰 자막.
+
+    기존 모드·기본값은 지금과 완전히 같다(size 52 · marginV 54 · cueLimit 18 · stroke 0).
+    """
+    s = settings if isinstance(settings, dict) else {}
+    p = normalize_caption_preset(preset)
+    if p == "default" and normalize_caption_preset(s.get("subtitlePreset") or "") == "senior":
+        p = "senior"
+    st = dict(CAPTION_PRESETS[p])
+    st["preset"] = p
+    return st
+
 
 def caption_font():
     return thumb_mod.find_font()
@@ -266,9 +304,26 @@ def _segments(text):
     return out or [(t, False)]
 
 
+def shorts_margin_v(h=1920):
+    """v2.3.77 — 9:16 쇼츠 자막 margin_v: 자막 박스 아랫선을 화면 위에서 62% 로 올린다.
+
+    유튜브 Shorts UI(@채널명·제목·AI 배지·관련 동영상·더보기)가 화면 위 65% 부터 시작하므로
+    하단 여백 38%(1920 → 730px)를 비워 자막이 절대 UI 와 겹치지 않게 한다.
+    """
+    try:
+        hh = float(h or 1920)
+    except Exception:
+        hh = 1920.0
+    # +16 = 자막 박스 아래쪽 패딩(pad_y 14)이 1190 밑으로 삐져나오지 않게
+    return int(round(hh * 0.38)) + 16
+
+
 def render_cue_png(text, path, w=CAP_W, h=CAP_H, size=CAP_SIZE, margin_v=CAP_MARGIN_V,
-                   font_path=None):
-    """자막 한 줄 → 1920×1080 투명 PNG (아래쪽 어두운 박스 + 흰 글씨 + 숫자 노란색)."""
+                   font_path=None, stroke=0):
+    """자막 한 줄 → 1920×1080 투명 PNG (아래쪽 어두운 박스 + 흰 글씨 + 숫자 노란색).
+
+    v2.3.77 — stroke>0 이면 검정 외곽선을 둘러 시니어 큰 자막에서도 밝은 배경에 또렷하게.
+    """
     from PIL import Image, ImageDraw, ImageFont
     ensure_dir(os.path.dirname(os.path.abspath(path)))
     fp = font_path or caption_font()
@@ -289,21 +344,29 @@ def render_cue_png(text, path, w=CAP_W, h=CAP_H, size=CAP_SIZE, margin_v=CAP_MAR
         total = sum(widths)
     asc, desc = font.getmetrics()
     line_h = asc + desc
-    pad_x, pad_y = 26, 14
+    sw = max(0, int(stroke or 0))
+    if sw:
+        pad_x, pad_y = int(size * 0.55), int(size * 0.30)
+    else:
+        pad_x, pad_y = 26, 14
     x = int((w - total) / 2)
     y = int(h - margin_v - line_h)
     box = [x - pad_x, y - pad_y, x + int(total) + pad_x, y + line_h + pad_y]
-    d.rounded_rectangle(box, radius=10, fill=(0, 0, 0, 140))
+    d.rounded_rectangle(box, radius=10, fill=(0, 0, 0, 170 if sw else 140))
     cx = float(x)
     for (t, emph), wd in zip(segs, widths):
-        d.text((cx, y), t, font=font, fill=(255, 214, 0, 255) if emph else (255, 255, 255, 255))
+        if sw:
+            d.text((cx, y), t, font=font, fill=(255, 214, 0, 255) if emph else (255, 255, 255, 255),
+                   stroke_width=sw, stroke_fill=(0, 0, 0, 255))
+        else:
+            d.text((cx, y), t, font=font, fill=(255, 214, 0, 255) if emph else (255, 255, 255, 255))
         cx += wd
     im.save(path, "PNG")
     return path
 
 
 def render_scene_pngs(per_scene, subs_dir, prefix="cap", w=CAP_W, h=CAP_H,
-                      size=CAP_SIZE, margin_v=CAP_MARGIN_V):
+                      size=CAP_SIZE, margin_v=CAP_MARGIN_V, stroke=0):
     """장면별 자막 PNG → [[{png,start,end}]] (장면 로컬 시간)."""
     ensure_dir(subs_dir)
     fp = caption_font()
@@ -313,7 +376,7 @@ def render_scene_pngs(per_scene, subs_dir, prefix="cap", w=CAP_W, h=CAP_H,
         for j, c in enumerate(cues or []):
             p = os.path.join(subs_dir, "%s_%03d_%02d.png" % (prefix, i + 1, j + 1))
             render_cue_png(c.get("text") or "", p, w=w, h=h, size=size, margin_v=margin_v,
-                           font_path=fp)
+                           font_path=fp, stroke=stroke)
             rows.append({"png": p, "start": float(c["start"]), "end": float(c["end"])})
         out.append(rows)
     return out

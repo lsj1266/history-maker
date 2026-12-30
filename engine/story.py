@@ -140,6 +140,12 @@ def label(mode):
 
 
 # ------------------------------------------------------------------ 프리셋
+# v2.3.77 — 3호 채널 「인생사연 라디오」 전용 프리셋 (시니어 인생·가족·노후 사연 오디오북 · 15분 본편 집중)
+SENIOR_PRESET = "senior"
+SENIOR_CHANNEL_NAME = "인생사연 라디오"
+SENIOR_ALIASES = ("senior", "senior_radio", "seniorradio", "인생사연", "인생사연 라디오", "인생사연라디오",
+                  "시니어", "시니어 라디오", "시니어사연", "노후사연", "사연라디오")
+
 PRESETS = {
     "issue": {
         "label": "1인칭 이슈·실화 스토리",
@@ -154,6 +160,14 @@ PRESETS = {
         "topicHints": ["월 매출 3천만 원 가게가 남긴 210만 원",
                        "시급 1만 원 알바생이 만드는 시간당 마진",
                        "구매대행 마진 18%의 실제 장부"],
+    },
+    "senior": {
+        "label": "인생사연 라디오 (시니어 사연 오디오북)",
+        "desc": "시니어 인생·가족·노후 사연을 차분한 1인칭 오디오북으로 — 0초 훅 · 4/8/12분 반전 · 큰 자막",
+        "topicHints": ["정년퇴직 후 퇴직금을 나눠주고 아내가 쓰러진 날 — 68세 아버지가 깨달은 노후의 현실",
+                       "아들 집에 얹혀살다가 며느리의 계산기를 보고 돌아선 72세 어머니",
+                       "평생 모은 시골 집 한 채, 자식들이 서류를 들고 온 날",
+                       "아내가 떠난 뒤 처음 혼밥을 배운 70세 아버지의 냉장고"],
     },
 }
 PRESET_KEYS = tuple(PRESETS)
@@ -179,9 +193,31 @@ def normalize_preset(preset, mode=None):
         if m == MODE_ESSAY:
             return essay_mod.normalize_preset(preset)
     p = str(preset or "").strip().lower()
+    if p in SENIOR_ALIASES:
+        p = SENIOR_PRESET
     if p in stick_mod.PRESETS and m == MODE_STICKMAN:
         return p
     return p if p in PRESETS else "issue"
+
+
+def has_preset_key(preset, mode=""):
+    """v2.3.77 — 이 모드에 실제로 있는 프리셋 키인가(모르는 문자열이면 False)."""
+    m = normalize_mode(mode) if str(mode or "").strip() else MODE_STORY
+    p = str(preset or "").strip().lower()
+    if m == MODE_STORY:
+        return p in SENIOR_ALIASES or p in PRESETS
+    return False
+
+
+def is_senior_preset(preset):
+    """v2.3.77 — 인생사연 라디오(시니어 사연 오디오북) 프리셋인가."""
+    p = str(preset or "").strip().lower()
+    return p in SENIOR_ALIASES
+
+
+def is_senior(mode, preset=""):
+    """v2.3.77 — story 모드 + senior 프리셋(인생사연 라디오)."""
+    return normalize_mode(mode) == MODE_STORY and is_senior_preset(preset)
 
 
 def preset_label(preset, mode=None):
@@ -398,8 +434,203 @@ BUSINESS_SCRIPT = """[사업·장부 팩트 분석 프리셋]
 - 사업을 비하하거나 특정 업체를 저격하지 않는다. 구조와 숫자로 말한다.
 """
 
+# ================================================================== v2.3.77 — 인생사연 라디오 (시니어 사연 · 유튜브 본편 4대 알고리즘 공식)
+# 성재님 2026-12-30 "이 모든 걸 기능으로 장착" · "유튜브 알고리즘을 잘 타는 게 핵심이야"
+#   ① 0초 인사 금지 — 첫 1~2문장(0~10초)에서 가장 뼈아픈 대사(큰따옴표)나 핵심 숫자·사건으로 시작
+#   ② 15~20분 리텐션 — 4분·8분·12분마다 작은 반전·새 갈등·감정 전환 비트 최소 3회
+#   ③ 엔딩 시청자 공감 질문 1줄("여러분이라면 어떻게 하셨을까요?") → 첫 댓글 자동 등록
+#   ④ 시니어 CTR 썸네일 + 큰 자막 + 설명란 창작/각색 고지 1줄
+SENIOR_QUESTION = "여러분이라면 어떻게 하셨을까요?"
+SENIOR_QUESTION_LINE = "여러분이라면 어떻게 하셨을까요? 그날의 선택을 댓글로 들려주세요."
+SENIOR_BEATS = (4.0, 8.0, 12.0)      # 15~20분 본편 기준 갈등·반전 비트(분)
+RETENTION_MIN_MINUTES = 12.0         # 이 길이 이상이면 중장편 리텐션 비트 3회 배치
+SENIOR_NOTICE = ("※ 본 영상은 창작·각색된 인생 사연이며 실제 인물·사건과 다를 수 있습니다. "
+                 "그림과 목소리는 AI로 만들었습니다.")
 
-def script_rules(mode, preset="", topic="", title=""):
+# 0초 인사·서론 금지 (첫 문장 머리에서만 본다)
+OPENING_BAN = ("안녕하세요", "안녕하십니까", "안녕하신가요", "반갑습니다", "반가워요",
+               "어서 오세요", "어서오세요", "여러분 안녕", "지금부터", "오늘은", "오늘도")
+_OPENING_GREETING_RE = re.compile(
+    r"^[\s\"'“”‘’「」]*(안녕하세요|안녕하십니까|안녕하신가요|반갑습니다|반가워요|"
+    r"어서\s*오세요|여러분\s*안녕|지금부터|오늘도?\s*(?:은|는)?\s?(?:이|저|우리|제)?\s?(?:이야기|사연|얘기|시간|날))")
+
+HOOK10_CONFLICT = ("퇴직금", "돈", "빚", "병원", "수술", "쓰러", "돌아가", "세상", "유언", "상속",
+                   "장례", "소송", "이혼", "파산", "빼앗", "속았", "후회", "떠났", "때렸", "몰랐",
+                   "그날", "새벽", "죽", "집", "자식", "아들", "딸", "며느리", "사위", "아내", "남편")
+
+# 리텐션 비트 표지 — 작은 반전·새 갈등·감정 전환이 드러나는 말
+TWIST_MARKERS = ("그런데", "하지만", "그러나", "그날 밤", "그 순간", "그러던", "그때", "그러자",
+                 "그 뒤", "그 후", "며칠 뒤", "한 달 뒤", "그러고 나서", "하루는", "어느 날",
+                 "그 말을 듣고", "그 말에", "알고 보니", "사실은", "그것도 잠시", "그리고 그날",
+                 "돌이켜 보면", "그 무렵", "그 다음 날", "그날 이후", "그 후로")
+
+
+def retention_beats(minutes=None):
+    """v2.3.77 — 이 분량에서 비트를 놓을 시각(분). 15분 이상 → 4·8·12분, 12~15분 미만 → 4등분."""
+    try:
+        m = float(minutes or 0)
+    except Exception:
+        m = 0.0
+    if m >= 15.0:
+        return list(SENIOR_BEATS)
+    if m >= RETENTION_MIN_MINUTES:
+        return [round(m * 0.25, 1), round(m * 0.5, 1), round(m * 0.75, 1)]
+    return []
+
+
+def _long_form(minutes=None):
+    try:
+        return float(minutes or 0) >= RETENTION_MIN_MINUTES
+    except Exception:
+        return False
+
+
+OPENING_HOOK_RULES = """[0초 인사 금지 — 첫 10초 훅 (필수)]
+- 첫 문장에 "안녕하세요", "오늘은", "오늘도", "어서 오세요", "반갑습니다", "지금부터 ~ 이야기해 보겠습니다" 같은 인사·서론·자기소개를 절대 쓰지 않는다.
+- 첫 1~2문장(0~10초)은 가장 뼈아픈 대사(큰따옴표 한 줄)나 사건의 핵심 숫자·장면으로 바로 시작한다.
+  (예: "아버지, 그 돈은 이제 우리 거예요." / 퇴직금 이억이 사라지는 데는 사흘이 걸리지 않았습니다.)
+- 첫 10초 안에 "무엇이 잘못됐는가"를 시청자가 바로 느끼게 하고, 답은 뒤로 미룬다.
+"""
+
+ENDING_QUESTION_RULES = """[엔딩 — 시청자 공감 질문 1줄 (필수)]
+- 마무리에는 "여러분이라면 어떻게 하셨을까요?" 같은 시청자 공감 질문을 딱 1줄 넣는다. 질문은 마지막 2문장 안에 둔다.
+- 그 질문 바로 다음 마지막 문장에서 다음 사연 예고로 자연스럽게 잇는다. "시청해 주셔서 감사합니다", "구독과 좋아요" 같은 마무리 인사는 절대 쓰지 않는다.
+- 이 질문 1줄이 업로드 직후 첫 댓글(고정댓글 초안)로 자동 등록된다.
+"""
+
+SENIOR_SCRIPT = """[인생사연 라디오 — 시니어 인생·가족·노후 사연 오디오북]
+- 화자는 60~70대 시니어 한 사람이다. 차분한 존댓말 구어체("~했습니다", "~였지요")로, 라디오처럼 귀에 부드럽게 읽힌다.
+- 사연은 가족·퇴직·노후·돈·건강·상속·며느리·사위 같은 시니어의 실제 삶에서 출발한다.
+- 한 문장은 20자 안팎으로 짧게 끊고, 감정이 터지는 대사는 큰따옴표로 한 줄 따로 들려준다.
+- 숫자는 말하듯 풀어 쓴다. (예: 2억 → 이억 원, 68세 → 예순여덟)
+- 잔잔하게 시작하되 지루하지 않게: 장면마다 소리·냄새·온도·빛 중 하나를 넣어 귀로 그려지게 한다.
+- 창작·각색 사연이므로 실제 인물을 저격하거나 특정 기업·기관을 비방하지 않는다.
+"""
+
+
+def retention_rules(minutes=None):
+    """v2.3.77 — 중장편(12분 이상) 리텐션 비트 3회 규칙."""
+    beats = retention_beats(minutes)
+    if not beats:
+        return ""
+    _txt = " · ".join("%g분" % b for b in beats)
+    return ("[15~20분 리텐션 — 갈등·반전 비트 3회 (필수)]\n"
+            "- 대략 %s 지점마다 작은 반전·새 갈등·감정 전환 비트를 최소 3회 배치한다. 한 번에 몰지 말고 골고루 나눈다.\n"
+            "  · 1차(%g분 무렵): 앞에서 믿게 한 것을 살짝 흔드는 새 사실 하나 (\"그런데 그날 밤, 전화가 또 울렸습니다.\")\n"
+            "  · 2차(%g분 무렵): 새 갈등이나 인물의 속마음이 드러나는 전환 (\"알고 보니 아들은 그 돈을 이미 써 버린 뒤였습니다.\")\n"
+            "  · 3차(%g분 무렵): 가장 큰 감정 전환·반전 (\"그런데 장부의 마지막 줄에는 다른 이름이 적혀 있었습니다.\")\n"
+            "- 비트마다 \"그런데·하지만·그날 밤·그 순간·며칠 뒤·알고 보니\" 같은 전환 표지로 흐름을 끊고 새 궁금증을 심는다.\n"
+            "- 한 비트가 끝나면 반드시 다음 질문을 하나 남기고 넘어간다. 시청자가 중간에 나가지 않게 한다.\n"
+            % (_txt, beats[0], beats[1], beats[2]))
+
+
+def opening_greeting(text):
+    """v2.3.77 — 첫 문장이 인사·서론으로 시작하면 그 표현을 돌려준다(없으면 "")."""
+    t = str(text or "").strip()
+    if not t:
+        return ""
+    m = _OPENING_GREETING_RE.match(t)
+    if m:
+        return m.group(1)
+    head = re.split(r"(?<=[.!?…])\s+", t, 1)[0][:24]
+    for w in OPENING_BAN:
+        if head.startswith(w):
+            return w
+    return ""
+
+
+def opening_report(scenes):
+    """v2.3.77 — 0초 오프닝 품질 점검(인사말로 시작하는가)."""
+    first = str((scenes or [{}])[0].get("text") or "") if scenes else ""
+    g = opening_greeting(first)
+    return {"ok": not g, "greeting": g, "first": first[:60]}
+
+
+def opening_fix(scenes):
+    """v2.3.77 — 첫 장면이 인사·서론으로 시작하면 그 문장을 덜어내 0초 훅으로 자동 교정."""
+    sc = [dict(x) for x in (scenes or [])]
+    if not sc:
+        return {"ok": True, "fixed": False, "greeting": "", "removed": "", "scenes": sc}
+    first = str(sc[0].get("text") or "")
+    g = opening_greeting(first)
+    if not g:
+        return {"ok": True, "fixed": False, "greeting": "", "removed": "", "scenes": sc}
+    sents = [x for x in re.split(r"(?<=[.!?…])\s+", first.strip()) if x.strip()]
+    drop = 0
+    for i, s in enumerate(sents[:3]):
+        if opening_greeting(s) or (i == 0 and ("오늘" in s[:10] or "지금부터" in s[:10])):
+            drop += 1
+        else:
+            break
+    if drop == 0:
+        drop = 1
+    if drop >= len(sents):
+        return {"ok": False, "fixed": False, "greeting": g, "removed": "", "scenes": sc}
+    rest = " ".join(sents[drop:]).strip()
+    sc[0]["text"] = rest
+    return {"ok": True, "fixed": True, "greeting": g, "removed": " ".join(sents[:drop]),
+            "scenes": sc}
+
+
+def hook10_report(scenes):
+    """v2.3.77 — 첫 10초(첫 1~2문장)에 대사·숫자·핵심 갈등이 있는가."""
+    first = str((scenes or [{}])[0].get("text") or "") if scenes else ""
+    sents = re.split(r"(?<=[.!?…])\s+", first.strip())
+    head = " ".join(sents[:2]).strip()
+    has_num = bool(re.search(r"\d|[영일이삼사오육칠팔구십백천만억]+\s*(?:원|만|억|년|살|세|개월|일|명|번)", head))
+    has_quote = bool(re.search(r"[\"“”「『'][^\"“”「』』\n]{2,}[\"“”」』']", head))
+    has_conflict = any(w in head for w in HOOK10_CONFLICT)
+    return {"ok": bool(has_num or has_quote or has_conflict), "number": has_num, "quote": has_quote,
+            "conflict": has_conflict, "first": head[:80]}
+
+
+def retention_report(scenes, minutes=None):
+    """v2.3.77 — 갈등·반전 비트가 대본 앞·중간·뒤 세 구간에 골고루 3회 이상 있는가."""
+    texts = [str((s or {}).get("text") or "") for s in (scenes or [])]
+    full = "\n".join(texts)
+    n = len(full)
+    if n <= 0:
+        return {"ok": False, "count": 0, "parts": [0, 0, 0], "totalChars": 0, "hits": []}
+    hits = []
+    for w in TWIST_MARKERS:
+        st = 0
+        while True:
+            i = full.find(w, st)
+            if i < 0:
+                break
+            hits.append({"pos": i, "word": w})
+            st = i + len(w)
+    hits.sort(key=lambda h: h["pos"])
+    parts = [0, 0, 0]
+    for h in hits:
+        parts[min(2, int(h["pos"] * 3 / n))] += 1
+    return {"ok": (len(hits) >= 3 and all(p >= 1 for p in parts)), "count": len(hits),
+            "parts": parts, "totalChars": n, "hits": hits[:30]}
+
+
+def ending_question(scenes, default=""):
+    """v2.3.77 — 대본 마지막에서 시청자 공감 질문 1줄을 찾는다(없으면 기본 질문)."""
+    sc = list(scenes or [])
+    tail = sc[-2:] if len(sc) >= 2 else sc
+    for s in reversed(tail):
+        sents = [x.strip() for x in re.split(r"(?<=[.!?…])\s+", str((s or {}).get("text") or "")) if x.strip()]
+        for x in reversed(sents):
+            if ("?" in x or x.endswith("까요") or x.endswith("까요.")) and any(
+                    k in x for k in ("여러분", "어떻게", "하셨", "라면", "어땠", "어떠셨")):
+                return x
+    return str(default or "").strip() or SENIOR_QUESTION_LINE
+
+
+def senior_pinned_comment(question=""):
+    """v2.3.77 — 첫 댓글(고정댓글) 문구: 시청자 공감 질문 + 댓글 유도."""
+    q = str(question or "").strip() or SENIOR_QUESTION
+    if "?" not in q:
+        q = SENIOR_QUESTION
+    return (q + " 영상 속 사연과 비슷한 경험이 있으시면 댓글로 들려주세요. "
+            "다음 사연도 이어서 준비하고 있습니다.")
+
+
+def script_rules(mode, preset="", topic="", title="", minutes=None):
     """대본 프롬프트에 덧붙일 모드별 규칙."""
     m = normalize_mode(mode)
     if m == MODE_STICKMAN:
@@ -417,9 +648,14 @@ def script_rules(mode, preset="", topic="", title=""):
     if m != MODE_STORY:
         return ""
     p = normalize_preset(preset, MODE_STORY)
-    out = STORY_SCRIPT + "\n" + SERIES_RULES
+    out = STORY_SCRIPT + "\n" + SERIES_RULES + "\n" + OPENING_HOOK_RULES
+    if _long_form(minutes) or p == SENIOR_PRESET:
+        out += "\n" + retention_rules(minutes if _long_form(minutes) else 15)
+        out += "\n" + ENDING_QUESTION_RULES
     if p == "business":
         out += "\n" + BUSINESS_SCRIPT
+    if p == SENIOR_PRESET:
+        out += "\n" + SENIOR_SCRIPT
     return out
 
 
@@ -483,6 +719,9 @@ def notices(mode, channel=None, topic="", preset=""):
         return essay_mod.notices()
     if m != MODE_STORY:
         return []
+    # v2.3.77 — 인생사연 라디오(시니어 사연)는 창작·각색 + AI 안내를 깔끔한 한 줄로
+    if is_senior_preset(preset):
+        return [SENIOR_NOTICE]
     return [FICTION_NOTICE, STORY_AI_NOTICE]
 
 
@@ -501,10 +740,11 @@ def ai_notice(mode, channel=None, preset=""):
         return health_mod.ai_notice(channel or health_mod.DEFAULT_CHANNEL_NAME, preset=preset)
     if m == MODE_ESSAY:
         return essay_mod.ai_notice()
+    if m == MODE_STORY and is_senior_preset(preset):
+        return SENIOR_NOTICE
     return ""
 
 
-# ------------------------------------------------------------------ 제목·썸네일 문구
 TITLE_TYPES = ("호기심형", "숫자형", "반전형")
 
 
@@ -543,6 +783,10 @@ def thumbnail_hint(mode, topic="", channel="", handle="", preset=""):
     if is_essay(mode):
         return essay_mod.thumbnail_hint()
     if is_story(mode):
+        if is_senior_preset(preset):
+            return ("thumbnail_lines는 3~4단어의 노란·흰 큰 글씨 카피 1~2줄(각 10자 이내) — 감정 단어 + 숫자/돈을 박는다 "
+                    "(예: '퇴직금 2억', '아내가 쓰러진 날', '며느리 계산기'). 설명·조사로 끝내지 않는다. "
+                    "thumbnail_alt_lines에는 결이 다른 대체 카피 1~2줄.")
         return ("thumbnail_lines는 2~4어절의 굵은 카피 1~2줄(각 10자 이내). 모바일에서도 한눈에 읽히게. "
                 "숫자나 대비가 들어가면 더 좋다. thumbnail_alt_lines에는 결이 다른 대체 카피 1~2줄.")
     return ("thumbnail_lines는 2~4어절의 굵은 카피 1~2줄(각 10자 이내). 모바일에서도 한눈에 읽히게. "
@@ -550,8 +794,12 @@ def thumbnail_hint(mode, topic="", channel="", handle="", preset=""):
 
 
 # ------------------------------------------------------------------ 댓글
-def first_comment(mode, title="", url="", preset=""):
-    """업로드 직후 채널 주인이 다는 따뜻한 첫 댓글(질문·응원). 어뷰징 아님."""
+def first_comment(mode, title="", url="", preset="", question=""):
+    """업로드 직후 채널 주인이 다는 따뜻한 첫 댓글(질문·응원). 어뷰징 아님.
+
+    v2.3.77 — 인생사연 라디오(senior)는 대본 엔딩의 시청자 공감 질문("여러분이라면 어떻게 하셨을까요?")을
+    첫 댓글로 자동 등록한다(commentThreads.insert · 기존 v2.3.74 흐름 재사용).
+    """
     if is_stickman(mode):
         return stick_mod.first_comment(title, url, preset)
     if is_sleep(mode):
@@ -565,6 +813,8 @@ def first_comment(mode, title="", url="", preset=""):
     if is_essay(mode):
         return essay_mod.first_comment(title, url, preset)
     if is_story(mode):
+        if normalize_preset(preset, MODE_STORY) == SENIOR_PRESET:
+            return senior_pinned_comment(question)
         if normalize_preset(preset, MODE_STORY) == "business":
             body = ("이 영상에 나온 장부 숫자, 여러분 가게나 회사와 비슷한가요? "
                     "어느 항목이 가장 크게 나가는지 댓글로 알려 주시면 다음 편에서 함께 계산해 보겠습니다. "
@@ -595,6 +845,8 @@ def hashtags(mode, preset="", topic="", channel=""):
     if m == MODE_ESSAY:
         return essay_mod.hashtags(preset)
     if m == MODE_STORY:
+        if is_senior_preset(preset):
+            return ["#인생사연", "#시니어", "#가족이야기", "#노후", "#라디오"]
         return ["#웹툰", "#실화", "#이슈"]
     return ["#역사", "#다큐"]
 
@@ -615,6 +867,8 @@ def playlist(mode, preset="", topic="", channel=""):
     if m == MODE_ESSAY:
         return essay_mod.playlist(preset)
     if m == MODE_STORY:
+        if is_senior_preset(preset):
+            return "인생사연 라디오"
         return "실화 스토리"
     return "역사 미스터리"
 
@@ -633,6 +887,10 @@ def meta_extra(mode, preset="", topic="", channel="", handle=""):
                                             handle=handle or health_mod.CHANNEL_HANDLE, preset=preset)
     if m == MODE_ESSAY:
         return essay_mod.meta_prompt_extra()
+    if m == MODE_STORY and is_senior_preset(preset):
+        return ("- 인생사연 라디오(senior): pinned_comment는 시청자 공감 질문(\"%s\") 한 줄로 시작해 "
+                "비슷한 경험을 댓글로 들려달라는 1~2문장으로 쓴다. description도 따뜻한 존댓말로."
+                % SENIOR_QUESTION)
     return ""
 
 

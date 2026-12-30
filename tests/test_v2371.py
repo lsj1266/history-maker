@@ -218,8 +218,9 @@ class BrightOverlayTest(unittest.TestCase):
         x0, y0, x1, y1 = [v / OUT_SCALE for v in bb]
         self.assertGreaterEqual(x0, 60.0)
         self.assertLessEqual(x1, ca.W - 60.0)
-        self.assertGreaterEqual(y0, 1390.0)
-        self.assertLessEqual(y1, 1540.0)
+        self.assertGreaterEqual(y0, ca.SUB_BOTTOM - 150.0)
+        self.assertLessEqual(y1, ca.SUB_BOTTOM + 8.0)
+        self.assertLessEqual(y1, ca.H * 0.62 + 8.0)
         self.assertLessEqual(y1 - y0, 132.0)
         patch = _luma(a)[bb[1]:bb[3], bb[0]:bb[2]]
         self.assertLess(float(patch.min()), 30.0)                  # 짙은 유리 캡슐
@@ -234,7 +235,8 @@ class BrightOverlayTest(unittest.TestCase):
         self.assertEqual(ca.SUB_SIZE, 38)
         self.assertEqual((ca.HUD_BADGE_W, ca.HUD_BADGE_H), (262.0, 116.0))
         self.assertEqual(ca.HUD_BOX, (34.0, 262.0, 1046.0, 378.0))
-        self.assertEqual(ca.SUB_BOTTOM, 1528.0)
+        # v2.3.77 — 유튜브 쇼츠 하단 UI 안전 구역: 1528(79.6%) → 1190(62%)
+        self.assertEqual(ca.SUB_BOTTOM, 1190.0)
         self.assertEqual(ca.CALL_OUT_H, 74.0)
         self.assertEqual(ca.CALL_OUT_WINDOWS, ((0.45, 2.32), (6.42, 8.30)))
 
@@ -486,7 +488,9 @@ class QualityKeptTest(unittest.TestCase):
         im2 = ca.render_frame(sc_nosub, self.bg, 11.6, self.tl)
         d = ImageChops.difference(im, im2).convert("L").point(lambda v: 255 if v > 8 else 0)
         bb = d.getbbox()
-        self.assertGreaterEqual(bb[1] / OUT_SCALE, 1395.0)
+        # v2.3.77 — 캡슐이 위로 올라와 카 아래끝을 스치지만 유튜브 쇼츠 UI 안전선(62%) 위에서 끝난다
+        self.assertGreaterEqual(bb[1] / OUT_SCALE, ca.SUB_BOTTOM - 150.0)
+        self.assertLessEqual(bb[3] / OUT_SCALE, ca.H * 0.62 + 10.0)
 
 
 # ================================================================ ⑥ 보고서 · 버전 · zip
@@ -600,7 +604,7 @@ class ReportVersionTest(unittest.TestCase):
         self.assertIn("cutaway_shorts", rc.KINDS)
         src = _read("서버.py")
         self.assertIn("def _remote_cutaway_shorts_task(cmd):", src)
-        self.assertIn("v2.3.71", src[src.index("def _remote_cutaway_shorts_task(cmd):"):][:500])
+        self.assertIn("v2.3.71", src[src.index("def _remote_cutaway_shorts_task(cmd):"):][:800])  # v2.3.77 머리글 한 줄 추가
         mod = _read("engine/cutaway_anim.py")
         for fn in ("def register_scene(", "def build_timeline(", "def mix_voice_sfx(",
                    "def render_video(", "def make_contact_sheet(", "def run(",

@@ -92,7 +92,9 @@ class ShortsSafeZoneTest(Base):
         self.assertLessEqual(sy1, int(1280 * 0.675) + 1)
         self.assertLessEqual(sx1, 610, "자막 우측 여백 >= 16% (right <= 610px)")
         self.assertGreaterEqual(sx0, 57, "자막 왼쪽 여백 >= 8%")
-        self.assertGreater(sy0, int(1280 * 0.5), "자막이 화면 중상단으로 올라가지 않음")
+        # v2.3.77 — 유튜브 쇼츠 하단 UI(화면 위 65%부터) 위로 자막을 올렸다: 0.51H(653) 아래끝 · 중상단(40%) 아래
+        self.assertLessEqual(sy1, int(1280 * 0.62) + 1, "v2.3.77 쇼츠 UI 안전선(62%) 위")
+        self.assertGreater(sy0, int(1280 * 0.40), "자막이 화면 중상단으로 올라가지 않음")
         self.assertGreater(im.getpixel(((sx0 + sx1) // 2, (sy0 + sy1) // 2))[3], 200, "자막 박스가 실제로 그려짐")
         # 안전 구역 밖(하단 20%·우측 끝)은 완전 투명
         for x, y in ((10, 10), (700, 1100), (660, 820), (360, 1180), (360, 1000)):

@@ -66,8 +66,9 @@ class VersionTest(unittest.TestCase):
         self.assertIn("## v2.3.37 자세히", readme)
         self.assertIn("v2.3.36 (2026-12-23)", readme)
         # 앞선 회귀 검사 구간(README[:9000] · [:12000])을 밀지 않았는지 (v2.3.58 16000→18000 · v2.3.61 18000→19500 (v2.3.62)·→21500 (v2.3.63)·v2.3.65 21500→24500)
-        self.assertIn("2.3.30", readme[:30000])   # v2.3.67–68 24500→26000 · v2.3.71 상단 요약으로 26475/27992자 → 30000
-        self.assertIn("2.3.24", readme[:30000])
+        # v2.3.77 상단 v2.3.77 절 추가로 30000 → 38000
+        self.assertIn("2.3.30", readme[:38000])
+        self.assertIn("2.3.24", readme[:38000])
 
     def test_state_file_is_git_and_zip_ignored(self):
         ig = open(os.path.join(ROOT, ".gitignore"), encoding="utf-8").read()
@@ -495,7 +496,8 @@ class RegressionIntegrityTest(Base):
         self.assertEqual(health_mod.HEALTH_BRIGHT_MIN, 58.0)
         self.assertEqual(health_mod.DEFAULT_CHANNEL_NAME, "알고보면 TV")
         self.assertEqual(health_mod.CHANNEL_HANDLE, "@algobomyeon_tv")
-        self.assertEqual(shorts_mod.vertical_safe_zone()["subBottom"], 864)
+        # v2.3.77 — 864 → 653 (유튜브 쇼츠 하단 UI 위 62% 안전선)
+        self.assertEqual(shorts_mod.vertical_safe_zone()["subBottom"], 653)
         from engine import essay as essay_mod
         self.assertTrue(hasattr(essay_mod, "make_essay_frame"))
         self.assertTrue(hasattr(essay_mod, "ESSAY_GRADE"))

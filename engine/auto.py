@@ -354,11 +354,16 @@ def upload_payload(result, mode=None):
     hashtags = [str(h).strip() for h in (result.get("hashtags") or []) if str(h or "").strip()][:5]
     desc = str(result.get("description") or "").strip()
     _chn = str(result.get("channelName") or "").strip() or None
+    _preset = str(result.get("preset") or "")
     for notice in story_mod.notices(mode, channel=_chn, topic=str(result.get("title") or ""),
-                                    preset=str(result.get("preset") or "")):
+                                    preset=_preset):
         if notice not in desc:
             desc = (desc + "\n\n" + notice).strip()
-    if AI_NOTICE not in desc:
+    # v2.3.77 — 인생사연 라디오(senior)는 창작·각색 + AI 안내를 한 줄(SENIOR_NOTICE)로만 남긴다(중복 방지)
+    if story_mod.is_story(mode) and story_mod.is_senior_preset(_preset):
+        if story_mod.SENIOR_NOTICE not in desc:
+            desc = (desc + "\n\n" + story_mod.SENIOR_NOTICE).strip()
+    elif AI_NOTICE not in desc:
         desc = (desc + "\n\n" + AI_NOTICE).strip()
     if hashtags and not any(h in desc for h in hashtags):
         desc = (desc + "\n\n" + " ".join(hashtags)).strip()
@@ -487,7 +492,8 @@ def upload_episode(result, action="unlisted", publish_at=None, log=print, upload
             commenter = youtube_upload.post_comment
         text = ""
         try:
-            text = story_mod.first_comment(mode, out["title"], out["url"], p.get("preset"))
+            text = story_mod.first_comment(mode, out["title"], out["url"], p.get("preset"),
+                                           question=str(result.get("viewerQuestion") or ""))
             if story_mod.is_health(mode):
                 # v2.3.41 — 헬마드 고정댓글(저장용 5줄 체크표 + 질문 1줄)을 그대로 첫 댓글로 단다
                 _pc = str(result.get("pinnedComment") or result.get("pinned_comment") or "").strip()

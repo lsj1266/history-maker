@@ -25,6 +25,7 @@ import re
 from PIL import Image, ImageDraw, ImageFont
 
 from . import thumbnail as thumb_mod
+from . import shorts_safe
 
 SHORTS_MAX = 59.0        # 유튜브 쇼츠 1분 제한보다 살짝 아래
 SHORTS_MIN = 45.0        # 너무 짧으면 몰입이 안 된다
@@ -33,6 +34,10 @@ TARGET = 55.0            # 카드 포함 전체 길이 목표
 XFADE = 0.8              # video.XFADE 와 같은 값 (장면 시작 시각 계산용)
 # v2.3.57 — ③ 쇼츠 마지막 멘트 고정 (성재님 "뒷원리는 아래 관련 동영상")
 END_LINE_FIXED = "뒷원리는 아래 관련 동영상"
+
+# v2.3.77 — 성재님 11:06 "앞으로 쇼츠가 먼저가 아니라 본편을 제대로 만들고 본편에 있는 앞부분을 쇼츠로 떼서 보내면 되잖아."
+OPENING_PICK_SEC = 45.0     # 쇼츠는 완성된 본편의 앞부분(0~45초)에서 가장 강렬한 구간을 뽑는다
+SHORTS_MIN_BODY = 20.0      # 문장 경계로 줄여도 이보다 짧아지면 자르지 않는다
 
 
 def end_card_lines(main_title=""):
@@ -45,7 +50,8 @@ CARD_WHITE = (255, 255, 255)
 CARD_INK = (17, 17, 17)          # 제목·대사 검정
 CARD_DIM = (90, 90, 90)
 CARD_X = 48                      # 흰 카드 좌우 여백
-CARD_Y = 150                     # 카드 위 여백
+# v2.3.77 — 카드 글씨·대사가 유튜브 쇼츠 하단 UI(화면 위 65% 부터)와 겹치지 않게 카드 전체를 위로 올렸다
+CARD_Y = 120                     # 카드 위 여백 (150 → 120)
 CARD_PAD = 44                    # 카드 안쪽 여백
 MEDIA_RATIO = 16 / 9.0           # 가운데 영상 비율 (16:9)
 TITLE_SIZE = 78                  # 후킹 제목 (굵게)
@@ -83,13 +89,17 @@ def hook_score(text):
     return round(s, 3)
 
 
-def pick_window(scene_plan, scenes=None, total=None, target=TARGET, card_sec=CARD_SEC, xfade=None):
+def pick_window(scene_plan, scenes=None, total=None, target=TARGET, card_sec=CARD_SEC, xfade=None,
+                opening_sec=OPENING_PICK_SEC, snap=True):
     """가장 긴장감 있는 구간을 고른다 → (start, dur).
 
     · 도입부(첫 장면)에 가산점 — 훅이 이미 앞에 심겨 있다.
     · 마지막 장면은 여운/마무리라 감점 — 중간에서 끊겨야 '본편에서 이어집니다'가 산다.
     · 본편이 목표보다 짧으면 처음부터 끝까지 쓴다.
     v2.3.44 — xfade(장면 전환 겹침) 인자. 건강창고는 0(하드 컷).
+    v2.3.77 — 성재님 11:06 "본편을 제대로 만들고 본편에 있는 앞부분을 쇼츠로 떼서 보내면 되잖아":
+      완성된 본편의 **앞부분(0~45초)** 안에서 가장 강렬한 구간을 고르고(opening_sec),
+      끝은 **문장 경계**에 맞춘다(snap — 문장 중간 컷 금지 · 길이는 늘리지 않는다).
     """
     xf = float(XFADE if xfade is None else xfade)
     durs = [max(0.0, float(s.get("duration") or 0)) for s in (scene_plan or [])]
@@ -105,6 +115,8 @@ def pick_window(scene_plan, scenes=None, total=None, target=TARGET, card_sec=CAR
     best, best_score = (0.0, round(body, 2)), -1.0
     for i, off in enumerate(offs):
         start = min(off, max(0.0, total - body))
+        if opening_sec is not None and start > float(opening_sec):
+            continue                     # v2.3.77 — 본편 앞부분(0~45초) 우선
         score = hook_score(texts[i]) if i < len(texts) else 0.0
         if i == 0:
             score += 3.0                     # 도입부 우선
@@ -112,7 +124,60 @@ def pick_window(scene_plan, scenes=None, total=None, target=TARGET, card_sec=CAR
             score -= 2.0                     # 마무리 대목은 피한다
         if score > best_score:
             best, best_score = (round(start, 2), round(body, 2)), score
-    return best
+    start, dur = best
+    if snap:
+        dur = snap_sentence_end(scene_plan, scenes, start, dur, xfade=xf)
+    return round(start, 2), round(dur, 2)
+
+
+def sentence_ends(scene_plan, scenes=None, xfade=None):
+    """v2.3.77 — 장면 대본을 문장 단위로 나눠 각 문장이 끝나는 본편 시각(초) 목록."""
+    xf = float(XFADE if xfade is None else xfade)
+    offs = scene_offsets(scene_plan, xfade=xf)
+    out = []
+    for i, sc in enumerate(scene_plan or []):
+        dur = max(0.0, float((sc or {}).get("duration") or 0.0))
+        if dur <= 0:
+            continue
+        txt = ""
+        if scenes and i < len(scenes):
+            txt = str((scenes[i] or {}).get("text") or "")
+        if not txt:
+            txt = str((sc or {}).get("text") or "")
+        parts = [p.strip() for p in re.split(r"(?<=[.!?。？！])\s+", txt.strip()) if p.strip()]
+        if not parts:
+            continue
+        tot = sum(len(p) for p in parts) or 1
+        cur = offs[i]
+        for p in parts:
+            cur += dur * (len(p) / float(tot))
+            out.append(round(min(offs[i] + dur, cur), 2))
+    return sorted(out)
+
+
+def snap_sentence_end(scene_plan, scenes, start, dur, xfade=None, min_dur=SHORTS_MIN_BODY):
+    """v2.3.77 — 잘라 낼 구간 끝을 문장 경계에 맞춘다(문장 중간에서 끊지 않는다 · 길이는 늘리지 않는다)."""
+    try:
+        start = float(start)
+        dur = float(dur)
+    except Exception:
+        return dur
+    if dur <= 0:
+        return dur
+    end = start + dur
+    try:
+        ends = [b for b in sentence_ends(scene_plan, scenes, xfade=xfade) if start < b <= end + 1e-6]
+    except Exception:
+        return dur
+    if not ends:
+        return dur
+    last = max(ends)
+    if end - last <= 0.35:          # 이미 문장 끝에 붙어 있다
+        return dur
+    trimmed = round(last - start, 2)
+    if trimmed <= 0 or trimmed >= dur or trimmed < float(min_dur):
+        return dur
+    return trimmed
 
 
 def _wrap(draw, text, font, max_w):
@@ -145,7 +210,7 @@ def make_card(path, title="", line1="본편에서 이어집니다", line2="", w=
     mid = ImageFont.truetype(fp, 50)
     small = ImageFont.truetype(fp, 38)
 
-    y = int(h * 0.34)
+    y = int(h * 0.14)               # v2.3.77 — 0.34 → 0.14: 끝카드 글씨가 쇼츠 하단 UI 위에서 끝나게
     for ln in _wrap(draw, line1, big, int(w * 0.84))[:2]:
         tw = draw.textlength(ln, font=big)
         draw.text(((w - tw) / 2, y), ln, font=big, fill=ink)
@@ -284,7 +349,8 @@ def make_card_frame(path, title="", caption="", w=CARD_W, h=CARD_H, media=None,
     img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     draw = ImageDraw.Draw(img)
     fp = thumb_mod.find_font(bold=True) or thumb_mod.find_font()
-    card_bottom = min(h - CARD_Y, my + mh + 56 + 2 * int(CAPTION_SIZE * 1.38) + 120)
+    card_bottom = min(h - CARD_Y, my + mh + 32 + 2 * int(CAPTION_SIZE * 1.38) + 120,
+                      shorts_safe.safe_bottom(h))   # v2.3.77 — 카드도 유튜브 쇼츠 UI 위(62%)까지
     draw.rounded_rectangle([CARD_X, CARD_Y, w - CARD_X, card_bottom],
                            radius=26, fill=CARD_WHITE + (255,))
     if not fp:
@@ -307,7 +373,7 @@ def make_card_frame(path, title="", caption="", w=CARD_W, h=CARD_H, media=None,
         draw.text(((w - tw) / 2, y), ln, font=tf, fill=CARD_INK)
         y += int(tf.size * 1.28)
     draw.rectangle([mx, my, mx + mw, my + mh], fill=(0, 0, 0, 0))    # ② 영상 자리(투명)
-    cy = my + mh + 56
+    cy = my + mh + 32                 # v2.3.77 — 56 → 32: 핵심 대사 2줄까지 62% 안에 들어온다
     if str(caption or "").strip():          # ③ 검정 핵심 대사
         cf, clines = _fit_lines(draw, '"%s"' % str(caption).strip(), fp, CAPTION_SIZE,
                                 inner_w, 2, min_size=36)
@@ -329,8 +395,11 @@ VERT_W, VERT_H = 720, 1280
 SAFE_BADGE_MIN_Y = 0.095        # 좌상단 ← 화살표(≈6~9.5%) 아래 — 1280 기준 122px
 SAFE_TITLE_TOP = 0.14           # 상단 상태바·뒤로가기 화살표 피해 후킹 제목 시작 (179px)
 SAFE_TITLE_BOTTOM = 0.24        # 후킹 제목 박스 끝 (307px)
-SAFE_SUB_TOP = 0.56             # 하단 자막 박스가 올라올 수 있는 맨 위
-SAFE_SUB_BOTTOM = 0.675         # 하단 자막 박스 아랫선 — 1280 기준 864px (<= 870px · 하단 32.5% 비움)
+SAFE_SUB_TOP = shorts_safe.HEALTH_SUB_TOP_RATIO    # v2.3.77 — 0.56 → 0.36 (자막을 위로 올린 만큼 공간을 넓힘)
+# v2.3.77 — 하단 자막 박스 아랫선: 0.675(864px) → 0.51(653px · 1080×1920 기준 980px)
+#   유튜브 Shorts UI(@채널명·제목·AI 배지·관련 동영상)가 화면 위 65%(832px)부터 시작해서
+#   0.675(864px)는 UI와 완전히 겹쳤다(성재님 12-30 10:37 폰 캡처 적발). 그 아래 엔딩 훅(≈1172px)까지 UI(1190px) 위.
+SAFE_SUB_BOTTOM = shorts_safe.HEALTH_SUB_BOTTOM_RATIO
 SAFE_LEFT = 0.08                # 720 기준 58px
 SAFE_RIGHT = 0.84               # 720 기준 605px — 우측 좋아요·댓글·공유 버튼 피해 16% 여백
 VERT_BADGE_SIZE = 24

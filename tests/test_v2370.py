@@ -230,8 +230,9 @@ class SlimOverlayTest(unittest.TestCase):
             self.assertTrue(m["fits"])
             self.assertGreaterEqual(m["left"], 80.0)           # 좌우 여백 넉넉(≥80)
             self.assertLessEqual(m["right"], ca.W - 80.0)
-        self.assertLessEqual(ca.SUB_BOTTOM, 1560.0)            # 쇼츠 하단 UI 위
-        self.assertGreaterEqual(ca.SUB_BOTTOM, 1450.0)
+        # v2.3.77 — 유튜브 쇼츠 하단 UI(화면 위 65%부터) 위: SUB_BOTTOM 1528 → 1190(62%)
+        self.assertLessEqual(ca.SUB_BOTTOM, ca.H * 0.62 + 1.0)
+        self.assertGreaterEqual(ca.SUB_BOTTOM, ca.H * 0.50)
 
     def test_subtitle_render_is_slim_capsule_no_clipping(self):
         sc_nosub = dict(self.sc)
@@ -244,8 +245,9 @@ class SlimOverlayTest(unittest.TestCase):
         x0, y0, x1, y1 = [v / OUT_SCALE for v in bb]
         self.assertGreaterEqual(x0, 60.0)
         self.assertLessEqual(x1, ca.W - 60.0)
-        self.assertGreaterEqual(y0, 1390.0)
-        self.assertLessEqual(y1, 1540.0)
+        self.assertGreaterEqual(y0, ca.SUB_BOTTOM - 150.0)
+        self.assertLessEqual(y1, ca.SUB_BOTTOM + 8.0)
+        self.assertLessEqual(y1, ca.H * 0.62 + 8.0)
         self.assertLessEqual(y1 - y0, 132.0)                   # 캡슐(그림자 포함) 높이 슬림
         patch = _luma(im)[bb[1]:bb[3], bb[0]:bb[2]]
         self.assertLess(float(patch.min()), 30.0)              # 어두운 유리 캡슐
@@ -366,8 +368,10 @@ class WorldCanvasTest(unittest.TestCase):
         im2 = ca.render_frame(sc_nosub, self.bg, 11.6, self.tl)
         d = ImageChops.difference(im, im2).convert("L").point(lambda v: 255 if v > 8 else 0)
         bb = d.getbbox()
-        self.assertGreaterEqual(bb[1] / OUT_SCALE, 1395.0)               # 캡슐은 y≥1400
-        self.assertGreater(bb[1] / OUT_SCALE, rows.max() / OUT_SCALE + 40.0)
+        # v2.3.77 — 캡슐이 위로 올라와 카 아래끝(1366)을 스치지만, 유튜브 쇼츠 UI 안전선(62%) 위에서 끝난다
+        self.assertGreaterEqual(bb[1] / OUT_SCALE, ca.SUB_BOTTOM - 150.0)
+        self.assertLessEqual(bb[3] / OUT_SCALE, ca.SUB_BOTTOM + 8.0)
+        self.assertLessEqual(bb[3] / OUT_SCALE, ca.H * 0.62 + 10.0)
 
     def test_person_and_contrast_kept(self):
         im = ca.render_frame(self.sc, self.bg, 1.0, self.tl)

@@ -78,6 +78,7 @@ from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
 from . import util
 from . import shorts_hook as shorts_hook_mod
+from . import shorts_safe as shorts_safe_mod
 
 # ==================================================================== 상수
 W, H = 1080, 1920                # 디자인 좌표계(기존 장면·시험 호환) — 최종 출력은 아래 2K
@@ -132,7 +133,11 @@ PEAK_TARGET = 0.62               # 최종 피크(≈ -4.1 dBFS · 클리핑 0)
 
 SUB_SIZE = 38                    # v2.3.70 — 46→38 · 슬림한 캡슐 자막(화면 덜 가리게)
 SUB_MIN_SIZE = 28
-SUB_BOTTOM = 1528.0              # 자막 캡슐 아래끝(1080×1920) — 유튜브 쇼츠 하단 UI(약 1580~1920) 위 안전선
+# v2.3.77 — 📱 유튜브 Shorts 하단 UI 안전 구역: 캡슐 아랫선 1528(79.6%) → 1190(62%)
+#   성재님 12-30 10:37 폰 캡처에서 자막이 @채널명·제목·AI 배지·관련 동영상 버튼과 완전히 겹쳤다.
+#   1920×0.62 = 1190 — 화면 아래 38% 는 비워 둔다(UI 는 위 65% ≈ 1248 에서 시작).
+SUB_BOTTOM = float(shorts_safe_mod.safe_bottom(H))
+SUB_SAFE_RATIO = 0.62
 SUB_MAX_PANEL = 920.0            # 자막 캡슐 최대 폭(우측 쇼츠 버튼 열을 피해 좌우 80 여백)
 SUB_PAD_X = 84.0                 # v2.3.70 — 캡슐 좌우 패딩(96→84 · 슬림)
 SUB_PAD_Y = 26.0                 # v2.3.70 — 캡슐 위아래 패딩(42→26 · 슬림)

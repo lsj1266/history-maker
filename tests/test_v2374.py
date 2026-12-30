@@ -153,12 +153,16 @@ class HookLayerTest(unittest.TestCase):
             self.assertGreater(gold, 40, kind)
 
     def test_health_layer_sits_below_subtitle_box(self):
-        """v2.3.33 안전 구역(자막 하단 0.675H ×1.5 = 1296px) 아래에만 그린다."""
+        """v2.3.77 — 훅은 자막 박스 아래 + 유튜브 쇼츠 UI(화면 위 65%) 위(62% = 1190px)에서 끝난다."""
+        from engine import shorts as shorts_mod, shorts_safe
         info = sh.make_layer("health", 0)[1]
-        self.assertGreaterEqual(info["hookBox"][1], int(1296))
-        # cutaway 는 자막 캡슐 2줄 위끝(≈1408) 위
+        sub_bottom = shorts_mod.vertical_safe_zone(720, 1280)["subBottom"] * 1.5   # 653 × 1.5 = 980
+        self.assertGreaterEqual(info["hookBox"][1], int(round(sub_bottom)))
+        self.assertLessEqual(info["ctaBox"][3], shorts_safe.safe_bottom(1920))
+        # cutaway 는 자막 캡슐 2줄 위끝(SUB_BOTTOM 1190 - 122 = 1068) 위 · UI 안전선 위
         ci = sh.make_layer("cutaway", 0)[1]
-        self.assertLessEqual(ci["ctaBox"][3], 1408)
+        self.assertLessEqual(ci["ctaBox"][3], int(ca.SUB_BOTTOM - 122))
+        self.assertLessEqual(ci["ctaBox"][3], shorts_safe.safe_bottom(1920))
 
     def test_arrow_bounces_and_glow_cycles(self):
         dys = [sh.bounce_dy(k, 12) for k in range(8)]
@@ -292,9 +296,12 @@ class VideoHookTest(unittest.TestCase):
         f_hook = self._frame_at(dst, 3.0, "h_hook.png")
         f_card_no = self._frame_at(dst, 4.8, "h_card_no.png")
         f_card_hook = self._frame_at(dst, 6.8, "h_card_hook.png")
-        # CTA 배지 가운데 부근(y 1444, x 540) — health 레이어 배지 영역
-        e_px = f_early.getpixel((540, 1444))
-        h_px = f_hook.getpixel((540, 1444))
+        # v2.3.77 — CTA 배지 위치는 shorts_hook LAYOUTS 를 그대로 따라간다(유튜브 쇼츠 UI 위)
+        hb_box = tuple(self.bseq["ctaBox"])
+        cb_box = tuple(self.cseq["ctaBox"])
+        _hx, _hy = (hb_box[0] + hb_box[2]) // 2, (hb_box[1] + hb_box[3]) // 2
+        e_px = f_early.getpixel((_hx, _hy))
+        h_px = f_hook.getpixel((_hx, _hy))
         self.assertNotEqual(e_px, h_px)
         self.assertLess(h_px[2], 140)                   # 배지(노랑 + 짙은 글씨) → 파랑 아님
 
@@ -307,18 +314,22 @@ class VideoHookTest(unittest.TestCase):
                         n += 1
             return n
 
-        self.assertLess(_yellowish(f_early, (214, 1400, 780, 1488)), 20)
-        self.assertGreater(_yellowish(f_hook, (214, 1400, 780, 1488)), 60)
+        self.assertLess(_yellowish(f_early, hb_box), 20)
+        self.assertGreater(_yellowish(f_hook, hb_box), 60)
         # 끝카드(4~8초) 훅 창은 5.5~8.0초
-        self.assertLess(_yellowish(f_card_no, (257, 1528, 823, 1616)), 20)
-        self.assertGreater(_yellowish(f_card_hook, (257, 1528, 823, 1616)), 60)
+        self.assertLess(_yellowish(f_card_no, cb_box), 20)
+        self.assertGreater(_yellowish(f_card_hook, cb_box), 60)
+        from engine import shorts_safe
+        self.assertLessEqual(hb_box[3], shorts_safe.safe_bottom(1920))
+        self.assertLessEqual(cb_box[3], shorts_safe.safe_bottom(1920))
 
     def test_default_call_unchanged_no_hook(self):
         dst = os.path.join(self.td, "short_plain.mp4")
         video_mod.make_card_shorts(self.src, dst, FFMPEG, 0.0, 4.0, frame=self.frame,
                                    end_card=self.card, end_sec=4.0)
         f = self._frame_at(dst, 3.0, "plain.png")
-        px = f.getpixel((540, 1444))
+        hb_box = tuple(self.bseq["ctaBox"])
+        px = f.getpixel(((hb_box[0] + hb_box[2]) // 2, (hb_box[1] + hb_box[3]) // 2))
         self.assertGreater(px[2], 140)                  # 배지 없음(배경 파랑 그대로)
 
 
@@ -567,19 +578,26 @@ class CommentAutoPostTest(unittest.TestCase):
         self.assertEqual(int(video_mod_out.get("frames") or 0), 30)
         info = _probe(mp4)
         self.assertAlmostEqual(float(info["format"]["duration"]), 1.0, delta=0.2)
-        # 0.5초 부근에는 훅이 이미 시작(1.0-2.0 → 0) → 골드 배지 픽셀 존재(2K 좌표: y 1240*4/3≈1653..)
+        # 0.5초 부근에는 훅이 이미 시작(1.0-2.0 → 0) → 골드 배지 픽셀 존재
+        # v2.3.77 — 훅 CTA 배지는 유튜브 쇼츠 UI 위(1080×1920 좌표 986~1056 → 2K ×4/3 ≈ 1315~1408)
         p = os.path.join(td, "f.png")
         subprocess.run([FFMPEG, "-v", "error", "-y", "-ss", "0.3", "-i", mp4, "-frames:v", "1", p],
                        check=True)
         im = Image.open(p).convert("RGB")
         self.assertEqual(im.size, (ca.CUTAWAY_OUT_W, ca.CUTAWAY_OUT_H))
+        from engine import shorts_safe
+        _cb = sh.make_layer("cutaway", 0)[1]["ctaBox"]
+        _s = ca.CUTAWAY_OUT_W / float(ca.W)
+        _x0, _y0 = int(_cb[0] * _s), int(_cb[1] * _s)
+        _x1, _y1 = int(_cb[2] * _s), int(_cb[3] * _s)
         gold = 0
-        for x in range(400, 1040, 8):
-            for y in range(1720, 1850, 8):
+        for x in range(max(0, _x0), min(im.size[0], _x1), 8):
+            for y in range(max(0, _y0), min(im.size[1], _y1), 8):
                 r, g, b = im.getpixel((x, y))
                 if r > 220 and g > 170 and b < 130:
                     gold += 1
         self.assertGreater(gold, 30)
+        self.assertLessEqual(_y1, int(shorts_safe.safe_bottom(ca.H) * _s) + 2)   # 유튜브 쇼츠 UI 위
 
 
 # ================================================================ ⑦ CTR 썸네일 공식

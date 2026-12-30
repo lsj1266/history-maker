@@ -1470,7 +1470,7 @@ def _plan_prompt(facts, keyword, minutes, n_scenes, cat, extra_rules, mode, pres
         return essay_mod.plan_prompt(facts, keyword, minutes, n_scenes, preset=preset,
                                      extra_rules=extra)
     if story_mod.is_story(mode):
-        return story_mod.script_rules(mode, preset) + ALGO_RULES + f"""
+        return story_mod.script_rules(mode, preset, minutes=minutes) + ALGO_RULES + f"""
 [임무] 아래 자료로 유튜브 '웹툰·실화 스토리' 영상의 설계도를 만든다. 화자 한 명의 1인칭 시점으로 사건을 따라간다.
 [영상 길이] 약 {minutes}분, 총 {n_scenes}개 장면
 [자료]
@@ -1795,7 +1795,7 @@ def write_scenes(g: Gemini, plan, facts, minutes, chars_per_scene, log=print, pr
         # v2.3.41 — 연금·생활비·생활상식 축: 헬마드 공식 + 교과서체 금지 규칙으로 대본을 쓴다
         head = helmand_mod.script_rules(_axis, minutes, channel=channel)
     else:
-        head = story_mod.script_rules(mode, preset, topic=_topic) if story_mod.has_presets(mode) else STYLE
+        head = story_mod.script_rules(mode, preset, topic=_topic, minutes=minutes) if story_mod.has_presets(mode) else STYLE
         if health_mode:
             if health_mod.is_midroll_minutes(minutes):
                 head = head + "\n" + health_mod.MIDROLL_RULES     # v2.3.39 — 8~9분 미드롤·심화 기준
@@ -2727,6 +2727,67 @@ def ensure_dialogue(g, plan, scenes, facts, chars_per_scene, log=print, should_s
     return scenes
 
 
+# ================================================================== v2.3.77 — 인생사연 라디오(story·senior) 알고리즘 품질 점검
+def enforce_opening(scenes, mode="", preset="", log=None):
+    """v2.3.77 — 0초 인사 금지: 사연(story·senior) 첫 장면이 인사·서론으로 시작하면 자동 교정.
+
+    "안녕하세요. 오늘은 ~이야기를 해보겠습니다." 같은 첫 문장을 덜어내고 0초 훅(대사·숫자)으로 시작한다.
+    반환: {ok, fixed, greeting, removed, scenes}
+    """
+    sc = list(scenes or [])
+    if not (story_mod.is_story(mode) and story_mod.is_senior_preset(preset)):
+        return {"ok": True, "fixed": False, "greeting": "", "removed": "", "scenes": sc}
+    try:
+        rep = story_mod.opening_fix(sc)
+    except Exception:
+        return {"ok": True, "fixed": False, "greeting": "", "removed": "", "scenes": sc}
+    if rep.get("fixed"):
+        if log:
+            log("⚠ 0초 인사 금지 — 첫 장면의 인사·서론('%s…')을 덜어내고 0초 훅으로 자동 교정했습니다"
+                % str(rep.get("greeting") or "")[:20])
+        rep["scenes"] = rep.get("scenes") or sc
+        return rep
+    if not rep.get("ok") and log:
+        log("⚠ 0초 인사 금지 — 첫 장면이 인사로 시작합니다: '%s' (한 문장뿐이라 자동으로 덜어낼 수 없음)"
+            % str(rep.get("greeting") or "")[:20])
+    rep["scenes"] = sc
+    return rep
+
+
+def story_quality(scenes, minutes=5, mode="", preset=""):
+    """v2.3.77 — 인생사연 라디오 4대 알고리즘 공식 점검 묶음.
+
+    ① 0초 오프닝(인사 금지) ② 첫 10초 훅(대사·숫자·갈등) ③ 4/8/12분 리텐션 비트 3회 ④ 엔딩 공감 질문.
+    """
+    if not (story_mod.is_story(mode) and story_mod.is_senior_preset(preset)):
+        return {}
+    try:
+        beats = story_mod.retention_beats(minutes)
+        return {"opening": story_mod.opening_report(scenes),
+                "hook10": story_mod.hook10_report(scenes),
+                "retention": story_mod.retention_report(scenes, minutes),
+                "endingQuestion": story_mod.ending_question(scenes),
+                "beats": beats}
+    except Exception:
+        return {}
+
+
+def story_quality_text(q):
+    """v2.3.77 — story_quality 결과 한 줄(로그용)."""
+    q = q or {}
+    if not q:
+        return ""
+    op = q.get("opening") or {}
+    hk = q.get("hook10") or {}
+    rt = q.get("retention") or {}
+    return ("알고리즘 공식 — ① 0초 인사 금지 %s · ② 첫 10초 훅 %s(대사 %s·숫자 %s·갈등 %s) · "
+            "③ 비트 %d회 %s %s · ④ 엔딩 질문: %s"
+            % ("✓" if op.get("ok") else "✗", "✓" if hk.get("ok") else "✗",
+               "✓" if hk.get("quote") else "·", "✓" if hk.get("number") else "·",
+               "✓" if hk.get("conflict") else "·", int(rt.get("count") or 0), rt.get("parts") or [],
+               "✓" if rt.get("ok") else "✗", str(q.get("endingQuestion") or "")[:40]))
+
+
 def script_health(scenes, minutes=5, n_scenes=None, check_chars=True, mode="", preset="", settings=None,
                   min_ratio=1.0):
 
@@ -2789,12 +2850,23 @@ def script_health(scenes, minutes=5, n_scenes=None, check_chars=True, mode="", p
                        % (len(cut), ", ".join(str(x) for x in cut[:6])))
     over = max(0, total - max_chars)
     below = bool(midroll and seconds < float(pace_mod.MIDROLL_MIN_SEC))
+    # v2.3.77 — 인생사연 라디오(story·senior): 0초 인사 금지 오프닝 품질 점검(경고 — 막지 않고 자동 교정이 먼저)
+    opening = {}
+    warnings = []
+    try:
+        if story_mod.is_story(mode) and story_mod.is_senior_preset(preset):
+            opening = story_mod.opening_report(scenes)
+            if not opening.get("ok"):
+                warnings.append("0초 인사 금지 — 첫 장면이 인사('%s')로 시작합니다" % opening.get("greeting"))
+    except Exception:
+        opening = {}
     return {"ok": not reasons, "scenes": len(texts), "chars": total,
             "minScenes": min_scenes, "minChars": eff_min, "minCharsOriginal": min_chars,
             "minRatio": _ratio,
             "targetChars": target, "maxChars": max_chars,
             "seconds": seconds,
             "cut": cut, "short": short, "long": long, "over": over, "reasons": reasons,
+            "opening": opening, "warnings": warnings,
             "midroll": midroll, "midrollReady": (not below) if midroll else None,
             "belowMidroll": below, "minSec": int(pace_mod.MIDROLL_MIN_SEC) if midroll else 0,
             "shortOfMidroll": max(0, int(round(float(pace_mod.MIDROLL_MIN_SEC) * pace_mod.MIDROLL_CHARS_PER_SEC)) - total) if midroll else 0}
@@ -2805,6 +2877,9 @@ def health_text(h):
     h = h or {}
     mins, secs = divmod(int(round(float(h.get("seconds") or 0))), 60)
     tail = " · 예상 %d분 %02d초" % (mins, secs) if h.get("seconds") else ""
+    _warn = " ".join(str(x) for x in (h.get("warnings") or []))
+    if _warn:
+        tail += " · ⚠ " + _warn
     if h.get("midroll"):
         tail += (" · 중간광고 가능(8분+)" if h.get("midrollReady") else " · ⚠ 8분 미만 — 얼짜 챕터 보강 필요")
     if h.get("ok"):

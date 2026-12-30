@@ -81,7 +81,9 @@ import threading
 import time
 import traceback
 import urllib.parse
+import wave
 import webbrowser
+from PIL import Image              # noqa: E402  v2.3.77 쇼츠 끝카드 훅 정적 합성
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -723,11 +725,21 @@ def run_pipeline(job, plan_override=None, script_override=None):
         except Exception:
             pass
         # v2.3.0 — 제작 모드 · 프리셋 · 자막 (모드별 화풍·대본·채널 분리)
-        mode = story_mod.normalize_mode((job.base or {}).get("mode") or s.get("mode"))
         # v2.3.41 — 다채널 프로필(알고보면 TV · 머니체크 TV · 추가 채널) + 헬마드 공식 축
         _ch_ref = str((job.base or {}).get("channelId") or "").strip()
         _ch = channels_mod.resolve(s, _ch_ref) if _ch_ref else None
-        preset = story_mod.normalize_preset((job.base or {}).get("storyPreset") or s.get("storyPreset"), mode)
+        # v2.3.77 — 채널 프로필(3호 인생사연 라디오 등)의 기본 모드·프리셋: 명시 안 되면 채널 값을 따른다
+        _ch_defs = channels_mod.production_defaults(_ch) if _ch else {}
+        _mode_in = str((job.base or {}).get("mode") or "").strip()
+        if not _mode_in and _ch_defs.get("mode"):
+            mode = story_mod.normalize_mode(_ch_defs.get("mode"))
+        else:
+            mode = story_mod.normalize_mode(_mode_in or s.get("mode"))
+        _preset_in = str((job.base or {}).get("storyPreset") or "").strip()
+        if not _preset_in and _ch_defs.get("preset") and story_mod.has_preset_key(_ch_defs.get("preset"), mode):
+            preset = story_mod.normalize_preset(_ch_defs.get("preset"), mode)
+        else:
+            preset = story_mod.normalize_preset(_preset_in or s.get("storyPreset"), mode)
         # v2.3.57 — ① 채널별 포맷 자동 고정 (수동·자동 모두): 알고보면 TV=curiosity · 머니체크 TV=moneycheck
         try:
             _lock = formats_mod.lock_for_channel(_ch, mode)
@@ -758,6 +770,9 @@ def run_pipeline(job, plan_override=None, script_override=None):
             "subs", s.get("storySubs", True)))
         # v2.3.50 — 🏙️ 일상·도시 원리 프리셋이면 전용 공식·점검·얼짜 장면을 쓴다 (머니체크 TV 불변)
         _curio = bool(story_mod.is_health(mode) and curiosity_mod.is_curiosity_preset(preset))
+        # v2.3.77 — 인생사연 라디오(story·senior): 0초 훅 · 4/8/12분 비트 · 큰 자막 · CTR 썸네일
+        _senior_story = bool(story_mod.is_story(mode) and story_mod.is_senior_preset(preset))
+        _story_q = {}
         # v2.3.56 — 🧩 포맷 완전 분리: curiosity | moneycheck | health (검색어·폴백·보강 프롬프트 격리)
         try:
             _fmt = formats_mod.detect(mode, preset, _axis, _ch_id, _ch_name, job.input or "")
@@ -1019,6 +1034,23 @@ def run_pipeline(job, plan_override=None, script_override=None):
                 should_stop=job.stop.is_set, extra_rules=extra_rules,
                 mode=mode, preset=preset, folder=job.folder, axis=_axis, channel=_ch_name)
             _check_stop(job)
+            # v2.3.77 — 0초 인사 금지: 인생사연 라디오 첫 장면이 "안녕하세요. 오늘은…"으로 시작하면 자동 교정
+            if _senior_story:
+                try:
+                    _oc = script_mod.enforce_opening(scenes, mode=mode, preset=preset, log=job.log)
+                    if _oc.get("fixed"):
+                        scenes = _oc.get("scenes") or scenes
+                        job.result["openingFix"] = {"fixed": True, "greeting": _oc.get("greeting"),
+                                                    "removed": str(_oc.get("removed") or "")[:120]}
+                except Exception as ex:
+                    job.log("0초 인사 점검을 건너뜁니다: %s" % str(ex)[:100])
+                try:
+                    _story_q = script_mod.story_quality(scenes, job.minutes, mode=mode, preset=preset)
+                    if _story_q:
+                        job.log(script_mod.story_quality_text(_story_q))
+                        job.result["storyQuality"] = _story_q
+                except Exception as ex:
+                    job.log("알고리즘 공식 점검을 건너뜁니다: %s" % str(ex)[:100])
             # v2.3.56 — 🚦 주제 일관성 가드(curiosity): 딴 주제 문장·장면 제거 — 원 주제 하나만
             _tg_rep = {}
             if _curio:
@@ -1235,6 +1267,7 @@ def run_pipeline(job, plan_override=None, script_override=None):
             job.result = {"script": script_text, "title": plan["title"],
                           "folder": job.folder, "mode": mode, "preset": preset,
                           "channelId": _ch_id, "axis": _axis,
+                          "storyQuality": _story_q,
                           "depthReport": job.result.get("depthReport") or {},
                           "depthText": job.result.get("depthText") or "",
                           "helmandReport": job.result.get("helmandReport") or {},
@@ -1515,16 +1548,22 @@ def run_pipeline(job, plan_override=None, script_override=None):
         if subs_on and not info_on and not health_on and not essay_on:
             job.set_step(5, 0, "하단 자막 만드는 중…")
             try:
-                cues = sub_mod.build_cues(narration["scenes"], gap=gap, tail=tail)
+                # v2.3.77 — 시니어 큰 자막 프리셋(인생사연 라디오): 기본은 지금과 똑같다(size 52 · 18자 · 외곽선 0)
+                _sub_st = sub_mod.caption_style(preset=preset, settings=s, mode=mode)
+                cues = sub_mod.build_cues(narration["scenes"], gap=gap, tail=tail,
+                                          limit=_sub_st["cueLimit"])
                 subs_dir = os.path.join(job.folder, "자막")
-                scene_subs = sub_mod.render_scene_pngs(cues["scenes"], subs_dir)
+                scene_subs = sub_mod.render_scene_pngs(cues["scenes"], subs_dir,
+                                                       size=_sub_st["size"], margin_v=_sub_st["marginV"],
+                                                       stroke=_sub_st.get("stroke", 0))
                 sub_mod.write_srt(cues["all"], os.path.join(subs_dir, "자막.srt"))
                 try:
                     sub_mod.write_ass(cues["all"], os.path.join(subs_dir, "자막.ass"))
                 except Exception:
                     pass
-                job.log("하단 자막 %d줄 · 숫자 강조 %d곳 (자막/자막.srt 저장)"
-                        % (len(cues["all"]), sub_mod.count_emphasis(cues["all"])))
+                job.log("하단 자막 %d줄 · 숫자 강조 %d곳%s (자막/자막.srt 저장)"
+                        % (len(cues["all"]), sub_mod.count_emphasis(cues["all"]),
+                           (" · 시니어 큰 자막 %dpx" % _sub_st["size"] if _sub_st.get("preset") == "senior" else "")))
             except Exception as ex:
                 job.log("하단 자막을 만들지 못해 자막 없이 계속합니다: %s" % str(ex)[:120])
                 scene_subs = {}
@@ -1956,8 +1995,12 @@ def run_pipeline(job, plan_override=None, script_override=None):
                                          fallback_text=plan.get("title") or "",
                                          tag=meta.get("thumbnail_tag") or "",
                                          subject=meta.get("thumbnail_subject") or "",
-                                         minutes=job.minutes, safe=bool(health_on), full=bool(health_on),
-                                         badge=(health_wm if health_on else ""))
+                                         minutes=job.minutes, safe=bool(health_on or _senior_story),
+                                         full=bool(health_on or _senior_story),
+                                         badge=(health_wm if health_on else
+                                                ((str((_ch or {}).get("name") or "").strip()
+                                                  or story_mod.SENIOR_CHANNEL_NAME)
+                                                 if _senior_story else "")))
         thumb_path = thumbs.get("a") or ""
         thumb_b = thumbs.get("b") or ""
         if not thumb_path:
@@ -1969,7 +2012,10 @@ def run_pipeline(job, plan_override=None, script_override=None):
         shorts = ""
         shorts_info = {}
         health_shorts = health_on and bool(pace_mod.normalize(s).get("enabled", True))
-        if job.base.get("shorts", True) and not chart_on and not sleep_on \
+        _ch_shorts = _ch_defs.get("shorts")
+        if _ch_shorts is None:
+            _ch_shorts = True
+        if job.base.get("shorts", _ch_shorts) and not chart_on and not sleep_on \
                 and (not health_on or health_shorts):
             job.set_step(5, 98, "유입용 쇼츠 만드는 중…")
             try:
@@ -1984,99 +2030,123 @@ def run_pipeline(job, plan_override=None, script_override=None):
                     job.log("스틱맨 세로 쇼츠 완성 (9:16 · %d장면 · %d초 · 본편 링크용)"
                             % (info.get("scenes", 0), round(info.get("sec", 0))))
                 else:
-                    # v2.3.32 — 건강창고 쇼츠는 페이스 기본값(28~35초 · 카드 4초 포함) 창을 쓴다
-                    sw = pace_mod.shorts_window(s) if (health_on or essay_on) else None
-                    if sw:
-                        start, sec = shorts_mod.pick_window(scene_plan, scenes, dur,
-                                                            target=sw["target"],
-                                                            card_sec=sw["cardSec"],
-                                                            xfade=xfade_v)
-                        job.log("건강창고 쇼츠 페이스: 약 %d~%d초 (본편 링크 자동 포함)"
-                                % (sw["secMin"], sw["secMax"]))
+                    # v2.3.77 — 쇼츠 기본: 완성된 본편의 앞부분(0~45초 · 문장 경계) 대사·오디오를 그대로 떼어
+                    #   2D 졸라맨(0원 벡터 · 9:16) + 96BPM 잔잔 BGM + 끝카드 훅. 실패하면 기존 프레임 경로로 폴백.
+                    _sk_info = {}
+                    if stick_mod.shorts_visual_default(s) == "stickman":
+                        _sk_info = _stickman_shorts_from_main(
+                            job, narration, scene_plan, scenes, dur,
+                            title=(plan.get("title") or (meta.get("titles") or [""])[0] or ""),
+                            s=s, log=job.log)
+                    if _sk_info:
+                        shorts = os.path.basename(sp)
+                        shorts_info = _sk_info
+                        job.log("앞부분 졸라맨 쇼츠 완성 (본편 %s초부터 %s초 · 문장 경계 컷 · 96BPM · 9:16 · %d프레임)"
+                                % (_sk_info.get("start"), _sk_info.get("sec"), _sk_info.get("frames", 0)))
                     else:
-                        start, sec = shorts_mod.pick_window(scene_plan, scenes, dur, xfade=xfade_v)
-                    # v2.3.74 — 🎯 쇼츠 마지막 2.5초 본편 유입 엔딩 훅 (0원 · 길이 증가 0)
-                    hk_on = bool(health_on and shorts_hook_mod.enabled(s))
-                    hk_sec = shorts_hook_mod.hook_sec(s) if hk_on else 0.0
-                    hk_info = {"enabled": hk_on, "sec": hk_sec,
-                               "line": shorts_hook_mod.hook_line(s),
-                               "ctaText": shorts_hook_mod.cta_text(s)}
-                    if hk_on:
-                        try:
-                            _sec_before = float(sec)
-                            sec, _hk_cut = shorts_hook_mod.cliffhanger(scene_plan, scenes, start, sec,
-                                                                       xfade=xfade_v)
-                            hk_info["trim"] = _hk_cut
-                            if _hk_cut.get("trimmed"):
-                                job.log("쇼츠 엔딩 훅: 핵심 반전 직전에서 깔끔히 끊음 %.1f초 → %.1f초 (%s)"
-                                        % (_sec_before, float(sec),
-                                           "반전 앞" if _hk_cut.get("beforeReveal") else "문장 경계"))
-                        except Exception as ex:
-                            job.log("쇼츠 엔딩 훅 컷 조정을 건너뜁니다: %s" % str(ex)[:80])
-                    # v2.3.16 카드형 역사 쇼츠 — 흰 카드 + 위 후킹 제목 + 가운데 실사 영상 + 아래 대사
-                    card, frame = None, None
-                    hook = (plan.get("title") or (meta.get("titles") or [""])[0] or "").strip()
-                    caption = ""
-                    try:
-                        caption = shorts_mod.pick_caption(scene_plan, scenes, start, sec, xfade=xfade_v)
-                        if health_on:
-                            # v2.3.33 — 알고보면(건강) 쇼츠는 유튜브 쇼츠 안전 구역 프레임(720×1280)
-                            #   배지 y>=0.095H · 제목 0.14~0.24H · 자막 하단<=0.675H · 우측 여백 16%
-                            frame = shorts_mod.make_health_frame(
-                                os.path.join(job.folder, "쇼츠_프레임.png"),
-                                title=hook, subtitle=caption, badge=health_mod.channel_badge(health_wm))
-                        elif essay_on:
-                            # v2.3.34 — 교양 만화 쇼츠: 크림화이트 칩 + 네이비 테두리·글씨 · v2.3.33 안전 구역 그대로
-                            frame = essay_mod.make_essay_frame(
-                                os.path.join(job.folder, "쇼츠_프레임.png"),
-                                title=hook, subtitle=caption, badge=(essay_wm or "알고보면 교양"))
+                        # v2.3.32 — 건강창고 쇼츠는 페이스 기본값(28~35초 · 카드 4초 포함) 창을 쓴다
+                        sw = pace_mod.shorts_window(s) if (health_on or essay_on) else None
+                        if sw:
+                            start, sec = shorts_mod.pick_window(scene_plan, scenes, dur,
+                                                                target=sw["target"],
+                                                                card_sec=sw["cardSec"],
+                                                                xfade=xfade_v)
+                            job.log("건강창고 쇼츠 페이스: 약 %d~%d초 (본편 링크 자동 포함)"
+                                    % (sw["secMin"], sw["secMax"]))
                         else:
-                            frame = shorts_mod.make_card_frame(
-                                os.path.join(job.folder, "쇼츠_카드.png"),
-                                title=hook, caption=caption,
-                                badge="역사 다큐")
-                            # v2.3.47 — 본편 하단에 구워진 자막이 있는 모드(스토리·인포그래픽)는
-                            #   쇼츠 배경에서 본편 위 80%만 쓴다(쇼츠에 본편 자막 잡재가 보이지 않게)
-                            if subs_on or info_on:
-                                frame["srcKeepTop"] = video_mod.SHORTS_SRC_KEEP_TOP
-                        card = shorts_mod.make_card(
-                            os.path.join(job.folder, "쇼츠_끝카드.png"),
-                            hook, line1=shorts_mod.END_LINE_FIXED, line2="본편 전체 보기")
-                    except Exception as ex:
-                        job.log("쇼츠 카드 만들기 실패 — 카드 없이 진행: %s" % str(ex)[:80])
-                    hk_body, hk_card = None, None
-                    if hk_on and hk_sec > 0.2:
+                            start, sec = shorts_mod.pick_window(scene_plan, scenes, dur, xfade=xfade_v)
+                        # v2.3.74 — 🎯 쇼츠 마지막 2.5초 본편 유입 엔딩 훅 (0원 · 길이 증가 0)
+                        # v2.3.77 — 완성된 본편에서 뗀 쇼츠(건강·교양·카드) 전체에 엔딩 훅 적용
+                        #   카드형(스토리 등)은 프레임 대사가 62% 아래끝까지 차서 본편 몸통엔 스킵, 끝카드(마지막 2.5초)에 훅
+                        hk_on = bool(shorts_hook_mod.enabled(s))
+                        hk_sec = shorts_hook_mod.hook_sec(s) if hk_on else 0.0
+                        hk_info = {"enabled": hk_on, "sec": hk_sec,
+                                   "line": shorts_hook_mod.hook_line(s),
+                                   "ctaText": shorts_hook_mod.cta_text(s)}
+                        if hk_on:
+                            try:
+                                _sec_before = float(sec)
+                                sec, _hk_cut = shorts_hook_mod.cliffhanger(scene_plan, scenes, start, sec,
+                                                                           xfade=xfade_v)
+                                hk_info["trim"] = _hk_cut
+                                if _hk_cut.get("trimmed"):
+                                    job.log("쇼츠 엔딩 훅: 핵심 반전 직전에서 깔끔히 끊음 %.1f초 → %.1f초 (%s)"
+                                            % (_sec_before, float(sec),
+                                               "반전 앞" if _hk_cut.get("beforeReveal") else "문장 경계"))
+                            except Exception as ex:
+                                job.log("쇼츠 엔딩 훅 컷 조정을 건너뜁니다: %s" % str(ex)[:80])
+                        # v2.3.16 카드형 역사 쇼츠 — 흰 카드 + 위 후킹 제목 + 가운데 실사 영상 + 아래 대사
+                        card, frame = None, None
+                        hook = (plan.get("title") or (meta.get("titles") or [""])[0] or "").strip()
+                        caption = ""
                         try:
-                            hk_body = shorts_hook_mod.build_sequence(
-                                os.path.join(job.folder, "쇼츠_훅"), "health",
-                                line=hk_info["line"], cta=hk_info["ctaText"], settings=s)
-                            hk_card = shorts_hook_mod.build_sequence(
-                                os.path.join(job.folder, "쇼츠_훅_카드"), "card",
-                                line=hk_info["line"], cta=hk_info["ctaText"], settings=s)
-                            hk_info["body"] = {"count": hk_body["count"], "fps": hk_body["fps"],
-                                               "hookBox": list(hk_body["hookBox"] or []),
-                                               "ctaBox": list(hk_body["ctaBox"] or [])}
+                            caption = shorts_mod.pick_caption(scene_plan, scenes, start, sec, xfade=xfade_v)
+                            if health_on:
+                                # v2.3.33 — 알고보면(건강) 쇼츠는 유튜브 쇼츠 안전 구역 프레임(720×1280)
+                                #   배지 y>=0.095H · 제목 0.14~0.24H · 자막 하단<=0.675H · 우측 여백 16%
+                                frame = shorts_mod.make_health_frame(
+                                    os.path.join(job.folder, "쇼츠_프레임.png"),
+                                    title=hook, subtitle=caption, badge=health_mod.channel_badge(health_wm))
+                            elif essay_on:
+                                # v2.3.34 — 교양 만화 쇼츠: 크림화이트 칩 + 네이비 테두리·글씨 · v2.3.33 안전 구역 그대로
+                                frame = essay_mod.make_essay_frame(
+                                    os.path.join(job.folder, "쇼츠_프레임.png"),
+                                    title=hook, subtitle=caption, badge=(essay_wm or "알고보면 교양"))
+                            else:
+                                frame = shorts_mod.make_card_frame(
+                                    os.path.join(job.folder, "쇼츠_카드.png"),
+                                    title=hook, caption=caption,
+                                    badge="역사 다큐")
+                                # v2.3.47 — 본편 하단에 구워진 자막이 있는 모드(스토리·인포그래픽)는
+                                #   쇼츠 배경에서 본편 위 80%만 쓴다(쇼츠에 본편 자막 잡재가 보이지 않게)
+                                if subs_on or info_on:
+                                    frame["srcKeepTop"] = video_mod.SHORTS_SRC_KEEP_TOP
+                            card = shorts_mod.make_card(
+                                os.path.join(job.folder, "쇼츠_끝카드.png"),
+                                hook, line1=shorts_mod.END_LINE_FIXED, line2="본편 전체 보기")
                         except Exception as ex:
-                            job.log("쇼츠 엔딩 훅 오버레이를 건너뜁니다: %s" % str(ex)[:80])
-                    video_mod.make_card_shorts(video_path, sp, narration["ffmpeg"], start, sec,
-                                               frame=frame, end_card=card,
-                                               end_sec=shorts_mod.CARD_SEC if card else 0.0,
-                                               hook_seq=hk_body, hook_sec=hk_sec if hk_body else 0.0,
-                                               card_hook_seq=hk_card,
-                                               card_hook_sec=hk_sec if hk_card else 0.0)
-                    shorts = os.path.basename(sp)
-                    total_sec = sec + (shorts_mod.CARD_SEC if card else 0.0)
-                    shorts_info = {"start": start, "sec": round(total_sec, 1), "card": bool(card),
-                                   "style": "card" if frame else "crop",
-                                   "hookTitle": hook, "caption": caption,
-                                   "hook": hk_info}
-                    job.log("유입용 카드형 쇼츠 완성 (9:16 · 흰 카드 · %d초 · 본편 %d:%02d부터)"
-                            % (round(total_sec), int(start) // 60, int(start) % 60))
-                    if hk_on:
-                        job.log("  쇼츠 엔딩 훅(마지막 %.1f초): \"%s\" + \"%s\" · 바운스 화살표 %d단계"
-                                % (hk_sec, hk_info["line"], hk_info["ctaText"],
-                                   int((hk_info.get("body") or {}).get("count") or 0)))
-                    job.log("  카드 제목: %s / 대사: %s" % (hook[:40], (caption or "")[:40]))
+                            job.log("쇼츠 카드 만들기 실패 — 카드 없이 진행: %s" % str(ex)[:80])
+                        hk_body, hk_card = None, None
+                        if hk_on and hk_sec > 0.2:
+                            try:
+                                if health_on or essay_on:
+                                    hk_body = shorts_hook_mod.build_sequence(
+                                        os.path.join(job.folder, "쇼츠_훅"), "health",
+                                        line=hk_info["line"], cta=hk_info["ctaText"], settings=s)
+                                if card:
+                                    hk_card = shorts_hook_mod.build_sequence(
+                                        os.path.join(job.folder, "쇼츠_훅_카드"), "card",
+                                        line=hk_info["line"], cta=hk_info["ctaText"], settings=s)
+                                if hk_body:
+                                    hk_info["body"] = {"count": hk_body["count"], "fps": hk_body["fps"],
+                                                       "hookBox": list(hk_body["hookBox"] or []),
+                                                       "ctaBox": list(hk_body["ctaBox"] or [])}
+                                if hk_card:
+                                    hk_info["card"] = {"count": hk_card["count"], "fps": hk_card["fps"],
+                                                       "hookBox": list(hk_card["hookBox"] or []),
+                                                       "ctaBox": list(hk_card["ctaBox"] or [])}
+                            except Exception as ex:
+                                job.log("쇼츠 엔딩 훅 오버레이를 건너뜁니다: %s" % str(ex)[:80])
+                        video_mod.make_card_shorts(video_path, sp, narration["ffmpeg"], start, sec,
+                                                   frame=frame, end_card=card,
+                                                   end_sec=shorts_mod.CARD_SEC if card else 0.0,
+                                                   hook_seq=hk_body, hook_sec=hk_sec if hk_body else 0.0,
+                                                   card_hook_seq=hk_card,
+                                                   card_hook_sec=hk_sec if hk_card else 0.0)
+                        shorts = os.path.basename(sp)
+                        total_sec = sec + (shorts_mod.CARD_SEC if card else 0.0)
+                        shorts_info = {"start": start, "sec": round(total_sec, 1), "card": bool(card),
+                                       "style": "card" if frame else "crop",
+                                       "hookTitle": hook, "caption": caption,
+                                       "hook": hk_info}
+                        job.log("유입용 카드형 쇼츠 완성 (9:16 · 흰 카드 · %d초 · 본편 %d:%02d부터)"
+                                % (round(total_sec), int(start) // 60, int(start) % 60))
+                        if hk_on:
+                            job.log("  쇼츠 엔딩 훅(마지막 %.1f초): \"%s\" + \"%s\" · 바운스 화살표 %d단계%s"
+                                    % (hk_sec, hk_info["line"], hk_info["ctaText"],
+                                       int(((hk_info.get("body") or hk_info.get("card") or {}).get("count")) or 0),
+                                       "" if hk_body else " (끝카드)"))
+                        job.log("  카드 제목: %s / 대사: %s" % (hook[:40], (caption or "")[:40]))
             except Exception as ex:
                 job.log("쇼츠 실패: %s" % str(ex)[:100])
         _write_meta_files(job.folder, meta, chapters, plan, data, dur, scenes,
@@ -2154,6 +2224,9 @@ def run_pipeline(job, plan_override=None, script_override=None):
             "shortsFunnel": meta.get("shortsFunnel") or {},
             "factCheckNote": meta.get("factCheckNote") or "",
             "safetyReport": meta.get("safetyReport") or {},
+            "viewerQuestion": meta.get("viewerQuestion") or str(_story_q.get("endingQuestion") or ""),
+            "storyQuality": _story_q,
+            "ctrFormula": meta.get("ctrFormula") or "",
             "midrollGuard": meta.get("midrollGuard") or job.result.get("midrollGuard") or {},
             "playlist": meta.get("playlist", ""),
             "thumbnail": os.path.basename(thumb_path) if thumb_path else "",
@@ -3732,7 +3805,8 @@ def _remote_audio_fix_task(cmd):
 
 
 def _remote_cutaway_shorts_task(cmd):
-    """v2.3.76 — 🛠 라벨 잘림·도면 '0'·설명란·가드 보강 — cutaway_shorts 그대로.
+    """v2.3.77 — ⚡ 인생사연 라디오 프리셋·4대 알고리즘 공식·쇼츠 하단 UI 안전 구역(62%)·쇼츠 기본 2D 졸라맨 — cutaway_shorts 그대로.
+    v2.3.76 — 🛠 라벨 잘림·도면 '0'·설명란·가드 보강 — cutaway_shorts 그대로.
     v2.3.75 — 🏗 AI 설명 그림 건축 고정 프롬프트 제거(비건축 주제 건축 낱말 0 · 핵심 피사체 앵커 · NO BUILDING) — cutaway_shorts 그대로.
     v2.3.74 — 🎯 쇼츠 마지막 2.5초 본편 유입 엔딩 훅(0원) · 업로드 직후 첫 댓글 자동 등록(commentThreads.insert) — cutaway_shorts 그대로.
     v2.3.73 — 🛠 연속 유사 구도 자동 수리 · 차단 시 미리보기 배달 · channelId/preset 라벨 수리.
@@ -4284,6 +4358,36 @@ def _make_meta(s, plan, scenes, data, minutes, mode="", preset="", axis="", chan
     def _finish(out):
         """v2.3.41 — 알고보면 TV(health) 메타 마무리: 헬마드 고정댓글 체크표 + CTR 3안 + 안전 가드 + 제휴 슬롯."""
         if not story_mod.is_health(mode):
+            # v2.3.77 — story 모드에도 CTR 썸네일 공식(3~5단어 압축 카피 + 노란/흰 고대비) 적용 ·
+            #   인생사연 라디오(senior)는 시청자 공감 질문 1줄을 설명란·첫 댓글용으로 박는다
+            if story_mod.is_story(mode):
+                try:
+                    _tl = thumb_mod.compact_ctr_lines(out.get("thumbnail_lines") or [],
+                                                      title=_topic_txt, limit=2)
+                    if _tl:
+                        out["thumbnail_lines"] = _tl
+                    _al = thumb_mod.compact_ctr_lines(out.get("thumbnail_alt_lines") or [],
+                                                      title=_topic_txt, limit=2)
+                    if _al:
+                        out["thumbnail_alt_lines"] = _al
+                    out["ctrThumbnailLines"] = [
+                        {"text": t, "words": len(t.split()), "tone": "bright_high_contrast"}
+                        for t in (out.get("thumbnail_lines") or [])[:3]]
+                    out["ctrFormula"] = "v2.3.74-extraBold-yellow-white-thick-outline-shadow"
+                except Exception:
+                    pass
+                if story_mod.is_senior_preset(preset):
+                    try:
+                        _q = story_mod.ending_question(scenes)
+                        _chn = str((channel or {}).get("name") or "").strip() if isinstance(channel, dict) else ""
+                        out["viewerQuestion"] = _q
+                        out["pinned_comment"] = story_mod.senior_pinned_comment(_q)
+                        out["channelName"] = _chn or story_mod.SENIOR_CHANNEL_NAME
+                        out["channelId"] = str((channel or {}).get("id") or "") if isinstance(channel, dict) else ""
+                        out["topic"] = _topic_txt
+                        out["preset"] = str(preset or "")
+                    except Exception:
+                        pass
             return out
         out["channelName"] = _ch_name
         out["channelId"] = str((channel or {}).get("id") or "") if isinstance(channel, dict) else ""
@@ -4891,6 +4995,148 @@ def _write_meta_files(folder, meta, chapters, plan, data, dur, scenes, credits=N
 STICK_SHORTS_SEC = 32.0
 
 
+def _stickman_shorts_from_main(job, narration, scene_plan, scenes, dur, title, s=None, log=print):
+    """v2.3.77 — 쇼츠 기본: 완성된 본편의 앞부분(0~45초 · 문장 경계 컷) 대사·오디오를 그대로 떼어
+    2D 졸라맨(0원 벡터 · 9:16)으로 다시 그린다 + 96BPM 잔잔 BGM + 끝 4초 본편 유도 끝카드(마지막 2.5초 훅).
+
+    성재님 11:06 · 11:08 — "본편에 있는 앞부분을 쇼츠로 떼서 보내면 되잖아" · "앞으로 쇼츠는 2D 졸라맨으로 기본".
+    반환 {} 이면 기존 카드·프레임 쇼츠 경로로 폴백한다(수동 옵션 유지).
+    """
+    try:
+        ff = narration.get("ffmpeg")
+        total = float(dur or 0.0)
+        start, body = shorts_mod.pick_window(scene_plan, scenes, total, xfade=video_mod.XFADE)
+        body = round(min(float(body), max(1.0, total - float(start))), 2)
+        if body < 4.0:
+            return {}
+        win_end = float(start) + body
+        # ── 창 안 문장 타임라인 (실측 sentences 가 있으면 그대로 · 없으면 장면 비례)
+        gap = float(narration.get("gap", 0.8) or 0.0)
+        rows, acc = [], 0.0
+        for sc in (narration.get("scenes") or []):
+            sd = max(0.0, float(sc.get("duration") or 0.0))
+            sents = sc.get("sentences") or []
+            txt = str(sc.get("text") or "").strip()
+            if sents:
+                for sn in sents:
+                    a = acc + float(sn.get("start") or 0.0)
+                    b = max(a + 0.2, acc + float(sn.get("end") or 0.0))
+                    rows.append({"text": str(sn.get("text") or "").strip(), "a": a, "b": b})
+            elif txt:
+                parts = [p.strip() for p in re.split(r"(?<=[.!?。？！])\s+", txt) if p.strip()] or [txt]
+                tot = float(sum(len(p) for p in parts) or 1)
+                cur = acc
+                for p in parts:
+                    seg = sd * len(p) / tot
+                    rows.append({"text": p, "a": cur, "b": cur + max(0.2, seg)})
+                    cur += seg
+            acc += sd + gap
+        rows = [r for r in rows if r["text"] and r["b"] > float(start) + 0.05 and r["a"] < win_end - 0.05]
+        if not rows:
+            return {}
+        for r in rows:
+            r["a"] = max(r["a"], float(start)) - float(start)
+            r["b"] = min(r["b"], win_end) - float(start)
+            r["dur"] = max(0.2, r["b"] - r["a"])
+        # 짧은 조각(≤0.9초)은 앞 문장에 붙인다
+        merged = []
+        for r in rows:
+            if merged and r["dur"] < 0.9:
+                merged[-1]["text"] = (merged[-1]["text"] + " " + r["text"]).strip()
+                merged[-1]["dur"] += r["dur"]
+            elif merged and merged[-1]["dur"] < 0.9:
+                r["text"] = (merged[-1]["text"] + " " + r["text"]).strip()
+                r["dur"] += merged[-1]["dur"]
+                merged[-1] = r
+            else:
+                merged.append(r)
+        rows = merged
+        # ── 2D 졸라맨 프레임 + 큰 자막(유튜브 쇼츠 UI 위 62%)
+        fdir = os.path.join(job.folder, "쇼츠_졸라맨")
+        util.ensure_dir(fdir)
+        hk = str(title or "").strip()
+        per_scene, plan_items = [], []
+        for k, r in enumerate(rows):
+            png = os.path.join(fdir, "frame_%03d.png" % (k + 1))
+            stick_mod.render_shorts_frame(r["text"], png, title=hk, index=k)
+            cues = sub_mod.split_cues(r["text"], limit=14) or [r["text"]]
+            tot = float(sum(len(x) for x in cues) or 1)
+            t0, cl = 0.0, []
+            for c in cues:
+                d = r["dur"] * len(c) / tot
+                cl.append({"start": round(t0, 2), "end": round(t0 + d, 2), "text": c})
+                t0 += d
+            per_scene.append(cl)
+            plan_items.append({"image": png, "duration": round(r["dur"], 3)})
+        sub_rows = sub_mod.render_scene_pngs(per_scene, os.path.join(job.folder, "자막_세로"),
+                                             prefix="short", w=1080, h=1920, size=58,
+                                             margin_v=sub_mod.shorts_margin_v(1920), stroke=2)
+        for k, p in enumerate(plan_items):
+            p["cues"] = sub_rows[k] if k < len(sub_rows) else []
+        # ── 끝카드 4초(본편 유도 + 마지막 2.5초 훅 정적 합성)
+        card = None
+        try:
+            card = shorts_mod.make_card(os.path.join(job.folder, "쇼츠_끝카드.png"), hk,
+                                        line1=shorts_mod.END_LINE_FIXED, line2="본편 전체 보기")
+            if card and shorts_hook_mod.enabled(s):
+                layer = shorts_hook_mod.make_layer_file(
+                    os.path.join(job.folder, "쇼츠_훅_끝카드.png"), kind="card", phase=0,
+                    line=shorts_hook_mod.hook_line(s), cta=shorts_hook_mod.cta_text(s), settings=s)
+                lp = layer.get("path") or os.path.join(job.folder, "쇼츠_훅_끝카드.png")
+                if os.path.isfile(lp):
+                    base = Image.open(card).convert("RGBA")
+                    ov = Image.open(lp).convert("RGBA")
+                    if ov.size != base.size:
+                        ov = ov.resize(base.size)
+                    base.alpha_composite(ov)
+                    base.convert("RGB").save(card, "PNG")
+            if card:
+                plan_items.append({"image": card, "duration": round(shorts_mod.CARD_SEC, 3), "cues": []})
+        except Exception as ex:
+            log("쇼츠 끝카드를 건너뛰다: %s" % str(ex)[:100])
+        # ── 오디오: 본편 오디오 앞부분 그대로 + 96BPM 잔잔 BGM + 끝카드 무음
+        adir = os.path.join(job.folder, "audio")
+        util.ensure_dir(adir)
+        cut = os.path.join(adir, "쇼츠_앞부분.wav")
+        util.run([ff, "-v", "error", "-y", "-ss", "%.3f" % float(start), "-t", "%.3f" % body,
+                  "-i", narration.get("wav") or mixed, "-c:a", "pcm_s16le", cut],
+                 check=True, banner=util.ffmpeg_banner(ff))
+        bgm = os.path.join(adir, "쇼츠_BGM_96bpm.wav")
+        music_mod.make_bgm(bgm, body + 0.5, volume=0.10, style="shorts")
+        cut_mix = os.path.join(adir, "쇼츠_앞부분_믹스.wav")
+        music_mod.mix_audio(cut, bgm, cut_mix, ff, volume=0.10, total=body)
+        # 끝카드 4초 무음을 붙여 영상 길이(본문+카드)와 오디오 길이를 맞춘다
+        full_wav = os.path.join(adir, "쇼츠_전체.wav")
+        try:
+            with wave.open(cut_mix, "rb") as w:
+                prm = w.getparams()
+                pcm = w.readframes(w.getnframes())
+            pad = b"\x00\x00" * (prm.nchannels * prm.sampwidth) * int(prm.framerate
+                                                                       * (shorts_mod.CARD_SEC if card else 0.0))
+            with wave.open(full_wav, "wb") as w:
+                w.setparams(prm)
+                w.writeframes(pcm + pad)
+        except Exception:
+            full_wav = cut_mix
+        work = os.path.join(job.folder, "쇼츠렌더")
+        util.ensure_dir(work)
+        sp = os.path.join(job.folder, "쇼츠_예고편.mp4")
+        got = video_mod.render(plan_items, work, full_wav, log=log, size=(1080, 1920),
+                               grade="null", motion=False)
+        if os.path.isfile(sp):
+            os.remove(sp)
+        os.replace(got, sp)
+        shutil.rmtree(work, ignore_errors=True)
+        total_sec = body + (shorts_mod.CARD_SEC if card else 0.0)
+        return {"start": round(float(start), 2), "sec": round(total_sec, 1),
+                "vertical": True, "style": "stickman", "visual": "stickman",
+                "extractedFrom": "main", "bgm": "96bpm", "frames": len(plan_items),
+                "hook": bool(card and shorts_hook_mod.enabled(s))}
+    except Exception as ex:
+        log("본편 앞부분 졸라맨 쇼츠를 만들지 못해 기본 프레임 경로로 넘깁니다: %s" % str(ex)[:120])
+        return {}
+
+
 def _stick_shorts(job, scene_images, narration, tail, mixed, out_path, gap=0.8, log=print):
     """스틱맨 세로 쇼츠 — 앞 장면을 9:16 프레임으로 다시 조립하고 그 길이만큼 음성을 자른다.
 
@@ -4908,7 +5154,8 @@ def _stick_shorts(job, scene_images, narration, tail, mixed, out_path, gap=0.8, 
             return {}
         cues = sub_mod.build_cues((narration.get("scenes") or [])[:n], gap=gap, tail=tail)
         rows = sub_mod.render_scene_pngs(cues["scenes"], os.path.join(job.folder, "자막_세로"),
-                                         prefix="short", w=1080, h=1920, size=50, margin_v=56)
+                                         prefix="short", w=1080, h=1920, size=50,
+                                         margin_v=sub_mod.shorts_margin_v(1920))   # v2.3.77 — 유튜브 쇼츠 UI 위(62%)
         for i, p in enumerate(plan):
             p["cues"] = rows[i] if i < len(rows) else []
         cut = os.path.join(job.folder, "audio", "쇼츠.wav")

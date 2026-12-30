@@ -269,8 +269,9 @@ class OverlayUiTest(unittest.TestCase):
             w = max(ca._measure_lines(lines, sz))
             self.assertLessEqual(w + 96.0, ca.SUB_MAX_PANEL)       # 캡슐 폭 ≤ 920 (좌우 80 여백)
             self.assertTrue(ca.subtitle_metrics(lines)["fits"])
-        self.assertLessEqual(ca.SUB_BOTTOM, 1560.0)                # 쇼츠 하단 UI(≈1580~1920) 위
-        self.assertGreaterEqual(ca.SUB_BOTTOM, 1450.0)
+        # v2.3.77 — 유튜브 쇼츠 하단 UI(화면 위 65%부터) 위: SUB_BOTTOM 1528 → 1190(62%)
+        self.assertLessEqual(ca.SUB_BOTTOM, ca.H * 0.62 + 1.0)
+        self.assertGreaterEqual(ca.SUB_BOTTOM, ca.H * 0.50)
         # 실제 프레임: 자막이 그려진 영역(캡슐)은 좌우·아래가 잘리지 않고 안전 구역 안
         sc_nosub = dict(self.sc)
         sc_nosub["beats"] = [dict(b, sub=[]) for b in self.sc["beats"]]
@@ -282,8 +283,9 @@ class OverlayUiTest(unittest.TestCase):
         x0, y0, x1, y1 = [v / OUT_SCALE for v in bb]
         self.assertGreaterEqual(x0, 60.0)
         self.assertLessEqual(x1, ca.W - 60.0)
-        self.assertGreaterEqual(y0, 1280.0)
-        self.assertLessEqual(y1, 1545.0)                           # 캡슐 아래끝(+그림자) ≤ 1545
+        self.assertGreaterEqual(y0, ca.SUB_BOTTOM - 150.0)
+        self.assertLessEqual(y1, ca.SUB_BOTTOM + 8.0)              # 캡슐 아래끝(+그림자)
+        self.assertLessEqual(y1, ca.H * 0.62 + 8.0)                # v2.3.77 유튜브 쇼츠 UI 안전선 위
         patch = _luma(im)[bb[1]:bb[3], bb[0]:bb[2]]
         self.assertLess(float(patch.min()), 30.0)                  # 어두운 유리 캡슐
         self.assertGreater(float(patch.max()), 235.0)              # 밝고 굵은 흰 글씨
@@ -424,7 +426,8 @@ class ClarityEncodeTest(unittest.TestCase):
         # 자막 글자 영역의 선명도(검정-흰색 가장자리)
         im2 = ca.render_frame(self.sc, self.bg, 2.8, self.tl)
         l2 = _luma(im2)
-        patch = l2[int(1380 * OUT_SCALE):int(1520 * OUT_SCALE), int(260 * OUT_SCALE):int(820 * OUT_SCALE)]
+        patch = l2[int((ca.SUB_BOTTOM - 140) * OUT_SCALE):int((ca.SUB_BOTTOM + 2) * OUT_SCALE),
+                   int(260 * OUT_SCALE):int(820 * OUT_SCALE)]
         self.assertLess(float(patch.min()), 30.0)
         self.assertGreater(float(patch.max()), 235.0)
         self.assertGreater(float(np.percentile(patch, 98) - np.percentile(patch, 2)), 170.0)
