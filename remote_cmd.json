@@ -1,5 +1,5 @@
 {
-  "id": "2026-12-30-senior-story-v2378-real-test",
+  "id": "2026-12-30-senior-story-v2378-10m-test",
   "approved": true,
   "kind": "auto_batch",
   "channel_id": "senior_radio",
@@ -8,7 +8,7 @@
   "subtitlePreset": "senior",
   "mode": "story",
   "format": "story",
-  "minutes": 15,
+  "minutes": 10,
   "targetMinutes": 15,
   "count": 1,
   "topic": "정년퇴직 후 자식들한테 퇴직금을 나눠주고 나서, 아내가 쓰러진 날 아무도 오지 않았습니다 — 68세 아버지가 깨달은 노후의 현실",
@@ -21,5 +21,7 @@
   "upload": false,
   "oneShot": true,
   "thumbnailBadge": "off",
-  "minVersion": "2.3.78"
+  "minVersion": "2.3.78",
+  "createdAt": "2026-12-30T12:20:30Z",
+  "note": "성재님 2026-12-30 21:20 「1번후2번」 — v2.3.78 15분 테스트가 대본 8/13묶음(42장면·3,276자)에서 15분 시간 상한에 걸려 0원 중단됨. 10분 분량으로 먼저 통과·눈검수 후 v2.3.79(상한 30분) 패치."
 }
