@@ -1,5 +1,6 @@
 {
-  "id": "2026-12-30-senior-story-v2378-10m-test",
+  "id": "2026-12-31-senior-story-v2379-15m-test",
+  "title": "시니어 사연 v2.3.79 15분 완성 테스트",
   "approved": true,
   "kind": "auto_batch",
   "channel_id": "senior_radio",
@@ -8,7 +9,7 @@
   "subtitlePreset": "senior",
   "mode": "story",
   "format": "story",
-  "minutes": 10,
+  "minutes": 15,
   "targetMinutes": 15,
   "count": 1,
   "topic": "정년퇴직 후 자식들한테 퇴직금을 나눠주고 나서, 아내가 쓰러진 날 아무도 오지 않았습니다 — 68세 아버지가 깨달은 노후의 현실",
@@ -21,7 +22,7 @@
   "upload": false,
   "oneShot": true,
   "thumbnailBadge": "off",
-  "minVersion": "2.3.78",
-  "createdAt": "2026-12-30T12:20:30Z",
-  "note": "성재님 2026-12-30 21:20 「1번후2번」 — v2.3.78 15분 테스트가 대본 8/13묶음(42장면·3,276자)에서 15분 시간 상한에 걸려 0원 중단됨. 10분 분량으로 먼저 통과·눈검수 후 v2.3.79(상한 30분) 패치."
+  "minVersion": "2.3.79",
+  "createdAt": "2026-12-30T16:21:09Z",
+  "note": "성재님 2026-12-30 21:20 「1번후2번」 — v2.3.78 10분 테스트 통과(역사 0·얼굴 0·0원) 후 v2.3.79(대본 상한 30분·뱃지 off 전달 수리·무관 위키 제거·구도 교대)로 15분 완성편 재도전."
 }
