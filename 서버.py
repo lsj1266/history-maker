@@ -2075,12 +2075,10 @@ def run_pipeline(job, plan_override=None, script_override=None):
                             job.log("건강창고 썸네일 배경: 글자·배지 없는 원본 실사 사진으로 고름")
             except Exception as ex:
                 job.log("건강창고 썸네일 원본 사진을 고르지 못해 컷으로 계속합니다: %s" % str(ex)[:80])
-        # v2.3.78 — senior 썸네일 배지: 채널명(인생사연 라디오) 기본 · 설정 thumbnailBadge=none/off/빼기 면 뺀다
-        _sb_test = str(s.get("thumbnailBadge") or "").strip().lower()
-        _thumb_badge = ((str((_ch or {}).get("name") or "").strip()
-                         or story_mod.SENIOR_CHANNEL_NAME) if _senior_story else "")
-        if _senior_story and _sb_test in ("none", "off", "no", "빼기", "숨김"):
-            _thumb_badge = ""
+        # v2.3.78 — senior 썸네일 배지: 채널명(인생사연 라디오) 기본 · thumbnailBadge=off 면 뺀다
+        # v2.3.79 — 명령(job.base)의 thumbnailBadge 를 먼저 보고, 없을 때만 저장 설정을 본다.
+        #   "off"·false·none 이면 채널 지정(channelId=senior_radio)이 있어도 뱃지를 아예 그리지 않는다.
+        _thumb_badge = _resolve_thumb_badge(job.base, s, _ch, _senior_story)
         thumbs = thumb_mod.make_variants(thumb_img, job.folder,
                                          meta.get("thumbnail_lines") or [],
                                          meta.get("thumbnail_alt_lines") or [],
@@ -2758,6 +2756,42 @@ def _engine_error(settings, mode=""):
     return ""
 
 
+def _thumbnail_badge_value(value):
+    """v2.3.79 — 썸네일 배지 on/off 정규화.
+
+    문자열 "off"·false·none·no·0·빼기·숨김·없음·미표시는 "off", 그 밖(True·"on"·
+    그 밖 값)은 "on", 아예 없으면 "" — 저장 설정이 없을 때는 기본 동작(채널명 뱃지 on)이다.
+    """
+    if value is None:
+        return ""
+    if isinstance(value, bool):
+        return "on" if value else "off"
+    t = str(value).strip().lower()
+    if not t:
+        return ""
+    if t in ("off", "none", "no", "false", "0", "빼기", "숨김", "없음", "미표시"):
+        return "off"
+    return "on"
+
+
+def _resolve_thumb_badge(job_base, settings, channel, senior_story):
+    """v2.3.79 — senior 썸네일 배지 결정.
+
+    명령(job_base)의 thumbnailBadge → 없으면 저장 설정 순으로 보고, off·false·none 이면
+    채널 지정(channelId=senior_radio 등)이 있어도 배지 0을 돌려준다.
+    on·미지정이면 기존 동작(채널명, 없으면 인생사연 라디오).
+    """
+    raw = (job_base or {}).get("thumbnailBadge")
+    if raw is None or str(raw).strip() == "":
+        raw = (settings or {}).get("thumbnailBadge")
+    if not senior_story:
+        return ""
+    if _thumbnail_badge_value(raw) == "off":
+        return ""
+    name = str((channel or {}).get("name") or "").strip()
+    return name or story_mod.SENIOR_CHANNEL_NAME
+
+
 def _veo_override(settings, req=None):
     """v2.3.12 — 이번 실행의 오프닝 설정 (veoOpening · 컷 수).
 
@@ -3010,6 +3044,10 @@ def start_auto_batch(b):
     minutes = _norm_minutes(_req_min, mode, preset)
     # v2.3.12 — 원격 명령·화면에서 오프닝 움직이는 영상·컷 수를 바로 제어 (생략 시 저장된 설정)
     veo_on, veo_clips = _veo_override(s, b)
+    # v2.3.79 — 썸네일 배지 on/off: 명령 값 → 없으면 저장 설정 (v2.3.78에서 명령 값이 버려지던 결함 수리)
+    _tb_choice = _thumbnail_badge_value(b.get("thumbnailBadge"))
+    if not _tb_choice:
+        _tb_choice = _thumbnail_badge_value(s.get("thumbnailBadge"))
     # v2.3.14 — 0원 고정·성우 엔진도 이번 실행에 바로 반영
     free_only, paid_ok = _free_override(s, b)
     # v2.3.20 — 원격 명령에서 그림 엔진을 고를 수 있다 (유료 nano3/flash 면 0원 고정도 풀림)
@@ -3312,6 +3350,7 @@ def start_auto_batch(b):
                       "channelId": _ch_id,
                       "subs": bool(b.get("subs", s.get("storySubs", True))),
                       "autoComment": bool(b.get("autoComment", s.get("autoComment", True))),
+                      "thumbnailBadge": _tb_choice,
                       "veoOpening": veo_on, "openingClips": veo_clips}, plan)
     batch.log("자동 설계: %d편 · %s%s" % (
         count, plan["label"],
@@ -3894,7 +3933,8 @@ def _remote_audio_fix_task(cmd):
 
 
 def _remote_cutaway_shorts_task(cmd):
-    """v2.3.78 — 🧹 story 기본 포맷 = 현대 인생사연 · 역사 오염 하드 잠금 · 이미지 프롬프트 sanitizer — cutaway_shorts 그대로.
+    """v2.3.79 — 🎧 대본 상한 30분 · thumbnailBadge off 수리 · 참고 자료 필터 · 구도 교대 — cutaway_shorts 그대로.
+    v2.3.78 — 🧹 story 기본 포맷 = 현대 인생사연 · 역사 오염 하드 잠금 · 이미지 프롬프트 sanitizer — cutaway_shorts 그대로.
     v2.3.77 — ⚡ 인생사연 라디오 프리셋·4대 알고리즘 공식·쇼츠 하단 UI 안전 구역(62%)·쇼츠 기본 2D 졸라맨 — cutaway_shorts 그대로.
     v2.3.76 — 🛠 라벨 잘림·도면 '0'·설명란·가드 보강 — cutaway_shorts 그대로.
     v2.3.75 — 🏗 AI 설명 그림 건축 고정 프롬프트 제거(비건축 주제 건축 낱말 0 · 핵심 피사체 앵커 · NO BUILDING) — cutaway_shorts 그대로.
@@ -4908,6 +4948,34 @@ def _dedupe_notices(blocks):
     return kept
 
 
+def _story_source_matches(page, meta):
+    """v2.3.79 — 현대 인생사연 설명란 '참고 자료'에 주제와 무관한 위키 문서가 붙지 않게 거른다.
+
+    자료 제목의 한국어 2글자 묶음(또는 4글자 이상 영문 단어)이 제목·주제·해시태그·태그 안에
+    실제로 들어 있을 때만 남긴다. 예: '정년퇴직' 은 제목의 '퇴직금' 과 '퇴직' 이 겹쳐 남고,
+    'BrandNew Music'·'선덕여왕' 은 겹치는 말이 없어 빠진다.
+    """
+    page = page or {}
+    title = re.sub(r"\s+", " ", str(page.get("title") or "")).strip()
+    if not title:
+        return False
+    meta = meta or {}
+    ref = " ".join([str(meta.get("topic") or ""), str(meta.get("title") or ""),
+                    " ".join(str(x).lstrip("#") for x in (meta.get("hashtags") or [])),
+                    " ".join(str(x) for x in (meta.get("tags") or []))])
+    ref_n = re.sub(r"[\s\W_]+", "", ref).lower()
+    if not ref_n:
+        return False
+    for tok in re.findall(r"[A-Za-z]{4,}", title):
+        if tok.lower() in ref_n:
+            return True
+    ko = re.sub(r"[^가-힣]", "", title)
+    for i in range(max(0, len(ko) - 1)):
+        if ko[i:i + 2] in ref_n:
+            return True
+    return False
+
+
 def _description_text(meta, chapters, data, credits=None, mode=""):
     """유튜브 설명란(후킹 + AI 안내 + 챕터 타임스탬프 + 자료 + 해시태그 + 이미지 출처)."""
     _chn = str((meta or {}).get("channelName") or "").strip() or None
@@ -4933,6 +5001,9 @@ def _description_text(meta, chapters, data, credits=None, mode=""):
     is_health = story_mod.is_health(mode)
     is_essay = story_mod.is_essay(mode)
     srcs = [p for p in (data.get("pages") or []) if p.get("url")]
+    if story_mod.is_story(mode) and not is_info:
+        # v2.3.79 — 현대 인생사연은 제목·주제와 실제로 겹치는 자료만 남긴다(무관 위키 링크 제거)
+        srcs = [p for p in srcs if _story_source_matches(p, meta)]
     if is_info:
         # v2.3.28 — 신비한 지식도서관식 구조화 설명란: ⏱ 타임스탬프 + 📚 참고 근거자료 / 키워드
         desc.append("⏱ 타임스탬프")

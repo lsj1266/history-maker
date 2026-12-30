@@ -10,7 +10,7 @@
 · 쇼츠 설명란·고정댓글 초안 → 업로드 직후 commentThreads.insert 첫 댓글 자동 등록 + 실패 폴백(초안 보존).
 · CTR 썸네일 공식 — 3~5단어 압축 카피 · Pretendard ExtraBold · 노란/흰색 고대비 · 두꺼운 외곽선.
 · 알고보면 TV 다중 반전(1→2→3번 · 진짜 이유는 후반) · 머니체크 숫자·체크리스트 카드 강화.
-· 긴급 수리 — 대본 최소 글자 수 90% 이상 살리기(보강 1회) · 설계도 7분·대본 15분 전체 시간 상한.
+· 긴급 수리 — 대본 최소 글자 수 90% 이상 살리기(보강 1회) · 설계도 7분·대본 15분 전체 시간 상한(v2.3.79에서 대본 30분으로 상향).
 · 버전 2.3.74 · 이전 기능 유지.
 """
 import importlib.util
@@ -713,8 +713,8 @@ class ScriptSalvageTest(unittest.TestCase):
     def test_constants(self):
         self.assertEqual(script_mod.SALVAGE_RATIO, 0.90)
         self.assertEqual(script_mod.PLAN_STAGE_BUDGET, 420)
-        self.assertEqual(script_mod.SCRIPT_STAGE_BUDGET, 900)
-        self.assertLess(script_mod.SCRIPT_STAGE_BUDGET, 30 * 60)
+        self.assertEqual(script_mod.SCRIPT_STAGE_BUDGET, 1800)
+        self.assertLessEqual(script_mod.SCRIPT_STAGE_BUDGET, 30 * 60)
 
     def _curio_scenes(self, per_scene):
         return [{"text": "가" * (per_scene - 1) + ".", "no": i + 1} for i in range(26)]

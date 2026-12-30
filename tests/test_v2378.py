@@ -116,11 +116,11 @@ class FakeScriptGemini:
 class VersionContractTest(unittest.TestCase):
     def test_version_is_2378_everywhere(self):
         cur = version_mod.VERSION
-        self.assertEqual(cur, "2.3.78")
+        self.assertGreaterEqual(tuple(int(x) for x in cur.split(".")), (2, 3, 78))
         v = json.loads(_read("version.json"))
-        self.assertEqual(v["version"], "2.3.78")
-        self.assertIn("history-maker-2.3.78.zip", v["zip"])
-        self.assertIn("history-maker-2.3.78.zip", v["zipFallback"])
+        self.assertEqual(v["version"], cur)
+        self.assertIn("history-maker-%s.zip" % cur, v["zip"])
+        self.assertIn("history-maker-%s.zip" % cur, v["zipFallback"])
         self.assertEqual(len(v.get("sha256") or ""), 64)
         notes = json.dumps(v, ensure_ascii=False)
         for word in ("현대 인생사연", "하드 잠금", "sanitizer", "back view", "distant silhouette",

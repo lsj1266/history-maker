@@ -497,6 +497,50 @@ def senior_prompt(scene, i=0):
     return sanitize_senior_prompt(base + ", " + anchor)
 
 
+# v2.3.79 — 비슷한 구도 반복 줄이기: 연속 장면이 같은 구도(창가·실루엣·뒷모습)면 다른 소재로 교대
+SENIOR_REPEAT_COMP_RE = re.compile(
+    r"window|curtain|back ?view|from behind|seen from behind|silhouette|뒷모습|실루엣|창가", re.I)
+SENIOR_COMPOSITION_ALTERNATES = (
+    "a warm ceramic mug steaming on an empty dining table, quiet evening kitchen, no people",
+    "an empty dining table with a single bowl and chopsticks, soft kitchen light, no people",
+    "a closed apartment front door with worn shoes on the mat, dim hallway, no people",
+    "a quiet apartment stairwell with soft afternoon light, no people",
+    "weathered hands resting on a wooden table beside a bankbook, no faces",
+    "a narrow neighborhood alley at dusk, one tiny distant figure far away",
+    "an empty hospital corridor with waiting chairs, cool fluorescent light, no people",
+    "a present-day Korean apartment block under a warm sunset, distant rooftops, no people",
+    "an open wallet and a bankbook on a low table, soft lamp light, no people",
+)
+
+
+def senior_composition_repeats(scene):
+    """v2.3.79 — 이 장면 프롬프트가 창가·실루엣·뒷모습 같은 반복 구도인가."""
+    return bool(SENIOR_REPEAT_COMP_RE.search(str((scene or {}).get("imagePromptEn") or "")))
+
+
+def rotate_senior_compositions(scenes):
+    """v2.3.79 — 연속 장면이 같은 구도(창가·실루엣·뒷모습)면 다른 소재로 교대한 사본을 돌려준다.
+
+    최소 범위: 원본 장면 목록은 바꾸지 않고, 같은 구도가 바로 앞 장면과 이어질 때만
+    imagePromptEn 을 찻잔·빈 식탁·현관문·계단·손·골목·병원 복도·노을 아파트·지갑·통장
+    가운데 다음 소재로 바꾼다. sanitizer·하드 잠금 규칙은 그대로 통과한다.
+    """
+    out = []
+    prev_repeat = False
+    for i, sc0 in enumerate(scenes or []):
+        sc = dict(sc0 or {})
+        rep = senior_composition_repeats(sc)
+        if i > 0 and rep and prev_repeat:
+            alt = SENIOR_COMPOSITION_ALTERNATES[int(i) % len(SENIOR_COMPOSITION_ALTERNATES)]
+            sc["imagePromptEn"] = alt
+            sc["_seniorRotated"] = True
+            prev_repeat = False
+        else:
+            prev_repeat = rep
+        out.append(sc)
+    return out
+
+
 def webtoon_prompt(scene, i=0, preset=""):
     """장면 → 무료 AI(FLUX)용 한 줄 영문 프롬프트. 700자 이내.
 
@@ -918,6 +962,9 @@ def image_prompt_rules(mode, preset=""):
                 "대사 상자·글자·좌우 나뉜 구도·여러 칸 배열은 절대 넣지 않는다(no text, no lettering, no watermark). "
                 "긍정 규칙(반드시 포함): back view, distant silhouette, hands, empty room, empty dining table, "
                 "warm window light, warm atmospheric landscape. "
+                "[구도 교대 — v2.3.79] 바로 앞 장면과 같은 구도(창가·실루엣·뒷모습)를 연달아 쓰지 않는다. "
+                "장면마다 소재를 바꿔 쓴다: 찻잔, 빈 식탁, 현관문, 계단, 손, 골목, 병원 복도·대기 의자, "
+                "노을 지는 아파트, 지갑·통장. "
                 "과거 봉건 시대·전통 가옥·옛 복식·옛 시대극 배경은 절대 넣지 않는다. 현대 물건만 쓴다. "
                 "사진·3D·일본 애니 느낌은 쓰지 않는다.")
     base = ("- [웹툰 화풍] imagePromptEn은 한국 웹툰(2D 디지털 일러스트)으로 그릴 **한 장면**을 영어 20~35단어로 쓴다. "

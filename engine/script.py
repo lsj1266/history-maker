@@ -76,9 +76,10 @@ READ_TIMEOUT = 240                  # 대본 요청 한 번의 읽기 제한 시
 RETRY_TIMEOUT = 120                 # 재시도할 때는 더 짧게 기다린다(멈춘 응답을 빨리 끊는다)
 CALL_BUDGET = 600                   # 한 번의 요청에 쓰는 전체 시간(초) — 넘으면 접고 분할로 넘어간다
 # v2.3.74 — 대본 단계 전체 시간 상한(12-29 집 PC: 대본 작성만 36분 57초 소모)
-#   · 설계도 7분 · 대본 집필 15분 · 최소 글자 수의 90% 이상이면 짧은 보강 1회로 살린다
+# v2.3.79 — 대본 집필 시간 상한 15분 → 30분 (v2.3.78 15분 테스트가 대본 8/13묶음·42장면에서 멈춘 결함 수리)
+#   · 설계도 7분 · 대본 집필 30분 · 최소 글자 수의 90% 이상이면 짧은 보강 1회로 살린다
 PLAN_STAGE_BUDGET = 420             # 설계도(장면 구성) 전체에 쓰는 시간(초)
-SCRIPT_STAGE_BUDGET = 900           # 대본 집필 전체에 쓰는 시간(초) — 넘으면 남은 묶음은 재시도 없이 한 번씩만
+SCRIPT_STAGE_BUDGET = 1800          # 대본 집필 전체에 쓰는 시간(초) — 15분·20분 완성편이 정상 완주하도록 30분
 SALVAGE_RATIO = 0.90                # 최소 글자 수의 90% 이상이면 살린다
 NET_RETRY = 3                       # 같은 모델에서 연속 실패(시간 초과) 시 재시도 횟수
 NET_BACKOFF = (3.0, 7.0, 15.0)      # 재시도 사이 대기(초) — 지수 백오프
@@ -1602,6 +1603,7 @@ def _plan_prompt(facts, keyword, minutes, n_scenes, cat, extra_rules, mode, pres
 - scenes는 정확히 {n_scenes}개. 사건의 시간 순서를 따라 자연스럽게 이어지게 구성한다.
 - [현대 배경] 모든 장면은 2020년대 대한민국(아파트, 병원 복도, 거실 식탁, 통장, 전화기, 공원 벤치, 마트, 버스, 창가, 찻잔, 노을)에서 일어난다. 과거·옛 시대 배경은 쓰지 않는다.
 - [장면 그림] imagePromptEn은 반드시 영어. 사람을 정면으로 크게 그리지 않는다. 뒷모습(back view)·멀리서 본 실루엣(distant silhouette)·손(hands)·빈 공간·정물·풍경만 쓴다.
+- [구도 교대 — v2.3.79] 바로 앞 장면과 같은 구도(창가·실루엣·뒷모습)를 연달아 쓰지 않는다. 장면마다 소재를 바꿔 쓴다: 찻잔, 빈 식탁, 현관문, 계단, 손, 골목, 병원 복도·대기 의자, 노을 지는 아파트, 지갑·통장.
 {story_mod.image_prompt_rules(mode, preset)}
 - 같은 인물이 다시 나오면 같은 외형 묘사(나이·머리·복장·체형)를 그대로 반복한다.
 - 자료에 없는 사실·수치를 지어내지 않는다. 창작·각색 사연이므로 요청 제목의 인물·사건을 그대로 살린다.
@@ -1915,7 +1917,7 @@ def write_scenes(g: Gemini, plan, facts, minutes, chars_per_scene, log=print, pr
     """
     scenes = plan["scenes"]
     cat = plan.get("category") or topics_mod.detect_category(plan.get("title", ""))
-    # v2.3.74 — 대본 집필 전체 시간 상한(SCRIPT_STAGE_BUDGET) · 무료 AI 재시도로 30분 넘기지 않는다
+    # v2.3.74 — 대본 집필 전체 시간 상한(SCRIPT_STAGE_BUDGET) · v2.3.79 상한 30분(1800초)
     _stage_t0 = time.time()
 
     def _stage_left():

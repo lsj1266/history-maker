@@ -2873,6 +2873,12 @@ def build_image_plan(scenes, data, workdir, log=print, progress=None, should_sto
     stats = stats if stats is not None else {}
     mode = story_mod.normalize_mode(settings.get("mode"))
     preset = story_mod.normalize_preset(settings.get("storyPreset"), mode)
+    if story_mod.is_story(mode) and preset == story_mod.SENIOR_PRESET:
+        # v2.3.79 — 연속 장면이 같은 구도(창가·실루엣·뒷모습)면 다른 소재로 교대한 사본으로 그린다
+        try:
+            scenes = story_mod.rotate_senior_compositions(scenes)
+        except Exception:
+            pass
     if story_mod.is_chart(mode):
         return []
     if story_mod.is_health(mode):

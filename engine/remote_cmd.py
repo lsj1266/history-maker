@@ -404,6 +404,12 @@ def normalize(raw):
         "paceSchedule": (bool(raw.get("paceSchedule")) if raw.get("paceSchedule") is not None else None),
         # v2.3.32 — 자동 업로드 스위치. 기본은 False(안전) — true 를 명시해야만 업로드한다.
         "upload": (raw.get("upload") is True),
+        # v2.3.79 — 썸네일 배지 on/off. 전에는 normalize·build_request 가 이 값을 버려서
+        #   명령에 "thumbnailBadge": "off" 를 넣어도 서버까지 전달되지 않았다.
+        "thumbnailBadge": (("off" if raw.get("thumbnailBadge") is False else
+                            ("on" if raw.get("thumbnailBadge") is True else
+                             str(raw.get("thumbnailBadge")).strip().lower()[:12]))
+                           if raw.get("thumbnailBadge") is not None else None),
         # v2.3.42 — 원격 업로드(upload_task): 완성된 로컬 작업(taskId = 제작이력 batch id)을 올린다
         "taskId": str(raw.get("taskId") or raw.get("task_id") or raw.get("batchId") or "").strip()[:80],
         # v2.3.48 — reshorts_task: taskId 대신 본편 videoId 로도 대상을 찾는다
@@ -570,6 +576,9 @@ def build_request(cmd):
         req["noStockFallback"] = bool(cmd.get("noStockFallback"))
     if cmd.get("upload") is True:                # v2.3.32 — 명시적으로 true 일 때만
         req["upload"] = True
+    # v2.3.79 — 썸네일 배지 on/off 를 요청에도 그대로 싣는다 (전에는 명령에서 버려져 "off" 가 무시됐다)
+    if cmd.get("thumbnailBadge") is not None:
+        req["thumbnailBadge"] = str(cmd.get("thumbnailBadge")).strip().lower()[:12]
     # v2.3.42 — upload_task 매개변수 되돌려 싣기 (서버 _remote_execute 가 사용)
     if str(cmd.get("taskId") or "").strip():
         req["taskId"] = str(cmd.get("taskId")).strip()[:80]
