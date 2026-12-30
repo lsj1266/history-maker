@@ -83,8 +83,9 @@ class SleepChannelFallbackTest(unittest.TestCase):
 
     def test_fallback_map_only_sleep_to_history(self):
         # v2.3.28 — 인포그래픽 다큐도 같은 역사창고 채널을 기본으로 쓴다
+        # v2.3.80 — story(현대 인생사연)는 1호 알고보면 TV 슬롯(health)으로 폴백한다
         self.assertEqual(story_mod.MODE_TOKEN_FALLBACK,
-                         {"sleep": "history", "infographic": "history"})
+                         {"sleep": "history", "infographic": "history", "story": "health"})
 
     def test_sleep_uses_history_token_when_no_sleep_token(self):
         tok = yt_mod.load_token("sleep")

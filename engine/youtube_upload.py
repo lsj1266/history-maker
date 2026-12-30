@@ -300,6 +300,29 @@ def clear_client(channel=None):
     clear_token(channel=channel)
 
 
+def _inherit_channel(channel):
+    """v2.3.80 — channel 인자가 '승계 채널'(inherit_mode_tokens · 1호 알고보면 TV)인가.
+
+    승계 채널은 자기 토큰 파일이 없고(기존 모드 슬롯을 그대로 씀) 채널 인자로는 "" 가 넘어온다.
+    그래서 콘텐츠 mode 의 슬롯(예: story → youtube_token_story.json)을 찾다가, 1호가 시니어 사연으로
+    전환된 뒤 슬롯이 비어 업로드가 oauth_missing 으로 막혔다 → 채널이 지정되지 않았을 때와 같은
+    슬롯 규칙(모드 슬롯 + MODE_TOKEN_FALLBACK 폴백)을 쓰게 한다.
+    전용 토큰 파일을 가진 채널(머니체크 TV·3호 등)은 여기서 False — 그 파일만 보고 폴백하지 않는다.
+    """
+    ref = str(channel or "").strip()
+    if not ref:
+        return False
+    try:
+        s = util.load_settings()
+    except Exception:
+        s = None
+    try:
+        prof = channels_mod.resolve(s if isinstance(s, dict) else None, ref)
+    except Exception:
+        prof = None
+    return bool(isinstance(prof, dict) and prof.get("inherit_mode_tokens"))
+
+
 def _token_read_path(mode=None, channel=None):
     """읽을 토큰 파일 — 수면 낭독은 전용 토큰이 없으면 역사 다큐(역사창고) 토큰을 쓴다 (v2.3.25).
 
@@ -307,9 +330,12 @@ def _token_read_path(mode=None, channel=None):
     → 수면 낭독(youtube_token_sleep.json)이 아직 연결돼 있지 않으면 역사 다큐 슬롯의
     역사창고 채널 토큰을 그대로 쓴다. 나중에 수면 전용 채널을 따로 연결하면 그 파일을 우선한다.
     v2.3.41 — channel 을 주면 채널 전용 토큰만 본다(잘못된 채널로 업로드 금지 · 폴백 없음).
+    v2.3.80 — 단, 승계 채널(1호 알고보면 TV)은 채널 지정이 없을 때와 같은 슬롯 규칙을 쓴다.
+      story(현대 인생사연) 슬롯 youtube_token_story.json 이 없으면 1호 슬롯 health(youtube_token_health.json)로
+      폴백(MODE_TOKEN_FALLBACK)해 upload_task · auto_batch · 수동 업로드가 모두 같은 토큰을 찾는다.
     """
     mode = story_mod.normalize_mode(mode)
-    if channel:
+    if channel and not _inherit_channel(channel):
         return token_path(mode, channel=channel)
     p = token_path(mode)
     if os.path.isfile(p):
@@ -776,7 +802,8 @@ def verify(mode=None, ttl=VERIFY_TTL, timeout=VERIFY_TIMEOUT, log=None, channel=
         cur = load_token(m, channel=channel)
         cur["channel"] = ch
         try:
-            save_token(cur, m, channel=channel)
+            # v2.3.80 — 읽고 있던 슬롯 파일(폴백 포함)에 그대로 쓴다 (전용 슬롯 파일을 새로 만들지 않음)
+            save_token(cur, m, keep_path=True, channel=channel)
         except Exception:
             pass
     return note_status(m, True, "", channel=ch, ch=channel)
@@ -829,8 +856,7 @@ def status(mode=None, verify_net=False, channel=None):
             "clientError": client_err,
             "mode": mode,
             "channelId": str(channel or ""),
-            "tokenFile": (_token_read_path(mode, channel=channel).split(os.sep)[-1] if channel
-                          else story_mod.MODE_TOKEN[mode]),
+            "tokenFile": os.path.basename(_token_read_path(mode, channel=channel)),
             "connected": connected,
             "tokenPresent": token_present,
             "tokenValid": token_valid,

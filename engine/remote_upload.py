@@ -471,8 +471,14 @@ def run(cmd, settings=None, base=None, ledger_path_=None,
 
     ch_name = str(prof.get("name") or prof["id"])
     ch_arg = "" if prof.get("inherit_mode_tokens") else str(prof["id"])
+    # v2.3.80 — 승계 채널(1호 알고보면 TV)의 토큰 슬롯은 작업 mode 가 아니라 채널 프로필의 mode(health)다.
+    #   (story → youtube_token_story.json 이 비어 oauth_missing 으로 막힌 결함 수리 · 실제 읽는 규칙은
+    #    youtube_upload._token_read_path · story.MODE_TOKEN_FALLBACK[story]=health 가 맡는다)
+    slot_mode = mode
+    if prof.get("inherit_mode_tokens"):
+        slot_mode = story_mod.normalize_mode(prof.get("mode") or mode)
     token_file = channels_mod.token_file_name(
-        prof, mode, story_mod.MODE_TOKEN.get(mode, "")) or ""
+        prof, slot_mode, story_mod.MODE_TOKEN.get(slot_mode, "")) or ""
 
     # 5) OAuth — 지정 채널 토큰이 없으면 다른 채널로 대신 올리지 않는다
     try:

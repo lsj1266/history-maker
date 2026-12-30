@@ -57,7 +57,12 @@ MODE_TOKEN = {MODE_HISTORY: "youtube_token_history.json",
               MODE_HEALTH: "youtube_token_health.json",
               MODE_ESSAY: "youtube_token_essay.json"}
 # v2.3.29 — health 모드는 '건강창고' 별도 채널 — 역사창고(history) 토큰으로 절대 대신 올리지 않는다.
-MODE_TOKEN_FALLBACK = {MODE_SLEEP: MODE_HISTORY, MODE_INFOGRAPHIC: MODE_HISTORY}
+# v2.3.80 — story(현대 인생사연)는 1호 알고보면 TV 채널로 올린다. 전용 story 슬롯(youtube_token_story.json)이
+#   아직 연결돼 있지 않으면 1호 알고보면 TV 슬롯(health → youtube_token_health.json)을 그대로 쓴다.
+#   (v2.3.78~79에서 1호가 시니어 사연으로 전환되며 로컬 완성편 업로드가 oauth_missing 으로 막힌 결함 수리.
+#    전용 story 토큰이 따로 생기면 그 파일을 우선한다 · 머니체크 TV 등 다른 채널은 이 폴백을 쓰지 않는다)
+MODE_TOKEN_FALLBACK = {MODE_SLEEP: MODE_HISTORY, MODE_INFOGRAPHIC: MODE_HISTORY,
+                       MODE_STORY: MODE_HEALTH}
 LEGACY_TOKEN = "youtube_token.json"
 
 # v2.3.28 — 구독 전환 3대 기준 중 '시리즈·습관형 대본/엔딩' + '실용/생활 연결' 요구 문장.

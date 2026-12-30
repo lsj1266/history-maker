@@ -3933,7 +3933,8 @@ def _remote_audio_fix_task(cmd):
 
 
 def _remote_cutaway_shorts_task(cmd):
-    """v2.3.79 — 🎧 대본 상한 30분 · thumbnailBadge off 수리 · 참고 자료 필터 · 구도 교대 — cutaway_shorts 그대로.
+    """v2.3.80 — 📤 승계 채널(1호 알고보면 TV) story 토큰 슬롯 폴백(health) — cutaway_shorts 그대로.
+    v2.3.79 — 🎧 대본 상한 30분 · thumbnailBadge off 수리 · 참고 자료 필터 · 구도 교대 — cutaway_shorts 그대로.
     v2.3.78 — 🧹 story 기본 포맷 = 현대 인생사연 · 역사 오염 하드 잠금 · 이미지 프롬프트 sanitizer — cutaway_shorts 그대로.
     v2.3.77 — ⚡ 인생사연 라디오 프리셋·4대 알고리즘 공식·쇼츠 하단 UI 안전 구역(62%)·쇼츠 기본 2D 졸라맨 — cutaway_shorts 그대로.
     v2.3.76 — 🛠 라벨 잘림·도면 '0'·설명란·가드 보강 — cutaway_shorts 그대로.
