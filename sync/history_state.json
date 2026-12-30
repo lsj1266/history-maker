@@ -2,25 +2,21 @@
   "schema": 1,
   "what": "히스토리메이커 실시간 상태 — 프로그램이 자동으로 씁니다 (로이가 바로 읽는 파일)",
   "version": "2.3.76",
-  "updatedAt": "2026-12-30 13:23:56",
-  "updatedAtIso": "2026-12-30T13:23:56+09:00",
+  "updatedAt": "2026-12-30 13:23:59",
+  "updatedAtIso": "2026-12-30T13:23:59+09:00",
   "device": "DESKTOP-JKR3KH6",
-  "status": "running",
-  "statusNote": "제작 중 — 정년퇴직 후 자식들한테 퇴직금을 나눠주고 나서, 아내가 쓰러진 날 아무도 오지 않았습니다 — 68세 아버지가 깨달은 노후의 현실 · 완료 · 100.0%",
-  "currentTask": {
+  "status": "idle",
+  "statusNote": "쉬는 중 — 최신 버전 확인됨 (2026-12-30 10:50:44)",
+  "currentTask": null,
+  "lastTask": {
     "id": "auto261230-105603-641",
     "kind": "batch",
     "title": "정년퇴직 후 자식들한테 퇴직금을 나눠주고 나서, 아내가 쓰러진 날 아무도 오지 않았습니다 — 68세 아버지가 깨달은 노후의 현실",
-    "step": 6,
     "stepName": "완료",
-    "message": "완성!",
     "overall": 100.0,
-    "percent": 100.0,
-    "stepPct": 100.0,
-    "elapsed": 8872,
-    "count": 1
+    "count": 1,
+    "endedAt": "2026-12-30 13:23:56"
   },
-  "lastTask": null,
   "updater": {
     "enabled": true,
     "version": "2.3.76",
