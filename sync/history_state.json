@@ -2,11 +2,11 @@
   "schema": 1,
   "what": "히스토리메이커 실시간 상태 — 프로그램이 자동으로 씁니다 (로이가 바로 읽는 파일)",
   "version": "2.3.79",
-  "updatedAt": "2026-12-31 04:57:27",
-  "updatedAtIso": "2026-12-31T04:57:27+09:00",
+  "updatedAt": "2026-12-31 05:07:30",
+  "updatedAtIso": "2026-12-31T05:07:30+09:00",
   "device": "DESKTOP-JKR3KH6",
   "status": "idle",
-  "statusNote": "쉬는 중 — 최신 버전 확인됨 (2026-12-31 04:57:25)",
+  "statusNote": "쉬는 중 — 최신 버전 확인됨 (2026-12-31 05:07:25)",
   "currentTask": null,
   "lastTask": {
     "id": "auto261231-012400-301",
@@ -20,7 +20,7 @@
   "updater": {
     "enabled": true,
     "version": "2.3.79",
-    "lastCheck": "2026-12-31 04:57:25",
+    "lastCheck": "2026-12-31 05:07:25",
     "lastResult": "uptodate",
     "latest": "2.3.79",
     "applied": "",
@@ -37,7 +37,7 @@
   "voiceResolved": "gemini",
   "keySummary": "무료 Gemini 5개 · 유료 Gemini · Typecast · Pixabay · Hugging Face",
   "remote": {
-    "lastCheck": "2026-12-31 04:57:24",
+    "lastCheck": "2026-12-31 05:07:26",
     "lastResult": "ran",
     "lastId": "2026-12-31-senior-story-v2379-15m-test",
     "lastTitle": "[웹툰 스토리] 정년퇴직 후 자식들한테 퇴직금을 나눠주고 나",
