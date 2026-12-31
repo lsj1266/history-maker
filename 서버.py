@@ -134,6 +134,7 @@ from engine import curiosity as curiosity_mod  # noqa: E402  v2.3.50 🏙️ 일
 from engine import formats as formats_mod      # noqa: E402  v2.3.56 🧩 포맷 분리(curiosity·moneycheck·health)
 from engine import quality_guard as quality_guard_mod  # noqa: E402  v2.3.56 ~ 백지·단색 컷·중복·재사용 문지기
 from engine import brightness as bright_mod   # noqa: E402  v2.3.81 🖼 그림 밝기 가드
+from engine import roi_wake as roi_wake_mod   # noqa: E402  v2.3.81 🐕 이웃 깨우기(로이창고 4311 살아 있게)
 from engine import monetization as mon_mod     # noqa: E402  v2.3.41 수익화 6기능(CTR·중간광고·쇼츠·슬롯·안전·게이지)
 from engine import comment_reply as comment_reply_mod  # noqa: E402  v2.3.57 💬 AI 자동 댓글 답글
 from engine import audio_norm as audio_norm_mod  # noqa: E402  v2.3.57 🔊 -14 LUFS 음량 정규화
@@ -3947,7 +3948,8 @@ def _remote_audio_fix_task(cmd):
 
 
 def _remote_cutaway_shorts_task(cmd):
-    """v2.3.81 — 🎙 성우 일관성 하드 가드 + 🖼 그림 밝기 가드 — cutaway_shorts 그대로.
+    """v2.3.82 — 🐕 이웃 깨우기(로이창고 4311 살아 있게) — cutaway_shorts 그대로.
+    v2.3.81 — 🎙 성우 일관성 하드 가드 + 🖼 그림 밝기 가드 — cutaway_shorts 그대로.
     v2.3.80 — 📤 승계 채널(1호 알고보면 TV) story 토큰 슬롯 폴백(health) — cutaway_shorts 그대로.
     v2.3.79 — 🎧 대본 상한 30분 · thumbnailBadge off 수리 · 참고 자료 필터 · 구도 교대 — cutaway_shorts 그대로.
     v2.3.78 — 🧹 story 기본 포맷 = 현대 인생사연 · 역사 오염 하드 잠금 · 이미지 프롬프트 sanitizer — cutaway_shorts 그대로.
@@ -7033,6 +7035,15 @@ def main():
         heartbeat_mod.start_background(
             snapshot=_hb_snapshot, log=lambda m: print("  * [상태] " + str(m), flush=True),
             enabled_fn=lambda: bool(util.load_settings().get("stateReport", True)))
+    # v2.3.81 — 🐕 이웃 깨우기: 로이창고(로컬 4311)가 멈추면 영상공장이 3분마다 살펴 깨운다 (0원)
+    try:
+        if roi_wake_mod.enabled(util.load_settings()):
+            print("  * 이웃 깨우기: 3분마다 로이창고 상태 확인 — 10분 넘게 멈추면 깨웁니다 (0원)")
+            roi_wake_mod.start_background(
+                log=lambda m: print("  * [이웃] " + str(m), flush=True),
+                settings_fn=util.load_settings)
+    except Exception as ex:
+        print("  * 이웃 깨우기 시작을 건너둡니다: %s" % str(ex)[:100], flush=True)
     # v2.3.2 완성 영상 검수 배달 — 첫 실행 때 이미 만들어 둔 최근 2~3편도 한 번 보낸다
     if util.load_settings().get("shareVideo", True):
         print("  * 검수 배달: 완성되면 프레임·대본·보고서를 로이에게 보냅니다 "
