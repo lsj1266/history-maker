@@ -5583,7 +5583,16 @@ def _hb_snapshot():
         "keySummary": _key_summary(s),
         "remote": {k: rem.get(k) for k in ("lastCheck", "lastResult", "lastId", "lastTitle",
                                            "current", "lastMessage") if k in rem},
+        # v2.3.85 — 🐕 이웃 깨우기 진단 요약(원격에서 history_state.json 의 roiWake 로 바로 본다)
+        "roiWake": _roi_wake_summary(),
     }
+
+
+def _roi_wake_summary():
+    try:
+        return roi_wake_mod.status()
+    except Exception as ex:
+        return {"error": str(ex)[:120]}
 
 
 def _hb_event(reason=""):
