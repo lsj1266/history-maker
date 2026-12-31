@@ -808,11 +808,84 @@ def build_narration(scenes, workdir, settings, log=print, progress=None, should_
     units = make_units(engine)
     # v2.3.81 — 한 편 성우 일관성 하드 가드: 이 편에서 쓸 Gemini 모델 하나를 고정한다.
     #   (v2.3.79 15분편: 429를 만나면 3.8-flash → lite → 3.1-preview → 2.5-preview 로 갈아타 후반부 목소리가 바뀠다)
-    gem_lock_model = (gemini_tts.model_chain(settings or {})[0] if engine == "gemini" else "")
+    # v2.3.81(재배포) — 고정 모델은 **한 문단도 성공하기 전에만** 고른다(되는 모델 하나를 pick).
+    #   첫 배포처럼 3.8-flash-tts 일일 한도가 이미 말라 있으면 10라운드 내내 429만 받고 중단됐다.
+    #   고른 뒤에는 그 모델 하나만 쓰고, 실패하면 같은 모델로만 다시 부른다(다른 모델·다른 성우로 안 바꿈).
+    #   고른 모델은 .tts_cache/gemini_model_lock.txt 에 적어 재시작해도 같은 모델을 쓴다.
+    GEM_LOCK_FILE = os.path.join(cache_dir, "gemini_model_lock.txt")
+    gem_lock = {"model": ""}
+    if engine == "gemini" and os.path.isfile(GEM_LOCK_FILE):
+        try:
+            with open(GEM_LOCK_FILE, encoding="utf-8") as _f:
+                gem_lock["model"] = _f.read().strip()
+        except Exception:
+            gem_lock["model"] = ""
+
+    def _sleep_wait(seconds):
+        end_wait = time.time() + max(0.0, float(seconds or 0.0))
+        while time.time() < end_wait:
+            if should_stop and should_stop():
+                raise InterruptedError("사용자가 중지했습니다")
+            time.sleep(min(0.5, max(0.0, end_wait - time.time())))
+
+    def _pick_gemini_model(paras):
+        """한 문단도 성공하기 전에: 이 편의 Gemini 모델 하나를 골라 고정한다."""
+        chain = list(gemini_tts.model_chain(settings or {}))
+        sample = ""
+        for _si, p in paras:
+            if str(p or "").strip():
+                sample = str(p)
+                break
+        if not sample:
+            raise RuntimeError("Gemini 성우로 읽을 문단이 없습니다")
+        rounds = 0
+        last = None
+        while True:
+            for cand in chain:
+                tmp = os.path.join(cache_dir, "_pick_%s.wav" % cand)
+                used = {}
+                try:
+                    gemini_tts.synthesize(sample, tmp, settings or {}, ffmpeg=ffmpeg, log=log,
+                                          free_only=free_only, voice=gem_voice,
+                                          only_model=cand, used=used)
+                    try:
+                        os.remove(tmp)
+                    except Exception:
+                        pass
+                    return used.get("model") or cand
+                except Exception as ex:
+                    last = ex
+                    try:
+                        os.remove(tmp)
+                    except Exception:
+                        pass
+                    if gemini_tts.is_retryable_error(ex):
+                        log("Gemini 모델 %s 는 지금 한도 — 이 편의 다른 모델을 고릅니다" % cand)
+                        continue
+                    raise
+            rounds += 1
+            if rounds > GEMINI_LOCKED_ROUNDS:
+                raise RuntimeError(
+                    "Gemini 성우(%s) 모델을 하나도 고르지 못해 편 전체를 중단합니다 (다른 성우로 바꾸지 않음): %s"
+                    % (gem_voice, str(last)[:160]))
+            _w = max(GEMINI_LOCKED_WAIT,
+                     gemini_tts.cool_wait_seconds(settings or {}, free_only=free_only) + 1.5)
+            log("Gemini TTS 모든 모델이 한도 — %.0f초 뒤 같은 성우(%s)로 다시 고릅니다 (%d/%d)"
+                % (_w, gem_voice, rounds, GEMINI_LOCKED_ROUNDS))
+            _sleep_wait(_w)
 
     def run_engine(eng):
         """(engine별 캐시 키, 생성 함수)로 모든 문단 준비 → [(scene_idx, wav)]"""
         paras = make_units(eng)
+        if eng == "gemini" and not gem_lock["model"] and paras and not reuse_only:
+            gem_lock["model"] = _pick_gemini_model(paras)
+            try:
+                with open(GEM_LOCK_FILE, "w", encoding="utf-8") as _f:
+                    _f.write(gem_lock["model"])
+            except Exception:
+                pass
+            log("Gemini 성우 모델 고정: %s · %s — 이 편 내내 이 모델·성우 하나만 씁니다 (다른 모델·다른 성우로 안 바꿈)"
+                % (gem_lock["model"], gem_voice))
         if eng == "elevenlabs":
             tag = "el|%s|%s|%s" % (el_voice, el_model, "0.65/0.75/0.25")
         elif eng == "typecast":
@@ -821,8 +894,9 @@ def build_narration(scenes, workdir, settings, log=print, progress=None, should_
             tag = "tc|%s|%s|%.1f|%.2f|%s" % (tc_voice, tc_model, tc_lufs, tc_tempo, tc_emotion)
         elif eng == "gemini":
             # v2.3.14 — 모델·목소리·말투까지 캐시 키에 넣는다(설정을 바꾸면 새로 만든다)
-            # v2.3.81 — 잠금 표시(lk1)를 넣어 예전에 다른 모델로 섞여 캐시된 조각을 재사용하지 않는다
-            tag = "gem|%s|%s|%s|lk1" % (gem_lock_model, gem_voice,
+            # v2.3.81(재배포) — 고정한 모델 이름 + 잠금 표시(lk2)로 캐시 키를 만든다 — 예전에 다른 모델로 섞인 조각·
+            #   3.8-flash 로 시도하다 실패한 조각을 재사용하지 않는다.
+            tag = "gem|%s|%s|%s|lk2" % (gem_lock["model"] or "pick", gem_voice,
                                     sha1_text(gemini_tts.style_text(settings or {}))[:8])
         else:
             tag = "edge|%s|%s|%s" % (voice, rate, pitch)
@@ -862,7 +936,7 @@ def build_narration(scenes, workdir, settings, log=print, progress=None, should_
             % (names.get(eng, "무료"), len(jobs), len(todo)))
         if eng == "gemini":
             log("Gemini 성우 고정: 모델 %s · 성우 %s — 한 편 내내 이 모델·성우만 씁니다 (다른 모델로 폴백 금지)"
-                % (gem_lock_model, gem_voice))
+                % (gem_lock["model"], gem_voice))
         done = [0]
         errors = []
 
@@ -880,9 +954,9 @@ def build_narration(scenes, workdir, settings, log=print, progress=None, should_
                     gused = {}
                     gemini_tts.synthesize(para, wav, settings or {}, ffmpeg=ffmpeg,
                                           log=log, free_only=free_only, voice=gem_voice,
-                                          only_model=gem_lock_model, used=gused)
+                                          only_model=gem_lock["model"], used=gused)
                     u["voice"] = {"engine": "gemini",
-                                  "model": gused.get("model") or gem_lock_model,
+                                  "model": gused.get("model") or gem_lock["model"],
                                   "voice": gused.get("voice") or gem_voice}
                 elif eng == "typecast":
                     # 조각별로는 음량 정규화를 건너뛰고, 전체 내레이션을 한 번에 맞춘다
@@ -945,16 +1019,14 @@ def build_narration(scenes, workdir, settings, log=print, progress=None, should_
                         raise RuntimeError(
                             "Gemini 성우(%s · %s)로 %d번 다시 시도해도 실패해 편 전체를 중단합니다 "
                             "(다른 모델·다른 성우로 바꿔 부분 합성하지 않음): %s"
-                            % (gem_voice, gem_lock_model, GEMINI_LOCKED_ROUNDS, str(err)[:160]))
+                            % (gem_voice, gem_lock["model"], GEMINI_LOCKED_ROUNDS, str(err)[:160]))
                     pending = [u for u in pending if not u.get("voice")]
+                    _w = max(GEMINI_LOCKED_WAIT,
+                             gemini_tts.cool_wait_seconds(settings or {}, free_only=free_only) + 1.5)
                     log("Gemini TTS 한도·일시 오류 — 같은 성우(%s · %s)로 %.0f초 뒤 남은 문단 %d개를 다시 부릅니다 (%d/%d)"
-                        % (gem_voice, gem_lock_model, GEMINI_LOCKED_WAIT, len(pending),
+                        % (gem_voice, gem_lock["model"], _w, len(pending),
                            rounds, GEMINI_LOCKED_ROUNDS))
-                    end_wait = time.time() + GEMINI_LOCKED_WAIT
-                    while time.time() < end_wait:
-                        if should_stop and should_stop():
-                            raise InterruptedError("사용자가 중지했습니다")
-                        time.sleep(min(0.5, max(0.0, end_wait - time.time())))
+                    _sleep_wait(_w)
             else:
                 # edge-tts 는 무료 키 한도가 없다 — 4개씩
                 workers = 4
@@ -991,13 +1063,13 @@ def build_narration(scenes, workdir, settings, log=print, progress=None, should_
                 raise
             if not gemini_tts.is_retryable_error(ex):
                 log("⚠ Gemini 성우(%s · %s) 오류 — 같은 성우로 더 부를 수 없어 편 전체를 중단합니다 "
-                    "(다른 성우로 바꾸지 않음): %s" % (gem_voice, gem_lock_model, str(ex)[:160]))
+                    "(다른 성우로 바꾸지 않음): %s" % (gem_voice, gem_lock["model"], str(ex)[:160]))
                 raise RuntimeError("Gemini 성우(%s · %s) 중단 — 다른 성우로 바꾸지 않습니다: %s"
-                                   % (gem_voice, gem_lock_model, str(ex)[:160]))
+                                   % (gem_voice, gem_lock["model"], str(ex)[:160]))
             # v2.3.81 — 성우 일관성 하드 가드: Gemini 가 실패해도 edge-tts(다른 목소리)로 갈아타지 않는다.
             #   같은 모델·같은 성우로 남은 문단만 한 번 더 부르고, 그래도 안 되면 편 전체를 오류로 중단한다.
             log("Gemini 성우(%s · %s) 실패(%s) — 같은 성우로 2초 뒤 남은 문단만 한 번 더 부릅니다"
-                % (gem_voice, gem_lock_model, str(ex)[:120]))
+                % (gem_voice, gem_lock["model"], str(ex)[:120]))
             time.sleep(2.0)
             try:
                 jobs = run_engine("gemini")
@@ -1005,9 +1077,9 @@ def build_narration(scenes, workdir, settings, log=print, progress=None, should_
                 if should_stop and should_stop():
                     raise InterruptedError("사용자가 중지했습니다")
                 log("⚠ Gemini 성우(%s · %s)로 완성하지 못했습니다 — 다른 성우(edge-tts)로 바꾸지 않고 편 전체를 중단합니다: %s"
-                    % (gem_voice, gem_lock_model, str(ex2)[:160]))
+                    % (gem_voice, gem_lock["model"], str(ex2)[:160]))
                 raise RuntimeError("Gemini 성우(%s · %s) 같은 성우 재시도 끝 실패 — 다른 성우로 바꾸지 않고 중단합니다: %s"
-                                   % (gem_voice, gem_lock_model, str(ex2)[:160]))
+                                   % (gem_voice, gem_lock["model"], str(ex2)[:160]))
     if jobs is None and engine == "typecast":
         try:
             jobs = run_engine("typecast")
@@ -1072,11 +1144,11 @@ def build_narration(scenes, workdir, settings, log=print, progress=None, should_
         voice_units.append({
             "scene": int(_si) + 1, "key": str(_u.get("key") or ""),
             "engine": str(_v.get("engine") or engine_name(engine)),
-            "model": str(_v.get("model") or (gem_lock_model if engine == "gemini" else "")),
+            "model": str(_v.get("model") or (gem_lock["model"] if engine == "gemini" else "")),
             "voice": str(_v.get("voice") or (gem_voice if engine == "gemini" else voice)),
         })
     voice_manifest = {"engine": engine, "units": voice_units,
-                      "geminiLockedModel": gem_lock_model if engine == "gemini" else ""}
+                      "geminiLockedModel": gem_lock["model"] if engine == "gemini" else ""}
     voice_report = voice_consistency_report(voice_manifest)
     voice_manifest["summary"] = {"ok": voice_report["ok"], "comboCount": voice_report["comboCount"],
                                  "combos": voice_report["combos"], "line": voice_report["line"]}

@@ -562,7 +562,8 @@ class VoiceNaturalTest(unittest.TestCase):
         got, lists, td = self._run_narration(synth)
         try:
             self.assertEqual(got["engine"], "gemini")
-            self.assertEqual(len(calls), 2)                  # 4문장 → 2묶음(3+1)
+            # v2.3.81(재배포) — 앞에 모델 고르기 1회(_pick_)가 붙는다: 1 + 4문장 → 2묶음(3+1)
+            self.assertEqual(len(calls), 3)
             scene_list = [txt for name, txt in lists if name.startswith("scene_")]
             self.assertIn("_pause030.wav", scene_list[0])    # 묶음 사이 0.30초 미세 무음
             # 문장 4개의 시각이 각각 남는다 (자막·컷 분할용)
@@ -622,8 +623,9 @@ class VoiceNaturalTest(unittest.TestCase):
             finally:
                 speech_mod.GEMINI_LOCKED_WAIT = _old_wait
             self.assertEqual(got["engine"], "gemini")        # 바로 edge 로 떨어지지 않는다
-            self.assertEqual(state["n"], 2)                  # 한 번 더 시도
-            self.assertTrue(any("같은 성우" in m for m in logs))
+            # v2.3.81(재배포) — 한 번 실패한 모델 대신 다른 모델 하나를 골라 고정(고르기 1 + 그 모델로 문단 2번)
+            self.assertEqual(state["n"], 3)
+            self.assertTrue(any("모델" in m and ("고릅니다" in m or "고정" in m) for m in logs), logs)
         finally:
             (speech_mod.probe_duration, speech_mod._silence, speech_mod._to_wav,
              speech_mod._concat_wav, speech_mod.run, gtts_mod.synthesize) = old

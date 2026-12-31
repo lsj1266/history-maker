@@ -143,6 +143,37 @@ class GeminiModelLockTest(unittest.TestCase):
         self.assertFalse(gtts.is_retryable_error(gtts.GeminiTTSError("형식", status=400)))
         self.assertFalse(gtts.is_retryable_error(RuntimeError("그냥 오류")))
 
+    def test_cooling_keys_not_touched_in_lock_mode_and_cool_wait(self):
+        """v2.3.81(재배포) — 쉬는 키를 건드려 쿨다운을 또 연장하던 버그 수리: 한도 키는 부르지 않고 기다린다."""
+        import time as _t
+        gtts._COOL["k1"] = _t.time() + 60
+        gtts._COOL["k2"] = _t.time() + 80
+        self.assertEqual(gtts._keys_for_try(["k1", "k2"], ready_only=True), [])
+        self.assertTrue(gtts._keys_for_try(["k1", "k2"], ready_only=False))   # 예전 경로 그대로
+        calls = []
+
+        def fake_post(*a, **k):
+            calls.append(1)
+            return self._ok()
+
+        with mock.patch.object(gtts, "_post", fake_post):
+            with self.assertRaises(gtts.GeminiTTSError) as ctx:
+                gtts.synthesize("문장", "/tmp/never2_v2381.wav", {"geminiKeys": ["k1", "k2"]},
+                                log=lambda *_: None, only_model="gemini-3.8-flash-tts")
+        self.assertTrue(ctx.exception.rate_limited)
+        self.assertEqual(calls, [], "쉬는 키로 API 를 부르면 안 된다")
+        w = gtts.cool_wait_seconds({"geminiKeys": ["k1", "k2"]})
+        self.assertGreater(w, 30)
+        self.assertLessEqual(w, 61)
+        self.assertEqual(gtts.cool_wait_seconds({"geminiKeys": ["fresh"]}), 0.0)
+        # 한 키라도 안 쉬면 그 키로 부른다
+        gtts._COOL["k1"] = 0
+        with mock.patch.object(gtts, "_post", lambda *a, **k: self._ok()), \
+                mock.patch.object(gtts, "save_audio", lambda raw, p, ff=None: p):
+            out = gtts.synthesize("문장", "/tmp/ok2_v2381.wav", {"geminiKeys": ["k1", "k2"]},
+                                  log=lambda *_: None, only_model="gemini-3.8-flash-tts")
+        self.assertTrue(out.endswith("ok2_v2381.wav"))
+
 
 # ================================================================ ③ 성우 일관성 — 내레이션 경로
 class NarrationVoiceConsistencyTest(unittest.TestCase):
@@ -214,18 +245,66 @@ class NarrationVoiceConsistencyTest(unittest.TestCase):
             self._restore_io(old)
             shutil.rmtree(td, ignore_errors=True)
 
-    def test_gemini_429_retries_same_voice_then_succeeds(self):
+    def test_gemini_picks_one_working_model_before_first_success(self):
+        """v2.3.81(재배포) — 3.8-flash 가 429 면 **한 문단도 성공하기 전에** 다른 모델 하나를 골라 고정한다."""
         td = tempfile.mkdtemp(prefix="hm2381r_")
         old = self._patch_io(td)
         old_syn = gtts.synthesize
         old_wait = speech_mod.GEMINI_LOCKED_WAIT
+        seen = []
+        logs = []
+
+        def fake_synth(text, out_path, settings=None, ffmpeg=None, log=None, free_only=False,
+                       voice="", only_model="", used=None):
+            seen.append(only_model)
+            if only_model == "gemini-3.8-flash-tts":
+                raise gtts.GeminiTTSError("한도", status=429, rate_limited=True)
+            if isinstance(used, dict):
+                used.update({"model": only_model, "voice": voice})
+            with open(out_path, "wb") as f:
+                f.write(b"wav" + b"0" * 3000)
+
+        gtts.synthesize = fake_synth
+        speech_mod.GEMINI_LOCKED_WAIT = 0.01
+        try:
+            got = speech_mod.build_narration(
+                [{"text": "첫 문장입니다.", "heading": "장면 1"},
+                 {"text": "두 번째 문장입니다.", "heading": "장면 2"}], td,
+                {"geminiKeys": ["k1"], "mode": "story", "geminiVoice": "Charon",
+                 "voiceEngine": "gemini", "freeOnly": True}, log=lambda m: logs.append(str(m)))
+            self.assertEqual(got["engine"], "gemini")
+            picked = got["voiceManifest"]["geminiLockedModel"]
+            self.assertEqual(picked, "gemini-3.8-flash-lite-tts")
+            # 성공한 뒤에는 그 모델 하나만 — flash 로 되돌아가지 않는다
+            tail = seen[seen.index("gemini-3.8-flash-lite-tts") + 1:]
+            self.assertTrue(tail)
+            self.assertTrue(all(m == "gemini-3.8-flash-lite-tts" for m in tail), seen)
+            rep = speech_mod.voice_consistency_report(got)
+            self.assertTrue(rep["ok"])
+            self.assertEqual(rep["comboCount"], 1)
+            self.assertIn("gemini-3.8-flash-lite-tts", rep["line"])
+            self.assertTrue(any("모델 고정" in m for m in logs), logs)
+        finally:
+            gtts.synthesize = old_syn
+            speech_mod.GEMINI_LOCKED_WAIT = old_wait
+            self._restore_io(old)
+            shutil.rmtree(td, ignore_errors=True)
+
+    def test_gemini_429_after_lock_waits_for_cool_and_same_model(self):
+        """모델을 고른 뒤 429 가 나면 — 같은 모델로만, 키가 쉬는 시간만큼 기다렸다가 남은 문단만 다시."""
+        td = tempfile.mkdtemp(prefix="hm2381c_")
+        old = self._patch_io(td)
+        old_syn = gtts.synthesize
+        old_wait = speech_mod.GEMINI_LOCKED_WAIT
         state = {"n": 0}
+        seen = []
         logs = []
 
         def fake_synth(text, out_path, settings=None, ffmpeg=None, log=None, free_only=False,
                        voice="", only_model="", used=None):
             state["n"] += 1
-            if state["n"] == 1:
+            seen.append(only_model)
+            if state["n"] == 2:            # 1번은 모델 고르기(성공), 2번은 첫 문단에서 429
                 raise gtts.GeminiTTSError("한도", status=429, rate_limited=True)
             if isinstance(used, dict):
                 used.update({"model": only_model, "voice": voice})
@@ -240,7 +319,8 @@ class NarrationVoiceConsistencyTest(unittest.TestCase):
                 {"geminiKeys": ["k1"], "mode": "story", "geminiVoice": "Charon",
                  "voiceEngine": "gemini", "freeOnly": True}, log=lambda m: logs.append(str(m)))
             self.assertEqual(got["engine"], "gemini")
-            self.assertEqual(state["n"], 2)
+            self.assertEqual(set(seen), {"gemini-3.8-flash-tts"})       # 한 모델만
+            self.assertEqual(state["n"], 3)                           # 고르기 → 429 → 같은 모델로 재시도
             self.assertTrue(any("같은 성우" in m for m in logs), logs)
             self.assertTrue(speech_mod.voice_consistency_report(got)["ok"])
         finally:

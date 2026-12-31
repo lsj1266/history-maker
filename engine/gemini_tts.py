@@ -418,8 +418,14 @@ def _order_keys(keys, paid_key=""):
     return ready_free + ready_paid + cooled_free + cooled_paid
 
 
-def _keys_for_try(keys, paid_key=""):
-    """이번 모델에서 시도할 키 — 안 쉬는 무료 키(최대 2개) → 유료 키 → (다 쉬는 중이면) 곧 풀리는 키 1개."""
+def _keys_for_try(keys, paid_key="", ready_only=False):
+    """이번 모델에서 시도할 키 — 안 쉬는 무료 키(최대 2개) → 유료 키 → (다시 시작하면) 곧 풀리는 키 1개.
+
+    v2.3.81(재배포) — ready_only=True 면 **쉬는 키는 건드리지 않는다**. 한 편 모델 고정모드에서
+    아직 쿨다운이 안 끝난 키를 건드리면 429 → _COOL[key] 가 또 90초로 늘어나 키가 영영 안 풀린다
+    (v2.3.81 첫 배포 재제작이 10라운드 내내 429만 받고 중단된 원인). 빈 목록이면 부르는 쪽이
+    cool_wait_seconds() 만큼 기다렸다가 같은 모델로 다시 부른다.
+    """
     now = time.time()
     alive = [k for k in keys if k not in _DEAD]
     paid = str(paid_key or "").strip()
@@ -431,9 +437,20 @@ def _keys_for_try(keys, paid_key=""):
     out = list(ready_free[:max(1, int(FREE_TRY_PER_MODEL))])
     if paid and _COOL.get(paid, 0) <= now:
         out.append(paid)
-    if not out and cooled_free:
+    if not out and cooled_free and not ready_only:
         out.append(cooled_free[0])
     return out
+
+
+def cool_wait_seconds(settings=None, free_only=False):
+    """모든 키가 한도(429)로 쉬는 중일 때, 하나라도 다시 쓸 수 있게 되는 데 남은 초(0이면 지금 쓸 키가 있음)."""
+    s = settings or {}
+    keys = [k for k in key_pool(s, free_only=free_only) if k not in _DEAD]
+    if not keys:
+        return 0.0
+    now = time.time()
+    waits = [max(0.0, float(_COOL.get(k, 0)) - now) for k in keys]
+    return round(min(waits), 1) if min(waits) > 0 else 0.0
 
 
 def is_retryable_error(ex):
@@ -509,7 +526,16 @@ def synthesize(text, out_path, settings=None, ffmpeg=None, log=None, free_only=F
     for model in models:
         # v2.3.20 — 모델마다: 안 쉬는 무료 키(최대 2개) → 유료 키 → (다 쉬는 중이면) 곧 풀리는 키 1개.
         #   유료 키가 무료 키 목록 맨 뒤에 묻혀 한 번도 쓰이지 못하던 문제를 고친다.
-        for key in _keys_for_try(keys, paid_key):
+        # v2.3.81(재배포) — 모델 고정모드(only_model)는 쉬는 키를 건드리지 않는다(쿨다운 연장 방지).
+        _try_keys = _keys_for_try(keys, paid_key, ready_only=bool(lock_model))
+        if not _try_keys:
+            last = GeminiTTSError("한도(429) — 모든 키가 쉬는 중입니다 (%.0f초 뒤 같은 성우로 다시)"
+                                  % cool_wait_seconds(s, free_only=free_only),
+                                  status=429, rate_limited=True)
+            if len(models) <= 1:
+                raise last
+            continue
+        for key in _try_keys:
             is_paid = bool(paid_key) and key == paid_key
             try:
                 raw = _call_once(model, key, voice)
