@@ -1,0 +1,412 @@
+{
+  "kind": "히스토리메이커 검수보고",
+  "version": "2.3.88",
+  "id": "2026-12-31_1908_김구",
+  "created": "2026-12-31 20:47:35",
+  "title": "월 120만 원 연금으로 여유로운 71세 부부의 장부",
+  "titles": [
+    "월 120만 원 연금으로 여유로운 71세 부부의 장부",
+    "월 120만 원 연금 짠돌이 부부의 숨겨진 통장 비밀",
+    "아버지 그 돈 다 썼어요\" 며느리 말에 장부를 펼친 이유",
+    "월 120만 원 연금으로 3천만 원 모은 71세 부부의 장부"
+  ],
+  "mode": "story",
+  "modeLabel": "현대 인생사연 (시니어·가족·노후)",
+  "preset": "senior",
+  "duration": 408,
+  "durationLabel": "6:48",
+  "scenes": 45,
+  "chars": 2667,
+  "charsPerMin": 392.0,
+  "folder": "C:\\히스토리메이커_설치\\히스토리메이커\\영상\\인생사연\\2026-12-31_1908_김구",
+  "video": "본편.mp4",
+  "videoInfo": {
+    "name": "본편.mp4",
+    "bytes": 755704180
+  },
+  "shorts": "",
+  "shortsSec": 0,
+  "thumbnail": "썸네일.png",
+  "subtitle": "자막/자막.srt",
+  "subsOn": true,
+  "subsNote": "하단 자막 자막/자막.srt · 챕터 카드 8장",
+  "chapterCards": 8,
+  "motion": {
+    "seconds": 5.0,
+    "freeClips": 1,
+    "freeErrors": [
+      "무료 AI 움직임 서버가 지금 GPU를 내어주지 않습니다 (무료 GPU 대기열이 찼을 때 나오는 빈 응답)",
+      "무료 AI 움직임 서버가 지금 GPU를 내어주지 않습니다 (무료 GPU 대기열이 찼을 때 나오는 빈 응답)"
+    ],
+    "openingSeconds": 0.0,
+    "note": "움직이는 장면 약 5초 (무료 AI 클립 1장)",
+    "known": true,
+    "ok": true
+  },
+  "hfVideoClipsAttempted": 3,
+  "hfVideoClipsSucceeded": 1,
+  "hfVideoSeconds": 5.0,
+  "imageLed": {},
+  "perceptualDuplicateCount": 0,
+  "perceptualPairs": [],
+  "uniqueImageCount": 11,
+  "totalSceneCount": 45,
+  "duplicateImageCount": 0,
+  "duplicateImageScenes": [],
+  "similarImageCount": 0,
+  "similarImageScenes": [],
+  "actualVoiceEngine": "typecast",
+  "voiceMixOk": true,
+  "voiceCombos": [
+    {
+      "engine": "typecast",
+      "model": "ssfm-v30",
+      "voice": "tc_5feb2085cca1a479e73bac37",
+      "count": 45
+    }
+  ],
+  "voiceSummary": "모두 typecast · ssfm-v30 · tc_5feb2085cca1a479e73bac37 (45문단)",
+  "brightnessMean": 136.8,
+  "brightnessMin": 113.2,
+  "darkSceneCount": 0,
+  "brightnessLine": "그림 45장 평균 휘도 136.8 · 최소 113.2 · 최대 191.9 · 기준(110) 미달 0장 · 과노출 0장",
+  "renderMode": "kenburns",
+  "renderModeLabel": "고급 렌더(떨림 없는 켄번즈 줌·크로스디졸브)",
+  "paidAiCount": 0,
+  "paidAiUsd": 0.0,
+  "paidAiWon": 0,
+  "aiExplain": {},
+  "blankFrameCount": 0,
+  "blankFrameCuts": [],
+  "mediaDuplicateCount": 0,
+  "crossEpisodeReuseCount": 0,
+  "uniqueSourceImageCount": 0,
+  "repeatedSourceImageCount": 0,
+  "maxConsecutiveSameSource": 0,
+  "sourceImageSceneCount": 0,
+  "sourceSceneCoverage": 0.0,
+  "sourceImageBlocked": false,
+  "sourceImageReasons": [],
+  "strictGateBlocked": false,
+  "strictGateReasons": [],
+  "pictureSceneCount": 0,
+  "pictureSceneRatio": 0.0,
+  "blankCardCuts": 0,
+  "blankCardRatio": 0.0,
+  "similarRunMax": 0,
+  "tail30Coverage": 0.0,
+  "motionOverlay": {},
+  "narrationGraphics": {},
+  "qualityGate": {
+    "uniqueImageCount": 11,
+    "totalSceneCount": 45,
+    "duplicateImageCount": 0,
+    "duplicateImageScenes": [],
+    "similarImageCount": 0,
+    "similarImageScenes": [],
+    "actualVoiceEngine": "typecast",
+    "renderMode": "kenburns",
+    "renderModeLabel": "고급 렌더(떨림 없는 켄번즈 줌·크로스디졸브)",
+    "ok": true,
+    "warnings": [],
+    "voiceMixOk": true,
+    "voiceComboCount": 1,
+    "voiceCombos": [
+      {
+        "engine": "typecast",
+        "model": "ssfm-v30",
+        "voice": "tc_5feb2085cca1a479e73bac37",
+        "count": 45
+      }
+    ],
+    "voiceSegments": 45,
+    "voiceSummaryLine": "모두 typecast · ssfm-v30 · tc_5feb2085cca1a479e73bac37 (45문단)",
+    "brightnessMean": 136.8,
+    "brightnessMin": 113.2,
+    "brightnessMax": 191.9,
+    "brightnessFloor": 110.0,
+    "darkSceneCount": 0,
+    "darkScenes": [],
+    "brightnessLine": "그림 45장 평균 휘도 136.8 · 최소 113.2 · 최대 191.9 · 기준(110) 미달 0장 · 과노출 0장",
+    "first15Gate": {
+      "ok": true,
+      "windowSec": 15.0,
+      "scenes": 2,
+      "seconds": 18.03,
+      "question": false,
+      "twist": true,
+      "twistHits": [],
+      "keyCut": false,
+      "keyCutTypes": [],
+      "cuts": 0,
+      "issues": [],
+      "text": "\"백이십만 원 연금으로 어떻게 사냐\"며 자식은 혀를 찼습니다.\n일흔하나인 나는 아내와 작은 아파트에서 살아갑니다. 창가로 환한 햇살이 비쳐도 거실엔 한숨만 가득했죠. 사과 한 봉지값도 아끼며 산다며 핀잔을 주었습니다.",
+      "mode": "story",
+      "line": "첫 15초 게이트 ✓ — 사연 훅(대사·숫자·갈등) 있음"
+    }
+  },
+  "first15Gate": {
+    "ok": true,
+    "windowSec": 15.0,
+    "scenes": 2,
+    "seconds": 18.03,
+    "question": false,
+    "twist": true,
+    "twistHits": [],
+    "keyCut": false,
+    "keyCutTypes": [],
+    "cuts": 0,
+    "issues": [],
+    "text": "\"백이십만 원 연금으로 어떻게 사냐\"며 자식은 혀를 찼습니다.\n일흔하나인 나는 아내와 작은 아파트에서 살아갑니다. 창가로 환한 햇살이 비쳐도 거실엔 한숨만 가득했죠. 사과 한 봉지값도 아끼며 산다며 핀잔을 주었습니다.",
+    "mode": "story",
+    "line": "첫 15초 게이트 ✓ — 사연 훅(대사·숫자·갈등) 있음"
+  },
+  "abSets": [],
+  "shortsFunnel": {},
+  "playlistAuto": {},
+  "structure": "",
+  "selfQaPass": true,
+  "selfQaIssues": [],
+  "selfQaSummary": "",
+  "selfQa": {},
+  "selfQaBlocked": false,
+  "selfQaBlockReason": "",
+  "uploadBlocked": "",
+  "hashtags": [
+    "#인생사연",
+    "#시니어",
+    "#노후준비",
+    "#가족이야기"
+  ],
+  "chapters": [
+    {
+      "t": 0,
+      "label": "식탁 위 낡은 장부",
+      "scene": 0,
+      "sub": ""
+    },
+    {
+      "t": 61,
+      "label": "아들의 사업 자금 청구",
+      "scene": 5,
+      "sub": ""
+    },
+    {
+      "t": 120,
+      "label": "작은 마트에서의 장보기",
+      "scene": 12,
+      "sub": ""
+    },
+    {
+      "t": 172,
+      "label": "오랫동안 모은 정성",
+      "scene": 19,
+      "sub": ""
+    },
+    {
+      "t": 229,
+      "label": "며느리의 눈물방울",
+      "scene": 25,
+      "sub": ""
+    },
+    {
+      "t": 281,
+      "label": "자식들의 고개 숙임",
+      "scene": 30,
+      "sub": ""
+    },
+    {
+      "t": 339,
+      "label": "다시 펼친 장부",
+      "scene": 37,
+      "sub": ""
+    },
+    {
+      "t": 399,
+      "label": "당신이라면 어떻게 할까",
+      "scene": 43,
+      "sub": ""
+    }
+  ],
+  "upload": {
+    "status": "skipped",
+    "reason": "내 PC에만 저장"
+  },
+  "youtubeUrl": "",
+  "shortsUrl": "",
+  "narration": {
+    "scenes": 45,
+    "sentences": 101,
+    "avgLen": 25.9,
+    "longSentences": 3,
+    "banned": 1,
+    "sensory": 27,
+    "dialogueLines": 10,
+    "dialogueScenes": 10,
+    "dialogueRatio": 0.075,
+    "aiTell": 0,
+    "recordMarkers": 0,
+    "behindMarkers": 0,
+    "attributionSeparated": false
+  },
+  "narrationText": "대본 점검: 문장 101개 · 평균 26자 · 45자 초과 3개 · 상투어 1개 · 감각 묘사 27/45장면 · 기록 0 / 해설 0 · 대사 10줄(10/45장면 · 8%) · AI 상투어 0개",
+  "script": "# 월 120만 원 연금으로 여유로운 71세 부부의 장부\n\n(후킹) 월 백이십만 원 연금으로 어떻게 사느냐며 자식들은 혀를 찼습니다.\n\n[장면: 거실 식탁, 낡은 장부, 찻잔 | dining table, worn ledger, teacup]\n\"백이십만 원 연금으로 어떻게 사냐\"며 자식은 혀를 찼습니다.\n일흔하나인 나는 아내와 작은 아파트에서 살아갑니다.\n\n[장면: 거실 통유리, 햇살, 아파트 | living room, sunlight, apartment window]\n창가로 환한 햇살이 비쳐도 거실엔 한숨만 가득했죠. 사과 한 봉지값도 아끼며 산다며 핀잔을 주었습니다.\n\n[장면: 은행 통장, 돋보기, 식탁 | bank book, reading glasses, table]\n정년퇴직 후 들어오는 연금은 딱 백이십만 원이었습니다. 하지만 통장 잔고의 진짜 비밀은 아무도 몰랐죠.\n\n[장면: 현관 입구, 신발장, 햇빛 | apartment hallway, entrance, shoes]\n햇살 드는 현관문이 열리고 첫째 아들이 들어왔습니다. 구두를 벗는 아들의 표정이 어쩐지 어둡고 무거웠지요. 신발장 너머로 서늘한 정적이 흘렀습니다.\n\n[장면: 찻잔, 쟁반, 햇살 | teacups, wooden tray, warm light]\n아내가 따뜻한 찻잔을 얹은 나무 쟁반을 들고 왔습니다. 은은한 차 향기가 거실 가득 퍼져 나갔지요. 아들은 주춤거리더니 품에서 두꺼운 봉투를 꺼냈습니다.\n\n[장면: 거실 소파, 스마트폰, 햇빛 | sofa, smartphone, sunny living room]\n\"아버지, 사업 자금으로 오천만 원만 빼주시면 안 돼요?\" 햇살 가득한 소파에서 아들의 떨리는 목소리가 울렸습니다. 과연 우리는 어떤 대답을 건넸을까요?\n\n[장면: 장부 페이지, 연필, 식탁 | ledger pages, pencil, bright desk]\n식탁 위로 따스한 오후 햇살이 길게 깔렸습니다. 백이십만 원 연금으로 쪼개 쓴 일상이 빽빽했지요.\n\n[장면: 사과 마트, 주방 식탁, 햇볕 | apple basket, kitchen table, sunlight]\n사과 한 봉지값 오천 원도 장부에 아껴 적었습니다. 자식들은 짠돌이라 혀를 찼지만 우리는 웃었지요.\n\n[장면: 은행 영수증, 지갑, 식탁 | bank receipt, leather wallet, wooden table]\n식탁 위 통장에 모아둔 돈이 묵직하게 쌓여 있었습니다. 우리 살림은 여전히 굳건했지요.\n\n[장면: 거실 장식장, 전화기, 햇살 | living room console, phone, daylight]\n그 순간 거실 전화기 벨 소리가 높게 울렸습니다. 아들의 부탁을 거절한 직후였지요.\n\n[장면: 아파트 계단, 창문, 밝은 빛 | apartment staircase, window light, bright wall]\n밝은 창가 아래서 며느리가 낮게 읊조렸습니다. \"아버님, 사실 그 돈 이미 다 썼어요.\"\n\n[장면: 베란다 화분, 초록 잎, 햇빛 | balcony plants, green leaves, afternoon sun]\n초록 잎 사이로 햇살이 내리쬐었습니다. 아내는 담담한 미소를 지었지요.\n\n[장면: 동네 마트, 야채 코너, 밝은 조명 | grocery store aisle, fresh vegetables, bright lighting]\n아내와 나는 동네 마트 야채 코너로 향했습니다. 싱싱한 대파 향이 코끝을 스쳤지요. 사과 한 봉지를 들며 소소한 행복을 느꼈습니다.\n\n[장면: 고지서, 안경, 햇살 드는 창가 | utility bill, glasses, sunny window]\n창가에서 관리비 고지서를 펼쳤습니다. 금액은 한 달 관리비보다 적었지요.\n\n[장면: 장부 표지, 만년필, 나무 식탁 | notebook cover, fountain pen, sunlit desk]\n식탁 위 낡은 장부를 다시 펼쳤습니다. 자식 모르는 지출이 적혀 있었지요.\n\n[장면: 거실 창가, 그림자, 햇빛 | living room window, light airy tones, room view]\n그 순간 아들이 거실에서 소리를 질렀습니다. \"아버지, 통장 잔고가 왜 이것뿐입니까?\"\n\n[장면: 비어있는 지갑, 도장, 식탁 | empty wallet, personal seal, table surface]\n통장 곁에 아내의 도장이 놓였습니다. 아들은 돈을 다 쓴 줄 알고 있었지요.\n\n[장면: 병원 복도에서의 기다림 | hospital waiting area, chairs, bright window]\n햇살 쏟아지는 병원 의자에 앉았습니다. 소독약 냄새 속 이름이 불렸지요.\n\n[장면: 봉투, 흰색 테이블, 햇살 | paper envelope, white table, morning light]\n테이블 위 결과지에 의사가 미소를 지었습니다. \"두 분 모두 아주 건강하십니다.\"\n\n[장면: 노란 봉투, 묶인 돈, 장부 | paper envelope, tied note, ledger]\n노란 봉투 속에는 차곡차곡 모은 돈이 들어 있었습니다. 장부 옆에 놓인 현금은 매달 사과 한 봉지 값을 아껴 만든 정성이었지요.\n\n[장면: 공원 벤치, 나뭇잎, 햇살 | park bench, green leaves, sunlight]\n따스한 햇볕을 받으며 공원 벤치에 앉았습니다. 나뭇잎 사이로 바스락거리는 소리가 들렸지요. \"자식들에게 이 돈을 다 줘야 할까요?\"\n\n[장면: 찻잔 김, 햇빛, 식탁 | steam from teacup, warm daylight, dining room]\n식탁 위 찻잔에서 하얀 김이 모락모락 피어올랐습니다. 따뜻한 햇빛 속에서 아내가 입을 열었지요. \"미리 주면 모두에게 독이 돼요.\"\n\n[장면: 오래된 노벨라 노트, 펜, 거실 | old notebook page, ballpoint pen, living room]\n오래된 장부의 마지막 장을 넘겼습니다. 그런데 그곳의 마지막 줄은 달랐지요.\n\n[장면: 돋보기, 숫자가 적힌 종이, 창가 | magnifying glass, written numbers, window side]\n창가 햇빛 아래서 돋보기로 숫자를 들여다보았습니다. 한 달 관리비보다 적은 숫자가 또렷이 적혀 있었지요. 그 순간 첫째 아들의 눈시울이 붉어졌습니다.\n\n[장면: 거실 식탁, 엎드린 모습, 햇살 | dining room, sitting figure from behind, sunbeams]\n햇빛 감도는 식탁에서 아들이 고개를 묻었습니다. \"아버지, 저는 그것도 모르고…\"\n\n[장면: 티슈 케이스, 찻잔, 테이블 | tissue box, teacup, light wood table]\n식어가는 찻잔 곁에서 며느리가 휴지를 끌어당겼습니다. 자식에게 손 안 벌리려는 마음이 눈물로 번졌죠.\n\n[장면: 달력, 가계부, 돋보기 | desk calendar, ledger, reading glasses]\n장부 표지 안쪽에는 숨겨진 숫자가 적혀 있었습니다.\n백이십만 원 연금에서 아껴 모은 돈이 삼천만 원이 넘었지요.\n\n[장면: 아파트 베란다, 화초, 햇빛 | apartment balcony, blooming flower, sunlight]\n햇살 드는 베란다에 싱그러운 흙 냄새가 번졌습니다. 빚 없는 아침은 더없이 평온했지요.\n\n[장면: 소박한 반찬, 따뜻한 밥상, 거실 | simple Korean dishes, warm table setting, living room]\n구수한 된장찌개 냄새가 소박한 식탁을 채웠습니다. 두부와 나물 몇 가지로도 가슴이 훈훈해졌죠. 남의 떡을 부러워하지 않는 밥상이 진짜 행복이었습니다.\n\n[장면: 통장 이월면, 자필 글씨, 햇살 | bank passbook page, handwritten note, daylight]\n통장 마지막 면에는 부부의 자필 글씨가 남아 있었습니다. \"자식들아, 빚 없이 떳떳하게 살아라.\" 환한 낮 햇살 아래 그 문장이 참 따뜻하게 빛났지요.\n\n[장면: 현관문, 뒤돌아선 모습, 빛 | front door, back view of guest leaving, doorway light]\n환한 햇살 속에서 아들과 며느리는 고개를 숙였습니다. 죄송하다는 나직한 목소리가 문가에 남았지요.\n\n[장면: 손잡은 부부, 공원 길, 햇볕 | couple holding hands, park path, sunlight]\n햇볕 따스한 공원길을 아내와 걸었습니다. 빚은 지지 않는다는 둘만의 오랜 약속이었지요.\n\n[장면: 창가, 찻잔, 녹색 정원 | window sill, teacup, green garden view]\n창가 찻잔 위로 구수한 김이 따스하게 올라왔습니다.\n관리비조차 남지 않을 줄 알았는데 오백만 원이 남아 있었죠.\n\n[장면: 장부와 안경, 식탁 위, 햇살 | ledger and glasses, wooden table, sunlight]\n식탁 위 낡은 장부가 햇살을 받으며 놓여 있었습니다.\n내 힘으로 삶을 지키는 떳떳함이야말로 가장 큰 유산이었죠.\n\n[장면: 펜을 쥔 손, 노란 메모지, 빛 | hand holding pen, memo pad, bright light]\n돋보기를 쓰고 사과 한 봉지값을 노란 메모지에 적었습니다.\n사소한 십 원을 적는 습관이 노후를 지켜 주었지요.\n\n[장면: 베란다 창문, 화초 물주기, 햇살 | balcony window, watering plants, sunlight]\n베란다 창너머로 싱그러운 아침 햇살이 쏟아져 내렸습니다.\n당신이라면 어떤 유산을 자식에게 남기고 싶으신가요?\n\n[장면: 동네 산책로, 햇살, 나무 | neighborhood walking path, sunlight, trees]\n햇볕을 받으며 산책로를 걸었습니다. 이웃 부부가 다가와 부러워했지요.\n\n[장면: 장부 표지, 거실, 나무 식탁 | ledger cover, living room, wooden desk]\n집으로 돌아와 식탁 위 장부를 펴보았습니다. 백이십만 원으로 가꾼 평온이 거기 있었지요.\n\n[장면: 거실 소파, 창가 햇살, 정적 | sofa, sunny window, quiet living room]\n자식에게 전부 주지 않는 것도 사랑이더군요. 노후의 선을 지켜야 부부의 삶이 평화롭습니다.\n\n[장면: 찻잔 두 개, 목재 테이블, 햇살 | two teacups, wooden table, daylight]\n따뜻한 찻김이 오르는 테이블에 앉았습니다.\n나는 마주 앉은 자식에게 나직이 당부했지요.\n\"스스로 서는 것이 가장 큰 유산이란다.\"\n\n[장면: 아침 식탁, 갓 짠 주스, 햇볕 | morning dining table, glass of water, bright sun]\n눈부신 아침 햇볕 아래 식탁을 차려냅니다.\n신선한 주스 한 잔에 마주 보고 웃었지요.\n매일 맞이하는 이 소소한 하루가 감사했습니다.\n\n[장면: 아파트 창밖 풍경, 햇살, 거실 | apartment window view, bright sun, living room]\n밝은 햇살 아래 칠십일 세 우리 부부는 떳떳했습니다. 작은 통장 하나로 지켜낸 여유였지요.\n\n[장면: 공원 벤치, 따뜻한 햇빛, 풀밭 | park bench, warm sun, green grass]\n따스한 햇빛이 공원 벤치를 맴돌았습니다.\n아내 손을 잡으니 마음이 참 평온해졌지요.\n남에게 빚지지 않은 삶이 가장 큰 행복입니다.\n\n[장면: 식탁 위 장부, 펜, 창가 빛 | ledger on table, pen, window daylight]\n밝은 햇살이 식탁 위 장부를 비춥니다.\n달마다 적은 숫자가 우리를 지켜 주었죠.\n여러분이라면 자식에게 이 장부를 보여 주시겠습니까?\n\n[장면: 따뜻한 거실 창가, 찻잔, 햇살 | warm living room window, teacup, sunlight]\n따뜻한 찻잔 위로 은은한 온기가 올라옵니다.\n다음 사연에서는 모아둔 전세금을 달라는 아들 앞에 선 어머니의 이야기를 들려드리겠습니다.\n",
+  "warnings": [
+    "19:08:22  나무위키 접속 실패(HTTP Error 404: Not Found) — 위키백과로 자동 전환합니다",
+    "19:34:29  장면 5,6,30,24,29,4 압축을 건너뜁니다: 응답이 중간에 끊겼습니다(MAX_TOKENS)",
+    "19:36:40  알고리즘 공식 — ① 0초 인사 금지 ✓ · ② 첫 10초 훅 ✓(대사 ✓·숫자 ✓·갈등 ✓) · ③ 비트 5회 [3, 2, 0] ✗ · ④ 엔딩 질문: 여러분이라면 자식에게 이 장부를 보여 주시겠습니까?",
+    "19:38:44  무료 AI 움직임 2장 실패 (무료 AI 움직임 서버가 지금 GPU를 내어주지 않습니다 (무료 GPU 대기열이 찼을 때 나오는 빈 응답)) — 정지 이미지로 계속합니다",
+    "19:39:14  무료 AI 움직임 3장 실패 (무료 AI 움직임 서버가 지금 GPU를 내어주지 않습니다 (무료 GPU 대기열이 찼을 때 나오는 빈 응답)) — 정지 이미지로 계속합니다"
+  ],
+  "logTail": [
+    "19:51:34  하단 자막 1줄을 영상에 얹습니다 (29~31초)",
+    "19:51:35  하단 자막 17줄을 영상에 얹었습니다 (구간 3개)",
+    "19:51:35  영상 묶음 4/12 렌더링 (33초 분량)",
+    "19:53:41  하단 자막 9줄을 영상에 얹습니다 (0~16초)",
+    "19:54:24  하단 자막 8줄을 영상에 얹습니다 (16~30초)",
+    "19:54:31  하단 자막 1줄을 영상에 얹습니다 (30~33초)",
+    "19:54:32  하단 자막 18줄을 영상에 얹었습니다 (구간 3개)",
+    "19:54:32  영상 묶음 5/12 렌더링 (31초 분량)",
+    "19:56:16  하단 자막 8줄을 영상에 얹습니다 (0~12초)",
+    "19:56:56  하단 자막 8줄을 영상에 얹습니다 (12~26초)",
+    "19:57:11  하단 자막 2줄을 영상에 얹습니다 (26~31초)",
+    "19:57:12  하단 자막 18줄을 영상에 얹었습니다 (구간 3개)",
+    "19:57:12  영상 묶음 6/12 렌더링 (42초 분량)",
+    "19:59:32  하단 자막 8줄을 영상에 얹습니다 (0~14초)",
+    "20:00:11  하단 자막 8줄을 영상에 얹습니다 (14~27초)",
+    "20:00:54  하단 자막 8줄을 영상에 얹습니다 (27~42초)",
+    "20:00:54  하단 자막 24줄을 영상에 얹었습니다 (구간 3개)",
+    "20:00:54  영상 묶음 7/12 렌더링 (35초 분량)",
+    "20:02:55  하단 자막 8줄을 영상에 얹습니다 (0~14초)",
+    "20:03:37  하단 자막 8줄을 영상에 얹습니다 (14~29초)",
+    "20:03:52  하단 자막 3줄을 영상에 얹습니다 (29~35초)",
+    "20:03:53  하단 자막 19줄을 영상에 얹었습니다 (구간 3개)",
+    "20:03:53  영상 묶음 8/12 렌더링 (43초 분량)",
+    "20:06:10  하단 자막 8줄을 영상에 얹습니다 (0~14초)",
+    "20:06:51  하단 자막 8줄을 영상에 얹습니다 (14~29초)",
+    "20:07:29  하단 자막 7줄을 영상에 얹습니다 (29~43초)",
+    "20:07:30  하단 자막 23줄을 영상에 얹었습니다 (구간 3개)",
+    "20:07:30  영상 묶음 9/12 렌더링 (37초 분량)",
+    "20:09:27  하단 자막 8줄을 영상에 얹습니다 (0~12초)",
+    "20:10:01  하단 자막 8줄을 영상에 얹습니다 (12~24초)",
+    "20:10:38  하단 자막 8줄을 영상에 얹습니다 (24~37초)",
+    "20:10:38  하단 자막 24줄을 영상에 얹었습니다 (구간 3개)",
+    "20:10:38  영상 묶음 10/12 렌더링 (34초 분량)",
+    "20:12:41  하단 자막 8줄을 영상에 얹습니다 (0~14초)",
+    "20:13:24  하단 자막 8줄을 영상에 얹습니다 (14~29초)",
+    "20:13:37  하단 자막 2줄을 영상에 얹습니다 (29~34초)",
+    "20:13:38  하단 자막 18줄을 영상에 얹었습니다 (구간 3개)",
+    "20:13:38  영상 묶음 11/12 렌더링 (42초 분량)",
+    "20:16:01  하단 자막 8줄을 영상에 얹습니다 (0~16초)",
+    "20:16:38  하단 자막 8줄을 영상에 얹습니다 (16~29초)",
+    "20:17:12  하단 자막 6줄을 영상에 얹습니다 (29~42초)",
+    "20:17:13  하단 자막 22줄을 영상에 얹었습니다 (구간 3개)",
+    "20:17:13  영상 묶음 12/12 렌더링 (10초 분량)",
+    "20:18:02  하단 자막 6줄을 영상에 얹습니다",
+    "20:18:02  영상 합치는 중 1단계 1/3",
+    "20:19:53  영상 합치는 중 1단계 2/3",
+    "20:21:46  영상 합치는 중 1단계 3/3",
+    "20:23:19  영상 합치는 중 2단계 1/1",
+    "20:44:42  실시간 오디오 파형 오버레이 완료 (하단 1688x43 · y=1378)",
+    "20:44:42  본편 영상 완성: C:\\히스토리메이커_설치\\히스토리메이커\\영상\\인생사연\\2026-12-31_1908_김구\\본편_무음.mp4 (408초 · 2560×1440 · 음성 포함)",
+    "20:44:42  영상 확인: 408초 · 2560×1440 · 음성 포함 (본편.mp4)",
+    "20:44:44  [성우 일관성 검사] 통과: 모두 typecast · ssfm-v30 · tc_5feb2085cca1a479e73bac37 (45문단)",
+    "20:44:45  [품질 게이트] 그림 밝기: 그림 45장 평균 휘도 136.8 · 최소 113.2 · 최대 191.9 · 기준(110) 미달 0장 · 과노출 0장",
+    "20:44:45  품질 게이트 통과: 그림 11/45 고유 · 중복 0 · 성우 typecast · 렌더 kenburns",
+    "20:44:45  [첫 15초 게이트] 첫 15초 게이트 ✓ — 사연 훅(대사·숫자·갈등) 있음",
+    "20:45:36  무료 Gemini 모델: gemini-3.5-flash, gemini-3.5-flash-lite, gemini-3.6-flash, gemini-3.7-flash",
+    "20:47:13  응답이 길이 한도에서 끊겼습니다 — 출력 한도를 4096로 늘려 다시 받습니다",
+    "20:47:35  썸네일 배경: 얼굴 클로즈업을 뺀 넓은 장면으로 골랐습니다",
+    "20:47:35  썸네일 2종 완성 (A/B 테스트용)",
+    "20:47:35  완성: C:\\히스토리메이커_설치\\히스토리메이커\\영상\\인생사연\\2026-12-31_1908_김구\\본편.mp4 (약 6분 48초)"
+  ],
+  "settings": {
+    "mode": "story",
+    "storyPreset": "senior",
+    "imageEngine": "free",
+    "imageFallback": true,
+    "veoOpening": false,
+    "openingClips": 1,
+    "voiceEngine": "typecast",
+    "voice": "ko-KR-InJoonNeural",
+    "rate": "+0%",
+    "pitch": "+0Hz",
+    "bgmVolume": 0.11,
+    "sceneSec": 12,
+    "storySubs": true,
+    "autoComment": true,
+    "hfMotion": true,
+    "explainImageEngine": "nano3",
+    "paidExplainCount": 28,
+    "typecastVoiceId": "tc_5feb2085cca1a479e73bac37",
+    "typecastModel": "ssfm-v30",
+    "typecastTempo": 0.9,
+    "typecastEmotion": "smart",
+    "hf": true,
+    "paidImage": true,
+    "eleven": false
+  },
+  "frames": [
+    {
+      "file": "frame_01.jpg",
+      "t": 17.0,
+      "label": "0:17"
+    },
+    {
+      "file": "frame_02.jpg",
+      "t": 51.0,
+      "label": "0:51"
+    },
+    {
+      "file": "frame_03.jpg",
+      "t": 85.0,
+      "label": "1:25"
+    },
+    {
+      "file": "frame_04.jpg",
+      "t": 119.0,
+      "label": "1:59"
+    },
+    {
+      "file": "frame_05.jpg",
+      "t": 153.0,
+      "label": "2:33"
+    },
+    {
+      "file": "frame_06.jpg",
+      "t": 187.0,
+      "label": "3:07"
+    },
+    {
+      "file": "frame_07.jpg",
+      "t": 221.0,
+      "label": "3:41"
+    },
+    {
+      "file": "frame_08.jpg",
+      "t": 255.0,
+      "label": "4:15"
+    },
+    {
+      "file": "frame_09.jpg",
+      "t": 289.0,
+      "label": "4:49"
+    },
+    {
+      "file": "frame_10.jpg",
+      "t": 323.0,
+      "label": "5:23"
+    },
+    {
+      "file": "frame_11.jpg",
+      "t": 357.0,
+      "label": "5:57"
+    },
+    {
+      "file": "frame_12.jpg",
+      "t": 391.0,
+      "label": "6:31"
+    }
+  ],
+  "sheet": "콘택트시트.jpg"
+}
