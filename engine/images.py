@@ -3042,6 +3042,40 @@ def build_image_plan(scenes, data, workdir, log=print, progress=None, should_sto
             log=log, should_stop=should_stop, stats=stats)
     except Exception as ex:
         log("고화질 업스케일 건너뜀(기존 업스케일 유지): %s" % str(ex)[:100])
+    # v2.3.81 — 🖼 밝기 가드(현대 인생사연): 생성 직후 모든 장면 그림의 평균 휘도를 재서,
+    #   기준(110/255) 보다 어두우면 감마 보정으로 적당히 밝게(목표 140) 올리고,
+    #   보정으로도 안 되면 밝은 낮 프롬프트로 한 번 더 그린다. 상한(205)을 넘으면 살짝 낮춘다.
+    if story_mod.is_senior(mode, preset):
+        try:
+            from . import brightness as bright_mod
+            _san_b = prompt_sanitizer_for(mode, preset)
+            try:
+                _base_gap = float(settings.get("freeAiGap") or 6.0)
+            except Exception:
+                _base_gap = 6.0
+
+            def _bright_regen(gi, path, old_mean):
+                if not (0 <= gi < len(scenes)):
+                    return False
+                sc = scenes[gi] or {}
+                prompt = free_ai_prompt(sc, gi, data.get("category") or sc.get("category") or "",
+                                        mode=mode, preset=preset, variant=3)
+                log("그림 %d 이 너무 어두워(평균 %.0f) 밝은 낮 구도로 다시 그립니다" % (gi + 1, float(old_mean or 0)))
+                got = generate_free_ai_image(prompt, path, seed=9000 + gi * 41 + 5, log=log,
+                                             should_stop=should_stop, gap=min(_base_gap, 25.0),
+                                             **_san_kw(_san_b))
+                return bool(got)
+
+            out, _brep = bright_mod.guard_scene_images(out, log=log, should_stop=should_stop,
+                                                        regen=_bright_regen)
+            stats["brightness"] = _brep
+            log("[밝기 가드] " + str(_brep.get("line") or ""))
+            if int(_brep.get("darkSceneCount") or 0) > 0:
+                log("[밝기 가드 경고] 보정·재생성 뒤에도 기준(%.0f) 미달 %d장: 장면 %s"
+                    % (float(_brep.get("floor") or 0), int(_brep.get("darkSceneCount") or 0),
+                       ", ".join(str(x) for x in (_brep.get("darkScenes") or [])[:12])))
+        except Exception as ex:
+            log("그림 밝기 가드를 건너뜁니다: %s" % str(ex)[:100])
     ai = sum(1 for r in out if r.get("source") == "ai")
     # v2.3.9 — 검수 결과 요약(로그·검수보고·화면)
     fixed = sum(1 for r in out if r.get("review"))

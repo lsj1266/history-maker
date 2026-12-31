@@ -358,25 +358,75 @@ def _clip(text, n):
 # ================================================================== v2.3.78 — 현대 인생사연 화풍
 # 성재님 지시("역사안하니 포맷바꿔" · "안튀게만들어. 한번에작업되게") — story 기본 화풍/시안.
 #   얼굴 클로즈업·말풍선·웹툰 분할을 쓰지 않고 뒷모습·실루엣·손·빈 공간·따뜻한 풍경만 쓴다.
-SENIOR_HF_STYLE = ("warm cinematic atmospheric still life photograph, soft natural window light, "
-                   "muted warm tones, back view, distant silhouette, empty room, warm atmospheric landscape, "
-                   "present-day Korean family everyday setting, single full-frame scene, "
+# v2.3.81 — 🖼 밝기 가드(성재님 "배경이 너무어둡고" · "내용은 어두우면서 그림까지 어둡게 하면 너무 무겁잖아.
+#   좀 밝게 가라. 아니, 적당하게 밝게."): v2.3.79 15분편 12프레임 평균 휘도가 76~129(평균 96.6/255)였다.
+#   장면 키워드의 노을·어둠·dim·dusk·night 와 'warm window light / distant silhouette / muted warm tones'
+#   고정 문구가 그림을 창가 역광 실루엣으로 몰았다 → 따뜻한 낮·오후 자연광의 '적당하게 밝은' 톤으로 바꾼다.
+SENIOR_BRIGHT_TAIL = ("bright airy daytime interior, warm natural afternoon sunlight through the window, "
+                      "well-lit room, evenly lit subject, soft lifted shadows, light clean colors, "
+                      "medium-bright balanced exposure")
+SENIOR_HF_STYLE = ("warm cinematic atmospheric still life photograph, bright soft natural daylight, "
+                   "sunlit interior, light airy warm tones, back view, distant silhouette, empty room, "
+                   "warm atmospheric landscape, present-day Korean family everyday setting, single full-frame scene, "
                    "no text, no watermark, no lettering, not a drawing")
-SENIOR_STYLE_PAID = ("warm cinematic atmospheric still life illustration, digital painting with soft window light, "
-                     "muted warm film tones, back view, distant silhouette, hands in frame, empty room, "
+SENIOR_STYLE_PAID = ("warm cinematic atmospheric still life illustration, digital painting with bright natural daylight, "
+                     "sunlit interior, light airy warm tones, back view, distant silhouette, hands in frame, empty room, "
                      "warm atmospheric landscape, contemporary Korean apartment and everyday interiors, "
                      "single full-frame composition, no text, no lettering, no watermark")
 # 최종 이미지 프롬프트에 반드시 붙는 긍정 규칙(금지 패턴 단어를 하나도 포함하지 않는다)
-SENIOR_SAFE_TAIL = ("warm cinematic atmospheric still, back view, distant silhouette, hands holding a warm ceramic mug, "
-                    "empty room, empty dining table, warm window light, warm atmospheric landscape, "
-                    "modern Korean apartment and present-day everyday setting, people seen from behind or far away, "
-                    "single full-frame composition, no text, no lettering, no watermark")
+SENIOR_SAFE_TAIL = ("warm cinematic atmospheric still, bright airy daylight, back view, distant silhouette, "
+                    "hands holding a warm ceramic mug, empty room, empty dining table, warm window light, "
+                    "warm atmospheric landscape, modern Korean apartment and present-day everyday setting, "
+                    "people seen from behind or far away, single full-frame composition, "
+                    "no text, no lettering, no watermark")
 SENIOR_ANCHORS = ("back view", "distant silhouette", "hands", "empty room", "warm atmospheric landscape")
+# v2.3.81 — 앵커도 창가·뒷모습 일색에서 벗어나 밝은 낮·오후 햇살 구도로 번갈아 쓴다(노을·역광 쏠림 방지)
 SENIOR_ANCHOR_VARIANTS = (
-    "back view, distant silhouette, hands holding a warm ceramic mug, empty room, warm atmospheric landscape",
-    "back view at a warm window, distant silhouette, hands holding a phone, empty dining table, warm atmospheric landscape",
-    "distant silhouette in a hospital corridor, hands holding an envelope, empty bench, warm atmospheric landscape",
-    "back view on a park bench, hands folded, empty room, autumn park, warm atmospheric landscape",
+    "back view in a sunlit room, distant silhouette small in frame, hands holding a warm ceramic mug, "
+    "bright empty room, warm atmospheric landscape",
+    "bright sunlit interior in morning light, hands holding a phone, empty dining table, "
+    "warm atmospheric landscape",
+    "bright airy room in afternoon sunlight, hands holding an envelope, empty room, warm atmospheric landscape",
+    "warm afternoon sunlight interior, hands folded, empty room, warm atmospheric landscape",
+)
+# v2.3.81 — 어두움을 부르는 단어 → 밝은 말로 바꿔 끼운다(프롬프트 sanitizer 가 최종 출구에서 강제 적용)
+SENIOR_DARK_REPLACE = (
+    (r"\bevening sunset\b", "warm late-afternoon sunlight"),
+    (r"\bsunset\b", "warm late-afternoon sunlight"),
+    (r"\bsunrise\b", "bright morning sunlight"),
+    (r"\bdusk\b", "soft afternoon daylight"),
+    (r"\btwilight\b", "warm afternoon daylight"),
+    (r"\bnighttime\b", "daytime"),
+    (r"\bmidnight\b", "midday"),
+    (r"\bnight\b", "daytime"),
+    (r"\bevening\b", "late afternoon"),
+    (r"\bdarkness\b", "soft daylight"),
+    (r"\bdark\b", "bright"),
+    (r"\bdim\b", "bright"),
+    (r"\bgloomy\b", "clear daylight"),
+    (r"\bshadowed\b", "softly lit"),
+    (r"\bshadows?\b", "soft light"),
+    (r"\bbacklit\b", "brightly lit"),
+    (r"\bmoonlight\b", "daylight"),
+    (r"\bblue hour\b", "afternoon daylight"),
+    (r"\bblue light\b", "soft daylight"),
+    (r"\bcandlelight\b", "daylight"),
+    (r"\blamplight\b", "daylight"),
+    (r"\blamp light\b", "daylight"),
+    (r"노을|석양|일몰", "따뜻한 오후 햇살"),
+    (r"어두운|어둠", "밝은"),
+    (r"그림자", "부드러운 빛"),
+    (r"역광", "자연광"),
+)
+# v2.3.81 — 그림 규칙(설계도·대본 프롬프트에 붙는 밝기 지시)
+SENIOR_BRIGHT_RULES = (
+    "[밝기 — v2.3.81 · 필수] 그림은 '적당하게 밝은' 따뜻한 낮·오후 자연광 톤이다. "
+    "밤·한밤·새벽·푸른 새벽빛·노을·석양·해질녘·역광·어두운 창가 실루엣·어두운 방·dim·dark·night·dusk·twilight·"
+    "sunset·gloomy·shadow·backlit 같은 어두움을 부르는 단어는 쓰지 않는다. "
+    "대신 bright natural daylight, warm afternoon sunlight through the window, sunlit room, well-lit interior, "
+    "soft lifted shadows, light airy tones, medium-bright exposure 를 넣는다. "
+    "노을·창가 역광 구도는 전체의 10분의 1 이하로만 쓰고, 나머지 장면은 밝은 낮·오후 햇살이 드는 거실·식탁·"
+    "현관·계단·공원 벤치·병원 복도·골목·가게 안으로 채운다. 사연이 슬퍼도 그림은 밝고 따뜻하게 그린다."
 )
 # 최종 프롬프트에서 강제 제거하는 금지 패턴(긍정 사용이든 부정 사용이든 남기지 않는다)
 MODERN_IMAGE_BAN_RE = re.compile(
@@ -467,10 +517,15 @@ def sanitize_senior_prompt(prompt, limit=900):
     최종 프롬프트에서 금지 패턴(웹툰·만화·말풍선·분할·얼굴 클로즈업·초상·한옥·조선 등)을
     긍정/부정 구분 없이 강제 제거하고, 긍정 규칙(back view / distant silhouette / hands /
     empty room / warm atmospheric landscape)을 반드시 붙인다. 두 번 돌려도 같은 결과(멱등).
+    v2.3.81 — 밝기 가드: 어두움을 부르는 단어(sunset·dusk·night·dark·dim·gloomy·shadow·backlit·노을 등)를
+    밝은 말로 바꿔 끼우고, 밝기 꼬리(SENIOR_BRIGHT_TAIL — 밝은 낮 자연광·적당히 밝은 노출)를 반드시 붙인다.
     """
     p = re.sub(r"\s+", " ", str(prompt or "")).strip().rstrip(" .,")
-    if p.endswith(SENIOR_SAFE_TAIL):
-        p = p[:-len(SENIOR_SAFE_TAIL)].rstrip(" .,")
+    # v2.3.81 — 밝기 꼬리·기본 꼬리를 먼저 떼어 두 번 돌려도 같은 결과가 되게 한다(멱등)
+    for tail in (SENIOR_BRIGHT_TAIL, SENIOR_SAFE_TAIL):
+        if tail in p:
+            p = p.replace(tail, " ")
+    p = re.sub(r"\s+", " ", p).strip(" ,.;")
     parts = [x.strip(" .;") for x in re.split(r"\s*[,.;]\s*", p) if x.strip(" .;")]
     keep = []
     for c in parts:
@@ -478,14 +533,20 @@ def sanitize_senior_prompt(prompt, limit=900):
             continue
         if re.match(r"^(?:no|without|never|not)\b", c.lower()):
             continue
+        for rx, rep in SENIOR_DARK_REPLACE:
+            c = re.sub(rx, rep, c, flags=re.I)
+        c = re.sub(r"\s+", " ", c).strip(" ,.;")
+        if not c:
+            continue
         keep.append(c)
     base = ", ".join(keep).strip(" ,")
     if len(base) < 8:
         base = "quiet present-day Korean family life moment"
-    room = max(120, int(limit) - len(SENIOR_SAFE_TAIL) - 2)
+    tail = SENIOR_BRIGHT_TAIL + ", " + SENIOR_SAFE_TAIL
+    room = max(120, int(limit) - len(tail) - 2)
     if len(base) > room:
         base = base[:room].rsplit(" ", 1)[0].rstrip(" ,")
-    out = base + ", " + SENIOR_SAFE_TAIL
+    out = base + ", " + tail
     return out[:int(limit)].rstrip(" .,")
 
 
@@ -502,19 +563,20 @@ def senior_prompt(scene, i=0):
     return sanitize_senior_prompt(base + ", " + anchor)
 
 
-# v2.3.79 — 비슷한 구도 반복 줄이기: 연속 장면이 같은 구도(창가·실루엣·뒷모습)면 다른 소재로 교대
+# v2.3.79 — 비슷한 구도 반복 줄이기: 연속 장면이 같은 구도(창가·실루엣·뒷모습·노을)면 다른 소재로 교대
 SENIOR_REPEAT_COMP_RE = re.compile(
-    r"window|curtain|back ?view|from behind|seen from behind|silhouette|뒷모습|실루엣|창가", re.I)
+    r"window|curtain|back ?view|from behind|seen from behind|silhouette|뒷모습|실루엣|창가|sunset|노을", re.I)
+# v2.3.81 — 교대 소재도 밝은 낮·오후 자연광 구도로(전에는 dim hallway · dusk · lamp light · sunset 이었다)
 SENIOR_COMPOSITION_ALTERNATES = (
-    "a warm ceramic mug steaming on an empty dining table, quiet evening kitchen, no people",
-    "an empty dining table with a single bowl and chopsticks, soft kitchen light, no people",
-    "a closed apartment front door with worn shoes on the mat, dim hallway, no people",
-    "a quiet apartment stairwell with soft afternoon light, no people",
-    "weathered hands resting on a wooden table beside a bankbook, no faces",
-    "a narrow neighborhood alley at dusk, one tiny distant figure far away",
-    "an empty hospital corridor with waiting chairs, cool fluorescent light, no people",
-    "a present-day Korean apartment block under a warm sunset, distant rooftops, no people",
-    "an open wallet and a bankbook on a low table, soft lamp light, no people",
+    "a warm ceramic mug steaming on an empty dining table in bright morning sunlight, sunlit kitchen, no people",
+    "an empty dining table with a single bowl and chopsticks, bright kitchen daylight, no people",
+    "a closed apartment front door with worn shoes on the mat, bright daylight hallway, no people",
+    "a quiet apartment stairwell with bright afternoon light, no people",
+    "weathered hands resting on a wooden table beside a bankbook, bright sunlit room, no faces",
+    "a narrow neighborhood alley in warm afternoon sunlight, one tiny distant figure far away",
+    "a bright clean hospital corridor with waiting chairs, bright daylight, no people",
+    "a present-day Korean apartment block under a warm sunny sky, distant rooftops, no people",
+    "an open wallet and a bankbook on a low table, bright daytime light, no people",
 )
 
 
@@ -923,6 +985,8 @@ def script_rules(mode, preset="", topic="", title="", minutes=None):
         out += "\n" + ENDING_QUESTION_RULES
         out += "\n" + SENIOR_SCRIPT
         out += "\n" + MODERN_ONLY_RULES
+        # v2.3.81 — 대본을 쓰는 AI에게도 그림은 '적당하게 밝은' 낮·오후 자연광으로 그리라고 못 박는다
+        out += "\n" + SENIOR_BRIGHT_RULES
         return out
     out = STORY_SCRIPT + "\n" + SERIES_RULES + "\n" + OPENING_HOOK_RULES
     if _long_form(minutes):
@@ -971,7 +1035,8 @@ def image_prompt_rules(mode, preset=""):
                 "장면마다 소재를 바꿔 쓴다: 찻잔, 빈 식탁, 현관문, 계단, 손, 골목, 병원 복도·대기 의자, "
                 "노을 지는 아파트, 지갑·통장. "
                 "과거 봉건 시대·전통 가옥·옛 복식·옛 시대극 배경은 절대 넣지 않는다. 현대 물건만 쓴다. "
-                "사진·3D·일본 애니 느낌은 쓰지 않는다.")
+                "사진·3D·일본 애니 느낌은 쓰지 않는다. "
+                + SENIOR_BRIGHT_RULES)
     base = ("- [웹툰 화풍] imagePromptEn은 한국 웹툰(2D 디지털 일러스트)으로 그릴 **한 장면**을 영어 20~35단어로 쓴다. "
             "반드시 ①누가(나이·역할·복장) ②무엇을 하는 중인지(행동·표정) ③어디서(구체적 장소: 3평 토스트 가게 철판 앞, "
             "학원가 골목, 사무실 책상, 아파트 주방, 편의점 계산대) ④시간·날씨·빛을 넣는다. "

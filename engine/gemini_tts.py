@@ -436,9 +436,31 @@ def _keys_for_try(keys, paid_key=""):
     return out
 
 
+def is_retryable_error(ex):
+    """v2.3.81 — 같은 모델·같은 성우로 다시 불러 볼 만한 일시 오류인가(429 · 5xx · 연결 실패).
+
+    한 편 성우 일관성 하드 가드가 '다른 모델·다른 성우로 넘어가지 않고 같은 성우로 재시도'할지
+    판단하는 데 쓴다. 400(형식·성우 거부)·401/403·fatal 은 같은 성우로 다시 불러도 소용없다.
+    """
+    if not isinstance(ex, GeminiTTSError):
+        return False
+    if getattr(ex, "fatal", False):
+        return False
+    status = int(getattr(ex, "status", 0) or 0)
+    return bool(getattr(ex, "rate_limited", False)) or status in (0, 429, 500, 502, 503, 504)
+
+
 def synthesize(text, out_path, settings=None, ffmpeg=None, log=None, free_only=False,
-               voice=""):
-    """문단 하나 → WAV. 실패하면 GeminiTTSError (speech.py 가 edge-tts 로 폴백)."""
+               voice="", only_model="", used=None):
+    """문단 하나 → WAV.
+
+    v2.3.81 — only_model 을 주면 **그 모델 하나만** 쓴다(한 편 성우 일관성 하드 가드).
+    한 편 안에서 429 를 만나 다른 모델(3.8-flash-lite · 3.1-preview · 2.5-preview)로 갈아타면
+    같은 'Charon' 이름이어도 모델마다 목소리·말투가 달라 v2.3.79 15분편처럼 후반부 목소리가
+    바뀐다. only_model 을 준 쪽은 실패 시 같은 모델로 재시도하고, 끝내 실패하면 편 전체를 중단한다.
+    used(dict) 를 주면 실제로 합성한 model·voice 를 적어 준다(문단별 성우 기록용).
+    실패하면 GeminiTTSError (only_model 이 없는 기존 호출은 speech.py 가 예전처럼 다음 모델로 간다).
+    """
     log = log or (lambda *_: None)
     text = str(text or "").strip()
     if not text:
@@ -460,6 +482,8 @@ def synthesize(text, out_path, settings=None, ffmpeg=None, log=None, free_only=F
         voice = fallback_voice
     style = style_text(s)
     last = None
+    lock_model = str(only_model or "").strip()
+    models = (lock_model,) if lock_model else tuple(model_chain(s))
 
     def _call_once(model, key, v):
         if model in INTERACTION_MODELS:
@@ -482,7 +506,7 @@ def synthesize(text, out_path, settings=None, ffmpeg=None, log=None, free_only=F
             raise GeminiTTSError("Gemini 소리가 너무 짧습니다 (%d bytes)" % len(raw))
         return raw
 
-    for model in model_chain(s):
+    for model in models:
         # v2.3.20 — 모델마다: 안 쉬는 무료 키(최대 2개) → 유료 키 → (다 쉬는 중이면) 곧 풀리는 키 1개.
         #   유료 키가 무료 키 목록 맨 뒤에 묻혀 한 번도 쓰이지 못하던 문제를 고친다.
         for key in _keys_for_try(keys, paid_key):
@@ -491,6 +515,11 @@ def synthesize(text, out_path, settings=None, ffmpeg=None, log=None, free_only=F
                 raw = _call_once(model, key, voice)
                 if is_paid:
                     log("Gemini TTS 유료 키로 합성했습니다 (모델 %s)" % model)
+                if isinstance(used, dict):
+                    try:
+                        used.update({"model": model, "voice": voice, "paid": bool(is_paid)})
+                    except Exception:
+                        pass
                 return save_audio(raw, out_path, ffmpeg)
             except GeminiTTSError as ex:
                 last = ex
@@ -498,6 +527,11 @@ def synthesize(text, out_path, settings=None, ffmpeg=None, log=None, free_only=F
                 if (ex.status == 400 and "voice" in low_msg
                         and ("not supported" in low_msg or "allowed voice" in low_msg)
                         and voice != fallback_voice):
+                    if lock_model:
+                        # v2.3.81 — 한 편 성우 고정: 이 문단만 다른 성우로 바꿔 읽지 않는다
+                        raise GeminiTTSError(
+                            "Gemini TTS 가 성우 '%s' 를 거부해 '%s' 로 바꿔야 하는데, 한 편 성우 고정 규칙으로 "
+                            "바꿀 수 없습니다" % (voice, fallback_voice), fatal=True, status=400)
                     # v2.3.27 — 이 모델이 그 성우 이름만 거부한 것 → 기본 성우로 한 번 더
                     log("Gemini TTS 성우 '%s' 를 이 모델이 받지 않습니다 — 기본 성우 '%s' 로 다시 부릅니다"
                         % (voice, fallback_voice))
@@ -506,6 +540,11 @@ def synthesize(text, out_path, settings=None, ffmpeg=None, log=None, free_only=F
                         raw = _call_once(model, key, voice)
                         if is_paid:
                             log("Gemini TTS 유료 키로 합성했습니다 (모델 %s)" % model)
+                        if isinstance(used, dict):
+                            try:
+                                used.update({"model": model, "voice": voice, "paid": bool(is_paid)})
+                            except Exception:
+                                pass
                         return save_audio(raw, out_path, ffmpeg)
                     except GeminiTTSError as ex2:
                         last = ex2

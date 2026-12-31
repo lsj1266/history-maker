@@ -280,7 +280,9 @@ class NarrationPauseTest(unittest.TestCase):
                speech_mod._to_wav, speech_mod._concat_wav, speech_mod.run)
         lists = []
 
-        def fake_tts(text, path, voice, rate, pitch, tries=3):
+        def fake_tts(text, path, voice, rate, pitch, tries=3, used=None):
+            if isinstance(used, dict):
+                used["voice"] = voice
             with open(path, "wb") as f:
                 f.write(b"ID3fake" + b"0" * 2000)
             return True

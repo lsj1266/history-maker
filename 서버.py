@@ -132,7 +132,8 @@ from engine import channels as channels_mod    # noqa: E402  v2.3.41 다채널 �
 from engine import helmand as helmand_mod      # noqa: E402  v2.3.41 헬마드 공식 + 참여형 대본 엔진
 from engine import curiosity as curiosity_mod  # noqa: E402  v2.3.50 🏙️ 일상·도시 원리 전용 프리셋
 from engine import formats as formats_mod      # noqa: E402  v2.3.56 🧩 포맷 분리(curiosity·moneycheck·health)
-from engine import quality_guard as quality_guard_mod  # noqa: E402  v2.3.56 🧹 백지·단색 컷·중복·재사용 문지기
+from engine import quality_guard as quality_guard_mod  # noqa: E402  v2.3.56 ~ 백지·단색 컷·중복·재사용 문지기
+from engine import brightness as bright_mod   # noqa: E402  v2.3.81 🖼 그림 밝기 가드
 from engine import monetization as mon_mod     # noqa: E402  v2.3.41 수익화 6기능(CTR·중간광고·쇼츠·슬롯·안전·게이지)
 from engine import comment_reply as comment_reply_mod  # noqa: E402  v2.3.57 💬 AI 자동 댓글 답글
 from engine import audio_norm as audio_norm_mod  # noqa: E402  v2.3.57 🔊 -14 LUFS 음량 정규화
@@ -2376,6 +2377,14 @@ def run_pipeline(job, plan_override=None, script_override=None):
             "paidAiCount": int(job.result.get("paidAiCount") or 0),
             "paidAiUsd": round(float(job.result.get("paidAiUsd") or 0.0), 4),
             "paidAiWon": int(job.result.get("paidAiWon") or 0),
+            # v2.3.81 — 한 편 성우 혼합 자동 검사 · 그림 밝기 가드 결과
+            "voiceMixOk": bool(qgate.get("voiceMixOk", True)),
+            "voiceCombos": qgate.get("voiceCombos") or [],
+            "voiceSummary": str(qgate.get("voiceSummaryLine") or ""),
+            "brightnessMean": qgate.get("brightnessMean"),
+            "brightnessMin": qgate.get("brightnessMin"),
+            "darkSceneCount": int(qgate.get("darkSceneCount") or 0),
+            "brightnessLine": str(qgate.get("brightnessLine") or ""),
             # v2.3.56 — 자동 문지기 결과(백지·단색 컷 0 · 한 편 중복 0 · 이전 편 재사용 0)
             "blankFrameCount": int(qgate.get("blankFrameCount") or 0),
             "mediaDuplicateCount": int(qgate.get("mediaDuplicateCount") or 0),
@@ -2441,7 +2450,12 @@ def run_pipeline(job, plan_override=None, script_override=None):
                                              "graphicSceneCount", "visualSceneCount", "visualSceneCoverage",
                                              "strictGateBlocked", "strictGateReasons", "pictureSceneCount",
                                              "pictureSceneRatio", "blankCardCuts", "blankCardRatio",
-                                             "similarRunMax", "similarPairs", "tail30Coverage")},
+                                             "similarRunMax", "similarPairs", "tail30Coverage",
+                                             "voiceMixOk", "voiceComboCount", "voiceCombos",
+                                             "voiceSegments", "voiceSummaryLine",
+                                             "brightnessMean", "brightnessMin", "brightnessMax",
+                                             "brightnessFloor", "darkSceneCount", "darkScenes",
+                                             "brightnessLine")},
                 "qualityGate": qgate,
                 "paidAiCount": int(job.result.get("paidAiCount") or 0),
                 "paidAiUsd": round(float(job.result.get("paidAiUsd") or 0.0), 4),
@@ -3933,7 +3947,8 @@ def _remote_audio_fix_task(cmd):
 
 
 def _remote_cutaway_shorts_task(cmd):
-    """v2.3.80 — 📤 승계 채널(1호 알고보면 TV) story 토큰 슬롯 폴백(health) — cutaway_shorts 그대로.
+    """v2.3.81 — 🎙 성우 일관성 하드 가드 + 🖼 그림 밝기 가드 — cutaway_shorts 그대로.
+    v2.3.80 — 📤 승계 채널(1호 알고보면 TV) story 토큰 슬롯 폴백(health) — cutaway_shorts 그대로.
     v2.3.79 — 🎧 대본 상한 30분 · thumbnailBadge off 수리 · 참고 자료 필터 · 구도 교대 — cutaway_shorts 그대로.
     v2.3.78 — 🧹 story 기본 포맷 = 현대 인생사연 · 역사 오염 하드 잠금 · 이미지 프롬프트 sanitizer — cutaway_shorts 그대로.
     v2.3.77 — ⚡ 인생사연 라디오 프리셋·4대 알고리즘 공식·쇼츠 하단 UI 안전 구역(62%)·쇼츠 기본 2D 졸라맨 — cutaway_shorts 그대로.
@@ -4253,6 +4268,54 @@ def _quality_gate(job, scene_images, narration):
          "similarImageCount": 0, "similarImageScenes": [],
          "actualVoiceEngine": voice, "renderMode": rmode or "unknown",
          "renderModeLabel": rlabel, "ok": True, "warnings": []}
+    # v2.3.81 — 🎙 한 편 성우 혼합 자동 검사: 문단별 성우 기록(엔진·모델·보이스)이 두 종류 이상이면 업로드 차단
+    try:
+        vrep = speech_mod.voice_consistency_report(narration or {})
+        q["voiceMixOk"] = bool(vrep.get("ok"))
+        q["voiceComboCount"] = int(vrep.get("comboCount") or 0)
+        q["voiceCombos"] = vrep.get("combos") or []
+        q["voiceSegments"] = int(vrep.get("segments") or 0)
+        q["voiceSummaryLine"] = str(vrep.get("line") or "")
+        if int(vrep.get("segments") or 0) > 0:
+            if not vrep.get("ok"):
+                q["ok"] = False
+                _vmsg = ("[자동 문지기] 성우 혼합 — " + str(vrep.get("line") or "")
+                         + " — 한 편 성우가 바뀌어 업로드를 차단합니다")
+                q["warnings"].append(_vmsg)
+                q["uploadBlocked"] = _vmsg
+                job.log(_vmsg)
+            else:
+                job.log("[성우 일관성 검사] 통과: " + str(vrep.get("line") or ""))
+    except Exception as ex:
+        job.log("성우 일관성 검사를 건너뜁니다: %s" % str(ex)[:100])
+    # v2.3.81 — 🖼 그림 밝기 재검사(현대 인생사연): 기준(110) 미달 장면이 남아 있으면 경고·업로드 차단
+    try:
+        _q_preset = str((getattr(job, "base", {}) or {}).get("storyPreset")
+                        or (getattr(job, "base", {}) or {}).get("preset") or "")
+        if story_mod.is_senior(qmode, _q_preset or story_mod.STORY_DEFAULT_PRESET):
+            _bpaths = [str((im or {}).get("path") or "") for im in (scene_images or [])
+                       if isinstance(im, dict) and str((im or {}).get("path") or "")]
+            brep = bright_mod.report_paths(_bpaths)
+            q["brightnessMean"] = brep.get("mean")
+            q["brightnessMin"] = brep.get("min")
+            q["brightnessMax"] = brep.get("max")
+            q["brightnessFloor"] = brep.get("floor")
+            q["darkSceneCount"] = int(brep.get("darkSceneCount") or 0)
+            q["darkScenes"] = brep.get("darkScenes") or []
+            q["brightnessLine"] = brep.get("line") or ""
+            job.log("[품질 게이트] 그림 밝기: " + str(brep.get("line") or ""))
+            if brep.get("count") and not brep.get("ok"):
+                q["ok"] = False
+                _bmsg = ("[자동 문지기] 어두운 그림 %d장 (장면 %s) — " % (
+                    int(brep.get("darkSceneCount") or 0),
+                    ", ".join(str(x) for x in (brep.get("darkScenes") or [])[:12]))
+                    + str(brep.get("line") or "") + " — 업로드를 차단합니다")
+                q["warnings"].append(_bmsg)
+                if not q.get("uploadBlocked"):
+                    q["uploadBlocked"] = _bmsg
+                job.log(_bmsg)
+    except Exception as ex:
+        job.log("그림 밝기 점검을 건너뜁니다: %s" % str(ex)[:100])
     # v2.3.27 — 서로 다른 파일이지만 '비슷한 구도'라 같은 화면처럼 보이는 그림 점검
     if not (story_mod.is_sleep(qmode) or story_mod.is_chart(qmode) or story_mod.is_infographic(qmode)
             or story_mod.is_health(qmode) or story_mod.is_essay(qmode)):

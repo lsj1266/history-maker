@@ -653,6 +653,17 @@ def build_report(result=None, folder=None, upload=None, logs=None, settings=None
         "similarImageCount": int(((qfile.get("qualityGate") or {}).get("similarImageCount")) or 0),
         "similarImageScenes": ((qfile.get("qualityGate") or {}).get("similarImageScenes")) or [],
         "actualVoiceEngine": actual_voice,
+        # v2.3.81 — 한 편 성우 혼합 자동 검사(문단별 엔진·모델·보이스) · 그림 밝기 가드
+        "voiceMixOk": bool(result.get("voiceMixOk") if result.get("voiceMixOk") is not None
+                           else ((qfile.get("qualityGate") or {}).get("voiceMixOk", True))),
+        "voiceCombos": list(result.get("voiceCombos") or (qfile.get("qualityGate") or {}).get("voiceCombos") or []),
+        "voiceSummary": str(result.get("voiceSummary") or (qfile.get("qualityGate") or {}).get("voiceSummaryLine") or ""),
+        "brightnessMean": (result.get("brightnessMean") if result.get("brightnessMean") is not None
+                           else (qfile.get("qualityGate") or {}).get("brightnessMean")),
+        "brightnessMin": (result.get("brightnessMin") if result.get("brightnessMin") is not None
+                          else (qfile.get("qualityGate") or {}).get("brightnessMin")),
+        "darkSceneCount": int(result.get("darkSceneCount") or (qfile.get("qualityGate") or {}).get("darkSceneCount") or 0),
+        "brightnessLine": str(result.get("brightnessLine") or (qfile.get("qualityGate") or {}).get("brightnessLine") or ""),
         "renderMode": render_mode,
         "renderModeLabel": render_label,
         # v2.3.54 — 핵심 원리 유료 AI 설명 그림(Nano Banana 3 · health+curiosity 전용)
@@ -855,6 +866,13 @@ def report_markdown(rep):
         r.get("totalSceneCount", r.get("scenes", 0)), r.get("uniqueImageCount", 0),
         r.get("duplicateImageCount", 0), r.get("actualVoiceEngine", "-"),
         r.get("renderModeLabel") or r.get("renderMode") or "-"))
+    # v2.3.81 — 한 편 성우 기록(혼합 검사) · 그림 밝기 가드
+    if r.get("voiceSummary"):
+        L.append("- 성우 기록: %s%s" % (r.get("voiceSummary"),
+                                      " · ⚠ 성우 혼합" if r.get("voiceMixOk") is False else ""))
+    if r.get("brightnessLine"):
+        L.append("- 그림 밝기: %s%s" % (r.get("brightnessLine"),
+                                      " · ⚠ 어두운 장면 남음" if int(r.get("darkSceneCount") or 0) > 0 else ""))
     if r.get("uniqueSourceImageCount") or r.get("repeatedSourceImageCount") or r.get("maxConsecutiveSameSource"):
         L.append("- 원본 그림(밑그림): %s장 고유 · 재사용 %s컷 · 최대 연속 %s · 그림 있는 장면 %s/%s%s" % (
             r.get("uniqueSourceImageCount", 0), r.get("repeatedSourceImageCount", 0),

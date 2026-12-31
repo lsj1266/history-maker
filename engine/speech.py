@@ -45,6 +45,51 @@ class TTSReuseMissing(RuntimeError):
     """v2.3.58 — 성우 재사용(reuse_only) 모드에서 캐시가 비어 있을 때 (새 TTS 호출 금지)."""
 
 
+# v2.3.81 — 🎙 성우 일관성 하드 가드: 한 편 안에서 성우(모델·보이스)가 절대 바뀌지 않는다.
+#   v2.3.79 15분편은 gemini-3.8-flash-tts 가 429 를 내자 같은 문단을 3.8-flash-lite → 3.1-preview →
+#   2.5-pro-preview → 2.5-flash-preview 로 갈아타며 합성해 후반부 목소리가 바뀌었다(같은 'Charon' 이름이어도
+#   모델마다 목소리·말투가 다르고 3.8 만 말투 style 을 받는다).
+#   이제 한 편 = 모델·성우 하나 고정, 실패하면 같은 성우로 재시도, 끝내 실패하면 편 전체를 오류로 중단한다.
+GEMINI_LOCKED_ROUNDS = 10      # 같은 모델·성우로 다시 부르는 최대 라운드
+GEMINI_LOCKED_WAIT = 60.0      # 429 뒤 같은 성우로 다시 부르기 전에 기다리는 초
+
+
+def voice_consistency_report(narration_or_manifest):
+    """v2.3.81 — 한 편 내레이션의 문단별 성우 기록(engine·model·voice)이 한 가지 조합인지 검사.
+
+    build_narration 이 남기는 voiceManifest({"units": [{scene, key, engine, model, voice}, ...]})나
+    narration 전체를 받는다. 조합이 두 가지 이상이면 ok=False — 품질 게이트가 업로드를 차단한다.
+    """
+    m = narration_or_manifest if isinstance(narration_or_manifest, dict) else {}
+    man = m.get("voiceManifest") if isinstance(m.get("voiceManifest"), dict) else m
+    units = list((man or {}).get("units") or [])
+    combos = []
+    counts = {}
+    for u in units:
+        if not isinstance(u, dict):
+            continue
+        c = (str(u.get("engine") or ""), str(u.get("model") or ""), str(u.get("voice") or ""))
+        if c not in counts:
+            combos.append(c)
+            counts[c] = 0
+        counts[c] += 1
+    combo_list = [{"engine": c[0], "model": c[1], "voice": c[2], "count": counts[c]} for c in combos]
+
+    def _lab(c):
+        bits = [x for x in (c.get("engine"), c.get("model"), c.get("voice")) if x]
+        return " · ".join(bits) or "unknown"
+
+    if not combo_list:
+        line = "문단별 성우 기록 없음"
+    elif len(combo_list) == 1:
+        line = "모두 %s (%d문단)" % (_lab(combo_list[0]), int(combo_list[0].get("count") or 0))
+    else:
+        line = ("섞임 %d종: " % len(combo_list)
+                + ", ".join("%s %d문단" % (_lab(c), int(c.get("count") or 0)) for c in combo_list[:6]))
+    return {"ok": len(combo_list) <= 1, "comboCount": len(combo_list), "combos": combo_list,
+            "segments": len(units), "line": line}
+
+
 def gemini_units(text, limit=GEMINI_UNIT_CHARS, max_sentences=GEMINI_UNIT_SENTENCES):
     """v2.3.30 — Gemini TTS 한 번에 읽을 단위: 문장 2~3개(≤170자)를 묶어 연결된 억양으로 읽힌다.
 
@@ -350,11 +395,12 @@ def _voice_gone(msg):
     return any(h.lower() in m.lower() for h in VOICE_GONE_HINTS)
 
 
-def tts(text, path, voice, rate, pitch, tries=3):
+def tts(text, path, voice, rate, pitch, tries=3, used=None):
     """edge-tts 한 조각 합성 — 목소리가 서비스에서 사라졌으면 기본 목소리로 다시 읽는다.
 
     v2.3.17 — ko-KR-GookMinNeural 이 edge-tts 목록에서 빠져(연결 1007) '낮고 묵직한 다큐 남성'이
     통째로 실패하던 문제를 막는다. 목소리를 찾지 못하는 실패면 바로 기본(InJoon)으로 넘어간다.
+    v2.3.81 — used(dict) 를 주면 실제로 읽은 목소리(기본 목소리로 바뀌었으면 그 이름)를 적는다.
     """
     last = None
     voices = [voice] + ([FALLBACK_VOICE] if str(voice) != FALLBACK_VOICE else [])
@@ -363,6 +409,11 @@ def tts(text, path, voice, rate, pitch, tries=3):
             try:
                 asyncio.run(_tts_async(text, path, v, rate, pitch))
                 if os.path.isfile(path) and os.path.getsize(path) > 800:
+                    if isinstance(used, dict):
+                        try:
+                            used["voice"] = v
+                        except Exception:
+                            pass
                     return True
             except Exception as ex:
                 last = ex
@@ -755,6 +806,9 @@ def build_narration(scenes, workdir, settings, log=print, progress=None, should_
         return out_units
 
     units = make_units(engine)
+    # v2.3.81 — 한 편 성우 일관성 하드 가드: 이 편에서 쓸 Gemini 모델 하나를 고정한다.
+    #   (v2.3.79 15분편: 429를 만나면 3.8-flash → lite → 3.1-preview → 2.5-preview 로 갈아타 후반부 목소리가 바뀠다)
+    gem_lock_model = (gemini_tts.model_chain(settings or {})[0] if engine == "gemini" else "")
 
     def run_engine(eng):
         """(engine별 캐시 키, 생성 함수)로 모든 문단 준비 → [(scene_idx, wav)]"""
@@ -767,7 +821,8 @@ def build_narration(scenes, workdir, settings, log=print, progress=None, should_
             tag = "tc|%s|%s|%.1f|%.2f|%s" % (tc_voice, tc_model, tc_lufs, tc_tempo, tc_emotion)
         elif eng == "gemini":
             # v2.3.14 — 모델·목소리·말투까지 캐시 키에 넣는다(설정을 바꾸면 새로 만든다)
-            tag = "gem|%s|%s|%s" % (gemini_tts.model_chain(settings or {})[0], gem_voice,
+            # v2.3.81 — 잠금 표시(lk1)를 넣어 예전에 다른 모델로 섞여 캐시된 조각을 재사용하지 않는다
+            tag = "gem|%s|%s|%s|lk1" % (gem_lock_model, gem_voice,
                                     sha1_text(gemini_tts.style_text(settings or {}))[:8])
         else:
             tag = "edge|%s|%s|%s" % (voice, rate, pitch)
@@ -805,6 +860,9 @@ def build_narration(scenes, workdir, settings, log=print, progress=None, should_
                  "typecast": "Typecast 성우"}
         log("%s: 문단 %d개 (새로 생성 %d개, 나머지는 캐시)"
             % (names.get(eng, "무료"), len(jobs), len(todo)))
+        if eng == "gemini":
+            log("Gemini 성우 고정: 모델 %s · 성우 %s — 한 편 내내 이 모델·성우만 씁니다 (다른 모델로 폴백 금지)"
+                % (gem_lock_model, gem_voice))
         done = [0]
         errors = []
 
@@ -816,9 +874,16 @@ def build_narration(scenes, workdir, settings, log=print, progress=None, should_
                 if eng == "elevenlabs":
                     eleven.tts(para, raw, el_key, el_voice, model=el_model)
                     _to_wav(raw, wav, ffmpeg)
+                    u["voice"] = {"engine": "elevenlabs", "model": el_model, "voice": el_voice}
                 elif eng == "gemini":
+                    # v2.3.81 — only_model 로 모델을 고정하고, 실제로 쓴 모델·성우를 문단마다 적는다
+                    gused = {}
                     gemini_tts.synthesize(para, wav, settings or {}, ffmpeg=ffmpeg,
-                                          log=log, free_only=free_only, voice=gem_voice)
+                                          log=log, free_only=free_only, voice=gem_voice,
+                                          only_model=gem_lock_model, used=gused)
+                    u["voice"] = {"engine": "gemini",
+                                  "model": gused.get("model") or gem_lock_model,
+                                  "voice": gused.get("voice") or gem_voice}
                 elif eng == "typecast":
                     # 조각별로는 음량 정규화를 건너뛰고, 전체 내레이션을 한 번에 맞춘다
                     typecast_tts.synthesize(para, wav, settings or {}, voice=tc_voice,
@@ -827,9 +892,13 @@ def build_narration(scenes, workdir, settings, log=print, progress=None, should_
                                             previous_text=u.get("prev") or "",
                                             next_text=u.get("next") or "",
                                             should_stop=should_stop)
+                    u["voice"] = {"engine": "typecast", "model": tc_model, "voice": tc_voice}
                 else:
-                    tts(para, raw, voice, rate, pitch)
+                    eused = {}
+                    tts(para, raw, voice, rate, pitch, used=eused)
                     _to_wav(raw, wav, ffmpeg)
+                    u["voice"] = {"engine": "edge-tts", "model": "",
+                                  "voice": eused.get("voice") or voice}
                 try:
                     os.remove(raw)
                 except Exception:
@@ -854,9 +923,41 @@ def build_narration(scenes, workdir, settings, log=print, progress=None, should_
                         break            # 한 문단이 재시도 끝에 실패하면 더 찌르지 않는다
                     if _i < len(todo) - 1:
                         time.sleep(TYPECAST_REQUEST_GAP)
+            elif eng == "gemini":
+                # v2.3.81 — 같은 모델·같은 성우로만 다시 부른다. 429·5xx 같은 일시 오류면 키가 쉬는
+                #   시간만큼 기다렸다가 **남은 문단만** 같은 성우로 재시도, 끝내 안 되면 편 전체를 중단한다
+                #   (예전처럼 다른 모델·edge-tts 의 다른 목소리로 갈아타 부분 합성하지 않음).
+                pending = list(todo)
+                rounds = 0
+                while pending:
+                    del errors[:]
+                    with ThreadPoolExecutor(max_workers=3) as ex:
+                        list(ex.map(work, pending))
+                    if not errors:
+                        break
+                    if should_stop and should_stop():
+                        raise InterruptedError("사용자가 중지했습니다")
+                    err = errors[0]
+                    if not gemini_tts.is_retryable_error(err):
+                        raise err
+                    rounds += 1
+                    if rounds > GEMINI_LOCKED_ROUNDS:
+                        raise RuntimeError(
+                            "Gemini 성우(%s · %s)로 %d번 다시 시도해도 실패해 편 전체를 중단합니다 "
+                            "(다른 모델·다른 성우로 바꿔 부분 합성하지 않음): %s"
+                            % (gem_voice, gem_lock_model, GEMINI_LOCKED_ROUNDS, str(err)[:160]))
+                    pending = [u for u in pending if not u.get("voice")]
+                    log("Gemini TTS 한도·일시 오류 — 같은 성우(%s · %s)로 %.0f초 뒤 남은 문단 %d개를 다시 부릅니다 (%d/%d)"
+                        % (gem_voice, gem_lock_model, GEMINI_LOCKED_WAIT, len(pending),
+                           rounds, GEMINI_LOCKED_ROUNDS))
+                    end_wait = time.time() + GEMINI_LOCKED_WAIT
+                    while time.time() < end_wait:
+                        if should_stop and should_stop():
+                            raise InterruptedError("사용자가 중지했습니다")
+                        time.sleep(min(0.5, max(0.0, end_wait - time.time())))
             else:
-                # Gemini 무료 키는 분당 한도가 있다 — 4개를 한꿈에 던지지 않는다
-                workers = 3 if eng == "gemini" else 4
+                # edge-tts 는 무료 키 한도가 없다 — 4개씩
+                workers = 4
                 with ThreadPoolExecutor(max_workers=workers) as ex:
                     list(ex.map(work, todo))
         if errors:
@@ -886,18 +987,27 @@ def build_narration(scenes, workdir, settings, log=print, progress=None, should_
         except Exception as ex:
             if should_stop and should_stop():
                 raise InterruptedError("사용자가 중지했습니다")
-            # v2.3.30 — 성우 전체가 edge-tts 로 갑자기 떨어지지 않게, 남은 문단만 한 번 더 시도한다
-            log("Gemini 성우 한 번 실패(%s) — 2초 뒤 남은 문단만 한 번 더 부릅니다" % str(ex)[:120])
+            if isinstance(ex, InterruptedError):
+                raise
+            if not gemini_tts.is_retryable_error(ex):
+                log("⚠ Gemini 성우(%s · %s) 오류 — 같은 성우로 더 부를 수 없어 편 전체를 중단합니다 "
+                    "(다른 성우로 바꾸지 않음): %s" % (gem_voice, gem_lock_model, str(ex)[:160]))
+                raise RuntimeError("Gemini 성우(%s · %s) 중단 — 다른 성우로 바꾸지 않습니다: %s"
+                                   % (gem_voice, gem_lock_model, str(ex)[:160]))
+            # v2.3.81 — 성우 일관성 하드 가드: Gemini 가 실패해도 edge-tts(다른 목소리)로 갈아타지 않는다.
+            #   같은 모델·같은 성우로 남은 문단만 한 번 더 부르고, 그래도 안 되면 편 전체를 오류로 중단한다.
+            log("Gemini 성우(%s · %s) 실패(%s) — 같은 성우로 2초 뒤 남은 문단만 한 번 더 부릅니다"
+                % (gem_voice, gem_lock_model, str(ex)[:120]))
             time.sleep(2.0)
             try:
                 jobs = run_engine("gemini")
             except Exception as ex2:
                 if should_stop and should_stop():
                     raise InterruptedError("사용자가 중지했습니다")
-                log("Gemini 성우 실패 → 무료 edge-tts 성우로 전환합니다 (%s)" % str(ex2)[:140])
-                engine = "free"
-                sentence_pause = v["sentencePause"]
-                jobs = None
+                log("⚠ Gemini 성우(%s · %s)로 완성하지 못했습니다 — 다른 성우(edge-tts)로 바꾸지 않고 편 전체를 중단합니다: %s"
+                    % (gem_voice, gem_lock_model, str(ex2)[:160]))
+                raise RuntimeError("Gemini 성우(%s · %s) 같은 성우 재시도 끝 실패 — 다른 성우로 바꾸지 않고 중단합니다: %s"
+                                   % (gem_voice, gem_lock_model, str(ex2)[:160]))
     if jobs is None and engine == "typecast":
         try:
             jobs = run_engine("typecast")
@@ -943,8 +1053,11 @@ def build_narration(scenes, workdir, settings, log=print, progress=None, should_
         except Exception as ex:
             if should_stop and should_stop():
                 raise InterruptedError("사용자가 중지했습니다")
-            log("ElevenLabs 실패 → 무료 성우로 전환합니다 (%s)" % str(ex)[:140])
-            engine = "free"
+            # v2.3.81 — 성우 일관성 하드 가드: ElevenLabs 가 실패해도 무료 edge-tts(다른 목소리)로 바꾸지 않는다
+            log("⚠ ElevenLabs 성우(%s)로 완성하지 못했습니다 — 다른 성우(edge-tts)로 바꾸지 않고 편 전체를 중단합니다: %s"
+                % (el_voice, str(ex)[:150]))
+            raise RuntimeError("ElevenLabs 성우(%s) 실패 — 다른 성우로 바꾸지 않고 중단합니다: %s"
+                               % (el_voice, str(ex)[:150]))
     if jobs is None:
         jobs = run_engine("free")
 
@@ -952,6 +1065,31 @@ def build_narration(scenes, workdir, settings, log=print, progress=None, should_
         progress(62, "장면별 음성 이어 붙이는 중…")
 
     used_gemini_doc = (engine == "gemini" and mode_key != "sleep")
+    # v2.3.81 — 문단별 실제 성우 기록(엔진·모델·보이스) → 한 편 성우 혼합 자동 검사·검수보고·업로드 차단 근거
+    voice_units = []
+    for _si, _u in jobs:
+        _v = dict(_u.get("voice") or {})
+        voice_units.append({
+            "scene": int(_si) + 1, "key": str(_u.get("key") or ""),
+            "engine": str(_v.get("engine") or engine_name(engine)),
+            "model": str(_v.get("model") or (gem_lock_model if engine == "gemini" else "")),
+            "voice": str(_v.get("voice") or (gem_voice if engine == "gemini" else voice)),
+        })
+    voice_manifest = {"engine": engine, "units": voice_units,
+                      "geminiLockedModel": gem_lock_model if engine == "gemini" else ""}
+    voice_report = voice_consistency_report(voice_manifest)
+    voice_manifest["summary"] = {"ok": voice_report["ok"], "comboCount": voice_report["comboCount"],
+                                 "combos": voice_report["combos"], "line": voice_report["line"]}
+    try:
+        from .util import write_json
+        write_json(os.path.join(audio_dir, "성우기록.json"), voice_manifest)
+    except Exception:
+        pass
+    if voice_report.get("segments"):
+        if voice_report.get("ok"):
+            log("성우 일관성 검사 통과: " + str(voice_report.get("line") or ""))
+        else:
+            log("⚠ 성우 일관성 검사 실패(성우가 섞였습니다) — " + str(voice_report.get("line") or ""))
     # 문장 사이 쉼 파일 (프로파일 값 · 캐시) — 부호별로 다른 길이를 쓸 수 있어 필요할 때 만든다
     def pause_path(sec):
         try:
@@ -1053,4 +1191,5 @@ def build_narration(scenes, workdir, settings, log=print, progress=None, should_
     if progress:
         progress(100, "음성 완료")
     return {"scenes": scene_audio, "wav": wav, "duration": total, "ffmpeg": ffmpeg,
-            "ffprobe": ffprobe, "engine": engine, "gap": gap}
+            "ffprobe": ffprobe, "engine": engine, "gap": gap,
+            "voiceManifest": voice_manifest, "voiceSummary": voice_report}

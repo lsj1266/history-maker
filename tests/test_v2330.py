@@ -118,7 +118,7 @@ class VersionTest(unittest.TestCase):
         with open(os.path.join(ROOT, "README_사용법.md"), encoding="utf-8") as f:
             readme = f.read()
         self.assertIn("v" + version_mod.VERSION, readme.splitlines()[0])
-        head = readme[:31000]   # v2.3.52 — v2.3.50~52 상단 절이 길어져 12000→16000 · v2.3.60 16000→18000 · v2.3.61 18000→19500 (v2.3.62)·→21500 (v2.3.63)·v2.3.65 21500→24500 · v2.3.80 30000→31000
+        head = readme[:38000]   # v2.3.52 — v2.3.50~52 상단 절이 길어져 12000→16000 · v2.3.60 16000→18000 · v2.3.61 18000→19500 (v2.3.62)·→21500 (v2.3.63)·v2.3.65 21500→24500 · v2.3.80 30000→31000
         for w in ("실사", "다중 컷", "2.3.30"):
             self.assertIn(w, head, w)
 
@@ -513,7 +513,11 @@ class VoiceNaturalTest(unittest.TestCase):
         old = (speech_mod.probe_duration, speech_mod._silence, speech_mod._to_wav,
                speech_mod._concat_wav, speech_mod.run, gtts_mod.synthesize)
         try:
-            def fake_synth(text, out_path, settings=None, ffmpeg=None, log=None, free_only=False, voice=""):
+            def fake_synth(text, out_path, settings=None, ffmpeg=None, log=None, free_only=False,
+                           voice="", only_model="", used=None):
+                if isinstance(used, dict):
+                    used.update({"model": only_model or "gemini-3.8-flash-tts",
+                                 "voice": voice or "Charon"})
                 return synth(text, out_path, voice)
 
             def fake_silence(path, seconds, ffmpeg):
@@ -600,15 +604,26 @@ class VoiceNaturalTest(unittest.TestCase):
             speech_mod._to_wav = lambda src, dst, ffmpeg: open(dst, "wb").write(b"wav" + b"0" * 3000)
             speech_mod._concat_wav = fake_concat
             speech_mod.run = lambda *a, **k: None
-            gtts_mod.synthesize = lambda text, out_path, settings=None, ffmpeg=None, log=None, \
-                free_only=False, voice="": flaky(text, out_path, voice)
+
+            def fake_synth(text, out_path, settings=None, ffmpeg=None, log=None,
+                           free_only=False, voice="", only_model="", used=None):
+                if isinstance(used, dict):
+                    used.update({"model": only_model or "gemini-3.8-flash-tts",
+                                 "voice": voice or "Charon"})
+                return flaky(text, out_path, voice)
+            gtts_mod.synthesize = fake_synth
+            _old_wait = speech_mod.GEMINI_LOCKED_WAIT
+            speech_mod.GEMINI_LOCKED_WAIT = 0.01
             scenes = [{"text": "첫 문장입니다. 두 번째 문장입니다.", "heading": "장면 1"}]
-            got = speech_mod.build_narration(
-                scenes, td, {"geminiKeys": ["k1"], "mode": "history", "geminiUseKoVoice": False},
-                log=lambda m: logs.append(str(m)))
+            try:
+                got = speech_mod.build_narration(
+                    scenes, td, {"geminiKeys": ["k1"], "mode": "history", "geminiUseKoVoice": False},
+                    log=lambda m: logs.append(str(m)))
+            finally:
+                speech_mod.GEMINI_LOCKED_WAIT = _old_wait
             self.assertEqual(got["engine"], "gemini")        # 바로 edge 로 떨어지지 않는다
             self.assertEqual(state["n"], 2)                  # 한 번 더 시도
-            self.assertTrue(any("한 번 더" in m for m in logs))
+            self.assertTrue(any("같은 성우" in m for m in logs))
         finally:
             (speech_mod.probe_duration, speech_mod._silence, speech_mod._to_wav,
              speech_mod._concat_wav, speech_mod.run, gtts_mod.synthesize) = old
