@@ -45,7 +45,7 @@ MAX_BUSY_POLLS = 1440         # 작업 중이라 기다리는 최대 횟수 (15�
 # v2.3.62 — audio_fix: 기존 쇼츠의 지지직 잡음을 지우고 -14 LUFS로 보정해 일부공개로 새로 올린다
 # v2.3.65 — voice_sample: 같은 문장을 Gemini 무료 TTS · Typecast 용식 캐시 · 로컬 Qwen3-TTS 로 비교(0원)
 # v2.3.67 — cutaway_shorts: 0원 9:16 단면도 애니메이션 쇼츠 (elevator_safety_drop · Gemini 무료 Charon · 합성 SFX)
-KINDS = ("auto_batch", "clean_previews", "stop", "cancel", "upload_task", "reshorts_task", "reassemble", "repack", "audio_fix", "voice_sample", "cutaway_shorts")
+KINDS = ("auto_batch", "clean_previews", "stop", "cancel", "upload_task", "reshorts_task", "reassemble", "repack", "audio_fix", "voice_sample", "cutaway_shorts", "video_privacy")
 # v2.3.41 — 원격 1줄 지시 완주 경로: approved:true + 주제(또는 "auto") 한 줄만 보내면
 #   대분(8분 30초 4,400~5,000자 + 쇼츠) → TTS → 실사/클립 → 본편·쇼츠 MP4 → 제목·설명·고정댓글 체크표까지 자동 제작
 KIND_ALIASES = {"one": "auto_batch", "one_shot": "auto_batch", "oneshot": "auto_batch",
@@ -414,6 +414,8 @@ def normalize(raw):
         "taskId": str(raw.get("taskId") or raw.get("task_id") or raw.get("batchId") or "").strip()[:80],
         # v2.3.48 — reshorts_task: taskId 대신 본편 videoId 로도 대상을 찾는다
         "videoId": str(raw.get("videoId") or raw.get("video_id") or "").strip()[:40],
+        # v2.3.87 — video_privacy: 이미 올린 영상의 공개 상태 (unlisted · private · public)
+        "privacy": str(raw.get("privacy") or raw.get("privacyStatus") or "").strip().lower()[:12],
         "publishMode": str(raw.get("publishMode") or raw.get("publish_mode") or "").strip().lower()[:30],
         "publishAt": str(raw.get("publishAt") or raw.get("publish_at") or "").strip()[:40],
         "force": (raw.get("force") is True),
@@ -639,6 +641,9 @@ def command_label(cmd):
         tt = str(cmd.get("title") or "").strip()
         pm = str(cmd.get("publishMode") or cmd.get("action") or "").strip() or "?"
         return "🎬 단면도 애니 쇼츠 · %s%s (%s)" % (sc[:24], (" · " + tt[:24]) if tt else "", pm)
+    if str(cmd.get("kind") or "") == "video_privacy":
+        return "🔒 원격 공개상태 · %s → %s" % (str(cmd.get("videoId") or "?")[:16],
+                                              str(cmd.get("privacy") or "unlisted")[:12])
     topic = str(cmd.get("topic") or "").strip()
     n = clamp_count(cmd.get("count"))
     if cmd.get("oneShot"):

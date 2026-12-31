@@ -930,6 +930,45 @@ def post_comment(video_id, text, token=None, log=print, mode=None, channel=None)
             "pinHint": story_mod.PIN_HINT}
 
 
+# ------------------------------------------------------------------ 공개 상태 변경 (v2.3.87)
+def set_video_privacy(video_id, privacy="unlisted", token=None, log=None, mode=None, channel=None):
+    """v2.3.87 — 이미 올린 영상의 공개 상태만 바꾼다 (videos.list part=status → videos.update part=status).
+
+    · 퀄리티(제목·설명·태그)는 건드리지 않고 status.privacyStatus 만 바꿔 PUT 한다.
+    · 그 사이 새 공지·댓글을 잃지 않게 현재 status 를 읽어 합쳐 PUT 한다.
+    · 돌려주는 dict: {id, privacy, previous, ok}
+    """
+    vid = str(video_id or "").strip()
+    pv = str(privacy or "").strip().lower()
+    if not vid:
+        raise YouTubeError("공개 상태를 바꿀 영상 ID가 없습니다.")
+    if pv not in ("public", "unlisted", "private"):
+        raise YouTubeError("공개 상태는 public · unlisted · private 중 하나여야 합니다: %s" % pv[:20])
+    mode = story_mod.normalize_mode(mode or active_mode())
+    tok = token or _bearer(mode, channel=channel)
+    hdr = {"Authorization": "Bearer " + tok, "User-Agent": UA}
+    status, _h, body = _http("GET", API + "/videos?part=status&id=" + urllib.parse.quote(vid),
+                             headers=hdr, timeout=60)
+    if status != 200:
+        raise YouTubeError(_api_error(status, body))
+    d = _json_body(body)
+    items = d.get("items") or []
+    if not items:
+        raise YouTubeError("영상 %s 를 찾지 못했습니다 (이 채널의 영상이 아니거나 ID 오류입니다)." % vid)
+    cur = dict(items[0].get("status") or {})
+    prev = str(cur.get("privacyStatus") or "")
+    new = {k: cur.get(k) for k in ("privacyStatus", "embeddable", "license", "publicStatsViewable",
+                                    "selfDeclaredMadeForKids", "containsSyntheticMedia", "uploadStatus",
+                                    "madeForKids")
+           if k in cur}
+    new["privacyStatus"] = pv
+    out = _yt_api("PUT", API + "/videos?part=status", tok, {"id": vid, "status": new}, timeout=60)
+    got = str(((out.get("status") or {}).get("privacyStatus")) or pv)
+    if log:
+        log("영상 %s 공개 상태 %s → %s 로 바꿨습니다" % (vid, prev or "?", got))
+    return {"ok": True, "id": vid, "privacy": got, "previous": prev}
+
+
 # ------------------------------------------------------------------ 업로드
 def build_video_body(title, description, tags=None, privacy="private", publish_at=None,
                      category_id=CATEGORY_EDUCATION, made_for_kids=False, language="ko",

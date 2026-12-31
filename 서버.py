@@ -4034,9 +4034,36 @@ def _remote_cutaway_shorts_task(cmd):
     return res
 
 
+def _remote_video_privacy_task(cmd):
+    """v2.3.87 — 🔒 원격 공개상태: 이미 올린 영상의 공개 상태만 바꾼다 (videos.update part=status · 제목·설명 권장은 그대로)."""
+    if RUNNING.get("id"):
+        return {"ok": False, "retry": True,
+                "error": "지금 작업이 진행 중입니다 — 끝난 뒤에 공개 상태를 바꿉니다"}
+    vid = str((cmd or {}).get("videoId") or "").strip()
+    pv = str((cmd or {}).get("privacy") or "unlisted").strip().lower()
+    ch_ref = str((cmd or {}).get("channelId") or (cmd or {}).get("channel_id") or "").strip()
+    _ch_arg = _yt_channel_arg(ch_ref)
+    mode = "story"
+    try:
+        token = _yt_token(mode, _ch_arg or None)
+        res = yt_mod.set_video_privacy(vid, pv, token=token, mode=mode, channel=_ch_arg or None,
+                                       log=lambda m: print("[원격] " + str(m), flush=True))
+    except Exception as ex:
+        msg = "공개 상태 변경 실패: %s" % str(ex)[:200]
+        print("[원격] " + msg, flush=True)
+        return {"ok": False, "error": msg, "message": msg}
+    msg = "영상 %s 공개 상태 %s → %s" % (vid, res.get("previous") or "?", res.get("privacy"))
+    print("[원격] " + msg, flush=True)
+    res.update({"batchId": "video_privacy", "topics": [msg], "message": msg})
+    _hb_event("원격 공개상태 변경")
+    return res
+
+
 def _remote_execute(cmd):
     """원격 명령 1건 → 자동 제작 큐 또는 불량 영상 정리. 실패 이유를 상태에 그대로 남긴다."""
     kind = str((cmd or {}).get("kind") or "auto_batch")
+    if kind == "video_privacy":
+        return _remote_video_privacy_task(cmd)
     if kind == "upload_task":
         # v2.3.42 — 완성된 로컬 작업을 원격으로 YouTube 업로드 (upload:true 가드 포함)
         return _remote_upload_task(cmd)
