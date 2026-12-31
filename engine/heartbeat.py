@@ -365,9 +365,29 @@ def build_state(snapshot=None, settings=None, status=None, updater=None, now=Non
         # v2.3.54 — 마지막 실패 사유·제작로그 마지막 15줄 (키·토큰은 가림) — 원격에서 원인을 바로 본다
         "lastError": last_error,
         "lastLogTail": log_tail,
+        # v2.3.86 — 🐕 이웃 깨우기 진단 요약(원격에서 바로 본다) : checkedAt · server4311 · updaterProc · ghRead ·
+        #   heartbeatAgeMs · version · acts[최근 5줄] · lastError · lastWakeAt · consecutive
+        "roiWake": _roi_wake_state(snap.get("roiWake")),
         "stateUrl": state_url(cfg["repo"], cfg["branch"]),
     }
     return state
+
+
+def _roi_wake_state(rw):
+    """v2.3.86 — roiWake 요약을 history_state 에 실을 크기로 다듬는다 (키·토큰 없음)."""
+    if not isinstance(rw, dict):
+        return {}
+    out = {}
+    for k in ("checkedAt", "server4311", "updaterProc", "ghRead", "ghVersion", "ghAt",
+              "heartbeatAgeMs", "version", "lastError", "lastWakeAt", "consecutive",
+              "cooldownUntil", "wakeCount", "checkedCount", "last"):
+        if k in rw:
+            v = rw.get(k)
+            out[k] = str(v)[:80] if isinstance(v, str) else v
+    acts = rw.get("acts")
+    if isinstance(acts, list):
+        out["acts"] = [str(x)[:200] for x in acts[-5:]]
+    return out
 
 
 def payload_bytes(state):
