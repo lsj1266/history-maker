@@ -1,6 +1,6 @@
 {
-  "id": "2026-12-31-algobomyeon-audiobook-2k-ep2",
-  "title": "🎧 알고보면 TV 오디오북 2K 2편 (로컬 저장 · 업로드 안 함) — 인생 2막·노후 지혜 새 주제 · Typecast Yongsik 고정",
+  "id": "2026-12-31-algobomyeon-stickman-empathy-shorts-1",
+  "title": "🏃 2D 졸라맨 현실 공감 쇼츠 1편 (짧은 본편 5분 + 9:16 졸라맨 쇼츠 · 로컬 저장 · 업로드 안 함)",
   "approved": true,
   "kind": "auto_batch",
   "channelId": "algobomyeon",
@@ -9,10 +9,10 @@
   "mode": "story",
   "format": "story",
   "layout": "audiobook",
-  "minutes": 9,
-  "targetMinutes": 9,
+  "minutes": 5,
+  "targetMinutes": 5,
   "count": 1,
-  "topic": "월 120만 원 연금으로도 여유 있는 71세 부부의 장부",
+  "topic": "월세와 카드값을 내고도 웃는 아빠 — 아무도 모르는 가장의 하루",
   "voiceEngine": "typecast",
   "typecastVoiceName": "Yongsik",
   "typecastVoiceId": "tc_5feb2085cca1a479e73bac37",
@@ -21,11 +21,11 @@
   "typecastEmotion": "smart",
   "freeOnly": true,
   "paidImage": false,
-  "shorts": false,
+  "shorts": true,
   "publishMode": "local",
   "upload": false,
   "thumbnailBadge": "off",
   "minVersion": "2.3.88",
-  "createdAt": "2026-12-31T10:08:00Z",
-  "note": "성재님 「다음영상만들어」 지시. v2.3.88 그대로(코드 수정·배포·유료 API 없음 · 0원) 알고보면 TV 오디오북 라디오형 2K 2편을 로컬 미리보기로 제작. 채널은 1호 알고보면 TV 프로필 channelId 'algobomyeon'(승계 토큰 youtube_token_health.json · 3호 senior_radio 는 미연결 토큰 슬롯이라 쓰지 않음). 1편 「명절에 무시하던 며느리가 ... 통장을 본 순간」(사이다·반전 · pI_uHJF-mbo 공개)과 겹치지 않는 5갈래 로테이션 2번 갈래 '인생 2막·노후 지혜' 새 주제 「월 120만 원 연금으로도 여유 있는 71세 부부의 장부」. mode story · preset/subtitlePreset senior · layout audiobook(배경 2장 2K + 큰 자막 + 하단 파형 + 핵심 액자 카드 9장) · 9분(45장면) · Typecast Yongsik tc_5feb2085cca1a479e73bac37 ssfm-v30 tempo 0.9 smart 고정 · freeOnly true / paidImage false(실사 전용 · AI 폴백 0) · thumbnailBadge off · publishMode local · upload false · shorts false · minVersion 2.3.88. 완성되면 눈 검수 후 성재님께 보고. 기존 pI_uHJF-mbo · rB0ALoCK_dA · 머니체크 TV 무접촉."
+  "createdAt": "2026-12-31T11:55:00Z",
+  "note": "성재님 「이렇게 만들자」 — 벤치마킹 쇼츠 악뉴스(0:28 「아빠는 오늘도 가족을 지킵니다… 아무도 모르는 아빠의 하루」 #졸라맨 #현실공감 #가족 #가장) 확정. v2.3.88 그대로(코드 수정·배포·유료 API 없음 · 0원). 9분 오디오북 2편(auto261231-190821-967) 완료 뒤 이어서 실행. v2.3.88 에는 story/senior 전용 쇼츠 단독 명령이 없어(reshorts_task 는 health 전용·upload:true 필수) 기존 경로 그대로 auto_batch + shorts:true → 본편 5단계에서 「본편 앞 0~45초 대사 + 2D 졸라맨 9:16 + 큰 자막 + 96BPM 잔잔 BGM + 끝 4초 본편 유도 카드」 쇼츠_예고편.mp4 가 함께 생성됨. 짧은 본편(5분·25장면·오디오북 레이아웃)도 로컬 저장만(upload false). 주제는 steering 의 현실 공감 소재(월세·카드값·보험료·가족·가장)로 새로 뽑음. Typecast Yongsik tc_5feb2085cca1a479e73bac37 ssfm-v30 tempo 0.9 smart 고정 · freeOnly true / paidImage false · thumbnailBadge off · minVersion 2.3.88. 기존 pI_uHJF-mbo · rB0ALoCK_dA · 머니체크 TV 무접촉."
 }
