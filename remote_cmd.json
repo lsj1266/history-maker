@@ -1,12 +1,12 @@
 {
-  "id": "2027-01-01-algobomyeon-stickman-shorts-1-public-flip",
-  "title": "🔒 2D 졸라맨 쇼츠 1편 쇼츠만 공개 전환 (pf8fTawdybU unlisted → public · 본편 _Ec7-3GhDY0 일부공개 유지)",
+  "id": "2027-01-01-algobomyeon-stickman-shorts-1-private",
+  "title": "🔒 2D 졸라맨 쇼츠 1편 비공개 전환 (pf8fTawdybU public → private · 사연 톤 불일치·자막 겹침)",
   "approved": true,
   "kind": "video_privacy",
   "videoId": "pf8fTawdybU",
-  "privacy": "public",
+  "privacy": "private",
   "channelId": "algobomyeon",
   "minVersion": "2.3.87",
-  "createdAt": "2026-12-31T22:34:30Z",
-  "note": "② 단계 — ① upload_task(2027-01-01-algobomyeon-stickman-shorts-1-public-upload · 07:30:41~07:31:47 ran)로 일부공개 업로드된 3:54 본편 https://youtu.be/_Ec7-3GhDY0 (unlisted) 와 53.9초 2D 졸라맨 쇼츠 https://youtu.be/pf8fTawdybU (unlisted, 제목 「월세와 카드값을 내고도 웃는 아빠의 비밀 #Shorts」) 중 쇼츠만 공개(public)로 전환. 본편은 일부공개 유지(쇼츠 설명란의 본편 링크가 죽지 않게). 성재님 승인 「이대로 알고보면 TV 공개 업로드 (반응부터 보기)」 · 로이 결정 2단계 안전 대안. 다른 영상(pI_uHJF-mbo · rB0ALoCK_dA · 1wSLqMn7fkw · 머니체크 TV) 무접촉."
+  "createdAt": "2026-12-31T22:42:09Z",
+  "note": "성재님 승인 「그래」 — 2D 졸라맨 공감 쇼츠 1편 https://youtu.be/pf8fTawdybU (「월세와 카드값을 내고도 웃는 아빠의 비밀 #Shorts」, 53.9초 · 알고보면 TV · 07:34 public 전환됨)가 사연 톤과 안 어울리고 자막도 겹친다며 비공개(private) 전환 지시. 같은 편 3:54 본편 https://youtu.be/_Ec7-3GhDY0 은 일부공개(unlisted) 그대로 유지, 다른 영상(pI_uHJF-mbo · rB0ALoCK_dA · 1wSLqMn7fkw · 머니체크 TV) 무접촉. 코드 수정·재렌더 없음 — 공개상태만 변경."
 }
