@@ -2,25 +2,21 @@
   "schema": 1,
   "what": "히스토리메이커 실시간 상태 — 프로그램이 자동으로 씁니다 (로이가 바로 읽는 파일)",
   "version": "2.3.87",
-  "updatedAt": "2026-12-31 16:02:43",
-  "updatedAtIso": "2026-12-31T16:02:43+09:00",
+  "updatedAt": "2026-12-31 16:02:45",
+  "updatedAtIso": "2026-12-31T16:02:45+09:00",
   "device": "DESKTOP-JKR3KH6",
-  "status": "running",
-  "statusNote": "제작 중 — 📤 원격 업로드 · auto261231-134208-416 (public) · 원격 명령",
-  "currentTask": {
+  "status": "idle",
+  "statusNote": "쉬는 중 — 최신 버전 확인됨 (2026-12-31 15:57:56)",
+  "currentTask": null,
+  "lastTask": {
     "id": "2026-12-31-algobomyeon-yongsik-15m-public-upload",
     "kind": "remote",
     "title": "📤 원격 업로드 · auto261231-134208-416 (public)",
-    "step": 0,
     "stepName": "원격 명령",
-    "message": "실행 중",
     "overall": 0.0,
-    "percent": 0.0,
-    "stepPct": 0.0,
-    "elapsed": 0,
-    "count": 1
+    "count": 1,
+    "endedAt": "2026-12-31 16:02:43"
   },
-  "lastTask": null,
   "updater": {
     "enabled": true,
     "version": "2.3.87",
@@ -42,11 +38,11 @@
   "keySummary": "무료 Gemini 5개 · 유료 Gemini · Typecast · Pixabay · Hugging Face",
   "remote": {
     "lastCheck": "2026-12-31 16:02:43",
-    "lastResult": "running",
+    "lastResult": "skipped",
     "lastId": "2026-12-31-algobomyeon-yongsik-15m-public-upload",
     "lastTitle": "📤 원격 업로드 · auto261231-134208-416 (public)",
-    "current": "📤 원격 업로드 · auto261231-134208-416 (public)",
-    "lastMessage": "실행 중",
+    "current": "",
+    "lastMessage": "already_uploaded — 이미 업로드된 작업입니다 (videoId rB0ALoCK_dA · https://youtu.be/rB0ALoCK_dA). force:true 이면 다시 올립니다.",
     "lastError": ""
   },
   "lastError": "",
