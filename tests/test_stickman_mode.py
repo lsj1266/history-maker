@@ -640,7 +640,7 @@ class EngineBranchTest(unittest.TestCase):
         try:
             out = img_mod.build_image_plan(
                 self._scenes(), {"title": "t"}, self.tmp, log=lambda *_: None,
-                settings={"imageEngine": "free", "hfToken": "hf_tok", "mode": "story"})
+                settings={"imageEngine": "free", "hfToken": "hf_tok", "mode": "story", "storyPreset": "issue"})
         finally:
             img_mod._hf_images, img_mod._free_ai_images = old
         self.assertEqual(calls.get("hf"), "hf_tok")
@@ -664,7 +664,7 @@ class EngineBranchTest(unittest.TestCase):
         try:
             img_mod.build_image_plan(self._scenes(), {"title": "t"}, self.tmp,
                                      log=lambda *_: None,
-                                     settings={"imageEngine": "free", "mode": "story"})
+                                     settings={"imageEngine": "free", "mode": "story", "storyPreset": "issue"})
         finally:
             img_mod._hf_images, img_mod._free_ai_images = old
         self.assertNotIn("hf", calls)
@@ -687,7 +687,7 @@ class EngineBranchTest(unittest.TestCase):
         try:
             out = img_mod.build_image_plan(
                 self._scenes(3), {"title": "t"}, self.tmp, log=lambda *_: None,
-                settings={"imageEngine": "hf", "hfToken": "hf_tok", "mode": "story"})
+                settings={"imageEngine": "hf", "hfToken": "hf_tok", "mode": "story", "storyPreset": "issue"})
         finally:
             img_mod._hf_images, img_mod._free_ai_images = old
         self.assertEqual(calls.get("free"), [0, 1, 2])

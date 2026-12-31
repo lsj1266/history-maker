@@ -618,7 +618,8 @@ class VoiceFixTest(unittest.TestCase):
     def test_server_normalizes_build_narration_with_effective_mode(self):
         """hm-12 사고: PC 설정은 sleep 인데 이번 실행은 history — 실행 mode 를 넘겨 정속으로 돈다."""
         src = open(os.path.join(ROOT, "서버.py"), encoding="utf-8").read()
-        self.assertIn('speech_mod.build_narration(\n            scenes, job.folder, dict(s, mode=mode)', src)
+        # v2.3.88 — narration settings 에 storyPreset 도 함께 (시니어 라디오 성우 고정·호흡 판정)
+        self.assertIn('speech_mod.build_narration(\n            scenes, job.folder, dict(s, mode=mode, storyPreset=preset)', src)
 
     def test_server_infographic_wiring(self):
         srv = _server()

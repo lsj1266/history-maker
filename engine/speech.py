@@ -35,6 +35,8 @@ GEMINI_PAUSE_EXTRA = 0.10
 #   문장 끝 부호에 맞춘 미세 무음(0.25~0.5초)을 둔다 (edge-tts·sleep 경로는 기존 값 그대로).
 GEMINI_DOC_PAUSE = 0.30
 GEMINI_PAUSE_MAX = 0.50
+# v2.3.88 — 🎙 인생사연 라디오(senior) 기본 호흡: 문단(2~3문장) 사이 0.45초 휴지 → 과장·급함 없이 담담하고 따뜻한 라디오 톤
+SENIOR_RADIO_PAUSE = 0.45
 GEMINI_UNIT_CHARS = 170
 GEMINI_UNIT_SENTENCES = 3
 # v2.3.54 — Typecast 는 문단을 하나씩(workers=1) 순서대로 부르고 요청 사이 이만큼 쉰다(0.3~0.5초)
@@ -184,6 +186,14 @@ def resolve_engine(settings):
       · freeOnly(0원 고정)면 유료 키는 쓰지 않고 무료 Gemini 키만 쓴다
     """
     s = dict(settings or {})
+    # v2.3.88 — 🎙 인생사연 라디오(story · senior) 성우 절대 고정: Typecast · ssfm-v30 · Yongsik · tempo 0.9
+    #   한 문단이라도 실패하면 다른 성우(Gemini · edge-tts)로 절대 갈아타지 않고 안전 중단한다.
+    try:
+        from . import story as _story_mod
+        if _story_mod.is_senior(s.get("mode"), s.get("storyPreset") or s.get("preset") or ""):
+            return "typecast"
+    except Exception:
+        pass
     free_only = bool(s.get("freeOnly"))
     choice = str(s.get("voiceEngine") or "").strip().lower()
     has_gemini = gemini_tts.available(s, free_only=free_only)
@@ -777,6 +787,13 @@ def build_narration(scenes, workdir, settings, log=print, progress=None, should_
                 % (typecast_tts.voice_name(settings or {}), tc_voice, tc_tempo, tc_emotion))
         if mode_key != "sleep":
             sentence_pause = GEMINI_DOC_PAUSE
+        try:
+            from . import story as _story_mod
+            if _story_mod.is_senior(mode_key, (settings or {}).get("storyPreset") or ""):
+                # v2.3.88 — 시니어 라디오 기본: 문단 사이 더 여유 있는 호흡(담담·따뜻한 라디오 톤)
+                sentence_pause = SENIOR_RADIO_PAUSE
+        except Exception:
+            pass
     if reuse_only:
         log("성우 재사용 모드 — 이미 받아 둔 음성 캐시만 이어 붙입니다 (Typecast·Gemini 등 TTS 새 호출 0회)")
     if engine == "elevenlabs" and not (el_key and el_voice):

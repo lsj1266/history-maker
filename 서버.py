@@ -439,6 +439,9 @@ def _norm_minutes(v, mode="", preset=""):
     if story_mod.is_essay(mode):
         # v2.3.34 — 교양·철학 만화 정리는 10~12분 비교 정리(15분 슬롯 → 실제 11.5분 호흡), 5분은 짧은 판
         return 15 if m >= 10 else 5
+    if story_mod.is_senior(mode, preset) and 8 <= m <= 12:
+        # v2.3.88 — 🎧 인생사연 라디오 오디오북은 8~10분(9분) 편성 (45장면 · 액자 카드 9곳)
+        return 9
     if m in SUPPORTED_MINUTES:
         return m
     if m <= 0:
@@ -827,6 +830,13 @@ def run_pipeline(job, plan_override=None, script_override=None):
             (health_mod.CHANNEL_HANDLE if _ch_name == health_mod.DEFAULT_CHANNEL_NAME else "")
         if _ch:
             job.log("채널: " + channels_mod.channel_line(_ch))
+        # v2.3.88 — 🎧 인생사연 라디오 오디오북 레이아웃 (story · senior 기본)
+        _layout_in = str((job.base or {}).get("layout") or s.get("layout") or "").strip().lower()
+        try:
+            from engine import audiobook as audiobook_mod
+            _audiobook_on = audiobook_mod.is_audiobook(mode, preset, {"layout": _layout_in})
+        except Exception:
+            _audiobook_on = False
         _axis = ""
         if story_mod.is_health(mode):
             _axis = helmand_mod.normalize_axis((job.base or {}).get("axis") or "", default="")
@@ -1482,7 +1492,7 @@ def run_pipeline(job, plan_override=None, script_override=None):
                     sub_images = img_mod.build_image_plan(
                         sub_scenes, data, job.folder, log=job.log,
                         progress=_progress(job, 3, 0, 100), should_stop=job.stop.is_set,
-                        stats=job.stats, settings=dict(s, mode=mode, storyPreset=preset), plan=plan)
+                        stats=job.stats, settings=dict(s, mode=mode, storyPreset=preset, layout=_layout_in), plan=plan)
                     scene_images = info_mod.expand_images(sub_images, picks, len(scenes))
                     info_reuse = len(picks) < len(scenes)
                     job.log("저비용 그림: %d장만 만들어 %d장면에 줌/패닝·오버레이로 재활용합니다 (유료 그림 비용 최소)"
@@ -1491,13 +1501,13 @@ def run_pipeline(job, plan_override=None, script_override=None):
                     scene_images = img_mod.build_image_plan(
                         scenes, data, job.folder, log=job.log, progress=_progress(job, 3, 0, 100),
                         should_stop=job.stop.is_set, stats=job.stats,
-                        settings=dict(s, mode=mode, storyPreset=preset), plan=plan)
+                        settings=dict(s, mode=mode, storyPreset=preset, layout=_layout_in), plan=plan)
                 info_fallback_images = scene_images
             else:
                 scene_images = img_mod.build_image_plan(
                     scenes, data, job.folder, log=job.log, progress=_progress(job, 3, 0, 100),
                     should_stop=job.stop.is_set, stats=job.stats,
-                    settings=dict(s, mode=mode, storyPreset=preset), plan=plan)
+                    settings=dict(s, mode=mode, storyPreset=preset, layout=_layout_in), plan=plan)
         _check_stop(job)
         if not scene_images:
             raise RuntimeError("그림을 준비하지 못했습니다.")
@@ -1505,7 +1515,7 @@ def run_pipeline(job, plan_override=None, script_override=None):
         # v2.3.23 — 수면 낭독(배경 1~3장 순환)·랭킹 차트(시점별 차트 프레임)는 의도된 반복이라 건너뛰다
         # v2.3.28 — 인포그래픽 저비용 재활용도 의도된 반복이라 건너뛴다
         if not (stick or sleep_on or chart_on or info_reuse or health_on or essay_on
-                or (info_on and info_photo_first)):
+                or (info_on and info_photo_first) or _audiobook_on):
             try:
                 st0 = img_mod.uniqueness_stats_records(scene_images)
                 if int(st0.get("duplicates") or 0) > 0:
@@ -1580,7 +1590,7 @@ def run_pipeline(job, plan_override=None, script_override=None):
         # v2.3.58 — 재조립(_reuse_tts)은 성우 재사용 모드: 캐시만 이어 붙이고 새 TTS 호출 0회
         #   (캐시가 비면 build_narration 안에서 기존 audio/scene_*.wav 로 되살린다)
         narration = speech_mod.build_narration(
-            scenes, job.folder, dict(s, mode=mode), log=job.log, progress=_progress(job, 4, 0, 85),
+            scenes, job.folder, dict(s, mode=mode, storyPreset=preset), log=job.log, progress=_progress(job, 4, 0, 85),
             should_stop=job.stop.is_set)
         _check_stop(job)
         job.stats["voice_chars"] = sum(len(x["text"]) for x in scenes)
@@ -1608,6 +1618,9 @@ def run_pipeline(job, plan_override=None, script_override=None):
             bgm_vol = max(base_vol, 0.16)
             amb_label = {"rain": "잔잔한 빗소리", "fireplace": "벽난로 모닥불",
                          "night": "밤 공기 드론"}.get(bgm_style, bgm_style)
+        elif _audiobook_on:
+            # v2.3.88 — 오디오북 라디오: 어둡고 무거운 첼로 대신 잔잔하고 편안한 BGM
+            bgm_style, bgm_vol, amb_label = "calm", base_vol, "잔잔한 마림바"
         else:
             bgm_style, bgm_vol, amb_label = "doc", base_vol, "첼로"
         music_mod.make_bgm(bgm_path, total_audio + 6, volume=bgm_vol, style=bgm_style)
@@ -1902,9 +1915,15 @@ def run_pipeline(job, plan_override=None, script_override=None):
                     job.log("인포그래픽 다중 컷: " + info_mod.cut_summary(cut_info))
             except Exception as ex:
                 job.log("인포그래픽 다중 컷을 만들지 못해 장면당 1컷으로 계속합니다: %s" % str(ex)[:160])
+        # v2.3.88 — 출력 해상도: 시니어 인생사연은 기본 2K(2560×1440), 설정 renderQuality 로 조정
+        try:
+            _render_size = video_mod.render_size_for(s, mode, preset)
+        except Exception:
+            _render_size = None
         final = video_mod.render(scene_plan, job.folder, mixed, log=job.log,
                                  progress=_progress(job, 5, 0, 100),
                                  should_stop=job.stop.is_set, bgm_volume=bgm_vol,
+                                 size=_render_size, waveform=bool(_audiobook_on),
                                  grade=("null" if (stick or chart_on) else
                                         (video_mod.SLEEP_GRADE if sleep_on else
                                          (video_mod.ESSAY_GRADE if essay_on else
@@ -1998,8 +2017,12 @@ def run_pipeline(job, plan_override=None, script_override=None):
                           channel=_ch)
         if job.base.get("structure"):
             meta["structure"] = str(job.base.get("structure") or "")
-        if _ch and _ch.get("disclaimer"):
+        if _ch and _ch.get("disclaimer") and not story_mod.is_story(mode):
             meta["channelDisclaimer"] = str(_ch.get("disclaimer"))
+        if story_mod.is_story(mode):
+            # v2.3.88 — 시니어 사연 설명란에는 옛 건강 채널 면책 문구를 절대 넣지 않는다
+            meta["channelDisclaimer"] = ""
+            meta["description"] = story_mod.scrub_health_disclaimer(meta.get("description") or "")
         if story_mod.is_health(mode) and curiosity_mod.is_curiosity_preset(preset):
             # v2.3.50 — 일상·도시 원리: '의학적 진단' 고지 대신 공개 자료·예시 수치 고지(notices 에 포함)
             meta["channelDisclaimer"] = ""
@@ -2098,6 +2121,12 @@ def run_pipeline(job, plan_override=None, script_override=None):
             job.log("썸네일 2종 완성 (A/B 테스트용)")
         ad_breaks = _ad_breaks(scene_plan, dur, xfade=xfade_v)
         credits = _credits(scene_images)
+        try:
+            _stock_line = _stock_credit_line(scene_images)
+            if _stock_line:
+                meta["stockCreditLine"] = _stock_line
+        except Exception:
+            pass
         shorts = ""
         shorts_info = {}
         health_shorts = health_on and bool(pace_mod.normalize(s).get("enabled", True))
@@ -3105,6 +3134,17 @@ def start_auto_batch(b):
         except Exception:
             s["sentencePause"] = speech_mod.NORMAL_PAUSE
     _apply_typecast_voice(s, b)
+    if story_mod.is_senior(mode, preset):
+        # v2.3.88 — 🎙 인생사연 라디오 성우 절대 고정: Typecast · ssfm-v30 · Yongsik · tempo 0.9 · smart
+        #   한 문단이라도 실패하면 다른 성우로 갈아타지 않고 안전 중단(성우 일관성 검사 통과 필수)
+        s["voiceEngine"] = "typecast"
+        s["typecastVoiceId"] = typecast_mod.DEFAULT_VOICE_ID
+        s["typecastModel"] = typecast_mod.DEFAULT_MODEL
+        s["typecastTempo"] = typecast_mod.DEFAULT_TEMPO
+        s["typecastEmotion"] = typecast_mod.DEFAULT_EMOTION
+        s["sentencePause"] = speech_mod.SENIOR_RADIO_PAUSE
+        if not str(b.get("layout") or "").strip():
+            s["layout"] = "audiobook"
     # v2.3.54 — 핵심 원리 유료 AI 설명 그림(Nano Banana 3 · health+curiosity 전용 · 최대 30장)
     _paid_explain = _apply_paid_explain(s, b, mode, preset)
     # v2.3.58 — 무료 스톡 0% 모드 (Pixabay 실사 스톡 차단 · AI 설명 그림 + 핵심 문구 카드)
@@ -3362,7 +3402,7 @@ def start_auto_batch(b):
     batch = BatchJob(topics, minutes,
                      {"shorts": bool(b.get("shorts", True)), "sceneSec": sc,
                       "category": category, "mode": mode, "preset": preset, "yt": yt_info,
-                      "channelId": _ch_id,
+                      "channelId": _ch_id, "layout": str(s.get("layout") or ""),
                       "subs": bool(b.get("subs", s.get("storySubs", True))),
                       "autoComment": bool(b.get("autoComment", s.get("autoComment", True))),
                       "thumbnailBadge": _tb_choice,
@@ -3948,7 +3988,8 @@ def _remote_audio_fix_task(cmd):
 
 
 def _remote_cutaway_shorts_task(cmd):
-    """v2.3.82 — 🐕 이웃 깨우기(로이창고 4311 살아 있게) — cutaway_shorts 그대로.
+    """v2.3.88 — 🎧 인생사연 라디오 오디오북 정식 포맷(2K·실사·성우 고정·주제 5갈래) — cutaway_shorts 그대로.
+    v2.3.82 — 🐕 이웃 깨우기(로이창고 4311 살아 있게) — cutaway_shorts 그대로.
     v2.3.81 — 🎙 성우 일관성 하드 가드 + 🖼 그림 밝기 가드 — cutaway_shorts 그대로.
     v2.3.80 — 📤 승계 채널(1호 알고보면 TV) story 토큰 슬롯 폴백(health) — cutaway_shorts 그대로.
     v2.3.79 — 🎧 대본 상한 30분 · thumbnailBadge off 수리 · 참고 자료 필터 · 구도 교대 — cutaway_shorts 그대로.
@@ -4268,8 +4309,15 @@ def _quality_gate(job, scene_images, narration):
     # v2.3.23 — 수면 낭독(고화질 배경 1~3장 순환)·랭킹 차트(시점별 차트 프레임)는 일부러 같은 배경을
     #   반복하는 모드다 — '중복 그림' 경고로 잡지 않고 서로 다른 그림 수만 기록한다.
     qmode = story_mod.normalize_mode(((getattr(job, "base", None) or {}).get("mode")))
+    _q_jb = getattr(job, "base", None) or {}
+    try:
+        from engine import audiobook as _ab_mod
+        _ab_q = _ab_mod.is_audiobook(qmode, str(_q_jb.get("storyPreset") or _q_jb.get("preset") or ""),
+                                     {"layout": str(_q_jb.get("layout") or "")})
+    except Exception:
+        _ab_q = False
     if story_mod.is_sleep(qmode) or story_mod.is_chart(qmode) or story_mod.is_infographic(qmode) \
-            or story_mod.is_health(qmode) or story_mod.is_essay(qmode):
+            or story_mod.is_health(qmode) or story_mod.is_essay(qmode) or _ab_q:
         paths = {str((im or {}).get("path") or "") for im in (scene_images or [])
                  if str((im or {}).get("path") or "")}
         st = {"total": len(scene_images or []), "unique": len(paths) or int(st.get("unique") or 0),
@@ -4347,7 +4395,7 @@ def _quality_gate(job, scene_images, narration):
         job.log("그림 밝기 점검을 건너뜁니다: %s" % str(ex)[:100])
     # v2.3.27 — 서로 다른 파일이지만 '비슷한 구도'라 같은 화면처럼 보이는 그림 점검
     if not (story_mod.is_sleep(qmode) or story_mod.is_chart(qmode) or story_mod.is_infographic(qmode)
-            or story_mod.is_health(qmode) or story_mod.is_essay(qmode)):
+            or story_mod.is_health(qmode) or story_mod.is_essay(qmode) or _ab_q):
         try:
             simp = img_mod.similar_stats_records(scene_images)
             q["similarImageCount"] = int(simp.get("count") or 0)
@@ -4999,11 +5047,30 @@ def _ad_breaks(scene_plan, dur, xfade=0.8):
     return sorted(out)
 
 
+def _stock_credit_line(scene_images):
+    """v2.3.88 — 시니어 사연 실사 스톡 사진의 제공처 한 줄(설명란용)."""
+    names = {"pixabay": "Pixabay", "pexels": "Pexels", "unsplash": "Unsplash",
+             "openverse": "Openverse", "wikimedia": "Wikimedia Commons"}
+    found = []
+    for im in (scene_images or []):
+        if not isinstance(im, dict) or not im.get("stock"):
+            continue
+        src = str(im.get("source") or "").strip().lower()
+        nm = names.get(src, src.title() or "무료 스톡")
+        if nm and nm not in found:
+            found.append(nm)
+    if not found:
+        return ""
+    return " · ".join(found) + " (무료 실사 스톡 사진)"
+
+
 def _credits(scene_images):
     seen, out = set(), []
     for im in scene_images:
         if im.get("source") in ("ai", "stickman", "placeholder", "sleep_bg", "chart", "health", "infographic",
-                                "essay_local", "essay_hf", "essay_art", "essay_stock", "essay_card"):
+                                "essay_local", "essay_hf", "essay_art", "essay_stock", "essay_card",
+                                "pixabay", "pexels", "unsplash", "openverse") or im.get("stock"):
+            # v2.3.88 — 시니어 사연 실사 스톡 사진은 '■ 사진 출처' 블록이 아니라 한 줄 출처로 따로 적는다
             continue
         t = (im.get("title") or "").replace("File:", "").strip()
         if not t or t in seen:
@@ -5077,6 +5144,9 @@ def _description_text(meta, chapters, data, credits=None, mode=""):
     desc = [meta.get("description", "").strip(), ""]
     # v2.3.76 — 설명란 [안내]·면책 문구 중복 정리: 같은 안내(예: AI 표시 3줄)는 한 번만
     _nblocks = [(n, "") for n in (story_mod.notices(mode, channel=_chn, topic=_tp, preset=_ps) or [])]
+    # v2.3.88 — story(현대 인생사연)는 옛 건강 채널 면책 문구를 넣지 않는다(이중 방어)
+    if story_mod.is_story(mode):
+        _nblocks = [(t, h) for (t, h) in _nblocks if not story_mod.is_health_disclaimer_text(t)]
     # v2.3.41 — 채널별 면책 안내 + 헬마드 사실 검증 기준 안내(수치 출처·연도 기준)
     if meta.get("channelDisclaimer"):
         _nblocks.append((str(meta.get("channelDisclaimer")).strip(), ""))
@@ -5154,6 +5224,9 @@ def _description_text(meta, chapters, data, credits=None, mode=""):
     if meta.get("hashtags"):
         desc.append("")
         desc.append(" ".join(meta["hashtags"][:5]))
+    if meta.get("stockCreditLine") and story_mod.is_story(mode):
+        desc.append("")
+        desc.append("사진 출처: " + str(meta.get("stockCreditLine")))
     if credits:
         # v2.3.7 — 실제 옛 사진은 저작자·라이선스·촬영 연도를 그대로 밝힌다('■ 사진 출처').
         desc.append("")
@@ -5175,6 +5248,9 @@ def _description_text(meta, chapters, data, credits=None, mode=""):
             desc.append("흑백 사진은 무료 AI 컬러 복원(DeOldify)으로 색을 재현했습니다 — "
                         "원본의 실제 색이 아닙니다.")
     _desc_text = "\n".join(desc).strip()
+    if story_mod.is_story(mode):
+        # v2.3.88 — 옛 건강 채널 문구가 어느 경로로든 섞이면 설명란에서 통째로 제거
+        _desc_text = story_mod.scrub_health_disclaimer(_desc_text)
     # v2.3.57 — ⑫ 챕터 타임스탬프 자동 삽입 (설명란 00:00~ 구간이 없으면 자동으로 넣는다)
     try:
         _desc_text = mon_mod.ensure_chapter_block(_desc_text, chapters)

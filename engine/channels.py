@@ -101,7 +101,9 @@ SENIOR_RADIO = {
     "daily_limit_guard": {"enabled": True, "maxPerDay": 1},
     "upload_pace": {"enabled": True, "mainEveryDays": 2, "shortsEveryDays": 1},
     "shorts": False, "freeOnly": True,
-    "voiceEngine": "gemini", "geminiVoice": "Charon",
+    # v2.3.88 — 성재님 「목소리도 그대로유지해야하고 변형안오게」: Typecast Yongsik · ssfm-v30 · tempo 0.9 고정
+    "voiceEngine": "typecast", "typecastVoiceId": "tc_5feb2085cca1a479e73bac37",
+    "typecastModel": "ssfm-v30", "typecastTempo": 0.9, "typecastEmotion": "smart",
     "monetization": {"subscribers": 0, "watchHours": 0.0, "targetSubscribers": 1000,
                      "targetWatchHours": 4000, "source": "manual", "updatedAt": ""},
     "enabled": True,
@@ -112,7 +114,8 @@ DEFAULT_CHANNELS = (ALGOBOMYEON, MONEY_TAX, SENIOR_RADIO)
 _EDITABLE = ("name", "handle", "youtube_channel_id", "client_secrets_path", "token_path",
              "axes", "goldenAxes", "axesNote", "theme", "disclaimer", "output_dir", "mode",
              "defaultPreset", "enabled", "daily_limit_guard", "upload_pace", "monetization",
-             "shorts", "freeOnly", "voiceEngine", "geminiVoice")
+             "shorts", "freeOnly", "voiceEngine", "geminiVoice",
+             "typecastVoiceId", "typecastModel", "typecastTempo", "typecastEmotion", "layout")
 _LIST_CAP = 500
 
 
@@ -577,6 +580,11 @@ def summary(settings=None):
             "freeOnly": (bool(p.get("freeOnly")) if p.get("freeOnly") is not None else False),
             "voiceEngine": str(p.get("voiceEngine") or ""),
             "geminiVoice": str(p.get("geminiVoice") or ""),
+            "typecastVoiceId": str(p.get("typecastVoiceId") or ""),
+            "typecastModel": str(p.get("typecastModel") or ""),
+            "typecastTempo": p.get("typecastTempo"),
+            "typecastEmotion": str(p.get("typecastEmotion") or ""),
+            "layout": str(p.get("layout") or ""),
             "monetization": gz,
             "enabled": bool(p.get("enabled", True)),
             "active": p["id"] == act,
@@ -627,5 +635,8 @@ def production_defaults(profile):
         out["voiceEngine"] = str(p.get("voiceEngine")).strip()
     if str(p.get("geminiVoice") or "").strip():
         out["geminiVoice"] = str(p.get("geminiVoice")).strip()
+    for k in ("typecastVoiceId", "typecastModel", "typecastTempo", "typecastEmotion", "layout"):
+        if p.get(k) not in (None, ""):
+            out[k] = p.get(k)
     return out
 

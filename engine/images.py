@@ -2605,7 +2605,20 @@ def _unique_fill_one(gi, scene, category, data, img_dir, ledger, log, should_sto
     """한 장면의 '다른 그림'을 무료 체인(고화질 → FLUX → Pollinations → 위키 사진)으로 다시 만든다.
 
     v2.3.15 — 실패한 칸을 옆 장면 그림으로 복제하지 않고, 중복해시를 피해 다시 그린다.
+    v2.3.88 — 시니어 인생사연은 고화질 실사 사진으로만 다시 찾는다(AI 그림 폴백 금지).
     """
+    if story_mod.is_senior(mode, preset):
+        try:
+            from . import senior_photos as senior_photos_mod
+            rec = senior_photos_mod.fill_one(scene or {}, gi, img_dir, settings or {}, log=log)
+        except Exception as ex:
+            log("실사 사진 재채우기 실패: %s" % str(ex)[:100])
+            rec = None
+        if rec and rec.get("path"):
+            if ledger is None or ledger.accept(gi, rec["path"]):
+                return rec
+            _discard_file(rec["path"])
+        return None
     path = os.path.join(img_dir, "scene_%03d.jpg" % (gi + 1))
     is_story = story_mod.is_story(mode)
     _san = prompt_sanitizer_for(mode, preset)
@@ -2891,17 +2904,57 @@ def build_image_plan(scenes, data, workdir, log=print, progress=None, should_sto
     # v2.3.1 — 웹툰·실화 스토리 모드에서 무료 그림을 고르면, HF 토큰이 있을 때
     # Hugging Face FLUX.1-schnell 을 먼저 쓴다(선이 훨씬 또렷). 없으면 Pollinations 로 그대로.
     hf_token = str(settings.get("hfToken") or "").strip()
+    # v2.3.88 — 시니어 인생사연(story · senior)은 고화질 실사 사진으로만 채운다(AI 그림 폴백 금지)
+    senior_photo_mode = bool(story_mod.is_senior(mode, preset) and engine in ("free", "hf", "photo"))
     if engine == "hf" and not hf_token:
         log("Hugging Face 토큰이 없어 무료 AI 그림(Pollinations)으로 그립니다")
         engine = "free"
     if (engine == "free" and hf_token and settings.get("hfPreferred", True)
-            and story_mod.is_story(mode)):
+            and story_mod.is_story(mode) and not senior_photo_mode):
         log("웹툰 화풍은 무료 고화질(Hugging Face FLUX.1-schnell)로 그립니다")
         engine = "hf"
-    stats.setdefault("image_engine", engine)
+    stats.setdefault("image_engine", "photo" if senior_photo_mode else engine)
     stats.setdefault("mode", mode)
     img_dir = ensure_dir(os.path.join(workdir, "images"))
     n = len(scenes)
+    # v2.3.88 — 🎧 인생사연 라디오 오디오북 레이아웃(기본): 배경 1~2장(2K) + 핵심 액자 카드 8~10장
+    if senior_photo_mode:
+        try:
+            from . import audiobook as audiobook_mod
+            if audiobook_mod.is_audiobook(mode, preset, settings):
+                try:
+                    out_ab = audiobook_mod.build_audiobook_images(
+                        scenes, data or {}, img_dir, settings, log=log, progress=progress,
+                        should_stop=should_stop, stats=stats, plan=plan or {})
+                    if out_ab and len(out_ab) == n and all(r and r.get("path") for r in out_ab):
+                        # 밝기 가드(감마 보정만 — 배경·카드 합성이라 재생성 없음)
+                        try:
+                            from . import brightness as bright_mod
+                            out_ab, _brep = bright_mod.guard_scene_images(
+                                out_ab, log=log, should_stop=should_stop)
+                            stats["brightness"] = _brep
+                            log("[밝기 가드] " + str(_brep.get("line") or ""))
+                        except Exception as ex:
+                            log("그림 밝기 가드를 건너뜁니다: %s" % str(ex)[:100])
+                        stats["ai_images"] = 0
+                        stats["free_images"] = 0
+                        try:
+                            from .util import write_json
+                            write_json(os.path.join(img_dir, "출처.json"),
+                                       [{"file": r.get("title", ""), "credit": r.get("credit", ""),
+                                         "license": r.get("license", ""), "page": r.get("page", ""),
+                                         "source": r.get("source", ""), "role": r.get("audiobookRole", "")}
+                                        for r in out_ab])
+                        except Exception:
+                            pass
+                        if progress:
+                            progress(100, "그림 준비 완료")
+                        return out_ab
+                    log("오디오북 그림이 비어 일반 실사 사진 흐름으로 계속합니다")
+                except Exception as ex:
+                    log("오디오북 레이아웃을 만들지 못해 일반 실사 사진 흐름으로 계속합니다: %s" % str(ex)[:120])
+        except Exception:
+            pass
     result = {}
     ledger = ImageLedger()
     # v2.3.9 — 0원 자동 검수(무료 Gemini Vision). 키가 없으면 None → 규칙 기반만 돈다.
@@ -2919,7 +2972,19 @@ def build_image_plan(scenes, data, workdir, log=print, progress=None, should_sto
             log("그림 자동 검수를 켜지 못했습니다(그림은 그대로 그립니다): %s" % str(ex)[:100])
             reviewer = None
 
-    if engine == "hf":
+    if senior_photo_mode:
+        # v2.3.88 — 🖼 고화질 실사 사진 우선(0원) · 최소 가로 1920px · 대사 연관 구체 피사체 ·
+        #   빈 공간(빈 방·빈 창가) ≤ 15% · 연속 0회 · 같은 사진 중복 0 · AI 그림(HF/Pollinations) 폴백 없음
+        try:
+            from . import senior_photos as senior_photos_mod
+            raw = senior_photos_mod.build_senior_photos(
+                scenes, data or {}, img_dir, settings, log=log, progress=progress,
+                should_stop=should_stop, stats=stats, plan=plan or {})
+            result = {i: r for i, r in enumerate(raw or []) if r and r.get("path")}
+        except Exception as ex:
+            log("실사 사진 매칭을 이어가지 못했습니다: %s" % str(ex)[:120])
+            result = {}
+    elif engine == "hf":
         _set_ledger(ledger)
         try:
             result = _hf_images(scenes, img_dir, hf_token, log, progress, should_stop,
@@ -3058,6 +3123,17 @@ def build_image_plan(scenes, data, workdir, log=print, progress=None, should_sto
                 if not (0 <= gi < len(scenes)):
                     return False
                 sc = scenes[gi] or {}
+                if senior_photo_mode:
+                    # v2.3.88 — 시니어 사연은 AI 그림 대신 더 밝은 실사 사진으로 바꾼다
+                    try:
+                        from . import senior_photos as senior_photos_mod
+                        log("그림 %d 이 너무 어두워(평균 %.0f) 밝은 실사 사진으로 다시 찾습니다"
+                            % (gi + 1, float(old_mean or 0)))
+                        return bool(senior_photos_mod.regen_bright(
+                            sc, gi, path, settings, log=log, should_stop=should_stop))
+                    except Exception as ex:
+                        log("밝은 실사 사진 재탐색 실패: %s" % str(ex)[:100])
+                        return False
                 prompt = free_ai_prompt(sc, gi, data.get("category") or sc.get("category") or "",
                                         mode=mode, preset=preset, variant=3)
                 log("그림 %d 이 너무 어두워(평균 %.0f) 밝은 낮 구도로 다시 그립니다" % (gi + 1, float(old_mean or 0)))
@@ -3090,7 +3166,13 @@ def build_image_plan(scenes, data, workdir, log=print, progress=None, should_sto
         except Exception:
             pass
     wo = sum(1 for r in out if r.get("source") == "wikimedia")
-    if engine == "photo":
+    if senior_photo_mode:
+        sp = stats.get("senior_photos") or {}
+        log("그림 준비 완료: 실사 스톡 사진 %d장 (고화질 가로 %dpx+ %d장 · 선명 차선 %d장 · 빈 공간 %d장 · 0원 · AI 그림 0장)"
+            % (n - sum(1 for r in out if r.get("source") == "placeholder"), 1920,
+               int(sp.get("hires") or 0), int(sp.get("fallback") or 0),
+               int(sp.get("emptySpaceCount") or 0)))
+    elif engine == "photo":
         arch = sum(1 for r in out if r.get("source") == "archive")
         col = sum(1 for r in out if r.get("source") == "archive" and r.get("colorized"))
         log("그림 준비 완료: 실제 옛 사진 %d장(컬러 복원 %d장) · 무료 AI 일러스트 %d장 (0원)"

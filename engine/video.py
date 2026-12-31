@@ -71,6 +71,55 @@ FIRST_FRAME_BOOST = "eq=brightness=0.08:saturation=1.10"
 FIRST_FRAME_MIN_LUMA = 120.0      # 첫 장면 사진 최소 평균 휘도 (저조도·역광 제외)
 FIRST_FRAME_GOOD_LUMA = 150.0     # 이 이상이면 화사한 자연광 — 더 찾지 않는다
 W, H, SW, SH = 1920, 1080, 2048, 1152
+# v2.3.88 — 🎞 2K QHD(2560×1440) 출력 — 성재님 「영상이 화질을 최대 고화질로해」 · "2k로해봐"
+#   · 가로 2K(2560×1440)는 유튜브가 고선명 VP9 스트림을 주고, 1920×1080 사진을 LANCZOS 로 키워 쓴다.
+#   · 비트레이트도 2K 기준으로 올린다(CRF 16 그대로 + maxrate 28M · bufsize 56M).
+#   · settings.renderQuality = "2k"|"4k"|"1080p" 로 바꿀 수 있고, 시니어 인생사연은 기본 2K 다.
+QUALITY_2K = (2560, 1440)
+QUALITY_4K = (3840, 2160)
+ENCODE_2K_MAXRATE = "28M"
+ENCODE_2K_BUFSIZE = "56M"
+ENCODE_4K_MAXRATE = "45M"
+ENCODE_4K_BUFSIZE = "90M"
+
+
+def render_size_for(settings=None, mode="", preset=""):
+    """v2.3.88 — 출력 해상도(가로×세로). None 이면 기존 1920×1080.
+
+    · settings.renderQuality(또는 videoQuality): 2k|qhd|1440p → 2560×1440 · 4k|uhd → 3840×2160
+      · 1080p|fhd|off|0 → 1920×1080
+    · 지정이 없으면 story + senior(현대 인생사연)만 2K(2560×1440), 나머지는 기존 1080p.
+    """
+    s = settings or {}
+    q = str(s.get("renderQuality") or s.get("videoQuality") or "").strip().lower()
+    if q in ("2k", "qhd", "1440p", "1440", "2560x1440"):
+        return QUALITY_2K
+    if q in ("4k", "uhd", "2160p", "2160", "3840x2160"):
+        return QUALITY_4K
+    if q in ("1080p", "fhd", "1080", "off", "0", "none"):
+        return None
+    try:
+        from . import story as story_mod
+        if story_mod.is_story(mode) and story_mod.is_senior(mode, preset):
+            return QUALITY_2K
+    except Exception:
+        pass
+    return None
+
+
+def encode_bitrate_for(w, h):
+    """출력 크기에 맞는(maxrate, bufsize) — 1080p 는 기존 값 그대로, 2K·4K 는 더 높게."""
+    try:
+        area = int(w) * int(h)
+    except Exception:
+        area = W * H
+    if area >= int(QUALITY_4K[0]) * int(QUALITY_4K[1]):
+        return ENCODE_4K_MAXRATE, ENCODE_4K_BUFSIZE
+    if area > W * H:
+        return ENCODE_2K_MAXRATE, ENCODE_2K_BUFSIZE
+    return ENCODE_MAXRATE, ENCODE_BUFSIZE
+
+
 # v2.3.15 — zoompan 떨림 제거: zoompan 에 넣기 전에 입력을 3배(6144×3456)로 업스케일한다.
 #   zoompan 의 x/y 는 입력 픽셀 단위 정수로 반올림돼 느린 패닝에서 화면이 한 픽셀씩 튀었다.
 #   3배 업스케일이면 한 걸음이 출력의 1/3픽셀이라 서브픽셀처럼 부드럽게 움직이고(실측 흔들림 1/2.6),
@@ -173,6 +222,10 @@ def _image_filter(k, frames, dur, w, h, sw, sh, grade, motion=True, sweep=0.0, c
     if sw_sec > 0.05:
         rev = ",eq=saturation='min(1,t/%.2f)':eval=frame" % sw_sec
     up = int(ZOOM_UP) if int(ZOOM_UP or 1) > 1 else 1
+    # v2.3.88 — 2K 출력은 zoompan 입력을 2배(5460×3072)로 둔다 — 1080p 의 3배(6144×3456)보다 오히려 가볍고
+    #   반올림 보정은 출력 픽셀의 0.47 px 단위라 느린 패닝이 여전히 부드럽다(메모리 폭주 방지).
+    if int(w) >= 2560 and up > 2:
+        up = 2
     sw2, sh2 = int(sw) * up, int(sh) * up
     return ("[%d:v]scale=%d:%d:force_original_aspect_ratio=increase:flags=lanczos,"
             "crop=%d:%d,setsar=1,"
@@ -546,7 +599,8 @@ def _encode_split(ffmpeg, ffprobe, work, inputs, durs, idxs, tag, log, progress,
                        first_boost=first_boost, clip_speeds=clip_speeds, xfade=xfade,
                        tail_xfade=tail_xfade)
     return _xfade_merge(ffmpeg, ffprobe, work, [fa, fb], tag + ".mp4", log, progress,
-                        should_stop, base_pct, span_pct * 0.2, xfade=xfade)
+                        should_stop, base_pct, span_pct * 0.2, crf=crf, maxrate=maxrate,
+                        bufsize=bufsize, xfade=xfade)
 
 
 def _concat_copy(ffmpeg, work, files, out, log=print):
@@ -895,9 +949,42 @@ def _burn_rows(ffmpeg, work, src, rows, out, crf=BURN_CRF, fps=FPS, w=W, h=H,
     return out
 
 
+# v2.3.88 — 🎧 오디오북 레이아웃: 하단 실시간 오디오 파형(ffmpeg showwaves · 0원)
+def waveform_geometry(w=W, h=H):
+    """하단 파형 바 위치·크기 — 자막 박스(아래 margin_v) 아래에 겹치지 않게."""
+    ww = int(w * 0.66)
+    ww -= ww % 2
+    wh = max(26, int(round(h * 0.030)))
+    y = int(h - wh - max(8, int(round(h * 0.013))))
+    return ww, wh, y
+
+
+def waveform_graph(w=W, h=H, rate=FPS):
+    """[0:v] 위에 [1:a] 실시간 파형을 하단 중앙에 얹는 filter_complex (검정 배경은 colorkey로 투명)."""
+    ww, wh, y = waveform_geometry(w, h)
+    return ("[1:a]showwaves=s=%dx%d:mode=cline:colors=0xFFD35A|0xFFFFFF:rate=%d:scale=sqrt,"
+            "format=yuva420p,colorkey=0x000000:0.10:0.03[wv];"
+            "[0:v][wv]overlay=x=(W-w)/2:y=%d:shortest=1,format=yuv420p[v]"
+            % (ww, wh, int(rate), y))
+
+
+def waveform_cmd(ffmpeg, src, audio_wav, out, w=W, h=H, crf=ENCODE_CRF,
+                 maxrate=None, bufsize=None):
+    """최종 영상에 실시간 오디오 파형을 얹어 다시 굽는 ffmpeg 명령(영상만 재인코딩 · 소리는 그대로 복사)."""
+    _mr, _bs = encode_bitrate_for(w, h)
+    maxrate = maxrate or _mr
+    bufsize = bufsize or _bs
+    return [ffmpeg, "-v", "error", "-y", "-i", src, "-i", audio_wav,
+            "-filter_complex", waveform_graph(w=w, h=h),
+            "-map", "[v]", "-map", "0:a?", "-c:a", "copy",
+            "-c:v", "libx264", "-preset", ENCODE_PRESET, "-crf", str(crf),
+            "-maxrate", str(maxrate), "-bufsize", str(bufsize),
+            "-pix_fmt", "yuv420p", "-threads", "2", "-movflags", "+faststart", out]
+
+
 def render(scene_plan, workdir, audio_wav, log=print, progress=None, should_stop=None,
            bgm_volume=0.11, size=None, grade=None, motion=True, fallback=True, first_boost=False,
-           xfade=None):
+           xfade=None, waveform=False):
     """영상 조립 — 고급 렌더(줌·디졸브·챕터 자막) → 실패하면 기본 렌더로 반드시 mp4 를 만든다.
 
     v2.3.6 — 성재님 "사진만있고 영상이없니" · "아예없어". 어떤 이유로든 고급 렌더가
@@ -909,7 +996,8 @@ def render(scene_plan, workdir, audio_wav, log=print, progress=None, should_stop
     try:
         return _render_main(scene_plan, workdir, audio_wav, log=log, progress=progress,
                             should_stop=should_stop, bgm_volume=bgm_volume, size=size,
-                            grade=grade, motion=motion, first_boost=first_boost, xfade=xfade)
+                            grade=grade, motion=motion, first_boost=first_boost, xfade=xfade,
+                            waveform=waveform)
     except InterruptedError:
         raise
     except Exception as ex:
@@ -928,7 +1016,7 @@ def render(scene_plan, workdir, audio_wav, log=print, progress=None, should_stop
 
 def _render_main(scene_plan, workdir, audio_wav, log=print, progress=None, should_stop=None,
                  bgm_volume=0.11, size=None, grade=None, motion=True, first_boost=False,
-                 xfade=None):
+                 xfade=None, waveform=False):
     """
     scene_plan: [{"image": path, "duration": sec, "cues": [{png,start,end}]}] 또는
                 [{"video": path, "duration": sec}]
@@ -941,6 +1029,10 @@ def _render_main(scene_plan, workdir, audio_wav, log=print, progress=None, shoul
     # v2.3.1 — 스틱맨 쇼츠는 9:16(1080x1920)으로 같은 조립기를 쓴다
     w, h = (int(size[0]), int(size[1])) if size else (W, H)
     sw, sh = (int(w * SW / float(W)), int(h * SH / float(H)))
+    enc_maxrate, enc_bufsize = encode_bitrate_for(w, h)
+    if (w, h) != (W, H):
+        log("출력 해상도: %d×%d (고화질 · lanczos 업스케일 · CRF %s · maxrate %s · bufsize %s)"
+            % (w, h, ENCODE_CRF, enc_maxrate, enc_bufsize))
     grade = GRADE if grade is None else grade
     xf = float(XFADE if xfade is None else xfade)      # v2.3.44 — 0 = 하드 컷
     ffmpeg, ffprobe = find_ffmpeg(log)
@@ -1027,6 +1119,7 @@ def _render_main(scene_plan, workdir, audio_wav, log=print, progress=None, shoul
         span = 80 * (btotal / max(1, total_all))
         out = _encode_group(ffmpeg, ffprobe, work, inputs, durs, idxs, "batch_%02d" % bi,
                             log, progress, should_stop, base, span,
+                            maxrate=enc_maxrate, bufsize=enc_bufsize,
                             w=w, h=h, sw=sw, sh=sh, grade=grade, motion=motion,
                             sweeps=sweeps, cams=cams, stills=stills, clip_durs=clip_durs,
                             first_boost=first_boost, clip_speeds=clip_speeds, xfade=xf,
@@ -1079,7 +1172,8 @@ def _render_main(scene_plan, workdir, audio_wav, log=print, progress=None, shoul
                 continue
             log("영상 합치는 중 %d단계 %d/%d" % (level, gi + 1, len(groups)))
             out = "merged_%d_%02d.mp4" % (level, gi)
-            _xfade_merge(ffmpeg, ffprobe, work, g, out, log, progress, should_stop, 85, 5, xfade=xf)
+            _xfade_merge(ffmpeg, ffprobe, work, g, out, log, progress, should_stop, 85, 5,
+                         maxrate=enc_maxrate, bufsize=enc_bufsize, xfade=xf)
             new_files.append(out)
         batch_files = new_files
         merged = batch_files[0]
@@ -1098,6 +1192,18 @@ def _render_main(scene_plan, workdir, audio_wav, log=print, progress=None, shoul
     except Exception as ex:
         raise RuntimeError("음성·영상 합치기 실패 — %s\n영상 엔진: %s"
                            % (str(ex)[:600], banner or "(버전 확인 실패)"))
+    if waveform:
+        # v2.3.88 — 🎧 오디오북 하단 실시간 파형(showwaves) — 실패해도 영상은 그대로 살린다
+        try:
+            _wv = os.path.join(workdir, "본편_무음_파형.mp4")
+            _wcmd = waveform_cmd(ffmpeg, final, audio_wav, _wv, w=w, h=h,
+                                 maxrate=enc_maxrate, bufsize=enc_bufsize)
+            run(_wcmd, cwd=work, check=True, banner=banner)
+            os.replace(_wv, final)
+            ww, wh, wy = waveform_geometry(w, h)
+            log("실시간 오디오 파형 오버레이 완료 (하단 %dx%d · y=%d)" % (ww, wh, wy))
+        except Exception as ex:
+            log("오디오 파형을 얹지 못해 그림·자막만으로 계속합니다: %s" % str(ex)[:120])
     ok, info = check_video(final, ffprobe)
     if not ok:
         raise RuntimeError("본편 mp4 가 완성되지 않았습니다(%s) — %s"
@@ -1133,6 +1239,7 @@ def render_simple(scene_plan, workdir, audio_wav, log=print, progress=None,
     zoompan·xfade·자막 없이 정지 그림을 이어 붙이고 음성을 입힌다(항상 성공하는 경로).
     """
     w, h = (int(size[0]), int(size[1])) if size else (W, H)
+    enc_maxrate, enc_bufsize = encode_bitrate_for(w, h)
     ffmpeg, ffprobe = find_ffmpeg(log)
     banner = ffmpeg_banner(ffmpeg)
     work = os.path.join(workdir, "render_simple")
@@ -1158,7 +1265,7 @@ def render_simple(scene_plan, workdir, audio_wav, log=print, progress=None,
         cmd = ([ffmpeg, "-v", "error", "-y"] + _input_args(inputs, idxs)
                + ["-filter_complex", text, "-map", "[v]", "-t", "%.3f" % sec,
                   "-r", str(FPS), "-c:v", "libx264", "-preset", SIMPLE_PRESET, "-crf", SIMPLE_CRF,
-                  "-maxrate", ENCODE_MAXRATE, "-bufsize", ENCODE_BUFSIZE, "-pix_fmt", "yuv420p",
+                  "-maxrate", enc_maxrate, "-bufsize", enc_bufsize, "-pix_fmt", "yuv420p",
                   "-threads", "2", "-progress", "pipe:1", "-nostats", out])
         _run_ffmpeg(cmd, work, sec, log, progress, should_stop,
                     5 + 80.0 * bi / max(1, len(batches)), 80.0 / max(1, len(batches)), ffmpeg)

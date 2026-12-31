@@ -116,8 +116,10 @@ class SeniorChannelTest(unittest.TestCase):
         self.assertEqual(s["defaultFormat"], "story")
         self.assertIs(s["shorts"], False)
         self.assertIs(s["freeOnly"], True)
-        self.assertEqual(s["voiceEngine"], "gemini")
-        self.assertEqual(s["geminiVoice"], "Charon")
+        self.assertEqual(s["voiceEngine"], "typecast")
+        self.assertEqual(s["typecastVoiceId"], "tc_5feb2085cca1a479e73bac37")
+        self.assertEqual(s["typecastModel"], "ssfm-v30")
+        self.assertEqual(s["typecastTempo"], 0.9)
         self.assertEqual(s["token_path"], "youtube_token_senior_radio.json")
         self.assertEqual(s["client_secrets_path"], "client_secrets_senior_radio.json")
         self.assertFalse(s["inherit_mode_tokens"])
@@ -156,12 +158,19 @@ class SeniorChannelTest(unittest.TestCase):
         self.assertEqual(by["senior_radio"]["defaultPreset"], "senior")
         self.assertIs(by["senior_radio"]["shorts"], False)
         self.assertIs(by["senior_radio"]["freeOnly"], True)
-        self.assertEqual(by["senior_radio"]["voiceEngine"], "gemini")
-        self.assertEqual(by["senior_radio"]["geminiVoice"], "Charon")
+        # v2.3.88 — 성우 절대 고정: Typecast Yongsik · ssfm-v30 · tempo 0.9 · smart
+        self.assertEqual(by["senior_radio"]["voiceEngine"], "typecast")
+        self.assertEqual(by["senior_radio"]["geminiVoice"], "")
+        self.assertEqual(by["senior_radio"]["typecastVoiceId"], "tc_5feb2085cca1a479e73bac37")
+        self.assertEqual(by["senior_radio"]["typecastModel"], "ssfm-v30")
+        self.assertEqual(by["senior_radio"]["typecastTempo"], 0.9)
         self.assertIn("3호 인생사연 라디오", sm["line"])
         d = ch_mod.production_defaults(by["senior_radio"])
         self.assertEqual(d, {"mode": "story", "preset": "senior", "shorts": False,
-                             "freeOnly": True, "voiceEngine": "gemini", "geminiVoice": "Charon"})
+                             "freeOnly": True, "voiceEngine": "typecast",
+                             "typecastVoiceId": "tc_5feb2085cca1a479e73bac37",
+                             "typecastModel": "ssfm-v30", "typecastTempo": 0.9,
+                             "typecastEmotion": "smart"})
         # 기존 1호는 모드·프리셋만 (동작 변화 없음)
         self.assertEqual(ch_mod.production_defaults(ch_mod.resolve(s, "algobomyeon")),
                          {"mode": "health", "preset": "curiosity"})

@@ -400,6 +400,8 @@ def normalize(raw):
                       if raw.get("imageLook") is not None else None),
         # v2.3.20 — 그림 엔진 (free · photo · hf · nano3 · flash, 없으면 '' = 이번 명령에서는 바꾸지 않음)
         "imageEngine": clamp_image_engine(raw.get("imageEngine") or raw.get("image")),
+        # v2.3.88 — 오디오북 라디오 레이아웃 (audiobook | photo · 없으면 '' = PC/기본값)
+        "layout": str(raw.get("layout") or raw.get("videoLayout") or "").strip().lower()[:20],
         # v2.3.32 — 건강창고 비축 페이스(본편 2일 · 쇼츠 1일) 기본 스케줄 (없으면 None = PC 설정)
         "paceSchedule": (bool(raw.get("paceSchedule")) if raw.get("paceSchedule") is not None else None),
         # v2.3.32 — 자동 업로드 스위치. 기본은 False(안전) — true 를 명시해야만 업로드한다.
@@ -571,6 +573,8 @@ def build_request(cmd):
         req["imageLook"] = clamp_image_look(cmd.get("imageLook"))
     if cmd.get("imageEngine"):                   # v2.3.20 — 그림 엔진
         req["imageEngine"] = clamp_image_engine(cmd.get("imageEngine"))
+    if str(cmd.get("layout") or "").strip():    # v2.3.88 — 오디오북 라디오 레이아웃
+        req["layout"] = str(cmd.get("layout")).strip().lower()[:20]
     if cmd.get("paceSchedule") is not None:
         req["paceSchedule"] = bool(cmd.get("paceSchedule"))
     # v2.3.58 — 무료 스톡 0% 모드 (명시된 경우에만 싣는다)
