@@ -1,5 +1,5 @@
 {
-  "id": "2027-01-01-moneycheck-jan-paycheck-4insu-v2388",
+  "id": "2027-01-01-moneycheck-jan-paycheck-4insu-retry",
   "title": "💰 머니체크 TV 새해 1편 (2027년 1월 4대보험 인상 A vs B · 8~9분 · Yongsik · 일부공개 자동업로드)",
   "approved": true,
   "kind": "auto_batch",
@@ -23,7 +23,7 @@
   "publishMode": "youtube_unlisted",
   "upload": true,
   "thumbnailBadge": "off",
-  "minVersion": "2.3.88",
-  "createdAt": "2027-01-01T08:45:54Z",
-  "note": "성재님 2027-01-01 17:41 KST 승인 「진행」 — 토요일 02:00 대기 없이 머니체크 TV 새해 1편 즉시 출발. 주제: 2027년 1월 월급명세서 4대보험 인상(국민연금 9.5→10%(본인 4.75→5.0%) · 고용보험 실업급여 0.9→1.0% · 장기요양 13.14→13.90%(소득 대비 0.9448→0.9994%) · 건강보험 7.19% 동결 — 2026-12-29 국무회의 의결·12-29/31 시행령 공포·2026-08-05 최저임금 고시 등 확정 수치). 월급 300만원 직장인 본인 부담: 국민연금 142,500→150,000 · 고용보험 27,000→30,000 · 장기요양 14,172→14,991 = 월 11,319원(연 135,828원) 증가, 지역가입자(국민연금 10% 전액)는 같은 기준소득월액 300만원에서 285,000→300,000(월 +15,000원)으로 2배. 0원(무료 AI 설명 그림 없음 — explainImageEngine free · freeOnly true · paidImage false · noStockFallback true, hfMotion 없음) · 성우 Typecast Yongsik(tc_5feb2085cca1a479e73bac37 · ssfm-v30 · tempo 0.9 · smart) 폴백 없음 · shorts false · 썸네일 배지 off · youtube_unlisted 자동 업로드 · minVersion 2.3.88. oneShot은 넣지 않음(build_request가 oneShot=true일 때 action을 local로 덮어써 업로드가 막히므로 ep3와 같은 방식). minutes 8 → v2.3.88 health 8~9분 프로필(9) 매핑."
+  "minVersion": "2.3.89",
+  "createdAt": "2027-01-01T12:42:30Z",
+  "note": "재시도(2027-01-01 21:43 KST) — 직전 명령 2027-01-01-moneycheck-jan-paycheck-4insu-v2388(v2.3.88)이 제작은 끝까지 됐지만(11:39 · 자체 검수 전) 썸네일 카피가 ['2027년 1월 월급명세서 A vs', '흡수율·가격·부작용 비교'] 로 강제돼 자체 검수 「썸네일 텍스트 오매칭」으로 업로드가 막혔다. v2.3.89 에서 영양제 비교 문구는 영양제 비교 주제에만 쓰고, 비영양제 A vs B·머니체크 TV 썸네일은 금액·퍼센트·변화(4대보험·월급명세서) 중심으로만 쓰도록 수리. 주제·수치·설정은 직전 명령과 동일(국민연금 9.5→10% · 고용보험 0.9→1% · 장기요양 13.14→13.90% · 건강보험 7.19% 동결, 월급 300만원 직장인 월 11,319원·연 135,828원, 지역가입자 2배). 썸네일 문구·제목·태그·도표는 4대보험·월급명세서에 맞게만 — '흡수율·가격·부작용 비교'·영양제/건강식품 문구 금지. 0원(explainImageEngine free · freeOnly true · paidImage false · noStockFallback true) · Typecast Yongsik(tc_5feb2085cca1a479e73bac37 · ssfm-v30 · tempo 0.9 · smart) 폴백 없음 · shorts false · thumbnailBadge off · publishMode youtube_unlisted · upload true · minVersion 2.3.89(집 PC 자동 업데이트 후 실행)."
 }
