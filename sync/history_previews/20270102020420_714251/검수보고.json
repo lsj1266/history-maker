@@ -1,0 +1,685 @@
+{
+  "kind": "히스토리메이커 검수보고",
+  "version": "2.3.89",
+  "id": "2027-01-02_0204_2027년",
+  "created": "2027-01-02 02:40:34",
+  "title": "2027년 기초연금 38만원 차등지급 부부감액 반전",
+  "titles": [
+    "2027년 기초연금 38만원 차등지급 부부감액 반전",
+    "2027 기초연금 38만 원 차등지급, 부부감액 반전 정리",
+    "2027 기초연금 38만 원, 월 3만 원 차이 10년 뒤 얼마",
+    "기초연금 38만 원 vs 부부감액 10%, 내 수령액은"
+  ],
+  "mode": "health",
+  "modeLabel": "건강·운동 도표 (0원 스틱맨·도표 · 알고보면 TV)",
+  "preset": "squat",
+  "duration": 659,
+  "durationLabel": "10:59",
+  "scenes": 28,
+  "chars": 4657,
+  "charsPerMin": 424.0,
+  "folder": "C:\\히스토리메이커_설치\\히스토리메이커\\영상\\머니체크TV\\2027-01-02_0204_2027년",
+  "video": "본편.mp4",
+  "videoInfo": {
+    "name": "본편.mp4",
+    "bytes": 150845898
+  },
+  "shorts": "",
+  "shortsSec": 0,
+  "thumbnail": "썸네일.png",
+  "subtitle": "",
+  "subsOn": true,
+  "subsNote": "하단 자막 자막.srt · 챕터 카드 28장",
+  "chapterCards": 28,
+  "motion": {
+    "seconds": 0.0,
+    "freeClips": 0,
+    "freeErrors": [],
+    "openingSeconds": 0.0,
+    "note": "움직이는 장면 0초 — 정지 그림 + 느린 줌만 들어갔습니다. 설정 ②의 '오프닝 움직이는 영상'(1컷)을 켜면 첫 장면이 AI로 움직입니다.",
+    "known": true,
+    "ok": false
+  },
+  "hfVideoClipsAttempted": 0,
+  "hfVideoClipsSucceeded": 0,
+  "hfVideoSeconds": 0.0,
+  "imageLed": {
+    "enabled": false,
+    "cuts": 28,
+    "imageCuts": 0,
+    "cardCuts": 0,
+    "callouts": 0,
+    "mergedCuts": 0,
+    "cardRatio": 0.0,
+    "scenes": 28
+  },
+  "perceptualDuplicateCount": 0,
+  "perceptualPairs": [],
+  "uniqueImageCount": 179,
+  "totalSceneCount": 179,
+  "duplicateImageCount": 0,
+  "duplicateImageScenes": [],
+  "similarImageCount": 0,
+  "similarImageScenes": [],
+  "actualVoiceEngine": "typecast",
+  "voiceMixOk": true,
+  "voiceCombos": [
+    {
+      "engine": "typecast",
+      "model": "ssfm-v30",
+      "voice": "tc_5feb2085cca1a479e73bac37",
+      "count": 56
+    }
+  ],
+  "voiceSummary": "모두 typecast · ssfm-v30 · tc_5feb2085cca1a479e73bac37 (56문단)",
+  "brightnessMean": null,
+  "brightnessMin": null,
+  "darkSceneCount": 0,
+  "brightnessLine": "",
+  "renderMode": "kenburns",
+  "renderModeLabel": "고급 렌더(떨림 없는 켄번즈 줌·크로스디졸브)",
+  "paidAiCount": 0,
+  "paidAiUsd": 0.0,
+  "paidAiWon": 0,
+  "aiExplain": {
+    "enabled": false,
+    "selected": 0,
+    "generated": 0,
+    "failed": 0,
+    "cuts": [],
+    "paid": false,
+    "engineKey": "",
+    "engine": "",
+    "model": "",
+    "requested": 0,
+    "paidGenerated": 0,
+    "paidFailed": 0,
+    "paidUsd": 0.0,
+    "paidWon": 0,
+    "budgetWon": 0,
+    "budgetCapped": false,
+    "budgetBlocked": 0,
+    "budgetLine": "",
+    "reused": 0,
+    "reusedWon": 0,
+    "reuseOnly": false,
+    "shotIds": [],
+    "retriedFree": 0,
+    "paidErrors": []
+  },
+  "blankFrameCount": 0,
+  "blankFrameCuts": [],
+  "mediaDuplicateCount": 0,
+  "crossEpisodeReuseCount": 0,
+  "uniqueSourceImageCount": 0,
+  "repeatedSourceImageCount": 0,
+  "maxConsecutiveSameSource": 0,
+  "sourceImageSceneCount": 0,
+  "sourceSceneCoverage": 0.0,
+  "sourceImageBlocked": false,
+  "sourceImageReasons": [],
+  "strictGateBlocked": false,
+  "strictGateReasons": [],
+  "pictureSceneCount": 0,
+  "pictureSceneRatio": 0.0,
+  "blankCardCuts": 0,
+  "blankCardRatio": 0.0,
+  "similarRunMax": 0,
+  "tail30Coverage": 0.0,
+  "motionOverlay": {
+    "enabled": false,
+    "cuts": 0,
+    "beats": 0,
+    "types": [],
+    "skipped": 0,
+    "reasons": {}
+  },
+  "narrationGraphics": {
+    "enabled": false,
+    "rendered": 0,
+    "cards": 134,
+    "kinds": {}
+  },
+  "qualityGate": {
+    "uniqueImageCount": 179,
+    "totalSceneCount": 179,
+    "duplicateImageCount": 0,
+    "duplicateImageScenes": [],
+    "similarImageCount": 0,
+    "similarImageScenes": [],
+    "actualVoiceEngine": "typecast",
+    "renderMode": "kenburns",
+    "renderModeLabel": "고급 렌더(떨림 없는 켄번즈 줌·크로스디졸브)",
+    "ok": true,
+    "warnings": [],
+    "voiceMixOk": true,
+    "voiceComboCount": 1,
+    "voiceCombos": [
+      {
+        "engine": "typecast",
+        "model": "ssfm-v30",
+        "voice": "tc_5feb2085cca1a479e73bac37",
+        "count": 56
+      }
+    ],
+    "voiceSegments": 56,
+    "voiceSummaryLine": "모두 typecast · ssfm-v30 · tc_5feb2085cca1a479e73bac37 (56문단)",
+    "blankFrameCount": 0,
+    "blankFrameCuts": [],
+    "mediaDuplicateCount": 0,
+    "crossEpisodeReuseCount": 0,
+    "similarMediaCount": 0,
+    "mediaDuplicateExamples": [],
+    "mediaReuseExamples": [],
+    "mediaChecked": 0,
+    "uniqueSourceImageCount": 0,
+    "repeatedSourceImageCount": 0,
+    "maxConsecutiveSameSource": 0,
+    "sourceImageCutCount": 0,
+    "sourceImageSceneCount": 0,
+    "sceneCount": 28,
+    "sourceSceneCoverage": 0.0,
+    "sourceImageBlocked": false,
+    "sourceImageReasons": [],
+    "sourceImageRepeats": [],
+    "perceptualDuplicateCount": 0,
+    "perceptualPairs": [],
+    "graphicSceneCount": 0,
+    "visualSceneCount": 0,
+    "visualSceneCoverage": 0.0,
+    "blankVideoSamples": 12,
+    "blankVideoFrameCount": 0,
+    "blankVideoTimes": [],
+    "first15Gate": {
+      "ok": true,
+      "windowSec": 15.0,
+      "scenes": 5,
+      "seconds": 17.52,
+      "question": true,
+      "twist": true,
+      "twistHits": [
+        "그런데",
+        "아닙니다"
+      ],
+      "keyCut": true,
+      "keyCutTypes": [
+        "diagram"
+      ],
+      "cuts": 26,
+      "issues": [],
+      "text": "내 연금 월 3만 원 차이가 10년이면 360만 원 차이입니다.\n2027년 4월부터 기초연금 수령액이 확 바뀝니다.\n소득 구간에 따라 월 최대 38만 원까지 달라지는데요.\n똑같이 65세가 넘어도 통장에 찍히는 돈이 달라집니다.\n미리 모르면 매달 손해를 보는 구조예요. 핵심은 소득별로 3개 구간을 나눠 차등 지급한다는 겁니",
+      "line": "첫 15초 게이트 ✓ — 질문·반전 훅·대표 컷 모두 있음"
+    },
+    "selfQa": {
+      "pass": true,
+      "issues": [],
+      "summary": "주제 및 대사와 일치하는 텍스트 중심의 이미지로, 오매칭 요소나 글자 훼손 없이 양호합니다.",
+      "checked": 3,
+      "source": "gemini",
+      "error": "",
+      "images": [
+        "썸네일.png",
+        "썸네일_B.png",
+        "자체검수_콘택트시트.jpg"
+      ]
+    }
+  },
+  "first15Gate": {
+    "ok": true,
+    "windowSec": 15.0,
+    "scenes": 5,
+    "seconds": 17.52,
+    "question": true,
+    "twist": true,
+    "twistHits": [
+      "그런데",
+      "아닙니다"
+    ],
+    "keyCut": true,
+    "keyCutTypes": [
+      "diagram"
+    ],
+    "cuts": 26,
+    "issues": [],
+    "text": "내 연금 월 3만 원 차이가 10년이면 360만 원 차이입니다.\n2027년 4월부터 기초연금 수령액이 확 바뀝니다.\n소득 구간에 따라 월 최대 38만 원까지 달라지는데요.\n똑같이 65세가 넘어도 통장에 찍히는 돈이 달라집니다.\n미리 모르면 매달 손해를 보는 구조예요. 핵심은 소득별로 3개 구간을 나눠 차등 지급한다는 겁니",
+    "line": "첫 15초 게이트 ✓ — 질문·반전 훅·대표 컷 모두 있음"
+  },
+  "abSets": [
+    {
+      "id": "A",
+      "label": "A안(원안)",
+      "title": "2027년 기초연금 38만원 차등지급 부부감액 반전",
+      "thumbnailLines": [
+        "2027 기초연금",
+        "월 38만 원"
+      ],
+      "note": "유튜브 스튜디오 '테스트 및 비교'에 그대로 넣으세요"
+    },
+    {
+      "id": "B",
+      "label": "B안(숫자·손실 강조)",
+      "title": "2027 기초연금 38만 원 차등지급, 부부감액 반전 정리",
+      "thumbnailLines": [
+        "소득 3구간",
+        "최대 1488만"
+      ],
+      "note": "유튜브 스튜디오 '테스트 및 비교'에 그대로 넣으세요"
+    },
+    {
+      "id": "C",
+      "label": "C안(질문·반전)",
+      "title": "2027 기초연금 38만 원, 월 3만 원 차이 10년 뒤 얼마",
+      "thumbnailLines": [
+        "기초연금 38만 원 손해",
+        "놓치면 손해"
+      ],
+      "note": "유튜브 스튜디오 '테스트 및 비교'에 그대로 넣으세요"
+    }
+  ],
+  "shortsFunnel": {
+    "placeholder": "{MAIN_VIDEO_URL}",
+    "mainUrl": "",
+    "endLine": "뒷원리는 아래 관련 동영상",
+    "hookLine": "진짜 이유는 아래 본편에서",
+    "ctaText": "↓ 전체 원리는 아래 관련 동영상",
+    "description": "본편에서 이어집니다\n▶ 2027년 기초연금 38만원 차등지급 부부감액 반전\n진짜 이유는 아래 본편에서\n뒷원리는 아래 관련 동영상\n▶ 본편 전체 보기 {MAIN_VIDEO_URL}\n\n#Shorts",
+    "comment": "뒷원리는 아래 관련 동영상 → {MAIN_VIDEO_URL}\n진짜 이유는 아래 본편에서\n궁금한 점은 댓글로 남겨 주세요.",
+    "checklist": [
+      "쇼츠 설명란 맨 앞에 본편 URL 넣기 (자리: {MAIN_VIDEO_URL})",
+      "유튜브 스튜디오 → 콘텐츠 → 쇼츠 → '관련 동영상' → 본편 선택",
+      "쇼츠 고정댓글에 본편 링크 남기기",
+      "본편 설명란에 쇼츠 기능은 자동 연결(같은 채널 업로드 시)",
+      "🔎 업로드 직후 스튜디오 '관련 동영상' 칸에 본편이 잡혔는지 한 번 확인"
+    ]
+  },
+  "playlistAuto": {
+    "ok": true,
+    "skipped": false,
+    "added": true,
+    "playlist": "생활 금융",
+    "playlistId": "PLTgGUUQFXU5I",
+    "videoId": "NbqvH2dMUbA",
+    "reason": ""
+  },
+  "structure": "",
+  "selfQaPass": true,
+  "selfQaIssues": [],
+  "selfQaSummary": "주제 및 대사와 일치하는 텍스트 중심의 이미지로, 오매칭 요소나 글자 훼손 없이 양호합니다.",
+  "selfQa": {
+    "pass": true,
+    "issues": [],
+    "summary": "주제 및 대사와 일치하는 텍스트 중심의 이미지로, 오매칭 요소나 글자 훼손 없이 양호합니다.",
+    "checked": 3,
+    "source": "gemini",
+    "error": "",
+    "images": [
+      "썸네일.png",
+      "썸네일_B.png",
+      "자체검수_콘택트시트.jpg"
+    ]
+  },
+  "selfQaBlocked": false,
+  "selfQaBlockReason": "",
+  "uploadBlocked": "",
+  "hashtags": [
+    "#기초연금",
+    "#기초연금개편",
+    "#부부감액",
+    "#노후준비",
+    "#머니체크TV"
+  ],
+  "chapters": [
+    {
+      "t": 0,
+      "label": "기초연금 38만 원 — 2027년 4월부터",
+      "scene": 0,
+      "sub": ""
+    },
+    {
+      "t": 21,
+      "label": "1번: 3구간 차등 2027년 4월부터",
+      "scene": 1,
+      "sub": ""
+    },
+    {
+      "t": 42,
+      "label": "2026년 12월 31일 보건복지부 공개",
+      "scene": 2,
+      "sub": ""
+    },
+    {
+      "t": 61,
+      "label": "기초연금 2027년 주요 변경 5가지",
+      "scene": 3,
+      "sub": ""
+    },
+    {
+      "t": 83,
+      "label": "월 34만 9,700원 2027년 1분기",
+      "scene": 4,
+      "sub": ""
+    },
+    {
+      "t": 105,
+      "label": "하위 0~30% 구간 월 지급액 변화",
+      "scene": 5,
+      "sub": ""
+    },
+    {
+      "t": 127,
+      "label": "2번: 35만 9,000원 소득",
+      "scene": 6,
+      "sub": ""
+    },
+    {
+      "t": 161,
+      "label": "상위 소득 구간은 월 35만 원으로",
+      "scene": 7,
+      "sub": ""
+    },
+    {
+      "t": 190,
+      "label": "2027년 4월 소득 3구간별 기초연금 비교",
+      "scene": 8,
+      "sub": ""
+    },
+    {
+      "t": 221,
+      "label": "3번: 감액 10%로 부부감액 20%에서",
+      "scene": 9,
+      "sub": ""
+    },
+    {
+      "t": 253,
+      "label": "하위 30% 부부 월 수령액 변화 추이",
+      "scene": 10,
+      "sub": ""
+    },
+    {
+      "t": 285,
+      "label": "월 12만 4,000원 하위 30% 부부",
+      "scene": 11,
+      "sub": ""
+    },
+    {
+      "t": 316,
+      "label": "2027년 기초연금 개편 진행 단계",
+      "scene": 12,
+      "sub": ""
+    },
+    {
+      "t": 338,
+      "label": "4번: 연계 감액 국민연금 수령액과 연계",
+      "scene": 13,
+      "sub": ""
+    },
+    {
+      "t": 357,
+      "label": "재산과 근로소득을 합산해 구간을 판정합니다",
+      "scene": 14,
+      "sub": ""
+    },
+    {
+      "t": 377,
+      "label": "기초연금 신청 전 필수 체크 5가지",
+      "scene": 15,
+      "sub": ""
+    },
+    {
+      "t": 398,
+      "label": "하위 30% 부부 1년 및 10년 추가",
+      "scene": 16,
+      "sub": ""
+    },
+    {
+      "t": 421,
+      "label": "보건복지부 기준 공식 공개 데이터 바탕 안내",
+      "scene": 17,
+      "sub": ""
+    },
+    {
+      "t": 441,
+      "label": "가까운 주민센터에서 내 소득인정액을",
+      "scene": 18,
+      "sub": ""
+    },
+    {
+      "t": 465,
+      "label": "주의할 점 · 금기",
+      "scene": 19,
+      "sub": ""
+    },
+    {
+      "t": 485,
+      "label": "재산 공제 산정 지역별 기본재산공제액 적용",
+      "scene": 20,
+      "sub": ""
+    },
+    {
+      "t": 508,
+      "label": "하루 실천 체크리스트",
+      "scene": 21,
+      "sub": ""
+    },
+    {
+      "t": 529,
+      "label": "10년간 기초연금 총 수령액 비교",
+      "scene": 22,
+      "sub": ""
+    },
+    {
+      "t": 554,
+      "label": "자주 묻는 질문 Q&A",
+      "scene": 23,
+      "sub": ""
+    },
+    {
+      "t": 575,
+      "label": "피부양자 유지 건강보험 피부양자 자격 점검",
+      "scene": 24,
+      "sub": ""
+    },
+    {
+      "t": 593,
+      "label": "기초연금은 탈락하더라도 재신청이 가능합니다",
+      "scene": 25,
+      "sub": ""
+    },
+    {
+      "t": 613,
+      "label": "하위 30% 단독가구 월 지급액 변화",
+      "scene": 26,
+      "sub": ""
+    },
+    {
+      "t": 635,
+      "label": "2027년 기초연금 3줄 핵심 정리",
+      "scene": 27,
+      "sub": ""
+    }
+  ],
+  "upload": {
+    "status": "done",
+    "action": "unlisted",
+    "videoId": "NbqvH2dMUbA",
+    "url": "https://youtu.be/NbqvH2dMUbA",
+    "privacy": "unlisted"
+  },
+  "youtubeUrl": "https://youtu.be/NbqvH2dMUbA",
+  "shortsUrl": "",
+  "narration": {
+    "scenes": 28,
+    "sentences": 141,
+    "avgLen": 32.2,
+    "longSentences": 9,
+    "banned": 1,
+    "sensory": 0,
+    "dialogueLines": 0,
+    "dialogueScenes": 0,
+    "dialogueRatio": 0.0,
+    "aiTell": 0,
+    "recordMarkers": 0,
+    "behindMarkers": 0,
+    "attributionSeparated": false
+  },
+  "narrationText": "대본 점검: 문장 141개 · 평균 32자 · 45자 초과 9개 · 상투어 1개 · 감각 묘사 0/28장면 · 기록 0 / 해설 0 · 대사 0줄(0/28장면 · 0%) · AI 상투어 0개",
+  "script": "# 2027년 기초연금 38만원 차등지급 부부감액 반전\n\n(후킹) 보건복지부 공식 발표 기준, 2027년 4월부터 기초연금이 소득에 따라 월 최대 38만 원까지 달라집니다.\n\n[장면: 2027년 4월부터 바뀌는 기초연금 A vs B (현행 vs 2027년 3구간 차등지급): 보건복지부 202 | 2027 basic pension restructuring comparison A vs B]\n내 연금 월 3만 원 차이가 10년이면 360만 원 차이입니다.\n2027년 4월부터 기초연금 수령액이 확 바뀝니다.\n소득 구간에 따라 월 최대 38만 원까지 달라지는데요.\n똑같이 65세가 넘어도 통장에 찍히는 돈이 달라집니다.\n미리 모르면 매달 손해를 보는 구조예요.\n\n[장면: 2027년 4월부터 바뀌는 기초연금 A vs B (현행 vs 2027년 3구간 차등지급): 보건복지부 202 | 3 tier differential payment starting April 2027]\n핵심은 소득별로 3개 구간을 나눠 차등 지급한다는 겁니다.\n소득 하위 0에서 30퍼센트는 월 최대 38만 원을 받습니다.\n형편이 더 어려운 분들에게 지원을 늘려주는 원리죠.\n그렇다면 내 소득 인정액은 어디에 속할까요?\n4월부터 적용되는 가장 중요한 기준입니다.\n\n[장면: 2027년 4월부터 바뀌는 기초연금 A vs B (현행 vs 2027년 3구간 차등지급): 보건복지부 202 | Ministry of Health and Welfare official announcement basis]\n이 수치는 막연한 예측이 아닙니다.\n2026년 12월 31일 보건복지부 공개 기준이에요.\n그런데 1월부터 3월까지는 현행 금액이 적용됩니다.\n월 34만 9천700원으로 기존 금액이 지급되죠.\n본격적인 차등 금액은 4월 입금분부터 들어옵니다.\n\n[장면: 2027년 4월부터 바뀌는 기초연금 A vs B (현행 vs 2027년 3구간 차등지급): 보건복지부 202 | 5 major changes in basic pension 2027 checklist]\n바뀌는 5가지 핵심을 한눈에 정리해 드릴게요.\n1분기에는 현행 34만 9천700원이 유지됩니다.\n4월부터 하위 30퍼센트는 월 38만 원을 받으시고요.\n소득 30에서 45퍼센트는 월 35만 9천 원이 됩니다.\n하위 45퍼센트 이하 부부 감액도 10퍼센트로 줄어듭니다.\n\n[장면: 2027년 4월부터 바뀌는 기초연금 A vs B (현행 vs 2027년 3구간 차등지급): 보건복지부 202 | Maintain current 349700 won first quarter 2027]\n내년 초 통장을 찍어보고 당황하실 필요 없습니다.\n2027년 1분기인 3월까지는 기존 금액 그대로 나옵니다.\n월 34만 9천700원이 세 달 동안 들어오는 건데요.\n예를 들어 3개월 합치면 104만 9천100원 수준입니다.\n인상된 금액은 4월 25일 지급일부터 반영돼요.\n\n[장면: 2027년 4월부터 바뀌는 기초연금 A vs B (현행 vs 2027년 3구간 차등지급): 보건복지부 202 | Lower 0 to 30 percent tier monthly payment change bar chart]\n소득 하위 30퍼센트 구간은 4월부터 월 3만 300원이 늡니다.\n월 34만 9천700원에서 38만 원으로 올라가는데요.\n자, 1년과 10년으로 연간 계산을 딱 해볼까요?\n1년이면 36만 3천600원을 더 받게 되시고요.\n10년이면 무려 363만 6천 원의 차이가 생깁니다.\n\n[장면: 2027년 4월부터 바뀌는 기초연금 A vs B (현행 vs 2027년 3구간 차등지급): 보건복지부 202 | 2027 basic pension tier 2 income 30 to 45 percent monthly 359 thousand won finan]\n그럼 제일 혜택이 큰 하위 30퍼센트 다음 구간은 어떨까요? 두 번째 소득 30퍼센트에서 45퍼센트 구간 어르신들은 2027년 4월부터 월 35만 9,000원을 받습니다. 현행 34만 9,700원에서 매달 9,300원이 올라가는 셈이죠. 자, 1년으로 계산해 보면 11만 1,600원을 더 받게 되고요. 10년을 모으면 무려 111만 6,000원의 차이가 생깁니다. 보건복지부 2026년 발표 기준 예시입니다.\n\n[장면: 2027년 4월부터 바뀌는 기초연금 A vs B (현행 vs 2027년 3구간 차등지급): 보건복지부 202 | senior couple checking income level certificate documents upper income tier 45 t]\n그렇다면 가장 상위 소득 구간은 혜택이 깎이는 걸까요? 소득 45퍼센트에서 70퍼센트 사이 구간 어르신들은 월 35만 원으로 조정됩니다. 1분기 기준 34만 9,700원보다 매달 300원 정도 약간 늘어나는 수준인데요. 여기서 잠깐! 소득이 조금만 달라져도 구간이 바뀔 수 있습니다. 그래서 내 소득인정액 기준 구간을 사전에 꼭 확인해 두어야 해요. 예시 수치이니 단정하긴 이릅니다.\n\n[장면: 2027년 4월부터 바뀌는 기초연금 A vs B (현행 vs 2027년 3구간 차등지급): 보건복지부 202 | 3 tier basic pension comparison bar chart 380 thousand 359 thousand 350 thousand]\n세 구간을 한눈에 한번 딱 비교해 볼까요? 하위 30퍼센트는 월 38만 원, 30에서 45퍼센트는 35만 9,000원, 45에서 70퍼센트는 35만 원입니다. 2027년 4월 개편안 공개 기준 예시 계산인데요. 원래는 모두 똑같이 주던 걸 소득에 따라 3단계로 차등 지급하게 된 거죠. 소득이 낮을수록 혜택을 더 몰아주는 방식으로 바뀐 겁니다. 내가 어느 구간인지에 따라 금액이 싹 달라져요.\n\n[장면: 2027년 4월부터 바뀌는 기초연금 A vs B (현행 vs 2027년 3구간 차등지급): 보건복지부 202 | married couple deduction rate reduced from 20 percent to 10 percent infographic]\n근데 더 엄청난 반전은 바로 부부 감액 제도의 변화입니다. 세 번째 핵심은 부부감액 축소인데요. 기존에는 부부가 함께 받으면 무조건 20퍼센트를 깎았었죠. 하지만 2027년 4월부터 소득 하위 45퍼센트 이하 부부 가구는 감액률이 10퍼센트로 대폭 낮아집니다. 주변에서도 부부 감액 때문에 억울해하는 분들이 참 많았는데요. 하위 45퍼센트 이하에 속한 부부라면 수령액이 크게 늘어납니다.\n\n[장면: 2027년 4월부터 바뀌는 기초연금 A vs B (현행 vs 2027년 3구간 차등지급): 보건복지부 202 | line graph bottom 30 percent couple pension monthly 559 thousand to 684 thousand]\n그렇다면 하위 30퍼센트 부부는 구체적으로 얼마나 더 받게 되는 걸까요? 현행 기준 부부 합산 수령액은 약 55만 9,000원 수준이었습니다. 근데 개편 후 하위 30퍼센트 부부는 월 68만 4,000원까지 뛰어오르게 되는데요. 단독가구 기준 38만 원에서 10퍼센트만 감액된 금액을 두 사람이 각각 받기 때문이죠. 자, 계산해 보면 매달 차이가 꽤 커집니다. 부부 2인 합산 기준 예시 가정이에요.\n\n[장면: 2027년 4월부터 바뀌는 기초연금 A vs B (현행 vs 2027년 3구간 차등지급): 보건복지부 202 | big number 124 thousand won monthly extra pension for bottom 30 percent couple i]\n매달 68만 4,000원을 받는다면 예전보다 얼마나 이득일까요? 하위 30퍼센트 부부 가구는 매달 최대 12만 4,000원을 더 받게 됩니다. 부부감액 완화와 차등지급 상승분이 합쳐진 결과인데요. 자, 이걸 1년으로 셈해 보면 연간 148만 8,000원을 더 쥐게 되시고요. 10년으로 계산을 딱 해보면 무려 1,488만 원이나 차이가 벌어집니다. 보건복지부 공개 기준을 바탕으로 한 예시 수치예요.\n\n[장면: 2027년 4월부터 바뀌는 기초연금 A vs B (현행 vs 2027년 3구간 차등지급): 보건복지부 202 | 2027 basic pension reform schedule timeline chart presentation]\n그렇다면 개편 일정은 어떻게 진행될까요? 2027년 1월부터 3월까지는 기존처럼 월 34만 9,700원이 지급되고요. 본격적인 3구간 차등지급과 부부감액 10% 축소는 4월부터 적용돼요. 매달 25일에 지정 계좌로 들어오는 방식은 그대로 유지됩니다.\n\n[장면: 2027년 4월부터 바뀌는 기초연금 A vs B (현행 vs 2027년 3구간 차등지급): 보건복지부 202 | National pension reduction warning icon big number graph]\n그런데 말이죠. 여기서 꼭 조심하셔야 할 감액 기준이 있습니다. 바로 국민연금 수령액과 연결되는 연계 감액 제도인데요. 국민연금을 일정 금액 이상 타게 되면 기초연금이 깎일 수 있어요. 연금을 오래 부으셨는데 억울하게 깎이지 않는지 미리 따져봐야 합니다.\n\n[장면: 2027년 4월부터 바뀌는 기초연금 A vs B (현행 vs 2027년 3구간 차등지급): 보건복지부 202 | Senior property income evaluation calculation document photo]\n그럼 내가 어느 구간에 들어가는지는 어떻게 정해질까요? 매달 버는 근로소득과 가진 재산을 합쳐서 소득인정액을 산정하는데요. 집값 공시가격 변화와 통장에 남은 예금 잔액이 가장 중요한 변수로 작동해요. 2026년 공개 기준을 참고해서 재산을 꼼꼼히 점검하셔야 합니다.\n\n[장면: 2027년 4월부터 바뀌는 기초연금 A vs B (현행 vs 2027년 3구간 차등지급): 보건복지부 202 | Basic pension application essential 5 checklist graphic]\n손해를 보지 않으려면 신청 전 필수 체크 항목을 꼭 짚어보셔야 해요. 만 65세 생일이 속한 달의 전달에 미리 신청하셔야 하고요. 예금 잔액과 4천만 원 이상 자동차 가액 포함 여부를 살펴봐야 합니다. 부부 합산 소득을 사전 계산해 보고 복지로에서 꼭 조회해 보세요.\n\n[장면: 2027년 4월부터 바뀌는 기초연금 A vs B (현행 vs 2027년 3구간 차등지급): 보건복지부 202 | Senior couple extra benefit total bar chart graphic]\n자, 이렇게 준비해서 하위 30% 부부가 되시면 늘어나는 금액이 상당합니다. 매달 12만 4,000원을 더 받아가시는데요. 1년이면 148만 8,000원이 되고 10년이면 무려 1,488만 원 차이가 생깁니다. 2027년 개편안 기준 단순 계산 예시지만 정말 무시할 수 없는 액수죠?\n\n[장면: 2027년 4월부터 바뀌는 기초연금 A vs B (현행 vs 2027년 3구간 차등지급): 보건복지부 202 | Ministry of Health and Welfare official data logo notice graphic]\n이 수치는 2026년 12월 31일 보건복지부가 고시한 자료를 바탕으로 말씀드렸어요. 공식 데이터를 기반으로 계산해 드렸으니 안심하셔도 됩니다. 확실한 내 소득인정액과 수령액은 가까운 주민센터에 방문해서 직접 확인해 보시는 게 가장 정확하고 안전합니다.\n\n[장면: 2027년 4월부터 바뀌는 기초연금 A vs B (현행 vs 2027년 3구간 차등지급): 보건복지부 202 | photo of community center consultation]\n맞아요, 신분증 하나만 챙겨서 가까운 주민센터로 가세요.\n담당 공무원에게 내 소득인정액 조회를 요청하면 됩니다.\n2026년 고시 기준으로 내 재산 상황을 정확히 알려줘요.\n혹시 모를 탈락 위험이나 감액 구간도 미리 체크해 줍니다.\n지금부터 내 통장에 얼마가 들어있는지 짚어보는 게 핵심이에요.\n\n[장면: 2027년 4월부터 바뀌는 기초연금 A vs B (현행 vs 2027년 3구간 차등지급): 보건복지부 202 | checklist caution points and taboos]\n근데 여기서 정말 주의해야 할 금기사항이 하나 있어요.\n자녀 명의로 재산을 꼼수 증여하면 자격이 즉시 박탈됩니다.\n차량 가액이 4천만 원 넘는 고급 승용차 소유도 제외 대상이에요.\n해외에 60일 이상 체류해도 지급이 일시 중지돼요.\n무엇보다 제때 신청하지 않으면 한 푼도 받지 못합니다.\n\n[장면: 2027년 4월부터 바뀌는 기초연금 A vs B (현행 vs 2027년 3구간 차등지급): 보건복지부 202 | big numbers regional basic property deduction]\n이게 왜 그러냐면요, 살고 계신 지역마다 공제액이 달라서예요.\n대도시와 중소도시, 농어촌의 기본재산공제 기준이 제각각이죠.\n예를 들어 같은 집이라도 어디 사느냐에 따라 차이가 나요.\n내 집값에서 얼마가 차감되는지 정확히 아는 게 중요합니다.\n이 산정 방식에 따라 내 소득 구간이 완전히 뒤바뀌거든요.\n\n[장면: 2027년 4월부터 바뀌는 기초연금 A vs B (현행 vs 2027년 3구간 차등지급): 보건복지부 202 | daily checklist for pension application]\n자, 그럼 오늘 당장 통장 예금 잔액부터 훑어볼까요?\n최근 금융 재산 현황을 꼼꼼하게 짚어두시는 게 좋아요.\n정부24 웹사이트에서 내 차량 시가표준액도 떼어보시고요.\n국민연금 앱에 접속해 내 월 수령 예정액도 미리 챙기세요.\n129 보건복지 상담센터로 전화해 문의하면 가장 빠릅니다.\n\n[장면: 2027년 4월부터 바뀌는 기초연금 A vs B (현행 vs 2027년 3구간 차등지급): 보건복지부 202 | line graph 10 year total basic pension comparison]\n자, 이번엔 10년 치 총수령액을 딱 비교해 볼까요?\n하위 30퍼센트 단독 수령은 10년이면 무려 4,560만 원이에요.\n중간 구간은 4,308만 원, 상위 구간은 4,200만 원 정도죠.\n월 3만 원 차이가 10년 쌓이면 360만 원으로 벌어집니다.\n단순 합산 계산이지만 차이가 꽤 크다는 게 확 체감되시죠?\n\n[장면: 2027년 4월부터 바뀌는 기초연금 A vs B (현행 vs 2027년 3구간 차등지급): 보건복지부 202 | checklist QnA for basic pension]\n마지막으로 헷갈려 하시는 자주 묻는 질문입니다.\n기존 수급자는 2027년 4월에 따로 다시 신청 안 하셔도 돼요.\n부부가 함께 받아도 하위 구간은 감액이 10퍼센트로 줄어들죠.\n국민연금 연계 감액과 주택연금의 부채 공제도 챙겨보세요.\n오늘 알려드린 내용 잘 기억하셔서 내 몫 든든히 챙기세요.\n\n[장면: 2027년 4월부터 바뀌는 기초연금 A vs B (현행 vs 2027년 3구간 차등지급): 보건복지부 202 | Healthcare insurance eligibility check and basic pension exclusion]\n피부양자 자격 떨어질까 봐 주저하셨나요?\n걱정하지 않으셔도 돼요.\n기초연금은 건강보험 소득 합산에서 완전히 제외됩니다.\n예를 들어 월 38만 원을 더 받아도 보험료가 안 오르죠.\n그러니 자격 박탈 걱정 말고 꼭 챙기세요.\n\n[장면: 2027년 4월부터 바뀌는 기초연금 A vs B (현행 vs 2027년 3구간 차등지급): 보건복지부 202 | Senior citizen reapplying for basic pension at local center]\n피부양자 걱정 없이 신청하려는데 예전에 떨어지셨다고요?\n그렇다고 그냥 포기하시면 진짜 손해예요.\n기초연금은 탈락했어도 언제든 재신청이 가능합니다.\n집값이 떨어졌거나 소득이 줄면 조건이 바로 맞춰지거든요.\n내 소득인정액이 변했다면 지금 즉시 다시 신청해 보세요.\n\n[장면: 2027년 4월부터 바뀌는 기초연금 A vs B (현행 vs 2027년 3구간 차등지급): 보건복지부 202 | Bar graph showing monthly payout increase for single households in bottom 30 per]\n재신청해서 하위 30퍼센트에 들어가면 얼마나 받을까요?\n자, 숫자로 딱 비교해 드릴게요.\n2026년 기준 33만 4,810원에서 2027년 1월에는 34만 9,700원이 되는데요.\n4월부터는 월 38만 원으로 껑충 뜁니다.\n가정해서 계산해 보면 1년에 54만 원 넘게 차이가 납니다.\n\n[장면: 2027년 4월부터 바뀌는 기초연금 A vs B (현행 vs 2027년 3구간 차등지급): 보건복지부 202 | Summary card with 3 key takeaways for 2027 basic pension reform]\n오늘 꼭 기억할 3줄 핵심 정리입니다.\n3월까지는 34만 9,700원이고 4월부터 소득 3구간이 적용돼요.\n하위 30퍼센트는 월 38만 원에 부부감액도 10퍼센트로 줄어듭니다.\n오늘 바로 주민센터에서 내 소득인정액부터 조회해 보세요.\n이어지는 다음 편 영상과 추천 재생목록도 계속 시청해 보세요.\n",
+  "warnings": [
+    "[검수] 움직이는 장면 0초 — 정지 그림 + 느린 줌만 들어갔습니다. 설정 ②의 '오프닝 움직이는 영상'(1컷)을 켜면 첫 장면이 AI로 움직입니다.",
+    "02:04:25  나무위키 접속 실패(HTTP Error 404: Not Found) — 위키백과로 자동 전환합니다",
+    "02:12:54  심화 품질: 심화 품질 100/100점 (기준 70점) · ✓원리 ✓수치 ✓반전 ✓경고 · 뻔한 상투어 구간 0곳(0회)",
+    "02:12:54    요소: 원리=✓ · 수치=✓ · 반전=✓ · 경고=✓ · 숫자 70개 · 상투어 구간 0곳",
+    "02:12:54  헬마드 공식 점검: 헬마드 공식 80/100점 (보완 필요) · ✓권위후킹 ✗숫자단계 ✓금액·수치비교 ✓공감한마디 ✓원리한줄 ✓구어체 · 단계 2개 · 금액 47개 · 예시가정 명시"
+  ],
+  "logTail": [
+    "02:34:14  챕터 카드 8장을 영상에 얹습니다 (0~16초)",
+    "02:34:16  챕터 카드 1장을 영상에 얹습니다 (16~18초)",
+    "02:34:16  챕터 카드 9장을 영상에 얹었습니다 (구간 2개)",
+    "02:34:16  영상 묶음 43/45 렌더링 (14초 분량)",
+    "02:34:38  챕터 카드 7장을 영상에 얹습니다",
+    "02:34:38  영상 묶음 44/45 렌더링 (15초 분량)",
+    "02:35:05  챕터 카드 7장을 영상에 얹습니다",
+    "02:35:05  영상 묶음 45/45 렌더링 (9초 분량)",
+    "02:35:22  챕터 카드 5장을 영상에 얹습니다",
+    "02:35:22  영상 합치는 중 1단계 1/12",
+    "02:35:22  영상 병합(무손실 복사) 4묶음 → merged_1_00.mp4",
+    "02:35:22  영상 합치는 중 1단계 2/12",
+    "02:35:22  영상 병합(무손실 복사) 4묶음 → merged_1_01.mp4",
+    "02:35:22  영상 합치는 중 1단계 3/12",
+    "02:35:22  영상 병합(무손실 복사) 4묶음 → merged_1_02.mp4",
+    "02:35:22  영상 합치는 중 1단계 4/12",
+    "02:35:22  영상 병합(무손실 복사) 4묶음 → merged_1_03.mp4",
+    "02:35:22  영상 합치는 중 1단계 5/12",
+    "02:35:22  영상 병합(무손실 복사) 4묶음 → merged_1_04.mp4",
+    "02:35:23  영상 합치는 중 1단계 6/12",
+    "02:35:23  영상 병합(무손실 복사) 4묶음 → merged_1_05.mp4",
+    "02:35:23  영상 합치는 중 1단계 7/12",
+    "02:35:23  영상 병합(무손실 복사) 4묶음 → merged_1_06.mp4",
+    "02:35:23  영상 합치는 중 1단계 8/12",
+    "02:35:23  영상 병합(무손실 복사) 4묶음 → merged_1_07.mp4",
+    "02:35:23  영상 합치는 중 1단계 9/12",
+    "02:35:23  영상 병합(무손실 복사) 4묶음 → merged_1_08.mp4",
+    "02:35:23  영상 합치는 중 1단계 10/12",
+    "02:35:23  영상 병합(무손실 복사) 4묶음 → merged_1_09.mp4",
+    "02:35:23  영상 합치는 중 1단계 11/12",
+    "02:35:23  영상 병합(무손실 복사) 4묶음 → merged_1_10.mp4",
+    "02:35:24  영상 합치는 중 2단계 1/3",
+    "02:35:24  영상 병합(무손실 복사) 4묶음 → merged_2_00.mp4",
+    "02:35:24  영상 합치는 중 2단계 2/3",
+    "02:35:24  영상 병합(무손실 복사) 4묶음 → merged_2_01.mp4",
+    "02:35:24  영상 합치는 중 2단계 3/3",
+    "02:35:24  영상 병합(무손실 복사) 4묶음 → merged_2_02.mp4",
+    "02:35:24  영상 합치는 중 3단계 1/1",
+    "02:35:24  영상 병합(무손실 복사) 3묶음 → merged_3_00.mp4",
+    "02:36:12  본편 영상 완성: C:\\히스토리메이커_설치\\히스토리메이커\\영상\\머니체크TV\\2027-01-02_0204_2027년\\본편_무음.mp4 (660초 · 1920×1080 · 음성 포함)",
+    "02:36:12  영상 확인: 660초 · 1920×1080 · 음성 포함 (본편.mp4)",
+    "02:36:16  [성우 일관성 검사] 통과: 모두 typecast · ssfm-v30 · tc_5feb2085cca1a479e73bac37 (56문단)",
+    "02:36:16  품질 게이트 통과: 그림 179/179 고유 · 중복 0 · 성우 typecast · 렌더 kenburns",
+    "02:36:18  자동 문지기 통과: 백지 0컷 · 한 편 중복 0건 · 이전 편 재사용 0건 (검사 0컷)",
+    "02:36:18  원본 그림 반복 가드 통과: 원본 그림 0장(사진 컷 0 · 재사용 0컷 · 최대 연속 0 · 그림 있는 장면 0/28 · 지각 중복 0컷)",
+    "02:36:21  렌더 후 최종 샘플 검사 통과: 12프레임 백지·단색 0",
+    "02:36:21  [첫 15초 게이트] 첫 15초 게이트 ✓ — 질문·반전 훅·대표 컷 모두 있음",
+    "02:37:06  고정댓글: 저장용 5줄 체크표 + 질문 1줄",
+    "02:37:06  수익화 안전 가드: 위험 표현 0건",
+    "02:37:06    CTR 제목[숫자형]: 2027년 기초연금 38만원 차등지급 부부감액 반전",
+    "02:37:06    CTR 제목[손실 회피형]: 매달 새는 돈 — 2027년 기초연금 38만원 차등지급 부부감액 반전",
+    "02:37:06    CTR 제목[질문·반전형]: 2027년 기초연금 38만원 차등지급 부부감액 반전? 진짜 이유",
+    "02:37:06  무료 Gemini 모델: gemini-3.5-flash, gemini-3.5-flash-lite, gemini-3.6-flash, gemini-3.7-flash",
+    "02:38:51  응답이 길이 한도에서 끊겼습니다 — 출력 한도를 4096로 늘려 다시 받습니다",
+    "02:39:18  썸네일 배경: 얼굴 클로즈업을 뺀 넓은 장면으로 골랐습니다",
+    "02:39:19  썸네일 2종 완성 (A/B 테스트용)",
+    "02:39:19  무료 Gemini 모델: gemini-3.5-flash, gemini-3.5-flash-lite, gemini-3.6-flash, gemini-3.7-flash",
+    "02:39:57  응답이 길이 한도에서 끊겼습니다 — 출력 한도를 4096로 늘려 다시 받습니다",
+    "02:40:06  자체 검수: 합격 — 주제 및 대사와 일치하는 텍스트 중심의 이미지로, 오매칭 요소나 글자 훼손 없이 양호합니다.",
+    "02:40:07  완성: C:\\히스토리메이커_설치\\히스토리메이커\\영상\\머니체크TV\\2027-01-02_0204_2027년\\본편.mp4 (약 10분 59초)"
+  ],
+  "settings": {
+    "mode": "health",
+    "storyPreset": "squat",
+    "imageEngine": "local_graphic",
+    "imageFallback": true,
+    "veoOpening": false,
+    "openingClips": 1,
+    "voiceEngine": "typecast",
+    "voice": "ko-KR-InJoonNeural",
+    "rate": "+0%",
+    "pitch": "+0Hz",
+    "bgmVolume": 0.11,
+    "sceneSec": 12,
+    "storySubs": true,
+    "autoComment": true,
+    "hfMotion": true,
+    "explainImageEngine": "",
+    "paidExplainCount": 0,
+    "typecastVoiceId": "tc_5feb2085cca1a479e73bac37",
+    "typecastModel": "ssfm-v30",
+    "typecastTempo": 0.9,
+    "typecastEmotion": "smart",
+    "hf": true,
+    "paidImage": true,
+    "eleven": false
+  },
+  "frames": [
+    {
+      "file": "frame_01.jpg",
+      "t": 27.46,
+      "label": "0:27"
+    },
+    {
+      "file": "frame_02.jpg",
+      "t": 82.38,
+      "label": "1:22"
+    },
+    {
+      "file": "frame_03.jpg",
+      "t": 137.29,
+      "label": "2:17"
+    },
+    {
+      "file": "frame_04.jpg",
+      "t": 192.21,
+      "label": "3:12"
+    },
+    {
+      "file": "frame_05.jpg",
+      "t": 247.12,
+      "label": "4:07"
+    },
+    {
+      "file": "frame_06.jpg",
+      "t": 302.04,
+      "label": "5:02"
+    },
+    {
+      "file": "frame_07.jpg",
+      "t": 356.96,
+      "label": "5:56"
+    },
+    {
+      "file": "frame_08.jpg",
+      "t": 411.88,
+      "label": "6:51"
+    },
+    {
+      "file": "frame_09.jpg",
+      "t": 466.79,
+      "label": "7:46"
+    },
+    {
+      "file": "frame_10.jpg",
+      "t": 521.71,
+      "label": "8:41"
+    },
+    {
+      "file": "frame_11.jpg",
+      "t": 576.62,
+      "label": "9:36"
+    },
+    {
+      "file": "frame_12.jpg",
+      "t": 631.54,
+      "label": "10:31"
+    }
+  ],
+  "sheet": "콘택트시트.jpg"
+}
