@@ -76,16 +76,62 @@ EXERCISE_JARGON = ("10초 6세트", "10초×6세트", "10초 × 6세트", "10초
                    "10초×6세트", "6세트", "건강 루틴", "바른 자세 비교", "가슴 편 바른 자세",
                    "바른 자세", "가슴 편", "거북목", "라운드숄더", "자세 비교", "자세교정")
 AB_THUMB_KEYWORDS = "흡수율·가격·부작용 비교"
+# v2.3.89 — A vs B 라도 영양제·건강기능식품 비교가 아니면 '흡수율·가격·부작용' 같은 영양제 문구를 쓰지 않는다.
+#   월급명세서·4대보험 같은 생활 금융 A vs B 주제에 영양제 비교 문구가 강제로 붙어 자체 검수가 업로드를 막았다(2027-01-01).
+AB_SUPPLEMENT_WORDS = (
+    "영양제", "영양 보충", "보충제", "건강기능식품", "오메가", "크릴", "비타민", "유산균",
+    "프로바이오틱스", "콜라겐", "글루코사민", "칼슘", "마그네슘", "철분", "아연", "루테인",
+    "밀크씨슬", "홍삼", "코엔자임", "식이섬유", "supplement",
+)
+AB_GENERIC_COMPARE_WORDS = ("비교", "차이", "변화", "인상", "인하", "늘", "줄", "달라", "원", "%")
+
+
+def is_supplement_topic(text=""):
+    """v2.3.89 — 영양제·건강기능식품 비교 주제인가? (흡수율·가격·부작용 비교 문구를 써도 되는 주제)"""
+    blob = str(text or "").lower()
+    return any(str(w).lower() in blob for w in AB_SUPPLEMENT_WORDS)
+
+
+def _ab_compare_keywords(text=""):
+    """v2.3.89 — A vs B 썸네일·도표의 비교 키워드.
+
+    영양제 비교일 때만 '흡수율·가격·부작용 비교'. 연금·보험료·세금 같은 주제는 연도·일반 문구로.
+    """
+    t = str(text or "")
+    if is_supplement_topic(t):
+        return AB_THUMB_KEYWORDS
+    ys = sorted(set(re.findall(r"(20\d{2})", t)))
+    if len(ys) >= 2:
+        return _s("%s vs %s 비교" % (ys[0], ys[-1]), 16)
+    return "항목별 차이 비교"
+
+
+def _ab_compare_words(text=""):
+    """v2.3.89 — 썸네일 카피가 '비교'를 담았는지 볼 때 쓰는 낱말 목록(주제에 맞게)."""
+    if is_supplement_topic(text):
+        return ("흡수", "가격", "부작용", "비교", "차이", "효과", "함량", "순도")
+    return AB_GENERIC_COMPARE_WORDS
 
 
 def _ab_pair(text):
-    """'오메가3 vs 크릴오일' 같은 A vs B 주제 → (A, B). 아니면 ('', '')."""
+    """'오메가3 vs 크릴오일' 같은 A vs B 주제 → (A, B). 아니면 ('', '').
+
+    v2.3.89 — '월급명세서 A vs B' 처럼 A·B 가 자리표시자이거나 한쪽이 문장 조각이면 비교 쌍으로 보지 않는다.
+    """
     t = re.sub(r"\s+", " ", str(text or "")).strip()
     m = re.search(r"(.{1,24}?)\s*(?:vs\.?|versus)\s*(.{1,32})", t, re.I)
     if not m:
         return ("", "")
     a = re.split(r"[,·?—\-\[\]()]", m.group(1))[-1].strip()
     b = re.split(r"[,·?—\-\[\]()]", m.group(2))[0].strip()
+    # 'A vs B' 자리표시자 — 실제 비교 대상이 적힌 것이 아니다
+    if re.search(r"(?:^|\s)[AB]$", a) and re.match(r"^[AB](?:\s|:|,|$)", b):
+        return ("", "")
+    for side in (a, b):
+        if not side or len(side) > 16 or len(side.split()) > 3:
+            return ("", "")
+        if re.fullmatch(r"[A-Za-z0-9]{1,2}", side):
+            return ("", "")
     return (a[:20], b[:20])
 
 
@@ -1932,6 +1978,15 @@ def fmt_of_topic(preset="", topic="", title=""):
         return ""
 
 
+def fmt_of_channel(preset="", topic="", title="", channel=""):
+    """v2.3.89 — 채널 이름까지 반영한 포맷 — 머니체크 TV(제목에 연금·보험 낱말이 없어도) → moneycheck."""
+    try:
+        from . import formats as _fmts
+        return _fmts.detect("health", preset, "", "", str(channel or ""), str(title or topic or ""))
+    except Exception:
+        return fmt_of_topic(preset, topic, title)
+
+
 
 
 def narration_hint(preset="", minutes=None, topic="", title=""):
@@ -2294,9 +2349,15 @@ def _plan_prompt_info(facts, keyword, minutes, n, p, tail=""):
     mid = midroll_plan_block(keyword, exercise=False) if is_midroll_minutes(minutes) else ""
     a, b = _ab_pair(keyword)
     if a and b:
-        ab = ("- 이 영상은 '%s vs %s' 비교 주제다. bar 슬라이드 1~2개로 실제 비교 항목(흡수율·함량·가격·부작용·순도 등)을 "
-              "나란히 놓고, checklist 제목에 '흡수율·가격·부작용 비교' 같은 비교 키워드를 넣는다.\n"
-              "- thumbnail·제목·도표에 '%s'와 '%s' 이름을 분명히 보여 준다.\n" % (a, b, a, b))
+        if is_supplement_topic(keyword):
+            ab = ("- 이 영상은 '%s vs %s' 비교 주제다. bar 슬라이드 1~2개로 실제 비교 항목(흡수율·함량·가격·부작용·순도 등)을 "
+                  "나란히 놓고, checklist 제목에 '흡수율·가격·부작용 비교' 같은 비교 키워드를 넣는다.\n"
+                  "- thumbnail·제목·도표에 '%s'와 '%s' 이름을 분명히 보여 준다.\n" % (a, b, a, b))
+        else:
+            # v2.3.89 — 영양제 비교가 아닌 A vs B(연금·보험료·세금 등)에는 영양제 문구를 넣지 않는다
+            ab = ("- 이 영상은 '%s vs %s' 비교 주제다. bar 슬라이드 1~2개로 주제에 나온 실제 비교 항목(금액·비율·기간·대상 등)을 "
+                  "나란히 놓고, checklist 제목에 '%s' 같은 비교 키워드를 넣는다. 영양제·건강식품 비교 문구는 쓰지 않는다.\n"
+                  "- thumbnail·제목·도표에 '%s'와 '%s' 이름을 분명히 보여 준다.\n" % (a, b, _ab_compare_keywords(keyword), a, b))
     else:
         ab = ("- 이 영상은 식습관·영양제·혈관·신장·질환 같은 건강 정보 주제다. 핵심 항목을 bar·checklist·big_number로 "
               "정리해 보여 준다.\n")
@@ -2737,7 +2798,7 @@ def _nonexercise_templates(keyword=""):
     """
     kw = _s(keyword or "건강 정보", 24)
     a, b = _ab_pair(keyword)
-    if a and b:
+    if a and b and is_supplement_topic(keyword):      # v2.3.89 — 영양제 비교일 때만
         return [
             {"type": "hook", "big": "vs", "title": "%s vs %s — 뭐가 다를까?" % (a, b),
              "sub": "흡수율·가격·부작용을 비교해 봅니다",
@@ -6214,9 +6275,19 @@ def thumbnail_hint(topic="", title="", channel=DEFAULT_CHANNEL_NAME, handle=CHAN
                 "예: '10초 × 6세트', '무릎? 엉덩이?'. " + base)
     a, b = _ab_pair(topic or title)
     if a and b:
-        body = ("thumbnail_lines는 '%s vs %s'처럼 두 제품·방법의 이름과 실제 비교 키워드 1~2줄(각 10자 이내). "
-                "예: '%s vs %s', '%s'. 운동·자세·세트·루틴 같은 운동 상투어는 절대 쓰지 않는다. "
-                % (a, b, a, b, AB_THUMB_KEYWORDS))
+        if is_supplement_topic(topic or title):
+            body = ("thumbnail_lines는 '%s vs %s'처럼 두 제품·방법의 이름과 실제 비교 키워드 1~2줄(각 10자 이내). "
+                    "예: '%s vs %s', '%s'. 운동·자세·세트·루틴 같은 운동 상투어는 절대 쓰지 않는다. "
+                    % (a, b, a, b, AB_THUMB_KEYWORDS))
+        else:
+            # v2.3.89 — 영양제 비교가 아니면 흡수율·가격·부작용 예시를 넣지 않는다
+            body = ("thumbnail_lines는 '%s vs %s' 또는 주제의 핵심 숫자·변화를 담은 굵은 카피 1~2줄(각 10자 이내). "
+                    "예: '%s vs %s', '%s'. 영양제·건강식품 비교 문구는 절대 쓰지 않는다. "
+                    % (a, b, a, b, _ab_compare_keywords(topic or title)))
+    elif fmt_of_channel(preset, topic, title, channel) == "moneycheck":
+        # v2.3.89 — 머니체크 TV: 금액·퍼센트·변화 중심 카피, 영양제·식품·운동 문구 금지
+        body = ("thumbnail_lines는 주제의 핵심 숫자·금액·변화(예: '월 5만 원 더', '3.5%→4.0%')를 담은 굵은 카피 1~2줄(각 10자 이내). "
+                "영양제·식품·운동·질환 문구는 절대 쓰지 않는다. ")
     else:
         body = ("thumbnail_lines는 주제의 핵심 숫자·음식·영양제·기준을 담은 굵은 카피 1~2줄(각 10자 이내). "
                 "운동·자세·세트·루틴 같은 운동 상투어는 절대 쓰지 않는다. ")
@@ -6236,8 +6307,16 @@ def meta_prompt_extra(topic="", title="", channel=DEFAULT_CHANNEL_NAME, handle=C
     else:
         a, b = _ab_pair(topic or title)
         if a and b:
-            kw = ("- 이 영상은 '%s vs %s' 비교 영상이다. 제목·설명·태그에 '%s', '%s', '흡수율', '가격', '부작용', "
-                  "'비교' 같은 검색어를 자연스럽게 넣는다. 운동·자세·루틴·세트 같은 단어는 넣지 않는다.\n" % (a, b, a, b))
+            if is_supplement_topic(topic or title):
+                kw = ("- 이 영상은 '%s vs %s' 비교 영상이다. 제목·설명·태그에 '%s', '%s', '흡수율', '가격', '부작용', "
+                      "'비교' 같은 검색어를 자연스럽게 넣는다. 운동·자세·루틴·세트 같은 단어는 넣지 않는다.\n" % (a, b, a, b))
+            else:
+                kw = ("- 이 영상은 '%s vs %s' 비교 영상이다. 제목·설명·태그에 '%s', '%s', '%s' 같은 검색어를 "
+                      "자연스럽게 넣는다. 영양제·식품 비교 단어는 넣지 않는다. 운동·자세·루틴·세트 같은 단어도 넣지 않는다.\n"
+                      % (a, b, a, b, _ab_compare_keywords(topic or title)))
+        elif fmt_of_channel(preset, topic, title, channel) == "moneycheck":
+            kw = ("- 이 영상은 연금·보험료·세금·지원금 같은 생활 금융 정보 영상이다. 제목·설명·태그에 주제 핵심어와 "
+                  "금액·퍼센트를 자연스럽게 넣는다. 영양제·식품·운동·질환 단어는 넣지 않는다.\n")
         else:
             kw = ("- 이 영상은 식습관·영양제·혈관·신장 같은 건강 정보 영상이다. 제목·설명·태그에 주제 핵심어를 "
                   "자연스럽게 넣는다. 운동·자세·루틴·세트 같은 단어는 넣지 않는다.\n")
@@ -6271,9 +6350,12 @@ def hashtags(preset="", topic="", title="", channel=DEFAULT_CHANNEL_NAME):
         base = ["#건강", "#운동", "#홈트", "#자세교정", "#루틴"]
     else:
         a, b = _ab_pair(topic or title)
+        _mc = fmt_of_channel(normalize_preset(preset), topic, title, channel) == "moneycheck"
         if a and b:
-            base = ["#건강정보", "#" + re.sub(r"\W+", "", a), "#" + re.sub(r"\W+", "", b),
-                    "#흡수율비교"]
+            base = ["#머니체크TV" if _mc else "#건강정보", "#" + re.sub(r"\W+", "", a), "#" + re.sub(r"\W+", "", b),
+                    "#흡수율비교" if is_supplement_topic(topic or title) else "#비교"]
+        elif _mc:
+            base = ["#머니체크TV", "#생활경제", "#월급", "#보험료", "#절세"]
         else:
             base = ["#건강정보", "#식습관", "#혈관건강", "#신장건강"]
     tags = [t for t in base if t and t != "#"]
@@ -6318,11 +6400,15 @@ def clean_thumbnail_copy(lines, alt, tag, subject, topic="", title="", channel_n
         return t
 
     a, b = _ab_pair(topic_txt)
+    supp = is_supplement_topic(topic_txt)
 
     def _clean_lines(arr):
         out = []
         for x in (arr or []):
             v = scrub_exercise_jargon(_strip_channel(x))
+            if not supp and any(w in v for w in ("흡수율", "부작용", "함량", "순도", "복용법", "영양제", "섭취")):
+                # v2.3.89 — 영양제 주제가 아니면 영양제 문구가 든 썸네일 줄은 버린다
+                continue
             v = re.sub(r"\s+", " ", v).strip(" ·|,-—")
             if v:
                 out.append(_s(v, 16))
@@ -6331,9 +6417,9 @@ def clean_thumbnail_copy(lines, alt, tag, subject, topic="", title="", channel_n
         if a and b:
             joined = " ".join(out)
             has_ab = (a in joined and b in joined)
-            has_cmp = any(k in joined for k in ("흡수", "가격", "부작용", "비교", "차이", "효과", "함량", "순도"))
+            has_cmp = any(k in joined for k in _ab_compare_words(topic_txt))
             if not (has_ab and has_cmp):
-                out = ["%s vs %s" % (a, b), AB_THUMB_KEYWORDS]
+                out = ["%s vs %s" % (a, b), _ab_compare_keywords(topic_txt)]
         if not out:
             out = _default_thumb_lines(topic_txt)
         return out[:2]
@@ -6374,7 +6460,7 @@ def _default_thumb_lines(topic=""):
         return ["오늘의 건강 정보"]
     a, b = _ab_pair(t)
     if a and b:
-        return ["%s vs %s" % (a, b), AB_THUMB_KEYWORDS]
+        return ["%s vs %s" % (a, b), _ab_compare_keywords(t)]
     if len(t) <= 10:
         return [t]
     words = t.split(" ")
