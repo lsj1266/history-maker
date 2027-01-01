@@ -1,15 +1,11 @@
 {
-  "id": "2027-01-01-algobomyeon-audiobook-2k-ep2-unlisted-swap",
-  "title": "🎧 오디오북 2K 2편 → 알고보면 TV 일부공개 업로드 (후보3 원목책상 썸네일 스튜디오 교체 전제 · 재렌더 없음)",
+  "id": "2027-01-01-algobomyeon-audiobook-2k-ep2-privacy-public",
+  "title": "🔒 오디오북 2K 2편 공개 전환 (일부공개 → public) — 후보3 원목책상 썸네일 교체 완료",
   "approved": true,
-  "kind": "upload_task",
-  "taskId": "auto261231-190821-967",
+  "kind": "video_privacy",
+  "videoId": "hkKqRuCczhg",
   "channelId": "algobomyeon",
-  "publishMode": "youtube_unlisted",
-  "upload": true,
-  "shorts": false,
-  "comment": true,
-  "minVersion": "2.3.89",
-  "createdAt": "2027-01-01T14:08:00Z",
-  "note": "대안 B — 2027-01-01 23:07 KST 집 PC v2.3.89 idle · remote.current 빈 값 확인 후 푸시. 성재님이 2027-01-01 21:54 선택 카드로 확정한 「3️⃣ 원목 책상 위 장부·머그컵」 썸네일은 작업공간에만 있고 집 PC 폴더 C:\\히스토리메이커_설치\\히스토리메이커\\영상\\인생사연\\2026-12-31_1908_김구\\썸네일.png 에는 아직 기존 카페 커플 컷이 남아 있다. 그래서 먼저 일부공개(youtube_unlisted)로 올려 공개 피드에 중복 썸네일이 노출되지 않게 하고, 이어서 유튜브 스튜디오에서 썸네일을 후보3 PNG(md5 a76b1afed9ba25d7ce89a367305d3586 · 716,598 bytes · 1280×720)로 교체한 뒤 video_privacy 명령으로 public 전환한다. taskId auto261231-190821-967 · 「월 120만 원 연금으로 여유로운 71세 부부의 장부」 · 6:48/408초 · 2560×1440 2K · Yongsik · 45장면 · selfQaPass true · uploadBlocked 없음 · 0원. 기존 영상 pI_uHJF-mbo · rB0ALoCK_dA · 1wSLqMn7fkw · 머니체크 TV 무접촉."
+  "privacy": "public",
+  "createdAt": "2027-01-01T14:14:00Z",
+  "note": "대안 B 3단계 — 2027-01-01 23:12 KST 유튜브 스튜디오(i78397600@gmail.com · 알고보면 TV UCDzu0AlMNMF4VlOR70bCafA)에서 hkKqRuCczhg(「월 120만 원 연금으로 여유로운 71세 부부의 장부」)의 썸네일을 후보3 PNG(downloads/시니어사연_오디오북_2K_2편_미리보기_20261231_1908/썸네일.png · md5 a76b1afed9ba25d7ce89a367305d3586)로 교체·저장(모든 변경사항이 저장되었습니다)했고, https://i.ytimg.com/vi/hkKqRuCczhg/maxresdefault.jpg 가 원목 책상·장부·머그컵 썸네일로 바뀐 것을 눈으로 확인한 뒤 푸시한다. v2.3.87+ video_privacy 는 videos.update part=status 만 바꾼다(제목·설명 유지). 기존 영상 pI_uHJF-mbo · rB0ALoCK_dA · 1wSLqMn7fkw · 머니체크 TV 무접촉."
 }
