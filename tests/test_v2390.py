@@ -379,9 +379,9 @@ class MoneyGuardTest(unittest.TestCase):
         self.assertEqual(sorted(picks), [0, 1, 2])         # 한 편 중복 0 (3장 → 3컷)
         # 통장 대사에는 bankbook 사진이 먼저
         self.assertEqual(picks[0], 0)
-        # 바닥난 뒤에도 바로 앞 사진은 절대 다시 쓰지 않는다
+        # v2.3.91 — 바닥난 뒤에는 재사용하지 않는다(-1 → 그 컷은 문장 체크리스트 도표)
         nxt = health_mod._money_pick_index(pool, used, prev, "")
-        self.assertNotEqual(nxt, prev)
+        self.assertEqual(nxt, -1)
 
     def test_expand_cuts_moneycheck_real_photo_ratio_and_no_text_card_run(self):
         td = tempfile.mkdtemp(prefix="hm2390mc_")

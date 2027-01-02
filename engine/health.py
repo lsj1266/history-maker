@@ -4953,7 +4953,12 @@ def _money_keyword_score(keyword, text):
 
 
 def _money_pick_index(pool, used, prev, text=""):
-    """실사 풀에서 아직 안 쓴 사진 하나 — 대사 단서가 맞는 키워드 우선 · 연속 같은 사진 금지."""
+    """실사 풀에서 아직 안 쓴 사진 하나 — 대사 단서가 맞는 키워드 우선 · 연속 같은 사진 금지.
+
+    v2.3.91 — 한 번 쓴 사진은 다시 쓰지 않는다. 풀이 바닥이면 -1 을 돌려주고 부르는 쪽이
+    그 컷을 문장 체크리스트 도표로 바꾼다(2027-01-02 기초연금 편: 풀 32장으로 49컷을 채우느라
+    핑크 돼지저금통이 1번·9번 컷에 두 번 나왔다).
+    """
     n = len(pool or [])
     if not n:
         return -1
@@ -4964,19 +4969,41 @@ def _money_pick_index(pool, used, prev, text=""):
         sc = _money_keyword_score(ph.get("keyword") or ph.get("query") or "", text)
         if sc > best_s:
             best_i, best_s = i, sc
-    if best_i >= 0:
-        return best_i
-    # 풀이 바닥 — 부득이 재사용하되 바로 앞 컷과 같은 사진은 절대 쓰지 않는다
-    for k in range(1, n):
-        i = (prev + k) % n
-        if i != prev:
-            return i
-    return -1
+    return best_i
+
+
+def _money_merge_pool(res, res2):
+    """v2.3.91 — 2차 수집 결과를 1차 풀에 합친다(사진·키워드·통계)."""
+    photos = list((res or {}).get("photos") or [])
+    more = list((res2 or {}).get("photos") or [])
+    photos.extend(more)
+    st = dict((res or {}).get("stats") or {})
+    st2 = dict((res2 or {}).get("stats") or {})
+    rej = dict(st.get("rejected") or {})
+    for k, v in (st2.get("rejected") or {}).items():
+        rej[k] = int(rej.get(k) or 0) + int(v or 0)
+    for k in ("searched", "candidates", "downloaded", "accepted"):
+        st[k] = int(st.get(k) or 0) + int(st2.get(k) or 0)
+    pk = dict(st.get("perKeyword") or {})
+    pk.update(st2.get("perKeyword") or {})
+    st.update({"rejected": rej, "perKeyword": pk, "keywords": len(set(
+        list((res or {}).get("keywords") or []) + list((res2 or {}).get("keywords") or []))),
+        "total": len(photos)})
+    kws = list((res or {}).get("keywords") or [])
+    kws.extend(k for k in ((res2 or {}).get("keywords") or []) if k not in kws)
+    out = dict(res or {})
+    out.update({"photos": photos, "keywords": kws, "stats": st})
+    return out
 
 
 def _money_build_pool(board, scenes, folder, s, need, log=print, should_stop=None,
                       searcher=None, downloader=None, skip_ids=None, skip_urls=None):
-    """v2.3.90 — 키워드 10~15개로 무료 실사 풀(30~60장)을 모은다 (Pixabay + Wikimedia/Openverse)."""
+    """v2.3.90 — 키워드 10~15개로 무료 실사 풀(30~60장)을 모은다 (Pixabay + Wikimedia/Openverse).
+
+    v2.3.91 — 1차 풀(15개 키워드)이 필요한 컷 수(need)보다 적으면 남은 시각 키워드로 2차 수집을
+    이어 붙여 풀을 need 이상으로 채운다. 그래야 한 편에서 같은 사진을 두 번 쓰지 않는다
+    (2027-01-02 기초연금 편: 풀 32장 · 필요 49컷 → 17컷 재사용).
+    """
     from . import photo_pool as pool_mod
     from . import media_ledger as ledger_mod
     topic = str((board or {}).get("title") or "")
@@ -4996,6 +5023,39 @@ def _money_build_pool(board, scenes, folder, s, need, log=print, should_stop=Non
                                 ledger=led, per_keyword=per_kw, target=target,
                                 max_photos=pool_mod.POOL_MAX, log=log, should_stop=should_stop,
                                 exercise_ok=False)
+    # v2.3.91 — 풀이 모자라면 남은 시각 키워드로 2차 수집 (0원 · 같은 장부 이어서 중복 방지)
+    if need_n and len(res.get("photos") or []) < need_n and not (should_stop and should_stop()):
+        more = [q for q in pool_mod.episode_keywords(topic, texts,
+                                                      limit=pool_mod.KEYWORD_COUNT * 3)
+                if q not in kws]
+        if more:
+            # 1차에서 받은 사진을 장부에 얹어 2차가 같은 사진을 다시 받지 않게 한다
+            led2 = {k: set(v) for k, v in (led or {}).items() if isinstance(v, set)}
+            led2.setdefault("dhashes", set())
+            for ph in res.get("photos") or []:
+                if ph.get("id"):
+                    led2.setdefault("ids", set()).add(str(ph["id"]))
+                if ph.get("url"):
+                    led2.setdefault("urls", set()).add(ledger_mod.norm_url(ph["url"]))
+                if ph.get("sha1"):
+                    led2.setdefault("sha1s", set()).add(str(ph["sha1"]))
+                if ph.get("dhash"):
+                    led2.setdefault("dhashes", set()).add(str(ph["dhash"]))
+            try:
+                res2 = pool_mod.collect_pool(more, settings=s,
+                                             out_dir=os.path.join(folder, "photos", "pool"),
+                                             searcher=searcher, downloader=downloader,
+                                             skip_ids=skip_ids, skip_urls=skip_urls,
+                                             ledger=led2, per_keyword=per_kw,
+                                             target=max(need_n + 2, 30),
+                                             max_photos=pool_mod.POOL_MAX, log=log,
+                                             should_stop=should_stop, exercise_ok=False)
+                res = _money_merge_pool(res, res2)
+            except Exception as ex:
+                try:
+                    log("머니체크 실사 풀 2차 수집을 건너뜁니다: %s" % str(ex)[:100])
+                except Exception:
+                    pass
     res["target"] = target
     res["channel"] = ch
     return res
@@ -5115,6 +5175,11 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
     vid_dir = ensure_dir(os.path.join(folder, "videos")) if stock_video_on else ""
     used_videos = set()
     used_video_ids = set()
+    # v2.3.91 — 이전 편에서 이미 쓴 실사 동영상 클립(skip_urls)은 이번 편에서 다시 쓰지 않는다
+    for _pu in (skip_urls or []):
+        _su = str(_pu or "").strip().lower()
+        if _su and ("/video/" in _su or _su.endswith(".mp4")):
+            used_videos.add(_su)
     n_video = 0
     if searcher is None:
         searcher = lambda q, st, limit=12, page=1: search_photos(q, st, limit=limit, log=log, page=page)
@@ -5989,7 +6054,8 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
                         v_url = str(cand_v.get("url") or "")
                         v_id = str(cand_v.get("id") or cand_v.get("url") or "")
                         # 시험용 video_searcher 가 used 를 무시하고 같은 클립을 돌려줘도 재사용 금지
-                        if (v_url and v_url in before_urls) or (v_id and v_id in before_ids):
+                        if (v_url and (v_url in before_urls or v_url.strip().lower() in before_urls)) \
+                                or (v_id and v_id in before_ids):
                             cand_v = None
                         elif curio is not None and (curio.has_offtopic(cand_v)
                                                     or curio.is_offtopic(cand_v, vq[0] if vq else "")):

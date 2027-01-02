@@ -28,7 +28,8 @@ MONEY_VISUAL_KEYWORDS = (
     (("지갑", "현금", "용돈", "만원", "원"), ("wallet money", "korean won")),
     (("부부", "가구", "어르신", "노인", "시니어", "65세", "노후"), ("senior couple", "elderly couple")),
     (("병원", "의료", "진료", "입원"), ("hospital", "medical clinic")),
-    (("약국", "약", "복용", "처방"), ("pharmacy", "medicine")),
+    # v2.3.91 — 1글자 "약" 이 "만약"·"절약" 안에서도 맞아 약국·약 사진이 모든 편에 섞였다(노란 알약 통)
+    (("약국", "복용", "처방", "투약"), ("pharmacy", "medicine")),
     (("장바구니", "마트", "장보기", "물가", "생활비"), ("grocery shopping", "market basket")),
     (("은행", "창구", "송금"), ("bank counter", "bank")),
     (("정부", "복지", "보건복지부", "주민센터", "신청", "지원금", "수당"), ("government office", "welfare office")),
@@ -44,7 +45,8 @@ MONEY_VISUAL_KEYWORDS = (
 MONEY_DEFAULT_KEYWORDS = (
     "bankbook", "receipt", "calculator", "calendar", "wallet money",
     "senior couple", "pension paperwork", "government office", "documents desk",
-    "pharmacy", "grocery shopping", "utility bill", "tax form",
+    # v2.3.91 — 생활경제 기본 키워드에 있던 "pharmacy" 가 주제와 무관하게 약 사진을 끌어왔다 → 은행 건물로 교체
+    "bank building", "grocery shopping", "utility bill", "tax form",
     "bank counter", "insurance paperwork",
 )
 
@@ -58,6 +60,9 @@ _BAD_FACE_WORDS = ("portrait", "headshot", "face close", "close-up", "closeup", 
 _BAD_TITLE_WORDS = ("logo", "icon", "map", "diagram", "chart", "graph", "poster", "banner",
                     "screenshot", "clipart", "clip art", "symbol", "emblem", "coat of arms",
                     "flag", "safety sign", "warning sign", "cartoon", "comic", "manga")
+# v2.3.91 — 서류 창고·물류 선반 사진은 생활경제 주제와 무관하다(2027-01-02 머니체크 썸네일 배경이 서류 창고 선반)
+_BAD_SCENE_WORDS = ("warehouse", "warehous", "storage room", "shelves", "shelf", "archive",
+                    "logistics", "cardboard", "cargo", "distribution center", "supply chain")
 
 
 def episode_keywords(topic="", texts=(), limit=KEYWORD_COUNT):
@@ -71,7 +76,7 @@ def episode_keywords(topic="", texts=(), limit=KEYWORD_COUNT):
             out.append(q)
 
     for keys, queries in MONEY_VISUAL_KEYWORDS:
-        if any(k in blob for k in keys):
+        if any(k and k in blob for k in keys):
             for q in queries:
                 add(q)
     for q in MONEY_DEFAULT_KEYWORDS:
@@ -87,14 +92,24 @@ def _hay(rec):
     return " ".join(str((rec or {}).get(k) or "") for k in ("title", "tags", "description")).lower()
 
 
+def _bad_scene(rec):
+    """v2.3.91 — 서류 창고·물류 선반 같은 오매칭 사진(생활경제와 무관)인가."""
+    hay = _hay(rec)
+    if not hay.strip():
+        return False
+    return any(w in hay for w in _BAD_SCENE_WORDS)
+
+
 def _cand_bad(rec, keyword=""):
-    """풀에 넣으면 안 되는 후보인가 — 얼굴 클로즈업·로고/도해·워터마크성 제목."""
+    """풀에 넣으면 안 되는 후보인가 — 얼굴 클로즈업·로고/도해·워터마크성 제목·서류 창고."""
     hay = _hay(rec)
     if not hay.strip():
         return False
     if any(w in hay for w in _BAD_FACE_WORDS):
         return True
     if any(w in hay for w in _BAD_TITLE_WORDS):
+        return True
+    if _bad_scene(rec):
         return True
     return False
 
@@ -261,3 +276,72 @@ def pool_line(res):
                int((st.get("rejected") or {}).get("similar") or 0),
                int((st.get("rejected") or {}).get("offtopic") or 0),
                int((st.get("rejected") or {}).get("bad") or 0)))
+
+
+# ------------------------------------------------------------------ v2.3.91 썸네일 배경 (주제 일치)
+def strong_keywords(topic="", texts=()):
+    """주제·대본에 실제로 걸린 시각 키워드만(기본 15개 채움 키워드 제외)."""
+    blob = " ".join([str(topic or "")] + [str(t or "") for t in (texts or ())])
+    out = []
+    for keys, queries in MONEY_VISUAL_KEYWORDS:
+        if any(k and k in blob for k in keys):
+            for q in queries:
+                q = re.sub(r"\s+", " ", str(q or "")).strip().lower()
+                if q and q not in out:
+                    out.append(q)
+    return out
+
+
+def pick_thumbnail_photo(raw, title="", topic="", log=None):
+    """v2.3.91 — 머니체크 TV 썸네일 배경 1장: 주제와 맞는 실사 사진을 고르고 서류 창고·물류 선반은 뺀다.
+
+    2027-01-02 — v2.3.90 은 썸네일 배경을 화면 점수(선명도·가로형)만으로 골라, 실사 풀에 섞인
+    '서류 창고/물류 선반' 사진이 배경이 됐고 자체 검수가 주제 오매칭으로 업로드를 막았다.
+    · 서류 창고·보관 선반(_BAD_SCENE_WORDS) 사진은 후보에서 뺀다
+    · 이 편 주제에 걸린 시각 키워드(strong_keywords)의 사진을 우선(기본 키워드 사진 다음)
+    · 해상도 800 미만·세로 사진은 뒤로, 앞 장면 사진을 살짝 더 선호한다
+    고르지 못하면 "" — 부르는 쪽이 기존 pick_background 로 넘어간다.
+    """
+    from . import thumbnail as thumb_mod
+    raw = [r for r in (raw or []) if isinstance(r, dict)]
+    if not raw:
+        return ""
+    blob = " ".join([str(title or ""), str(topic or "")])
+    strong = strong_keywords(topic=blob)
+    kws = episode_keywords(blob, [], limit=KEYWORD_COUNT)
+    best, best_s = "", -1.0
+    for i, rec in enumerate(raw[:80]):
+        path = str(rec.get("path") or "")
+        if not path or not os.path.isfile(path):
+            continue
+        hay = {"title": rec.get("title") or "", "tags": rec.get("tags") or "",
+               "description": rec.get("description") or ""}
+        if _bad_scene(hay):
+            continue
+        q = str(rec.get("query") or rec.get("keyword") or "").strip().lower()
+        if not q:
+            q = str(rec.get("title") or "").strip().lower()
+        s = 1.0
+        if q in strong:
+            s += 3.0
+        elif q in MONEY_DEFAULT_KEYWORDS:
+            s += 1.5
+        elif q in kws:
+            s += 0.5
+        else:
+            s -= 1.0
+        w, h, sharp = thumb_mod.image_stats(path)
+        if w and w < 800:
+            continue
+        if w and h:
+            s *= 1.6 if w > h else 0.7
+            s *= 1.0 + min(0.45, sharp / 60.0)
+        s -= i * 0.01
+        if s > best_s:
+            best, best_s = path, s
+    if log:
+        try:
+            log("머니체크 썸네일 배경: 주제 일치 실사 사진으로 골랐습니다 (%s)" % (best or "없음"))
+        except Exception:
+            pass
+    return best if best_s >= 1.0 else ""

@@ -2135,6 +2135,15 @@ def run_pipeline(job, plan_override=None, script_override=None):
                                     topic=str(topic_text or job.input or ""), log=job.log)
                             except Exception as ex:
                                 job.log("일상·도시 원리 썸네일 배경을 고르지 못해 기본 방식으로: %s" % str(ex)[:80])
+                    # v2.3.91 — 머니체크 TV: 주제와 맞는 실사 사진을 고른다(서류 창고·물류 선반 배제)
+                    if not _t and formats_mod.is_moneycheck(_fmt):
+                        try:
+                            from engine import photo_pool as _pool_thumb
+                            _t = _pool_thumb.pick_thumbnail_photo(
+                                _raw, title=str(plan.get("title") or ""),
+                                topic=str(topic_text or job.input or ""), log=job.log)
+                        except Exception as ex:
+                            job.log("머니체크 썸네일 배경을 고르지 못해 기본 방식으로: %s" % str(ex)[:80])
                     if not _t:
                         _t = _pick_thumb_source(cand_thumb, None, settings=s, log=job.log)
                     if _t:
@@ -4164,11 +4173,69 @@ def _remote_video_privacy_task(cmd):
     return res
 
 
+def _remote_video_thumbnail_task(cmd):
+    """v2.3.91 — 🖼 원격 썸네일 교체: 이미 올린 영상의 대표 이미지만 바꾼다 (thumbnails.set).
+
+    · 제목·설명·공개 상태는 건드리지 않는다 (thumbnails.set 만 부른다)
+    · imageUrl 그림을 내려받아(0원) 채널 토큰으로 올린다 · videoId·imageUrl 이 없으면 실패
+    · 작업 중이면 retry — 끝난 뒤에 다시 실행한다
+    """
+    if RUNNING.get("id"):
+        return {"ok": False, "retry": True,
+                "error": "지금 작업이 진행 중입니다 — 끝난 뒤에 썸네일을 바꿉니다"}
+    vid = str((cmd or {}).get("videoId") or "").strip()
+    url = str((cmd or {}).get("imageUrl") or "").strip()
+    if not vid or not url:
+        msg = "썸네일 교체 실패: videoId 와 imageUrl 이 필요합니다"
+        return {"ok": False, "error": msg, "message": msg}
+    ch_ref = str((cmd or {}).get("channelId") or (cmd or {}).get("channel_id") or "").strip()
+    _ch_arg = _yt_channel_arg(ch_ref)
+    mode = "health"
+    tmp = ""
+    try:
+        token = _yt_token(mode, _ch_arg or None)
+        if not token:
+            raise RuntimeError("유튜브 토큰이 없습니다 (%s)" % (ch_ref or "기본"))
+        import tempfile
+        import urllib.request as _urlreq
+        ext = ".png" if str(url).split("?")[0].lower().endswith(".png") else ".jpg"
+        fd, tmp = tempfile.mkstemp(prefix="hm_thumb_", suffix=ext)
+        os.close(fd)
+        req = _urlreq.Request(url, headers={"User-Agent": "HistoryMaker/" + version_mod.VERSION})
+        with _urlreq.urlopen(req, timeout=60) as r:
+            data = r.read(6 * 1024 * 1024)
+        if len(data) < 2000:
+            raise RuntimeError("썸네일 그림이 너무 작습니다 (%d bytes)" % len(data))
+        with open(tmp, "wb") as f:
+            f.write(data)
+        yt_mod.set_thumbnail(vid, tmp, token=token)
+    except Exception as ex:
+        msg = "썸네일 교체 실패: %s" % str(ex)[:200]
+        print("[원격] " + msg, flush=True)
+        return {"ok": False, "error": msg, "message": msg}
+    finally:
+        if tmp:
+            try:
+                os.remove(tmp)
+            except Exception:
+                pass
+    msg = "영상 %s 썸네일 교체 완료 (%s)" % (vid, str(url).split("/")[-1][:48])
+    print("[원격] " + msg, flush=True)
+    res = {"ok": True, "batchId": "video_thumbnail", "topics": [msg], "message": msg, "videoId": vid}
+    try:
+        _hb_event("원격 썸네일 교체")
+    except Exception:
+        pass
+    return res
+
+
 def _remote_execute(cmd):
     """원격 명령 1건 → 자동 제작 큐 또는 불량 영상 정리. 실패 이유를 상태에 그대로 남긴다."""
     kind = str((cmd or {}).get("kind") or "auto_batch")
     if kind == "video_privacy":
         return _remote_video_privacy_task(cmd)
+    if kind == "video_thumbnail":
+        return _remote_video_thumbnail_task(cmd)
     if kind == "upload_task":
         # v2.3.42 — 완성된 로컬 작업을 원격으로 YouTube 업로드 (upload:true 가드 포함)
         return _remote_upload_task(cmd)

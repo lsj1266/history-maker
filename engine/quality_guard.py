@@ -266,22 +266,25 @@ def media_dedupe_report(records, used_keys=None):
         checked += 1
         cut_no = int(rec.get("cut_no") or (i + 1))
         scene = rec.get("scene")
+        scene_no = (int(scene) + 1) if scene is not None else 0
+        # v2.3.91 — 같은 자산이 id·url·sha1 세 키로 세 번 세어지던 것(51건 = 17컷×3)을 컷 단위 1건으로 센다
+        dup_first, dup_key = None, ""
+        reuse_key = ""
         for k in keys:
             if k in seen and seen[k] != cut_no:
-                dup.append({"cut": cut_no, "first": seen[k], "key": k,
-                            "scene": (int(scene) + 1) if scene is not None else 0})
+                if dup_first is None:
+                    dup_first, dup_key = seen[k], k
             else:
                 seen.setdefault(k, cut_no)
-            if k in used_keys:
-                reuse.append({"cut": cut_no, "key": k,
-                              "scene": (int(scene) + 1) if scene is not None else 0})
+            if k in used_keys and not reuse_key:
+                reuse_key = k
         p = str(rec.get("photo_path") or rec.get("path") or "")
         if p and os.path.isfile(p):
             h = _file_hash(p)
             if h:
                 if h in hashes and hashes[h] != cut_no:
-                    dup.append({"cut": cut_no, "first": hashes[h], "key": "sha1:" + h[:12],
-                                "scene": (int(scene) + 1) if scene is not None else 0})
+                    if dup_first is None:
+                        dup_first, dup_key = hashes[h], "sha1:" + h[:12]
                 hashes.setdefault(h, cut_no)
             ah = _ahash(p)
             if ah:
@@ -291,6 +294,10 @@ def media_dedupe_report(records, used_keys=None):
                                         "distance": _ham(ah, first_h)})
                         break
                 ahash.setdefault(cut_no, ah)
+        if dup_first is not None:
+            dup.append({"cut": cut_no, "first": dup_first, "key": dup_key, "scene": scene_no})
+        if reuse_key:
+            reuse.append({"cut": cut_no, "key": reuse_key, "scene": scene_no})
     return {"dupCount": len(dup), "reuseCount": len(reuse), "similarCount": len(similar),
             "duplicates": dup[:30], "reused": reuse[:30], "similar": similar[:30],
             "checked": checked}
