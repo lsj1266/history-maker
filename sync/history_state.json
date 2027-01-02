@@ -2,25 +2,21 @@
   "schema": 1,
   "what": "히스토리메이커 실시간 상태 — 프로그램이 자동으로 씁니다 (로이가 바로 읽는 파일)",
   "version": "2.3.91",
-  "updatedAt": "2027-01-02 13:27:45",
-  "updatedAtIso": "2027-01-02T13:27:45+09:00",
+  "updatedAt": "2027-01-02 13:27:48",
+  "updatedAtIso": "2027-01-02T13:27:48+09:00",
   "device": "DESKTOP-JKR3KH6",
-  "status": "running",
-  "statusNote": "제작 중 — 📤 원격 업로드 · auto270102-122639-471 (youtube_unlisted) · 원격 명령",
-  "currentTask": {
+  "status": "idle",
+  "statusNote": "쉬는 중 — 최신 버전 확인됨 (2027-01-02 13:26:18)",
+  "currentTask": null,
+  "lastTask": {
     "id": "2027-01-02-moneycheck-basic-pension-v2391-unlisted-upload",
     "kind": "remote",
     "title": "📤 원격 업로드 · auto270102-122639-471 (youtube_unlisted)",
-    "step": 0,
     "stepName": "원격 명령",
-    "message": "업로드 완료: https://youtu.be/45Ril0yj1jg (unlisted)",
     "overall": 0.0,
-    "percent": 0.0,
-    "stepPct": 0.0,
-    "elapsed": 0,
-    "count": 1
+    "count": 1,
+    "endedAt": "2027-01-02 13:27:45"
   },
-  "lastTask": null,
   "updater": {
     "enabled": true,
     "version": "2.3.91",
@@ -42,11 +38,11 @@
   "keySummary": "무료 Gemini 5개 · 유료 Gemini · Typecast · Pixabay · Hugging Face",
   "remote": {
     "lastCheck": "2027-01-02 13:26:49",
-    "lastResult": "running",
+    "lastResult": "ran",
     "lastId": "2027-01-02-moneycheck-basic-pension-v2391-unlisted-upload",
     "lastTitle": "📤 원격 업로드 · auto270102-122639-471 (youtube_unlisted)",
-    "current": "📤 원격 업로드 · auto270102-122639-471 (youtube_unlisted)",
-    "lastMessage": "업로드 완료: https://youtu.be/45Ril0yj1jg (unlisted)",
+    "current": "",
+    "lastMessage": "AI 자동 댓글 답글: 새로 답할 댓글 0개 (읽음 1 · 건너뜀 1)",
     "lastError": ""
   },
   "lastError": "[자동 문지기] 업로드 차단 — 한 편 같은 사진 중복 2건 (검수보고를 보고 판단해 주세요)",
