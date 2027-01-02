@@ -1,5 +1,6 @@
 {
-  "id": "2027-01-02-moneycheck-outpatient-300-v2391",
+  "id": "2027-01-02-moneycheck-outpatient-300-v2392",
+  "title": "🏥 머니체크 TV 외래진료 300회 편 v2.3.92 재제작 (Gemini Charon · 신비한 건축사전 톤 · 0원 · 일부공개)",
   "kind": "auto_batch",
   "channelId": "moneycheck",
   "channel_id": "moneycheck",
@@ -7,9 +8,9 @@
   "preset": "squat",
   "minutes": 8,
   "count": 1,
-  "topic": "2027년 1월 1일부터 외래진료 연 300회 초과 시 301번째 진료부터 본인부담 90%(종전 365회): 의원 3만원 진료 9,000→27,000원, 18세 미만 아동·임산부·산정특례 질환·중증장애인은 제외(아동은 18세 되는 해 12월 31일까지), 약국·투약일수·검진은 횟수 미포함, 90% 부담분은 본인부담상한제 환급 제외, 300회는 주 6회꼴",
-  "voiceEngine": "typecast",
-  "typecastVoice": "Yongsik",
+  "topic": "2027년 1월 1일부터 외래진료 연 300회 초과 시 301번째 진료부터 본인부담 90%(종전 365회): 의원 3만 원 진료 9,000→27,000원, 18세 미만 아동·임산부·산정특례·중증장애인 제외, 약국·투약일수·건강검진은 횟수 미포함, 90% 부담분은 본인부담상한제 환급 제외",
+  "voiceEngine": "gemini",
+  "geminiVoice": "Charon",
   "explainImageEngine": "free",
   "freeOnly": true,
   "paidImage": false,
@@ -19,5 +20,7 @@
   "upload": true,
   "approved": true,
   "thumbnailBadge": "off",
-  "minVersion": "2.3.91"
+  "minVersion": "2.3.92",
+  "createdAt": "2027-01-02T10:05:00Z",
+  "note": "성재님 2027-01-02 18:13 \"외래진료 편 v2.3.92 수리해서 재제작해\" + \"딱이목소리가좋아\"(_sJoO3hhTF4 = Gemini Charon · 0원) + \"외국인이 서로 상담하는건 이상하지\" + \"신비한건축사진같이 만들자\". v2.3.92: 얼굴 없는 사물·환경 실사(약국·진료 18키워드) + 라이트 슬레이트 테마 + 공구/고층 빌딩/낚시/영어 인포그래픽/서양인 상담 차단 + 실사 60% 배분 + 도표 구도 교대 · Gemini Charon(무료 0원) · 일부공개 자동 검수 통과 시 업로드 · 기존 유튜브 영상 무접촉."
 }
