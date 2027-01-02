@@ -1,5 +1,5 @@
 {
-  "id": "2027-01-02-moneycheck-basic-pension-2027-3tier",
+  "id": "2027-01-02-moneycheck-basic-pension-v2390-retry",
   "kind": "auto_batch",
   "channelId": "moneycheck",
   "channel_id": "moneycheck",
@@ -7,7 +7,7 @@
   "preset": "squat",
   "minutes": 8,
   "count": 1,
-  "topic": "2027년 4월부터 바뀌는 기초연금 A vs B (현행 vs 2027년 3구간 차등지급): 보건복지부 2026-12-31 발표 기준 소득 하위 0~30% 월 최대 38만원, 30~45% 35만9천원, 45~70% 35만원(1~3월은 현행 34만9,700원). 하위 45% 이하 부부감액 20%→10% 축소로 하위 0~30% 부부는 월 최대 12만4천원 더 받음(559,520원→68만4천원 수준). 2027년 7월부터 하위 45% 직역연금 수급자·배우자 확대, 기존 수급자는 별도 신청 불필요(2026년 선정기준액 참고: 단독 247만원·부부 395만2,000원, 2027년 고시는 별도 확인 안내).",
+  "topic": "2027년 4월부터 바뀌는 기초연금 A vs B (현행 vs 2027년 3구간 차등지급): 하위 0~30% 월 최대 38만 원·30~45% 35만 9천 원·45~70% 35만 원(1~3월 현행 349,700원), 하위 45% 이하 부부감액 20%→10%(0~30% 부부 +12만 4천 원), 2027년 7월 직역연금 확대",
   "voiceEngine": "typecast",
   "typecastVoice": "Yongsik",
   "explainImageEngine": "free",
@@ -19,5 +19,5 @@
   "upload": true,
   "approved": true,
   "thumbnailBadge": "off",
-  "minVersion": "2.3.89"
+  "minVersion": "2.3.90"
 }
