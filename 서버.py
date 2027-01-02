@@ -4060,7 +4060,8 @@ def _remote_audio_fix_task(cmd):
 
 
 def _remote_cutaway_shorts_task(cmd):
-    """v2.3.92 — 🏥 머니체크 TV 라이트 슬레이트 테마·얼굴 없는 사물 실사·서양인 상담 차단·실사 60% 배분 — cutaway_shorts 그대로.
+    """v2.3.93 — 🚫 머니체크 TV 폐가·허브·어두운 사진 차단(밝기 하한 105 · 어두운 픽셀 45%) + 쇼핑카트 썸네일 감점 — cutaway_shorts 그대로.
+    v2.3.92 — 🏥 머니체크 TV 라이트 슬레이트 테마·얼굴 없는 사물 실사·서양인 상담 차단·실사 60% 배분 — cutaway_shorts 그대로.
     v2.3.90 — 🖼 실사 대폭 확대(키워드 15개·Pixabay+Wikimedia/Openverse·편내·편간 장부) · 단순 글자 카드 연속 금지 · 문장 잘림 수리 · 시각 다양성 검수 — cutaway_shorts 그대로.
     v2.3.88 — 🎧 인생사연 라디오 오디오북 정식 포맷(2K·실사·성우 고정·주제 5갈래) — cutaway_shorts 그대로.
     v2.3.82 — 🐕 이웃 깨우기(로이창고 4311 살아 있게) — cutaway_shorts 그대로.

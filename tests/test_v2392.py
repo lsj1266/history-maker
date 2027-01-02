@@ -77,13 +77,14 @@ class KeywordPolicyTest(unittest.TestCase):
         kws = pool_mod.episode_keywords(TITLE + " " + TOPIC, [], limit=15)
         self.assertGreaterEqual(len(kws), 10)
         self.assertLessEqual(len(kws), 15)
-        for k in ("hospital corridor", "medical bill receipt", "prescription paper", "stethoscope desk",
-                  "hospital building exterior", "clinic waiting room", "blood pressure monitor"):
+        # v2.3.93 — 검색어가 bright·clean·white·modern 톤으로 바뀌었다(폐병원 사진 차단 + 밝은 사물 우선)
+        for k in ("bright hospital corridor", "medical bill receipt", "prescription paper", "white stethoscope desk",
+                  "modern hospital building", "clean clinic waiting room", "blood pressure monitor"):
             self.assertIn(k, kws)
         # 의료 사물 키워드가 생활경제 기본 키워드보다 앞에 온다
-        self.assertLess(kws.index("hospital corridor"), kws.index("calculator") if "calculator" in kws else 99)
+        self.assertLess(kws.index("bright hospital corridor"), kws.index("calculator") if "calculator" in kws else 99)
         for k in kws:
-            self.assertLessEqual(len(k.split()), 3, k)
+            self.assertLessEqual(len(k.split()), 4, k)
 
     def test_people_queries_always_carry_korean_or_asian(self):
         q = pool_mod.asian_query("doctor patient")
@@ -467,10 +468,12 @@ class GateAndVersionTest(unittest.TestCase):
         self.assertTrue(any("같은 레이아웃" in w for w in rep["warnings"]), rep["warnings"])
 
     def test_version_bumped_and_notes(self):
+        # v2.3.93 — 버전이 올라가도 통과하도록 '이상'으로 검사(예전 판도 같은 방식)
         from engine import version as version_mod
-        self.assertEqual(version_mod.VERSION, "2.3.92")
+        cur = version_mod.VERSION
+        self.assertGreaterEqual(tuple(int(x) for x in cur.split(".")), (2, 3, 92))
         notes = _read("version.json")
-        self.assertIn('"version": "2.3.92"', notes)
+        self.assertIn('"version": "%s"' % cur, notes)
         self.assertIn("2.3.92", notes)
 
 

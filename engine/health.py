@@ -5026,15 +5026,26 @@ def _money_pick_index(pool, used, prev, text=""):
     v2.3.91 — 한 번 쓴 사진은 다시 쓰지 않는다. 풀이 바닥이면 -1 을 돌려주고 부르는 쪽이
     그 컷을 문장 체크리스트 도표로 바꾼다(2027-01-02 기초연금 편: 풀 32장으로 49컷을 채우느라
     핑크 돼지저금통이 1번·9번 컷에 두 번 나왔다).
+    v2.3.93 — 쇼핑카트·트롤리·슈퍼마켓 사진은 감점(SHOPPING_PENALTY) → 병원비 주제에서
+    유로화 동전 쇼핑카트가 1번 컷·썸네일이 되던 일을 막는다(다른 사진을 다 쓴 뒤에만 쓰인다).
     """
     n = len(pool or [])
     if not n:
         return -1
-    best_i, best_s = -1, -1
+    try:
+        from . import photo_pool as _pool_mod2
+        _shop_fn = _pool_mod2._shopping_scene
+        _shop_pen = float(_pool_mod2.SHOPPING_PENALTY)
+    except Exception:
+        _shop_fn = None
+        _shop_pen = 0.0
+    best_i, best_s = -1, -1e9
     for i, ph in enumerate(pool):
         if used.get(i) or i == prev:
             continue
-        sc = _money_keyword_score(ph.get("keyword") or ph.get("query") or "", text)
+        sc = float(_money_keyword_score(ph.get("keyword") or ph.get("query") or "", text))
+        if _shop_fn is not None and _shop_fn(ph):
+            sc -= _shop_pen
         if sc > best_s:
             best_i, best_s = i, sc
     return best_i
@@ -5075,6 +5086,8 @@ def _money_build_pool(board, scenes, folder, s, need, log=print, should_stop=Non
         2쪽(page=2) 검색까지 이어 붙인다.
       · 차수마다 파일 이름 앞글자를 바꾼다(pool · pool2 · pool3 · poolp2) — 같은 폴더에 덮어쓰기를 해
         앞 차수 사진이 같은 파일을 가리켜 '같은 사진 2컷'이 되던 결함(2027-01-02 외래진료 편)을 막는다.
+    v2.3.93 — `collect_pool` 에 밝기 하한을 운다: 평균 휘도 MONEY_MIN_LUMA(105) 미만 또는 어두운 픽셀
+      (lum<45) 비율 MONEY_MAX_DARK_RATIO(45%) 초과 사진은 풀에서 버린다(폐가·폐병원·공포 톤).
     """
     from . import photo_pool as pool_mod
     from . import media_ledger as ledger_mod
@@ -5134,7 +5147,9 @@ def _money_build_pool(board, scenes, folder, s, need, log=print, should_stop=Non
                                        per_keyword=per_kw, target=target,
                                        max_photos=pool_mod.POOL_MAX, log=log,
                                        should_stop=should_stop, exercise_ok=False,
-                                       pages=pages, name_prefix=prefix)
+                                       pages=pages, name_prefix=prefix,
+                                       min_luma=pool_mod.MONEY_MIN_LUMA,
+                                       max_dark_ratio=pool_mod.MONEY_MAX_DARK_RATIO)
             res = _money_merge_pool(res, r2) if res.get("stats") else r2
             if len(res.get("photos") or []) > pool_mod.POOL_MAX:
                 res["photos"] = res["photos"][:pool_mod.POOL_MAX]
