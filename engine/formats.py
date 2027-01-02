@@ -97,7 +97,8 @@ def detect(mode="", preset="", axis="", channel_id="", channel_name="", title=""
     t = str(title or "")
     if t and any(w in t for w in ("연금", "절세", "세금", "지원금", "건강보험", "건보료", "수당",
                                   "환급", "공과금", "전기요금", "가스요금", "통신비", "연말정산",
-                                  "피부양자", "퇴직금", "실업급여")):
+                                  "피부양자", "퇴직금", "실업급여", "병원비", "진료비", "외래진료",
+                                  "본인부담", "의료비", "약값", "건강검진")):
         return MONEYCHECK
     return HEALTH
 

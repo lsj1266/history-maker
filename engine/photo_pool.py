@@ -20,40 +20,53 @@ from . import media_ledger as ledger_mod
 # ---------------------------------------------------------------- 시각 키워드 (생활경제)
 # (한국어 단서, [영문 검색어...]) — 영문은 1~2 낱말의 짧은 실사 키워드(키 없이도 잘 찾히게)
 MONEY_VISUAL_KEYWORDS = (
+    # v2.3.91 — 1글자 "약" 이 "만약"·"절약" 안에서도 맞아 약국·약 사진이 모든 편에 섞였다(노란 알약 통)
+    # v2.3.92 — 약국·진료: 얼굴 없는 사물 컷(약국 선반·약 상자·처방전·진료비 영수증)을 맨 앞에 둔다
+    (("약국", "복용", "처방", "투약"), ("pharmacy", "medicine", "pharmacy shelves", "medicine box")),
+    # v2.3.92 — 의료·진료(병원비·외래진료·처방·검진): **얼굴 없는 사물·환경 컷 우선** (신비한 건축사전 톤)
+    #   무료 스톡에 자연스러운 한국인 진료·상담 사진이 거의 없어, 서양인이 상담·대화하는 사진은
+    #   _bad_scene 이 아예 풀에서 뺀다. 사람 검색어는 korean/asian 을 붙여 동아시아 사진만 남긴다.
+    (("외래", "진료", "진찰", "수진", "병원비", "진료비", "의료비", "의원", "병원", "의료", "처방",
+      "본인부담", "진료실", "대기실", "응급실", "입원", "보건소", "건강검진", "검진"),
+     ("hospital corridor", "clinic waiting room", "medical bill receipt", "prescription paper",
+      "stethoscope desk", "hospital building exterior", "blood pressure monitor",
+      "medical thermometer", "clinic reception desk", "insurance card", "hospital sign",
+      "medical chart", "pharmacy counter", "hospital bed", "medicine cabinet",
+      "asian doctor patient", "asian nurse", "korean doctor")),
     (("통장", "계좌", "예금", "적금", "잔고", "입금"), ("bankbook", "savings account")),
     (("연금", "기초연금", "국민연금", "수령액", "지급일", "지급"), ("pension paperwork", "retirement")),
     (("영수증", "청구서", "고지서", "내역서"), ("receipt", "invoice bill")),
     (("계산기", "계산", "합산"), ("calculator",)),
     (("달력", "날짜", "분기", "월별", "개월"), ("calendar",)),
     (("지갑", "현금", "용돈", "만원", "원"), ("wallet money", "korean won")),
-    (("부부", "가구", "어르신", "노인", "시니어", "65세", "노후"), ("senior couple", "elderly couple")),
-    (("병원", "의료", "진료", "입원"), ("hospital", "medical clinic")),
-    # v2.3.91 — 1글자 "약" 이 "만약"·"절약" 안에서도 맞아 약국·약 사진이 모든 편에 섞였다(노란 알약 통)
-    (("약국", "복용", "처방", "투약"), ("pharmacy", "medicine")),
+    # v2.3.92 — 부부·시니어: 서양인 부부 스톡 대신 korean/asian 이 붙은 동아시아 부부·손만
+    (("부부", "가구", "어르신", "노인", "시니어", "65세", "노후"),
+     ("asian senior couple", "asian elderly couple", "elderly hands")),
     (("장바구니", "마트", "장보기", "물가", "생활비"), ("grocery shopping", "market basket")),
-    (("은행", "창구", "송금"), ("bank counter", "bank")),
+    (("은행", "창구", "송금"), ("bank counter", "bankbook")),
     (("정부", "복지", "보건복지부", "주민센터", "신청", "지원금", "수당"), ("government office", "welfare office")),
     (("서류", "신청서", "계약서", "위임", "확인서"), ("documents desk", "paperwork")),
     (("세금", "절세", "소득세", "연말정산", "공제"), ("tax form", "tax documents")),
     (("보험", "건강보험", "보험료", "건보료", "피부양자"), ("insurance paperwork", "insurance document")),
     (("공과금", "전기요금", "가스요금", "통신비", "관리비"), ("utility bill", "electricity bill")),
-    (("상담", "소득", "기준", "확인", "조건"), ("consultation desk", "consulting")),
+    # v2.3.92 — 상담: 서양인 상담·대화 사진 대신 얼굴 없는 서류·체크리스트 사물 컷
+    (("상담", "소득", "기준", "확인", "조건"), ("document checklist", "paperwork desk")),
     (("카드", "결제", "신용카드"), ("credit card", "card payment")),
 )
 
 # 대본에 단서가 적어도 늘 채우는 생활경제 기본 시각 키워드 15개
+# v2.3.92 — 사람(서양인 부부)·고층 금융 빌딩(bank building → 프랑크푸르트 ECB 빌딩)을 기본에서 뺀다
 MONEY_DEFAULT_KEYWORDS = (
     "bankbook", "receipt", "calculator", "calendar", "wallet money",
-    "senior couple", "pension paperwork", "government office", "documents desk",
-    # v2.3.91 — 생활경제 기본 키워드에 있던 "pharmacy" 가 주제와 무관하게 약 사진을 끌어왔다 → 은행 건물로 교체
-    "bank building", "grocery shopping", "utility bill", "tax form",
-    "bank counter", "insurance paperwork",
+    "pension paperwork", "government office", "documents desk",
+    "grocery shopping", "utility bill", "tax form",
+    "bank counter", "insurance paperwork", "credit card", "coins",
 )
 
 KEYWORD_COUNT = 15            # 한 편에서 뽑는 시각 키워드 수 (10~15)
 PER_KEYWORD = 4               # 키워드당 채우는 사진 수 (3~5)
 POOL_TARGET = 50              # 한 편 목표 실사 사진 수 (30~50)
-POOL_MAX = 60                 # 상한 — 컷이 많아 부족할 때만 조금 더 받는다
+POOL_MAX = 72                 # v2.3.92 — 실사 60% 를 채우도록 상한을 조금 올림(60 → 72)
 SEARCH_LIMIT = 10             # 키워드당 후보 상한
 
 _BAD_FACE_WORDS = ("portrait", "headshot", "face close", "close-up", "closeup", "selfie")
@@ -64,6 +77,54 @@ _BAD_TITLE_WORDS = ("logo", "icon", "map", "diagram", "chart", "graph", "poster"
 _BAD_SCENE_WORDS = ("warehouse", "warehous", "storage room", "shelves", "shelf", "archive",
                     "logistics", "cardboard", "cargo", "distribution center", "supply chain")
 
+# v2.3.92 — 머니체크 실패 컷(2027-01-02 외래진료 v2.3.91) 완전 차단
+# ① 공구·작업 도구(드릴·드라이버로 대표 장면이 오염됐다)
+_BAD_TOOL_WORDS = ("drill", "screwdriver", "wrench", "hammer", "toolbox", "tool box", "workshop",
+                   "power tool", "power tools", "powertool", "pliers", "hand saw", "jigsaw",
+                   "nail gun", "hardware store", "carpentry", "carpenter", "impact driver",
+                   "drill bit", "measuring tape", "crowbar", "chainsaw", "welding", "tool kit",
+                   "toolkit", "spanner", "socket wrench")
+_BAD_TOOL_TOKENS = frozenset(("tool", "tools", "workbench"))
+# ② 고층 금융 빌딩(썸네일 배경이 프랑크푸르트 ECB 금융 건물이었다)
+_BAD_BUILDING_WORDS = ("skyscraper", "skyscrapers", "high-rise", "highrise", "skyline", "financial district",
+                       "stock exchange", "wall street", "ecb", "frankfurt", "office tower",
+                       "glass facade", "glass building", "corporate building", "bank building",
+                       "office building", "central bank", "european central bank", "headquarters",
+                       "glass tower", "business tower", "landmark tower")
+# ③ 낚시(생활경제와 무관한 취미 사진)
+_BAD_FISHING_WORDS = ("fishing", "fisherman", "angler", "angling", "fish hook", "fishing rod",
+                      "fishing boat", "fishing net", "fly fishing", "fish market")
+# ④ 영어 인포그래픽 글자 카드(Why? Who What When)
+_BAD_INFO_CARD_WORDS = ("infographic", "info graphic", "why?", "why who", "who what", "what when",
+                        "question mark", "faq", "quiz", "flowchart")
+
+# v2.3.92 — 사람·상담·대화 장면(무료 스톡은 서양인 상담·대화뿐) → korean/asian 표시가 있을 때만 허용
+_ASIAN_TOKENS = frozenset(("korean", "korea", "asia", "asian", "seoul"))
+_PEOPLE_TOKENS = frozenset((
+    "doctor", "doctors", "patient", "patients", "nurse", "nurses", "physician", "therapist",
+    "surgeon", "dentist", "pediatrician", "consultation", "consulting", "consultant", "counsel",
+    "counseling", "counselling", "counselor", "meeting", "handshake", "interview", "businessman",
+    "businesswoman", "businesspeople", "colleague", "colleagues", "coworker", "customer",
+    "customers", "receptionist", "couple", "family", "friends", "conversation", "talking",
+    "discussion", "argument", "woman", "women", "man", "men", "person", "people", "senior",
+    "seniors", "elderly", "grandmother", "grandfather", "grandparents", "smile", "smiling",
+    "portrait", "face", "faces", "agent", "accountant", "advisor", "adviser", "manager", "staff",
+    "worker", "workers", "professional", "professionals", "psychologist", "psychiatrist",
+    "treatment", "diagnosis"))
+
+
+def asian_query(q):
+    """v2.3.92 — 사람 검색어에는 korean/asian 을 기본으로 붙인다 (서양인 상담·대화 스톡 차단).
+
+    예: 'senior couple' → 'asian senior couple' · 'doctor patient' → 'asian doctor patient'
+    이미 asian/korean 이 있으면 그대로 둔다.
+    """
+    q = re.sub(r"\s+", " ", str(q or "")).strip().lower()
+    toks = set(re.findall(r"[a-z]+", q))
+    if (toks & _PEOPLE_TOKENS) and not (toks & _ASIAN_TOKENS):
+        return ("asian " + q).strip()
+    return q
+
 
 def episode_keywords(topic="", texts=(), limit=KEYWORD_COUNT):
     """주제·대본 → 구체 시각 키워드 10~15개 (단서가 맞는 것 먼저, 나머지는 기본 풀로 채움)."""
@@ -71,7 +132,7 @@ def episode_keywords(topic="", texts=(), limit=KEYWORD_COUNT):
     out = []
 
     def add(q):
-        q = re.sub(r"\s+", " ", str(q or "")).strip().lower()
+        q = asian_query(re.sub(r"\s+", " ", str(q or "")).strip().lower())
         if q and q not in out:
             out.append(q)
 
@@ -93,11 +154,38 @@ def _hay(rec):
 
 
 def _bad_scene(rec):
-    """v2.3.91 — 서류 창고·물류 선반 같은 오매칭 사진(생활경제와 무관)인가."""
+    """v2.3.91 — 서류 창고·물류 선반 같은 오매칭 사진(생활경제와 무관)인가.
+
+    v2.3.92 — 실패 컷 완전 차단으로 넓힘: 공구(드릴·드라이버…) · 고층 금융 빌딩(ECB·스카이라인…) ·
+    낚시 · 영어 인포그래픽 글자 카드(Why/Who/What/When) · korean/asian 표시가 없는 사람·상담·대화 장면.
+    """
     hay = _hay(rec)
     if not hay.strip():
         return False
-    return any(w in hay for w in _BAD_SCENE_WORDS)
+    for w in _BAD_SCENE_WORDS + _BAD_TOOL_WORDS + _BAD_BUILDING_WORDS + _BAD_FISHING_WORDS \
+            + _BAD_INFO_CARD_WORDS:
+        if w in hay:
+            return True
+    toks = set(re.findall(r"[a-z]+", hay))
+    if toks & _BAD_TOOL_TOKENS:
+        return True
+    if {"why", "who", "what", "when"} <= toks:
+        return True
+    if _people_scene(rec) and not _asian_tagged(rec):
+        return True
+    return False
+
+
+def _people_scene(rec):
+    """v2.3.92 — 사람(의사·환자·상담·부부·회의…)이 나오는 사진인가(제목·태그 기준)."""
+    toks = set(re.findall(r"[a-z]+", _hay(rec)))
+    return bool(toks & _PEOPLE_TOKENS)
+
+
+def _asian_tagged(rec):
+    """v2.3.92 — 제목·태그에 korean/asian 표시가 있는 사진인가."""
+    toks = set(re.findall(r"[a-z]+", _hay(rec)))
+    return bool(toks & _ASIAN_TOKENS)
 
 
 def _cand_bad(rec, keyword=""):
@@ -121,12 +209,34 @@ def _dhash(path):
 def collect_pool(keywords, settings=None, out_dir="", searcher=None, downloader=None,
                  skip_ids=None, skip_urls=None, ledger=None, per_keyword=PER_KEYWORD,
                  target=POOL_TARGET, max_photos=POOL_MAX, log=None, should_stop=None,
-                 min_luma=58.0, exercise_ok=False):
+                 min_luma=58.0, exercise_ok=False, pages=1, name_prefix="pool"):
     """키워드 10~15개 → 실사 사진 30~50장을 내려받아 목록으로 돌려준다.
 
     반환: {"photos": [rec...], "keywords": [...], "stats": {...}}
       rec: path, url, id, title, creator, license, source, page, query, tags, width, height, brightness
+
+    v2.3.92 — pages(검색 페이지 수 · 기본 1) · name_prefix(파일 이름 앞글자).
+      같은 폴더로 2차·3차 수집을 이어 붙일 때 파일 이름이 겹쳐 앞 사진을 덮어쓰던 결함
+      (2027-01-02 외래진료 편: 같은 사진 2컷 중복)을 막는다.
     """
+    try:
+        pages = max(1, int(pages or 1))
+    except Exception:
+        pages = 1
+    prefix = re.sub(r"[^a-zA-Z0-9_]+", "", str(name_prefix or "pool")) or "pool"
+
+    def _search(q, st, limit, pg):
+        if pg <= 1:
+            try:
+                return list(searcher(q, st, limit) or [])
+            except TypeError:
+                return list(searcher(q, st) or [])
+        try:
+            return list(searcher(q, st, limit, page=pg) or [])
+        except TypeError:
+            return []
+        except Exception:
+            return []
     from . import health as health_mod
 
     def _log(msg):
@@ -169,14 +279,19 @@ def collect_pool(keywords, settings=None, out_dir="", searcher=None, downloader=
         if should_stop and should_stop():
             break
         stats["keywords"] += 1
-        try:
-            cands = list(searcher(q, s, SEARCH_LIMIT) or [])
-        except Exception as ex:
-            _log("시각 키워드 검색 실패(%s): %s" % (q, str(ex)[:80]))
-            cands = []
-        stats["searched"] += 1
         got_kw = 0
-        for cand in cands:
+        all_cands = []
+        for _pg in range(1, pages + 1):
+            try:
+                _cc = _search(q, s, SEARCH_LIMIT, _pg)
+            except Exception as ex:
+                _log("시각 키워드 검색 실패(%s): %s" % (q, str(ex)[:80]))
+                _cc = []
+            stats["searched"] += 1
+            if not _cc:
+                break
+            all_cands.extend(_cc)
+        for cand in all_cands:
             if got_kw >= per_kw or len(photos) >= min(cap, tgt):
                 break
             if not isinstance(cand, dict):
@@ -200,7 +315,7 @@ def collect_pool(keywords, settings=None, out_dir="", searcher=None, downloader=
             if _cand_bad(cand, q):
                 stats["rejected"]["bad"] += 1
                 continue
-            dest = os.path.join(out_dir, "pool_%02d_%02d.jpg" % (stats["keywords"], got_kw + 1))
+            dest = os.path.join(out_dir, "%s_%02d_%02d.jpg" % (prefix, stats["keywords"], got_kw + 1))
             try:
                 downloader(u, dest)
             except Exception:
@@ -286,7 +401,7 @@ def strong_keywords(topic="", texts=()):
     for keys, queries in MONEY_VISUAL_KEYWORDS:
         if any(k and k in blob for k in keys):
             for q in queries:
-                q = re.sub(r"\s+", " ", str(q or "")).strip().lower()
+                q = asian_query(re.sub(r"\s+", " ", str(q or "")).strip().lower())
                 if q and q not in out:
                     out.append(q)
     return out
@@ -300,6 +415,8 @@ def pick_thumbnail_photo(raw, title="", topic="", log=None):
     · 서류 창고·보관 선반(_BAD_SCENE_WORDS) 사진은 후보에서 뺀다
     · 이 편 주제에 걸린 시각 키워드(strong_keywords)의 사진을 우선(기본 키워드 사진 다음)
     · 해상도 800 미만·세로 사진은 뒤로, 앞 장면 사진을 살짝 더 선호한다
+    v2.3.92 — **주제 일치 잠금**: 공구·고층 금융 빌딩·낚시·영어 인포그래픽·서양인 상담/부부 사진은
+    후보에서 아예 빼고(_bad_scene), 이 편 주제 핵심 키워드(strong) 사진에 큰 점수를 준다.
     고르지 못하면 "" — 부르는 쪽이 기존 pick_background 로 넘어간다.
     """
     from . import thumbnail as thumb_mod
@@ -308,9 +425,9 @@ def pick_thumbnail_photo(raw, title="", topic="", log=None):
         return ""
     blob = " ".join([str(title or ""), str(topic or "")])
     strong = strong_keywords(topic=blob)
-    kws = episode_keywords(blob, [], limit=KEYWORD_COUNT)
+    kws = episode_keywords(blob, [], limit=KEYWORD_COUNT * 3)
     best, best_s = "", -1.0
-    for i, rec in enumerate(raw[:80]):
+    for i, rec in enumerate(raw[:120]):
         path = str(rec.get("path") or "")
         if not path or not os.path.isfile(path):
             continue
@@ -318,18 +435,18 @@ def pick_thumbnail_photo(raw, title="", topic="", log=None):
                "description": rec.get("description") or ""}
         if _bad_scene(hay):
             continue
-        q = str(rec.get("query") or rec.get("keyword") or "").strip().lower()
+        q = asian_query(str(rec.get("query") or rec.get("keyword") or "").strip().lower())
         if not q:
-            q = str(rec.get("title") or "").strip().lower()
+            q = asian_query(str(rec.get("title") or "").strip().lower())
         s = 1.0
         if q in strong:
-            s += 3.0
+            s += 4.0                    # v2.3.92 — 이 편 주제 핵심 키워드 사진을 확실히 우선
         elif q in MONEY_DEFAULT_KEYWORDS:
-            s += 1.5
+            s += 0.8
         elif q in kws:
-            s += 0.5
+            s += 0.3
         else:
-            s -= 1.0
+            s -= 2.0                    # 주제와 무관한 키워드 사진은 썸네일 배경으로 쓰지 않는다
         w, h, sharp = thumb_mod.image_stats(path)
         if w and w < 800:
             continue

@@ -88,7 +88,7 @@ class KeywordExpansionTest(unittest.TestCase):
         self.assertEqual(len(kws), len(set(kws)))
         self.assertIn("pension paperwork", kws)      # 기초연금 → 연금 서류
         self.assertIn("bankbook", kws)               # 통장 → 통장
-        self.assertIn("senior couple", kws)          # 부부 → 시니어 부부
+        self.assertIn("asian senior couple", kws)   # v2.3.92 — 부부 → korean/asian 이 붙은 시니어 부부
         self.assertIn("pharmacy", kws)               # 약국 → 약국
         for k in kws:
             self.assertIsInstance(k, str)

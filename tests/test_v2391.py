@@ -84,7 +84,9 @@ class PillKeywordTest(unittest.TestCase):
     def test_default_keywords_have_no_pharmacy(self):
         self.assertNotIn("pharmacy", pool_mod.MONEY_DEFAULT_KEYWORDS)
         self.assertNotIn("medicine", pool_mod.MONEY_DEFAULT_KEYWORDS)
-        self.assertIn("bank building", pool_mod.MONEY_DEFAULT_KEYWORDS)
+        # v2.3.92 — 기본 키워드에서 고층 금융 빌딩(bank building)을 뺐다 (프랑크푸르트 ECB 빌딩 사고)
+        self.assertNotIn("bank building", pool_mod.MONEY_DEFAULT_KEYWORDS)
+        self.assertIn("credit card", pool_mod.MONEY_DEFAULT_KEYWORDS)
         kws = pool_mod.episode_keywords("", [], limit=15)
         self.assertNotIn("pharmacy", kws)
 
@@ -282,10 +284,12 @@ class DedupeCountTest(unittest.TestCase):
 # ------------------------------------------------------------------ 버전 계약
 class VersionContractTest(unittest.TestCase):
     def test_version_bumped_and_notes(self):
+        # v2.3.92 — 버전이 올라가도 통과하도록 '이상'으로 검사(예전 판도 같은 방식)
         from engine import version as version_mod
-        self.assertEqual(version_mod.VERSION, "2.3.91")
+        cur = version_mod.VERSION
+        self.assertGreaterEqual(tuple(int(x) for x in cur.split(".")), (2, 3, 91))
         notes = _read("version.json")
-        self.assertIn('"version": "2.3.91"', notes)
+        self.assertIn('"version": "%s"' % cur, notes)
         self.assertIn("2.3.91", notes)
 
 

@@ -327,6 +327,55 @@ def _mode_label(mode):
         return ""
 
 
+MONEYCHECK_MODE_LABEL = "머니체크 TV (생활경제 실사·도해 · 0원)"
+TYL_VOICE_NAMES = {"tc_5feb2085cca1a479e73bac37": "Yongsik"}
+
+
+def _is_moneycheck_report(result, meta, hashtags=None):
+    """v2.3.92 — 이 검수보고가 머니체크 TV 편인가(채널 이름 또는 해시태그 #머니체크TV)."""
+    try:
+        chn = str((result or {}).get("channelName") or (meta or {}).get("channelName") or "")
+        if "머니체크" in chn.replace(" ", ""):
+            return True
+        for h in (hashtags or (result or {}).get("hashtags") or (meta or {}).get("hashtags") or []):
+            if "머니체크" in str(h):
+                return True
+    except Exception:
+        pass
+    return False
+
+
+def _voice_setting_text(rep):
+    """v2.3.92 — 검수보고 '화질 설정' 성우 칸 — 실제로 쓴 엔진·목소리를 적는다.
+
+    전에는 저장 설정의 voice(edge-tts 기본 ko-KR-InJoonNeural)를 그대로 찍어 Typecast Yongsik·
+    Gemini Charon 으로 만든 편에도 'typecast(ko-KR-InJoonNeural)' 잔재가 남았다.
+    """
+    r = rep or {}
+    s = r.get("settings") or {}
+    combos = r.get("voiceCombos") or []
+    if len(combos) == 1 and isinstance(combos[0], dict):
+        c = combos[0]
+        eng = str(c.get("engine") or "").strip().lower()
+        voice = str(c.get("voice") or "").strip()
+        if eng == "gemini":
+            return "gemini(%s)" % (voice if voice and not voice.startswith("gemini") else
+                                    (s.get("geminiVoice") or "Charon"))
+        if eng == "typecast":
+            return "typecast(%s)" % (TYL_VOICE_NAMES.get(voice, voice or s.get("typecastVoice") or "Yongsik"))
+        if eng:
+            return "%s(%s)" % (eng, voice or c.get("model") or "")
+    av = str(r.get("actualVoiceEngine") or s.get("voiceEngine") or "").strip().lower()
+    if av == "gemini":
+        return "gemini(%s)" % (s.get("geminiVoice") or "Charon")
+    if av == "typecast":
+        return "typecast(%s)" % (TYL_VOICE_NAMES.get(str(s.get("typecastVoiceId") or ""),
+                                                       s.get("typecastVoice") or "Yongsik"))
+    if av in ("edge", "edge-tts", "free"):
+        return "edge-tts(%s)" % (s.get("voice") or "-")
+    return "%s(%s)" % (s.get("voiceEngine", "-"), s.get("voice", "-"))
+
+
 def _narration_text(rep_script):
     try:
         from . import script as script_mod
@@ -625,6 +674,9 @@ def build_report(result=None, folder=None, upload=None, logs=None, settings=None
         _vd0["reasons"] = list(_qg0.get("visualDiversityReasons") or [])
         _vd0["warnings"] = list(_qg0.get("visualDiversityWarnings") or [])
         _vd0["line"] = str(_qg0.get("visualDiversityLine") or "")
+    # v2.3.92 — 머니체크 TV 편이면 '건강·운동 도표 (0원 스틱맨·도표 · 알고보면 TV)' 라벨 대신 채널 라벨
+    _mc_report = _is_moneycheck_report(result, meta)
+    _mode_label_txt = MONEYCHECK_MODE_LABEL if _mc_report else _mode_label(mode)
     rep = {
         "kind": "히스토리메이커 검수보고",
         "version": _version(),
@@ -633,7 +685,7 @@ def build_report(result=None, folder=None, upload=None, logs=None, settings=None
         "title": title,
         "titles": result.get("titles") or meta.get("titles") or [],
         "mode": mode,
-        "modeLabel": _mode_label(mode),
+        "modeLabel": _mode_label_txt,
         "preset": result.get("preset") or meta.get("preset") or "",
         "duration": int(dur or 0),
         "durationLabel": ts_label(dur),
@@ -891,14 +943,15 @@ def report_markdown(rep):
     L.append("")
     L.append("- 만든 때: %s · 모드: %s%s · v%s" % (
         r.get("created", ""), r.get("modeLabel") or r.get("mode") or "-",
-        ((" · " + r["preset"]) if r.get("preset") else ""), r.get("version", "")))
+        ((" · " + r["preset"]) if (r.get("preset") and not str(r.get("modeLabel") or "").startswith("머니체크")) else ""),
+        r.get("version", "")))
     L.append("- 길이: **%s** (%s초) · 장면 %s개 · 대본 %s자 (분당 %s자)" % (
         r.get("durationLabel", "0:00"), r.get("duration", 0), r.get("scenes", 0),
         r.get("chars", 0), r.get("charsPerMin", 0)))
     s = r.get("settings") or {}
-    L.append("- 화질 설정: 그림=%s · 움직임=%s · 성우=%s(%s) · 자막=%s · BGM=%s" % (
+    L.append("- 화질 설정: 그림=%s · 움직임=%s · 성우=%s · 자막=%s · BGM=%s" % (
         s.get("imageEngine", "-"), "HF 움직임" if s.get("hfMotion") else "정지+줌",
-        s.get("voiceEngine", "-"), s.get("voice", "-"),
+        _voice_setting_text(r),
         "켜짐" if r.get("subsOn") else "꺼짐", s.get("bgmVolume", "-")))
     L.append("- 고유 그림: %s장면 중 %s장 고유 · 중복 %s장면 · 실제 성우: %s · 렌더: %s" % (
         r.get("totalSceneCount", r.get("scenes", 0)), r.get("uniqueImageCount", 0),

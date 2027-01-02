@@ -35,6 +35,9 @@ MONEY_CHART_MAX_RATIO = 0.40
 
 TEXT_CARD_BLOCK_RATIO = 0.25          # v2.3.90 — 25% 초과면 업로드 차단
 REAL_PHOTO_MIN = 10                   # 머니체크 TV 최소 실사 컷
+# v2.3.92 — 실사 비율 하한(목표 60% · 차단 45% 미만) · 같은 레이아웃 연속 경고 기준
+MONEY_REAL_PHOTO_BLOCK_MIN = 0.45
+SAME_LAYOUT_TARGET_MAX = 3
 AUDIOBOOK_PHOTO_MIN = 15              # 오디오북 2K 최소 고유 실사 장
 AUDIOBOOK_PHOTO_TARGET = 25           # 오디오북 목표(15~25장 이상)
 MAX_CONSECUTIVE_TEXT_CARD = 1         # 단순 글자 카드 연속 최대 1장(2장 연속 금지)
@@ -181,6 +184,11 @@ def diversity_report(records, fmt="", audiobook=False, moneycheck=None):
             reasons.append("단순 글자 카드 연속 %d컷 (허용 1컷)" % max_text_run)
         if money and rp_ratio < MONEY_REAL_PHOTO_TARGET - 0.10:
             warnings.append("실사 비율 %.0f%% < 목표 60%%" % (rp_ratio * 100.0))
+        if money and rp_ratio < MONEY_REAL_PHOTO_BLOCK_MIN:
+            reasons.append("실사 비율 %.0f%% < 최소 %.0f%% (목표 60%%)"
+                           % (rp_ratio * 100.0, MONEY_REAL_PHOTO_BLOCK_MIN * 100.0))
+        if money and max_same > SAME_LAYOUT_TARGET_MAX:
+            warnings.append("같은 레이아웃 %d컷 연속 > 목표 %d컷" % (max_same, SAME_LAYOUT_TARGET_MAX))
         if money and tc_ratio > MONEY_TEXT_CARD_MAX_RATIO:
             warnings.append("글자 카드 %.0f%% > 목표 10%%" % (tc_ratio * 100.0))
         if audiobook and len(photo_keys) < AUDIOBOOK_PHOTO_TARGET:

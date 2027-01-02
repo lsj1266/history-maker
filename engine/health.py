@@ -391,8 +391,18 @@ THEMES = {
         "blue": (37, 99, 196), "track": (232, 224, 204), "ink": (22, 32, 46),
         "floor": (172, 160, 136), "grid": (224, 214, 192), "chip": (244, 237, 222),
     },
+    # v2.3.92 — 신비한 건축사전 결: 연한 오프화이트/라이트 슬레이트(#EEF2F7~#F7F9FC) +
+    #   모눈·치수선 텍스처 + 다크네이비(#1E2D45) 선 · 절제된 포인트(블루/에메랄드/앰버/레드)
+    "slate": {
+        "bg_top": (247, 249, 252), "bg_bot": (238, 242, 247),
+        "card": (255, 255, 255), "card_line": (203, 213, 226),
+        "text": (30, 45, 69), "sub": (66, 84, 110), "muted": (116, 133, 157),
+        "accent": (37, 99, 196), "good": (13, 148, 118), "bad": (214, 58, 58),
+        "blue": (37, 99, 196), "track": (224, 232, 242), "ink": (30, 45, 69),
+        "floor": (154, 169, 190), "grid": (214, 224, 236), "chip": (240, 244, 249),
+    },
 }
-THEME_KEYS = ("dark", "ivory")
+THEME_KEYS = ("dark", "ivory", "slate")
 
 
 def theme_of(name, default="dark"):
@@ -401,6 +411,8 @@ def theme_of(name, default="dark"):
         return n
     if n in ("light", "cream", "white", "밝", "아이보리"):
         return "ivory"
+    if n in ("slate", "light slate", "블루그레이", "슬레이트"):
+        return "slate"
     if n in ("night", "navy", "black", "어두", "다크"):
         return "dark"
     return default
@@ -2931,8 +2943,12 @@ def _fill_slides(preset, need, start=0, topic=""):
 
 
 def _theme_for(i, base="dark"):
+    b = theme_of(base, "dark")
+    if b == "slate":
+        seq = ("slate", "ivory")
+        return seq[int(i or 0) % 2]
     seq = ("dark", "ivory")
-    off = THEME_KEYS.index(theme_of(base, "dark"))
+    off = THEME_KEYS.index(b)
     return seq[(i + off) % 2]
 
 
@@ -3180,11 +3196,44 @@ def _bg(w, h, theme):
         t = y / float(max(1, h - 1))
         c = tuple(int(top[i] + (bot[i] - top[i]) * t) for i in range(3))
         d.line([(0, y), (w, y)], fill=c)
+    # v2.3.92 — 라이트 슬레이트(신비한 건축사전 결): 얇은 모눈 + 모서리 치수선 텍스처
+    if theme == "slate":
+        try:
+            sx = w / 1920.0
+            sy = h / 1080.0
+            step_x = max(40, int(96 * sx))
+            step_y = max(40, int(96 * sy))
+            grid_c = th["grid"]
+            for gx in range(step_x, w, step_x):
+                d.line([(gx, 0), (gx, h)], fill=grid_c, width=1)
+            for gy in range(step_y, h, step_y):
+                d.line([(0, gy), (w, gy)], fill=grid_c, width=1)
+            # 모서리 치수선(작은 눈금) — 종이 도면 느낌
+            ink = th["card_line"]
+            m = int(36 * sx)
+            for k in range(6):
+                x = m + k * int(20 * sx)
+                d.line([(x, m), (x, m + int((14 if k % 2 == 0 else 8) * sy))], fill=ink, width=2)
+                y = m + k * int(20 * sy)
+                d.line([(m, y), (m + int((14 if k % 2 == 0 else 8) * sx), y)], fill=ink, width=2)
+        except Exception:
+            pass
     return im, d
 
 
 def _card(d, box, th, radius=28, fill=None, outline=None, width=2):
     x0, y0, x1, y1 = [int(v) for v in box]
+    # v2.3.92 — 밝은 테마 카드에 부드러운 그림자(3겹) → 계층감·입체감
+    try:
+        _bgc = th.get("bg_bot") or th.get("bg_top")
+        if _bgc and sum(_bgc) > 520:
+            for _k, _off in enumerate((10, 6, 3)):
+                _t = 0.10 + 0.07 * (2 - _k)
+                _col = tuple(int(_bgc[i] * (1.0 - _t) + 28 * _t) for i in range(3))
+                d.rounded_rectangle([x0 - _off // 2, y0 + _off, x1 + _off // 2, y1 + _off],
+                                    radius=radius, fill=_col)
+    except Exception:
+        pass
     d.rounded_rectangle([x0, y0, x1, y1], radius=radius,
                         fill=fill or th["card"], outline=outline or th["card_line"], width=width)
 
@@ -3704,6 +3753,13 @@ def draw_slide(slide, idx=0, total=1, w=W, h=H, board_note="", fallback=False,
     from PIL import Image, ImageDraw
     sl = slide if isinstance(slide, dict) else {}
     theme = theme_of(sl.get("theme"), "dark" if idx % 2 == 0 else "ivory")
+    # v2.3.92 — 머니체크 TV: 밝은 오프화이트/라이트 슬레이트 고정 (어두운 네이비 글자 카드 도배 금지)
+    try:
+        from . import formats as _fmts_t
+        if _fmts_t.is_moneycheck(fmt):
+            theme = "slate" if int(idx or 0) % 2 == 0 else "ivory"
+    except Exception:
+        pass
     th = THEMES[theme]
     photo_ok = False
     show_pt = PHOTO_TEXT_DEFAULT if photo_text is None else bool(photo_text)
@@ -4910,8 +4966,12 @@ def repair_similar_shots(plan_specs, folder, topic="", log=print, graphic_report
 #   성재님 2027-01-02 `"영상사진이 너무반복된다."` — 무료 스톡 0% 로 179컷을 큰 글씨 카드로 채웠다.
 #   → 키워드 10~15개로 실사 30~50장을 모아 한 장씩 배정(한 편 중복 0 · 연속 같은 사진 0),
 #     나머지 컷은 막대·꺾은선·체크리스트 도표로 채운다(실사 60% · 도표 30% · 글자 카드 10% ).
-def _sentence_chart_slide(text, theme="ivory", fallback_title=""):
-    """v2.3.90 — 머니체크 컷 하나를 문장 구절로 만든 체크리스트 도표로 (단순 글자 카드 대체)."""
+def _sentence_chart_slide(text, theme="ivory", fallback_title="", layout="checklist"):
+    """v2.3.90 — 머니체크 컷 하나를 문장 구절로 만든 체크리스트 도표로 (단순 글자 카드 대체).
+
+    v2.3.92 — layout="summary"(번호 목록) · "timeline"(단계 흐름도) 로 같은 문장을 다른 구도의
+    도표로 그릴 수 있다(연속 같은 레이아웃 편중 방지 · 신비한 건축사전 톤의 다양한 도해).
+    """
     t = re.sub(r"\s+", " ", str(text or "")).strip()
     if not t:
         return None
@@ -4932,6 +4992,14 @@ def _sentence_chart_slide(text, theme="ivory", fallback_title=""):
     items = [x for x in items if x][:4]
     if len(items) < 2:
         return None
+    lay = str(layout or "checklist").strip().lower()
+    if lay == "summary":
+        return {"type": "summary", "title": _trim(title, 24), "items": items,
+                "theme": theme or "ivory", "_sentence_chart": True}
+    if lay == "timeline":
+        steps = [{"label": _trim(it, 12), "text": _trim(it, 40)} for it in items[:3]]
+        return {"type": "timeline", "title": _trim(title, 24), "steps": steps,
+                "theme": theme or "ivory", "_sentence_chart": True}
     return {"type": "checklist", "title": _trim(title, 24), "items": items,
             "theme": theme or "ivory", "_sentence_chart": True}
 
@@ -5001,61 +5069,81 @@ def _money_build_pool(board, scenes, folder, s, need, log=print, should_stop=Non
     """v2.3.90 — 키워드 10~15개로 무료 실사 풀(30~60장)을 모은다 (Pixabay + Wikimedia/Openverse).
 
     v2.3.91 — 1차 풀(15개 키워드)이 필요한 컷 수(need)보다 적으면 남은 시각 키워드로 2차 수집을
-    이어 붙여 풀을 need 이상으로 채운다. 그래야 한 편에서 같은 사진을 두 번 쓰지 않는다
-    (2027-01-02 기초연금 편: 풀 32장 · 필요 49컷 → 17컷 재사용).
+    이어 붙여 풀을 need 이상으로 채운다.
+    v2.3.92 — 실사 60% 를 채우려면 풀이 need 만큼 필요하다:
+      · 1차 15개 키워드 → 남은 시각 키워드를 15개씩 여러 차례(3차까지) → 그래도 모자라면 핵심 키워드
+        2쪽(page=2) 검색까지 이어 붙인다.
+      · 차수마다 파일 이름 앞글자를 바꾼다(pool · pool2 · pool3 · poolp2) — 같은 폴더에 덮어쓰기를 해
+        앞 차수 사진이 같은 파일을 가리켜 '같은 사진 2컷'이 되던 결함(2027-01-02 외래진료 편)을 막는다.
     """
     from . import photo_pool as pool_mod
     from . import media_ledger as ledger_mod
     topic = str((board or {}).get("title") or "")
     texts = [str((sc or {}).get("text") or "") for sc in (scenes or [])]
-    kws = pool_mod.episode_keywords(topic, texts, limit=pool_mod.KEYWORD_COUNT)
     ch = str(s.get("channelId") or s.get("channel_id") or "moneycheck")
     led = ledger_mod.channel_keys(ch)
     try:
         need_n = int(need or 0)
     except Exception:
         need_n = 0
-    target = max(30, min((need_n or pool_mod.POOL_TARGET) + 2, pool_mod.POOL_MAX))
+    target = max(30, min(max(need_n, pool_mod.POOL_TARGET) + 2, pool_mod.POOL_MAX))
     per_kw = 5 if target > 60 else pool_mod.PER_KEYWORD
-    res = pool_mod.collect_pool(kws, settings=s, out_dir=os.path.join(folder, "photos", "pool"),
-                                searcher=searcher, downloader=downloader,
-                                skip_ids=skip_ids, skip_urls=skip_urls,
-                                ledger=led, per_keyword=per_kw, target=target,
-                                max_photos=pool_mod.POOL_MAX, log=log, should_stop=should_stop,
-                                exercise_ok=False)
-    # v2.3.91 — 풀이 모자라면 남은 시각 키워드로 2차 수집 (0원 · 같은 장부 이어서 중복 방지)
-    if need_n and len(res.get("photos") or []) < need_n and not (should_stop and should_stop()):
-        more = [q for q in pool_mod.episode_keywords(topic, texts,
-                                                      limit=pool_mod.KEYWORD_COUNT * 3)
-                if q not in kws]
-        if more:
-            # 1차에서 받은 사진을 장부에 얹어 2차가 같은 사진을 다시 받지 않게 한다
-            led2 = {k: set(v) for k, v in (led or {}).items() if isinstance(v, set)}
-            led2.setdefault("dhashes", set())
-            for ph in res.get("photos") or []:
-                if ph.get("id"):
-                    led2.setdefault("ids", set()).add(str(ph["id"]))
-                if ph.get("url"):
-                    led2.setdefault("urls", set()).add(ledger_mod.norm_url(ph["url"]))
-                if ph.get("sha1"):
-                    led2.setdefault("sha1s", set()).add(str(ph["sha1"]))
-                if ph.get("dhash"):
-                    led2.setdefault("dhashes", set()).add(str(ph["dhash"]))
+    out_dir = os.path.join(folder, "photos", "pool")
+    all_kws = pool_mod.episode_keywords(topic, texts, limit=pool_mod.KEYWORD_COUNT * 4)
+    first = all_kws[:pool_mod.KEYWORD_COUNT]
+    rest = [q for q in all_kws[pool_mod.KEYWORD_COUNT:] if q not in first]
+    res = {"photos": [], "keywords": [], "target": target, "channel": ch,
+           "stats": {"keywords": 0, "searched": 0, "candidates": 0, "downloaded": 0,
+                     "accepted": 0, "rejected": {}, "perKeyword": {}}}
+
+    def _ledger_with(res_obj):
+        led2 = {k: (set(v) if isinstance(v, (set, list, tuple)) else v)
+                for k, v in (led or {}).items()}
+        led2.setdefault("dhashes", set())
+        for ph in (res_obj.get("photos") or []):
+            if ph.get("id"):
+                led2.setdefault("ids", set()).add(str(ph["id"]))
+            if ph.get("url"):
+                led2.setdefault("urls", set()).add(ledger_mod.norm_url(ph["url"]))
+            if ph.get("sha1"):
+                led2.setdefault("sha1s", set()).add(str(ph["sha1"]))
+            if ph.get("dhash"):
+                led2["dhashes"].add(str(ph["dhash"]))
+        return led2
+
+    passes = []
+    if first:
+        passes.append((first, 1, "pool"))
+    for _i in range(0, len(rest), pool_mod.KEYWORD_COUNT):
+        _chunk = rest[_i:_i + pool_mod.KEYWORD_COUNT]
+        if _chunk:
+            passes.append((_chunk, 1, "pool%d" % (len(passes) + 1)))
+    if all_kws:
+        passes.append((all_kws[:pool_mod.KEYWORD_COUNT * 2], 2, "poolp2"))
+    for kws, pages, prefix in passes:
+        if should_stop and should_stop():
+            break
+        if res.get("photos") and need_n and len(res["photos"]) >= need_n:
+            break
+        if not kws:
+            continue
+        try:
+            r2 = pool_mod.collect_pool(kws, settings=s, out_dir=out_dir, searcher=searcher,
+                                       downloader=downloader, skip_ids=skip_ids,
+                                       skip_urls=skip_urls, ledger=_ledger_with(res),
+                                       per_keyword=per_kw, target=target,
+                                       max_photos=pool_mod.POOL_MAX, log=log,
+                                       should_stop=should_stop, exercise_ok=False,
+                                       pages=pages, name_prefix=prefix)
+            res = _money_merge_pool(res, r2) if res.get("stats") else r2
+            if len(res.get("photos") or []) > pool_mod.POOL_MAX:
+                res["photos"] = res["photos"][:pool_mod.POOL_MAX]
+                (res.get("stats") or {})["total"] = len(res["photos"])
+        except Exception as ex:
             try:
-                res2 = pool_mod.collect_pool(more, settings=s,
-                                             out_dir=os.path.join(folder, "photos", "pool"),
-                                             searcher=searcher, downloader=downloader,
-                                             skip_ids=skip_ids, skip_urls=skip_urls,
-                                             ledger=led2, per_keyword=per_kw,
-                                             target=max(need_n + 2, 30),
-                                             max_photos=pool_mod.POOL_MAX, log=log,
-                                             should_stop=should_stop, exercise_ok=False)
-                res = _money_merge_pool(res, res2)
-            except Exception as ex:
-                try:
-                    log("머니체크 실사 풀 2차 수집을 건너뜁니다: %s" % str(ex)[:100])
-                except Exception:
-                    pass
+                log("머니체크 실사 풀 수집(%s)을 건너뜁니다: %s" % (prefix, str(ex)[:100]))
+            except Exception:
+                pass
     res["target"] = target
     res["channel"] = ch
     return res
@@ -5106,6 +5194,56 @@ def _money_guard_text_cards(plan_specs, max_ratio=MONEY_TEXT_CARD_MAX_RATIO, max
     return {"changed": changed, "textCards": left, "total": n, "ratio": ratio,
             "line": "글자 카드 하드 가드: %d컷을 도표로 바꿈 · 남은 단순 글자 카드 %d/%d(%.0f%%)"
                     % (changed, left, n, ratio * 100.0)}
+
+
+MONEY_SAME_LAYOUT_MAX_RUN = 3      # v2.3.92 — 같은 도표 레이아웃 최대 연속(4컷부터 다른 구도로)
+MONEY_CHART_ROTATION = ("checklist", "summary", "timeline")
+
+
+def _money_char_slide(text, theme="ivory", fallback_title="", layout="checklist"):
+    """v2.3.92 — 문장 하나를 지정한 구도의 도표로 (checklist | summary | timeline)."""
+    for lay in (layout, "checklist", "summary"):
+        sl = _sentence_chart_slide(text, theme, fallback_title, layout=lay)
+        if sl is not None:
+            return sl
+    return None
+
+
+def _money_limit_same_layout(plan_specs, max_run=MONEY_SAME_LAYOUT_MAX_RUN):
+    """v2.3.92 — 머니체크: 같은 도표 레이아웃이 max_run 컷 넘게 이어지지 않게 구도를 바꾼다.
+
+    2027-01-02 외래진료 v2.3.91 편: 도표 47컷이 모두 같은 체크리스트여서 '같은 레이아웃
+    연속 9컷'. 사진이 모자라 이어지는 도표는 체크리스트 → 번호 목록 → 단계 흐름도로 번갈아 그린다.
+    """
+    flat = [sp for specs in (plan_specs or []) for sp in (specs or [])]
+    changed = 0
+    run, prev = 0, ""
+    for k, sp in enumerate(flat):
+        sl = sp.get("slide") if isinstance(sp.get("slide"), dict) else {}
+        if sp.get("kind") != "diagram":
+            run, prev = 0, ""
+            continue
+        lay = str(sl.get("type") or "")
+        if lay in ("hook", "big_number", "photo", ""):
+            run, prev = 0, ""
+            continue
+        if lay == prev:
+            run += 1
+        else:
+            run, prev = 1, lay
+        if run <= max_run:
+            continue
+        # 같은 구도가 너무 길게 이어짐 — 다음 구도로 교체
+        nxt = MONEY_CHART_ROTATION[(MONEY_CHART_ROTATION.index(lay) + 1) % len(MONEY_CHART_ROTATION)] \
+            if lay in MONEY_CHART_ROTATION else "summary"
+        ns = _money_char_slide(sp.get("text") or "", sl.get("theme") or "ivory",
+                               sl.get("title") or sl.get("label") or "", layout=nxt)
+        if ns is not None:
+            sp["slide"] = ns
+            changed += 1
+            run, prev = 1, str(ns.get("type") or "")
+    return {"changed": changed, "maxRun": int(max_run)}
+
 
 
 def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folder, gap=0.8,
@@ -5197,6 +5335,8 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
     cache = {}
     # 1) 장면별 컷 설계 (문장 경계 분할 + 컷 종류/검색어)
     plan_specs = []
+    _money_cut_seq = 0
+    _money_chart_seq = 0
     for i, scp in enumerate(scene_plan):
         nar = nar_all[i] if i < len(nar_all) else {}
         pic = float(scp.get("duration") or 0.0)
@@ -5221,6 +5361,37 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
         specs = []
         for j, seg in enumerate(segs):
             text = seg.get("text") or ""
+            if money_mode:
+                # v2.3.92 — 머니체크: 실사 60%↑ · 도표 30%대 · 글자 카드 0%
+                #   · 도표 장면(막대·꺾은선·체크리스트·타임라인·요약)은 첫 컷을 그 도표로(구도 보존),
+                #     나머지 컷은 실사 사진
+                #   · 사진 장면(hook·big_number·photo)은 전역 순서 '사진·사진·도표' 순환
+                #   v2.3.90 은 장면마다 첫 컷이 도표여서 도표가 71%까지 불어나 실사가 26% 로 떨어졌다.
+                _mth = sl.get("theme") or "ivory"
+                _mtype = str(sl.get("type") or "")
+                _chart_scene = _mtype in ("bar", "line", "checklist", "timeline", "summary", "stick_compare")
+                if _chart_scene and j == 0:
+                    _sp = dict(sl) if k == 1 else variant_slide(sl, j, k, text, preset, exercise_ok=exercise_ok)
+                    specs.append({"slide": _sp, "kind": "diagram", "seg": seg, "text": text})
+                    continue
+                _ph = True
+                if not _chart_scene:
+                    _ph = (_money_cut_seq % 4) != 3     # 사진 3 : 도표 1
+                    _money_cut_seq += 1
+                if _ph:
+                    if _mtype in PHOTO_TYPES:
+                        _sp = variant_slide(sl, j, k, text, preset, exercise_ok=exercise_ok)
+                    else:
+                        _sp = _sentence_photo_slide(sl, text, preset, exercise_ok=exercise_ok)
+                    specs.append({"slide": _sp, "kind": "photo", "seg": seg, "text": text})
+                else:
+                    _lay = MONEY_CHART_ROTATION[_money_chart_seq % len(MONEY_CHART_ROTATION)]
+                    _money_chart_seq += 1
+                    _sp = _money_char_slide(text, _mth, sl.get("title") or sl.get("label") or "", layout=_lay)
+                    if _sp is None:
+                        _sp = _blank_break_slide(text, _mth, sl.get("big") or "")
+                    specs.append({"slide": _sp, "kind": "diagram", "seg": seg, "text": text})
+                continue
             elabel = multicut.enum_label(text) if enum_labels else ""
             if elabel and elabel in enum_labels:
                 # v2.3.33 — 첫째·둘째·셋째 항목마다 별도 장면(컷) + 항목 전용 사진
@@ -5239,10 +5410,6 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
                               "kind": "photo", "seg": seg, "text": text})
             elif j == 0:
                 specs.append({"slide": dict(sl), "kind": "diagram", "seg": seg, "text": text})
-            elif money_mode and k == 2:
-                # v2.3.90 — 머니체크: 도표 장면이 2컷이면 둘깈 다 도표 변형(도표 30% 목표 · 실사는 앞 장면들에서)
-                specs.append({"slide": variant_slide(sl, j, k, text, preset, exercise_ok=exercise_ok),
-                              "kind": "diagram", "seg": seg, "text": text})
             elif j % 2 == 1:
                 specs.append({"slide": _sentence_photo_slide(sl, text, preset, exercise_ok=exercise_ok),
                               "kind": "photo", "seg": seg, "text": text})
@@ -5448,6 +5615,15 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
             log(money_guard.get("line") or "")
         except Exception as ex:
             log("머니체크 글자 카드 가드를 건너뜁니다: %s" % str(ex)[:100])
+        try:
+            # v2.3.92 — 같은 도표 레이아웃 최대 연속 제한(3컷) — 체크리스트만 9컷 이어지던 것 방지
+            _lay_rep = _money_limit_same_layout(plan_specs)
+            if _lay_rep.get("changed"):
+                log("머니체크 도표 구도 교대: 같은 레이아웃이 %d컷 넘게 이어져 %d컷을 다른 도표로 바꿈"
+                    % (int(_lay_rep.get("maxRun") or MONEY_SAME_LAYOUT_MAX_RUN),
+                       int(_lay_rep.get("changed") or 0)))
+        except Exception as ex:
+            log("머니체크 도표 구도 가드를 건너뜁니다: %s" % str(ex)[:100])
         try:
             from . import media_ledger as _ledger_mod
             _added = _ledger_mod.remember(
@@ -6644,6 +6820,21 @@ HEALTH_DISCLAIMER = ("※ '알고보면 TV'의 영상은 건강·운동 정보�
                      "통증이 있거나 질환이 있다면 운동 전에 의사·전문가와 상담하세요.")
 HEALTH_AI_NOTICE = ("[안내] '알고보면 TV'의 도표·스틱맨 그림은 프로그램이 코드로 직접 그렸고(0원), 목소리는 AI로 만들었습니다. "
                     "화면의 수치는 공개 자료·권장 기준을 바탕으로 재구성했으며, 일부는 예시 수치로 표시했습니다.")
+# v2.3.92 — 머니체크 TV 전용 고지 (건강 모드 잔재 문구 제거)
+MONEYCHECK_DISCLAIMER = ("※ '%s'는 생활 경제 정보를 알기 쉽게 정리해 드리는 채널입니다. 화면의 금액·비율·기준은 공개 자료를 "
+                         "바탕으로 한 예시이며, 실제 금액·자격·조건은 개인 상황과 해당 연도 기준에 따라 달라질 수 있습니다.")
+MONEYCHECK_AI_NOTICE = ("[안내] '%s'의 도표·도식은 프로그램이 코드로 직접 그렸고(0원), 목소리는 AI로 만들었습니다. "
+                        "화면의 수치는 공개 자료를 바탕으로 재구성했으며, 일부는 예시 수치입니다.")
+
+
+def moneycheck_notices(channel="머니체크 TV"):
+    ch = _s(channel or "머니체크 TV", 20) or "머니체크 TV"
+    return [MONEYCHECK_DISCLAIMER % ch, MONEYCHECK_AI_NOTICE % ch]
+
+
+def moneycheck_ai_notice(channel="머니체크 TV"):
+    ch = _s(channel or "머니체크 TV", 20) or "머니체크 TV"
+    return MONEYCHECK_AI_NOTICE % ch
 
 
 def health_disclaimer(channel=DEFAULT_CHANNEL_NAME, topic=""):
@@ -6665,12 +6856,18 @@ def notices(channel=DEFAULT_CHANNEL_NAME, topic="", preset=""):
     # v2.3.50 — 일상·도시 원리 프리셋(또는 도시·시설 주제)은 전용 고지(실사 스토어·수치 예시)
     if curiosity_mod.is_curiosity_preset(preset) or curiosity_mod.is_curiosity_topic(topic):
         return curiosity_mod.notices(channel)
+    # v2.3.92 — 머니체크 TV: 건강 모드 면제 문구('건강·생활 정보 … 의학적 진단·치료를 대신하지 않습니다')를
+    #   빼고 생활경제 채널 고지로 바꾼다 (2027-01-02 외래진료 편 설명란에 건강 문구가 남았다).
+    if fmt_of_channel(preset, topic, "", channel) == "moneycheck":
+        return moneycheck_notices(channel)
     return [health_disclaimer(channel, topic), health_ai_notice(channel)]
 
 
 def ai_notice(channel=DEFAULT_CHANNEL_NAME, preset=""):
     if curiosity_mod.is_curiosity_preset(preset):
         return curiosity_mod.ai_notice(channel)
+    if fmt_of_channel(preset, "", "", channel) == "moneycheck":
+        return moneycheck_ai_notice(channel)
     return health_ai_notice(channel)
 
 
@@ -6742,8 +6939,14 @@ def meta_prompt_extra(topic="", title="", channel=DEFAULT_CHANNEL_NAME, handle=C
                   "자연스럽게 넣는다. 운동·자세·루틴·세트 같은 단어는 넣지 않는다.\n")
     who = ("- 채널 이름은 '%s'(%s)다. 설명란 첫 줄에 %s 채널임이 드러나게 쓴다.\n" % (ch, hd, ch)) if hd else \
         ("- 채널 이름은 '%s'다. 설명란 첫 줄에 %s 채널임이 드러나게 쓴다.\n" % (ch, ch))
+    if fmt_of_channel(preset, topic, title, channel) == "moneycheck":
+        # v2.3.92 — 머니체크 TV 설명란에 건강 모드 문구가 새지 않게 (외래진료 편: '참고용 건강 정보·의학적 진단·치료')
+        dis = ("- 설명란에 '이 영상은 생활 경제 정보를 정리한 것이며, 실제 금액·자격·조건은 개인 상황과 "
+               "해당 연도 기준에 따라 달라질 수 있다'는 안내를 한 줄 밝힌다. 건강·의학 면제 문구는 쓰지 않는다.\n")
+    else:
+        dis = "- 설명란에 '이 영상은 참고용 건강 정보이며 의학적 진단·치료를 대신하지 않는다'는 안내를 한 줄 밝힌다.\n"
     return (who + kw +
-            "- 설명란에 '이 영상은 참고용 건강 정보이며 의학적 진단·치료를 대신하지 않는다'는 안내를 한 줄 밝힌다.\n"
+            dis +
             "- 질병의 치료·완치·예방 효능을 단정하는 표현과 자극적 단어(충격·경악·소름)는 쓰지 않는다.\n"
             "- pinned_comment(고정댓글)는 저장용 5줄 체크표(1.~5. 각 34자 이내) + 줄바꿈 + "
             "댓글 유도 질문 1줄(예: 몇 번이 제일 헷갈리셨나요?) 형식으로 쓴다.")
@@ -6898,7 +7101,9 @@ def _default_thumb_lines(topic=""):
 
 
 def brand_palette():
-    return {"themes": list(THEME_KEYS), "dark": dict(THEMES["dark"]), "ivory": dict(THEMES["ivory"]),
+    # v2.3.92 — 공개 팔레트 계약(themes=[dark, ivory])은 그대로, 머니체크 라이트 슬레이트는 따로 노출
+    return {"themes": ["dark", "ivory"], "dark": dict(THEMES["dark"]), "ivory": dict(THEMES["ivory"]),
+            "slate": dict(THEMES["slate"]), "moneycheckTheme": "slate",
             "accent": THEMES["dark"]["accent"]}
 
 

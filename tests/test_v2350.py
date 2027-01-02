@@ -145,9 +145,10 @@ class PresetTest(unittest.TestCase):
         self.assertFalse(cu.is_curiosity_topic("연금 조기수령 실수 5가지"))
         self.assertFalse(cu.is_curiosity_topic("전기요금 절약 방법"))
         self.assertFalse(cu.is_curiosity_topic(""))
-        # 금융·절세 주제 문구는 그대로 건강 정보 고지를 받는다
+        # v2.3.92 — 머니체크 TV 는 건강 모드 면제 문구('의학적 진단·치료') 대신 생활경제 고지
         n = story_mod.notices("health", channel="머니체크 TV", topic="연금 조기수령 실수 5가지")
-        self.assertTrue(any("의학적" in x for x in n), n)
+        self.assertTrue(any("생활 경제" in x for x in n), n)
+        self.assertFalse(any("의학적" in x for x in n), n)
         n2 = story_mod.notices("health", channel="알고보면 TV", topic=TITLE, preset="curiosity")
         self.assertTrue(any("일상·도시 원리" in x for x in n2), n2)
         self.assertFalse(any("의학적" in x for x in n2), n2)
