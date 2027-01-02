@@ -1,12 +1,12 @@
 {
-  "id": "2027-01-02-moneycheck-basic-pension-v2391-thumb-fix",
-  "title": "🖼 원격 썸네일 교체 · 45Ril0yj1jg (영수증 프린터 → 시니어 부부 기초연금)",
+  "id": "2027-01-02-moneycheck-basic-pension-v2391-public-flip",
+  "title": "🔓 머니체크 TV 기초연금 v2.3.91 공개 전환 (45Ril0yj1jg unlisted → public · 시니어 부부 썸네일 교체 완료)",
   "approved": true,
-  "kind": "video_thumbnail",
+  "kind": "video_privacy",
   "videoId": "45Ril0yj1jg",
+  "privacy": "public",
   "channelId": "moneycheck",
-  "imageUrl": "https://raw.githubusercontent.com/lsj1266/history-maker/cmd/sync/thumbnail_updates/45Ril0yj1jg.jpg",
   "minVersion": "2.3.91",
-  "created": "2027-01-02T04:29:00Z",
-  "note": "성재님 선택 1️⃣ · v2.3.91 기초연금 편 썸네일을 시니어 부부(2027 기초연금 · 부부 월 12만원)로 교체 · 제목·설명·공개상태(unlisted) 무접촉"
+  "createdAt": "2027-01-02T06:12:35Z",
+  "note": "성재님 직접 승인 \"45Ril0yj1jg 공개로 전환해\". 2027-01-02 13:27:45 upload_task(auto270102-122639-471·v2.3.91·11:00)로 일부공개 업로드된 「2027년 기초연금 A vs B 변경, 하위 0~30% 최대 38만 원」(머니체크 TV) — 13:42 시니어 부부 썸네일 교체 완료(maxresdefault md5 116bc060a53df988ea1d7c946fbf9eda) 확인 후 공개 전환. videos.update part=status 만 변경(제목·설명·썸네일 유지). 다른 영상(mGVvDoYHImI · pSVoBZWQ7oA · NbqvH2dMUbA · 1wSLqMn7fkw · hkKqRuCczhg) 무접촉."
 }
