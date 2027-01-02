@@ -2,25 +2,21 @@
   "schema": 1,
   "what": "히스토리메이커 실시간 상태 — 프로그램이 자동으로 씁니다 (로이가 바로 읽는 파일)",
   "version": "2.3.91",
-  "updatedAt": "2027-01-02 15:52:35",
-  "updatedAtIso": "2027-01-02T15:52:35+09:00",
+  "updatedAt": "2027-01-02 15:52:38",
+  "updatedAtIso": "2027-01-02T15:52:38+09:00",
   "device": "DESKTOP-JKR3KH6",
-  "status": "running",
-  "statusNote": "제작 중 — 2027년 1월 1일부터 외래진료 연 300회 초과 시 301번째 진료부터 본인부담 90%(종전 365회): 의원 3만원 진료 9,000→27,000원, 18세 미만 아동·임산부·산정특례 질환·중증장애인은 제외(아동 · 영상 조립 · 99.3%",
-  "currentTask": {
+  "status": "idle",
+  "statusNote": "쉬는 중 — 최신 버전 확인됨 (2027-01-02 15:26:18)",
+  "currentTask": null,
+  "lastTask": {
     "id": "auto270102-152728-342",
     "kind": "batch",
     "title": "2027년 1월 1일부터 외래진료 연 300회 초과 시 301번째 진료부터 본인부담 90%(종전 365회): 의원 3만원 진료 9,000→27,000원, 18세 미만 아동·임산부·산정특례 질환·중증장애인은 제외(아동",
-    "step": 5,
     "stepName": "영상 조립",
-    "message": "유튜브 제목·썸네일 만드는 중…",
     "overall": 99.3,
-    "percent": 99.3,
-    "stepPct": 97.0,
-    "elapsed": 1507,
-    "count": 1
+    "count": 1,
+    "endedAt": "2027-01-02 15:52:35"
   },
-  "lastTask": null,
   "updater": {
     "enabled": true,
     "version": "2.3.91",
@@ -50,23 +46,7 @@
     "lastError": ""
   },
   "lastError": "자체 검수 주제 오매칭 — 썸네일 배경으로 병원비 및 진료비 주제와 무관한 해외 고층 빌딩(금융 건물) 이미지가 사용됨 · 대표 장면(03/66)에 주제와 전혀 맞지 않는 공구 및 드릴, 드라이버 등의 작업 도구 이미지가 포함됨",
-  "lastLogTail": [
-    "15:51:52  무료 한도(429 · gemini-3.5-flash) — 이 키는 오늘 한도 소진 [GenerateRequestsPerDayPerProjectPerModel-FreeTier]",
-    "15:51:53  무료 한도(429 · gemini-3.5-flash) — 이 키는 오늘 한도 소진 [GenerateRequestsPerDayPerProjectPerModel-FreeTier]",
-    "15:51:53  무료 한도(429 · gemini-3.5-flash) — 이 키는 오늘 한도 소진 [GenerateRequestsPerDayPerProjectPerModel-FreeTier]",
-    "15:51:54  무료 한도(429 · gemini-3.5-flash) — 이 키는 오늘 한도 소진 [GenerateRequestsPerDayPerProjectPerModel-FreeTier]",
-    "15:51:54  무료 한도(429 · gemini-3.5-flash) — 이 키는 오늘 한도 소진 [GenerateRequestsPerDayPerProjectPerModel-FreeTier]",
-    "15:51:54  무료 한도(429) — gemini-3.5-flash 모델은 지금 못 씁니다. 다음 모델 gemini-3.5-flash-lite 로 넘어갑니다",
-    "15:51:55  썸네일 배경: 얼굴 클로즈업을 뺀 넓은 장면으로 골랐습니다",
-    "15:51:56  머니체크 썸네일 배경: 주제 일치 실사 사진으로 골랐습니다 (C:\\히스토리메이커_설치\\히스토리메이커\\영상\\머니체크TV\\2027-01-02_1527_2027년\\photos\\pool\\pool_09_01.jpg)",
-    "15:51:56  건강창고 썸네일 배경: 글자·배지 없는 원본 실사 사진으로 고름",
-    "15:51:56  썸네일 2종 완성 (A/B 테스트용)",
-    "15:51:56  무료 Gemini 모델: gemini-3.5-flash, gemini-3.5-flash-lite, gemini-3.6-flash, gemini-3.7-flash",
-    "15:51:57  무료 한도(429 · gemini-3.5-flash) — 이 키는 오늘 한도 소진 [GenerateRequestsPerDayPerProjectPerModel-FreeTier]",
-    "15:52:27  응답이 길이 한도에서 끊겼습니다 — 출력 한도를 4096로 늘려 다시 받습니다",
-    "15:52:35  자체 검수: 주의 (썸네일 배경으로 병원비 및 진료비 주제와 무관한 해외 고층 빌딩(금융 건물) 이미지가 사용됨, 대표 장면(03/66)에 주제와 전혀 맞지 않는 공구 및 드릴, 드라이버 등의 작업 도구 이미지가 포함됨)",
-    "15:52:35  [자체 검수] 업로드 차단 — 자체 검수 주제 오매칭 — 썸네일 배경으로 병원비 및 진료비 주제와 무관한 해외 고층 빌딩(금융 건물) 이미지가 사용됨 · 대표 장면(03/66)에 주제와 전혀 맞지 않는 공구 및 드릴, 드라이버 등의 작업 도구 이미지가 포함됨"
-  ],
+  "lastLogTail": [],
   "roiWake": {
     "checkedAt": "2027-01-02 15:51:31",
     "server4311": "ok",
