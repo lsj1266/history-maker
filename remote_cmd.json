@@ -1,15 +1,12 @@
 {
-  "id": "2027-01-02-moneycheck-basic-pension-v2391-unlisted-upload",
-  "title": "📤 머니체크 TV 기초연금 v2.3.91 일부공개 업로드 (auto270102-122639-471 · 시니어 부부 썸네일 교체 · unlisted)",
+  "id": "2027-01-02-moneycheck-basic-pension-v2391-thumb-fix",
+  "title": "🖼 원격 썸네일 교체 · 45Ril0yj1jg (영수증 프린터 → 시니어 부부 기초연금)",
   "approved": true,
-  "kind": "upload_task",
-  "taskId": "auto270102-122639-471",
+  "kind": "video_thumbnail",
+  "videoId": "45Ril0yj1jg",
   "channelId": "moneycheck",
-  "publishMode": "youtube_unlisted",
-  "upload": true,
-  "shorts": false,
-  "comment": true,
+  "imageUrl": "https://raw.githubusercontent.com/lsj1266/history-maker/cmd/sync/thumbnail_updates/45Ril0yj1jg.jpg",
   "minVersion": "2.3.91",
-  "created": "2027-01-02T04:25:00Z",
-  "note": "성재님 선택 1️⃣ · v2.3.91 기초연금 편(auto270102-122639-471) 재렌더 없이 일부공개 업로드 (자동 문지기 중복 2컷 차단은 성재님 확인 후 통과 — 이어서 시니어 부부 썸네일로 교체 예정) · 공개 전환 금지"
+  "created": "2027-01-02T04:29:00Z",
+  "note": "성재님 선택 1️⃣ · v2.3.91 기초연금 편 썸네일을 시니어 부부(2027 기초연금 · 부부 월 12만원)로 교체 · 제목·설명·공개상태(unlisted) 무접촉"
 }
