@@ -1,0 +1,1039 @@
+{
+  "kind": "히스토리메이커 검수보고",
+  "version": "2.3.90",
+  "id": "2027-01-02_1010_2027년",
+  "created": "2027-01-02 11:06:25",
+  "title": "2027년 기초연금 3구간 개편! 4월부터 부부 12만 원 더 받습니다",
+  "titles": [
+    "2027년 기초연금 3구간 개편! 4월부터 부부 12만 원 더 받습니다",
+    "2027년 기초연금 3구간 개편! 부부 12만 원 더 받나요",
+    "기초연금 38만 원 vs 35만 원, 구간별 실수령액 차이는",
+    "2027년 기초연금 개편안, 부부 감액 축소로 얼마나 늘까"
+  ],
+  "mode": "health",
+  "modeLabel": "건강·운동 도표 (0원 스틱맨·도표 · 알고보면 TV)",
+  "preset": "squat",
+  "duration": 672,
+  "durationLabel": "11:12",
+  "scenes": 28,
+  "chars": 4684,
+  "charsPerMin": 418.0,
+  "folder": "C:\\히스토리메이커_설치\\히스토리메이커\\영상\\머니체크TV\\2027-01-02_1010_2027년",
+  "video": "본편.mp4",
+  "videoInfo": {
+    "name": "본편.mp4",
+    "bytes": 388843420
+  },
+  "shorts": "",
+  "shortsSec": 0,
+  "thumbnail": "썸네일.png",
+  "subtitle": "",
+  "subsOn": true,
+  "subsNote": "하단 자막 자막.srt · 챕터 카드 28장",
+  "chapterCards": 28,
+  "motion": {
+    "seconds": 15.0,
+    "freeClips": 3,
+    "freeErrors": [],
+    "openingSeconds": 0.0,
+    "note": "움직이는 장면 약 15초 (무료 AI 클립 3장)",
+    "known": true,
+    "ok": true
+  },
+  "hfVideoClipsAttempted": 3,
+  "hfVideoClipsSucceeded": 3,
+  "hfVideoSeconds": 15.0,
+  "imageLed": {
+    "enabled": false,
+    "cuts": 28,
+    "imageCuts": 0,
+    "cardCuts": 0,
+    "callouts": 0,
+    "mergedCuts": 0,
+    "cardRatio": 0.0,
+    "scenes": 28
+  },
+  "perceptualDuplicateCount": 0,
+  "perceptualPairs": [],
+  "uniqueImageCount": 77,
+  "totalSceneCount": 77,
+  "duplicateImageCount": 0,
+  "duplicateImageScenes": [],
+  "similarImageCount": 0,
+  "similarImageScenes": [],
+  "actualVoiceEngine": "typecast",
+  "voiceMixOk": true,
+  "voiceCombos": [
+    {
+      "engine": "typecast",
+      "model": "ssfm-v30",
+      "voice": "tc_5feb2085cca1a479e73bac37",
+      "count": 56
+    }
+  ],
+  "voiceSummary": "모두 typecast · ssfm-v30 · tc_5feb2085cca1a479e73bac37 (56문단)",
+  "brightnessMean": null,
+  "brightnessMin": null,
+  "darkSceneCount": 0,
+  "brightnessLine": "",
+  "renderMode": "kenburns",
+  "renderModeLabel": "고급 렌더(떨림 없는 켄번즈 줌·크로스디졸브)",
+  "paidAiCount": 0,
+  "paidAiUsd": 0.0,
+  "paidAiWon": 0,
+  "aiExplain": {
+    "enabled": false,
+    "selected": 0,
+    "generated": 0,
+    "failed": 0,
+    "cuts": [],
+    "paid": false,
+    "engineKey": "",
+    "engine": "",
+    "model": "",
+    "requested": 0,
+    "paidGenerated": 0,
+    "paidFailed": 0,
+    "paidUsd": 0.0,
+    "paidWon": 0,
+    "budgetWon": 0,
+    "budgetCapped": false,
+    "budgetBlocked": 0,
+    "budgetLine": "",
+    "reused": 0,
+    "reusedWon": 0,
+    "reuseOnly": false,
+    "shotIds": [],
+    "retriedFree": 0,
+    "paidErrors": []
+  },
+  "blankFrameCount": 0,
+  "blankFrameCuts": [],
+  "mediaDuplicateCount": 51,
+  "crossEpisodeReuseCount": 6,
+  "uniqueSourceImageCount": 32,
+  "repeatedSourceImageCount": 17,
+  "maxConsecutiveSameSource": 1,
+  "sourceImageSceneCount": 23,
+  "sourceSceneCoverage": 0.821,
+  "sourceImageBlocked": false,
+  "sourceImageReasons": [],
+  "strictGateBlocked": false,
+  "strictGateReasons": [],
+  "pictureSceneCount": 0,
+  "pictureSceneRatio": 0.0,
+  "blankCardCuts": 0,
+  "blankCardRatio": 0.0,
+  "similarRunMax": 0,
+  "tail30Coverage": 0.0,
+  "realPhotoCount": 49,
+  "realPhotoUniqueCount": 32,
+  "chartCount": 28,
+  "textCardCount": 0,
+  "textCardRatio": 0.0,
+  "maxConsecutiveSameLayout": 2,
+  "maxConsecutiveTextCard": 0,
+  "visualDiversityTotalCuts": 77,
+  "visualDiversityBlocked": false,
+  "visualDiversityReasons": [],
+  "visualDiversityWarnings": [],
+  "visualDiversityLine": "실사 49컷(64% · 고유 32장) · 도표 28컷(36%) · 글자 카드 0컷(0%) · 글자 카드 최대 연속 0 · 같은 레이아웃 최대 연속 2",
+  "motionOverlay": {
+    "enabled": false,
+    "cuts": 0,
+    "beats": 0,
+    "types": [],
+    "skipped": 0,
+    "reasons": {}
+  },
+  "narrationGraphics": {
+    "enabled": false,
+    "rendered": 0,
+    "cards": 0,
+    "kinds": {}
+  },
+  "qualityGate": {
+    "uniqueImageCount": 77,
+    "totalSceneCount": 77,
+    "duplicateImageCount": 0,
+    "duplicateImageScenes": [],
+    "similarImageCount": 0,
+    "similarImageScenes": [],
+    "actualVoiceEngine": "typecast",
+    "renderMode": "kenburns",
+    "renderModeLabel": "고급 렌더(떨림 없는 켄번즈 줌·크로스디졸브)",
+    "ok": false,
+    "warnings": [
+      "[자동 문지기] 한 편 안 같은 사진 중복 51건 (컷 52, 52, 52, 53, 53, 53, 54, 54) — 업로드를 중단합니다",
+      "[자동 문지기] 이전 편에서 이미 쓴 실사 스톡 6건 재사용 (컷 18, 18, 52, 52, 69, 69) — 업로드를 중단합니다",
+      "⚠ [첫 15초 게이트] 질문 없음 — 첫 15초에 반전 질문을 넣어 주세요 · 반전 훅 없음 — 통념을 뒤집는 한 마디가 필요합니다",
+      "[자체 검수] 주의 — 주제 무관 이미지 (서류 창고/물류 선반 배경)",
+      "[자체 검수] 업로드 차단 — 자체 검수 주제 오매칭 — 주제 무관 이미지 (서류 창고/물류 선반 배경)"
+    ],
+    "voiceMixOk": true,
+    "voiceComboCount": 1,
+    "voiceCombos": [
+      {
+        "engine": "typecast",
+        "model": "ssfm-v30",
+        "voice": "tc_5feb2085cca1a479e73bac37",
+        "count": 56
+      }
+    ],
+    "voiceSegments": 56,
+    "voiceSummaryLine": "모두 typecast · ssfm-v30 · tc_5feb2085cca1a479e73bac37 (56문단)",
+    "blankFrameCount": 0,
+    "blankFrameCuts": [],
+    "mediaDuplicateCount": 51,
+    "crossEpisodeReuseCount": 6,
+    "similarMediaCount": 17,
+    "mediaDuplicateExamples": [
+      {
+        "cut": 52,
+        "first": 2,
+        "key": "id:https://upload.wikimedia.org/wikipedia/commons/c/c3/People_checking_bankbook_isolated_on_white_table_%2841492905352%29.jpg",
+        "scene": 20
+      },
+      {
+        "cut": 52,
+        "first": 2,
+        "key": "url:https://upload.wikimedia.org/wikipedia/commons/c/c3/people_checking_bankbook_isolated_on_white_table_%2841492905352%29.jpg",
+        "scene": 20
+      },
+      {
+        "cut": 52,
+        "first": 2,
+        "key": "sha1:93b70ddfb72d",
+        "scene": 20
+      },
+      {
+        "cut": 53,
+        "first": 3,
+        "key": "id:https://upload.wikimedia.org/wikipedia/commons/9/95/People_checking_bankbook_isolated_on_white_table_%2840640191225%29.jpg",
+        "scene": 20
+      },
+      {
+        "cut": 53,
+        "first": 3,
+        "key": "url:https://upload.wikimedia.org/wikipedia/commons/9/95/people_checking_bankbook_isolated_on_white_table_%2840640191225%29.jpg",
+        "scene": 20
+      },
+      {
+        "cut": 53,
+        "first": 3,
+        "key": "sha1:3bbc998e71e6",
+        "scene": 20
+      },
+      {
+        "cut": 54,
+        "first": 4,
+        "key": "id:3608376",
+        "scene": 21
+      },
+      {
+        "cut": 54,
+        "first": 4,
+        "key": "url:https://pixabay.com/get/g96e0b303fd462af19a37b41d0e2d8b5e82081291a23b1a91f147fe5a9f4ba39f64fef9c6406dc8bd407443efabee1bb9afe048fc0c69672c8c0c192df6394fc9_1280.jpg",
+        "scene": 21
+      },
+      {
+        "cut": 54,
+        "first": 4,
+        "key": "sha1:7ae4b5703f9e",
+        "scene": 21
+      },
+      {
+        "cut": 55,
+        "first": 6,
+        "key": "id:870757",
+        "scene": 21
+      },
+      {
+        "cut": 55,
+        "first": 6,
+        "key": "url:https://pixabay.com/get/gfba767963dc811548779da8df8ea3a62d09bce4a04c64bb009ceeab4deed5fe3f7675f88af55392c1bef70e53d483f3d0c96f746dde781347cb56b82f037b8f5_1280.jpg",
+        "scene": 21
+      },
+      {
+        "cut": 55,
+        "first": 6,
+        "key": "sha1:87797a33d8df",
+        "scene": 21
+      },
+      {
+        "cut": 56,
+        "first": 1,
+        "key": "id:1850170",
+        "scene": 21
+      },
+      {
+        "cut": 56,
+        "first": 1,
+        "key": "url:https://pixabay.com/get/gf3b9897dd3176838e4c915f109140f86493a088f89368cf0b04136c81d29b90e5c4b214b1ff23437394f26e78811265144be3af03682eb93947983f0250125fa_1280.jpg",
+        "scene": 21
+      },
+      {
+        "cut": 56,
+        "first": 1,
+        "key": "sha1:9f4fc54cbf54",
+        "scene": 21
+      },
+      {
+        "cut": 58,
+        "first": 5,
+        "key": "id:4989137",
+        "scene": 22
+      },
+      {
+        "cut": 58,
+        "first": 5,
+        "key": "url:https://pixabay.com/get/g97b432d2952e66ef02ea80789d93895f6a41a74962bb8db3308d80e6b9a0ad9a977c246a8dd7b247ad250f4449f6833640e7a227c9939dc4fe93ee1363965fce_1280.jpg",
+        "scene": 22
+      },
+      {
+        "cut": 58,
+        "first": 5,
+        "key": "sha1:ebde9dbf1d40",
+        "scene": 22
+      },
+      {
+        "cut": 61,
+        "first": 10,
+        "key": "id:3213924",
+        "scene": 23
+      },
+      {
+        "cut": 61,
+        "first": 10,
+        "key": "url:https://pixabay.com/get/gb09fa45d3a47162b379515db2dd5e3045c773a954b2c5d33b6fb2dcd29400be88cbd47ae66b25cb0276bfa547690874664e91eff58dba7b8824f640868a3c835_1280.jpg",
+        "scene": 23
+      },
+      {
+        "cut": 61,
+        "first": 10,
+        "key": "sha1:7ddd29770ee1",
+        "scene": 23
+      },
+      {
+        "cut": 64,
+        "first": 11,
+        "key": "id:1866497",
+        "scene": 24
+      },
+      {
+        "cut": 64,
+        "first": 11,
+        "key": "url:https://pixabay.com/get/g0421970b18420afe7c4f06f95ecbffd94ce694117b251f6682ee4f5cf9fb117eb45b879c4534496b54db3e26ad43b82da4352a8f8d1b0722d840fe4ab861a7ed_1280.jpg",
+        "scene": 24
+      },
+      {
+        "cut": 64,
+        "first": 11,
+        "key": "sha1:32e3e3c23495",
+        "scene": 24
+      },
+      {
+        "cut": 66,
+        "first": 12,
+        "key": "id:168360",
+        "scene": 25
+      },
+      {
+        "cut": 66,
+        "first": 12,
+        "key": "url:https://pixabay.com/get/gd893968bc2ff02ed963230a5d978f6b8715fbf1f5df9c750c3a44caca14eb8a159a738bbf8fe06aaad65b5e1f7e6dd7006cd2469b69645900f620ca67ffbb845_1280.jpg",
+        "scene": 25
+      },
+      {
+        "cut": 66,
+        "first": 12,
+        "key": "sha1:dc5926f105b2",
+        "scene": 25
+      },
+      {
+        "cut": 67,
+        "first": 13,
+        "key": "id:4097292",
+        "scene": 25
+      },
+      {
+        "cut": 67,
+        "first": 13,
+        "key": "url:https://pixabay.com/get/gc0b5039f7f24179f6dc2241b0049a5abe162de9c47b6e728bebaa6a9832220d3db2b468142ae4a7147c8947e7b12e7f4bfa0cd475db05e1265f0429358def33f_1280.jpg",
+        "scene": 25
+      },
+      {
+        "cut": 67,
+        "first": 13,
+        "key": "sha1:e4b8afac90c1",
+        "scene": 25
+      }
+    ],
+    "mediaReuseExamples": [
+      {
+        "cut": 18,
+        "key": "id:27092",
+        "scene": 7
+      },
+      {
+        "cut": 18,
+        "key": "url:https://cdn.pixabay.com/video/2019/09/20/27092-361827484_small.mp4",
+        "scene": 7
+      },
+      {
+        "cut": 52,
+        "key": "id:384390",
+        "scene": 20
+      },
+      {
+        "cut": 52,
+        "key": "url:https://cdn.pixabay.com/video/2026/10/22/384390_small.mp4",
+        "scene": 20
+      },
+      {
+        "cut": 69,
+        "key": "id:6096",
+        "scene": 26
+      },
+      {
+        "cut": 69,
+        "key": "url:https://cdn.pixabay.com/video/2016/10/24/6096-188704568_small.mp4",
+        "scene": 26
+      }
+    ],
+    "mediaChecked": 49,
+    "uniqueSourceImageCount": 32,
+    "repeatedSourceImageCount": 17,
+    "maxConsecutiveSameSource": 1,
+    "sourceImageCutCount": 49,
+    "sourceImageSceneCount": 23,
+    "sceneCount": 28,
+    "sourceSceneCoverage": 0.821,
+    "sourceImageBlocked": false,
+    "sourceImageReasons": [],
+    "sourceImageRepeats": [
+      {
+        "cut": 52,
+        "first": 2,
+        "scene": 20
+      },
+      {
+        "cut": 53,
+        "first": 3,
+        "scene": 20
+      },
+      {
+        "cut": 54,
+        "first": 4,
+        "scene": 21
+      },
+      {
+        "cut": 55,
+        "first": 6,
+        "scene": 21
+      },
+      {
+        "cut": 56,
+        "first": 1,
+        "scene": 21
+      },
+      {
+        "cut": 58,
+        "first": 5,
+        "scene": 22
+      },
+      {
+        "cut": 61,
+        "first": 10,
+        "scene": 23
+      },
+      {
+        "cut": 64,
+        "first": 11,
+        "scene": 24
+      },
+      {
+        "cut": 66,
+        "first": 12,
+        "scene": 25
+      },
+      {
+        "cut": 67,
+        "first": 13,
+        "scene": 25
+      },
+      {
+        "cut": 69,
+        "first": 16,
+        "scene": 26
+      },
+      {
+        "cut": 71,
+        "first": 17,
+        "scene": 27
+      },
+      {
+        "cut": 72,
+        "first": 19,
+        "scene": 27
+      },
+      {
+        "cut": 73,
+        "first": 20,
+        "scene": 27
+      },
+      {
+        "cut": 75,
+        "first": 21,
+        "scene": 28
+      },
+      {
+        "cut": 76,
+        "first": 23,
+        "scene": 28
+      },
+      {
+        "cut": 77,
+        "first": 26,
+        "scene": 28
+      }
+    ],
+    "perceptualDuplicateCount": 0,
+    "perceptualPairs": [],
+    "graphicSceneCount": 0,
+    "visualSceneCount": 23,
+    "visualSceneCoverage": 0.821,
+    "realPhotoCount": 49,
+    "realPhotoUniqueCount": 32,
+    "chartCount": 28,
+    "textCardCount": 0,
+    "textCardRatio": 0.0,
+    "maxConsecutiveSameLayout": 2,
+    "maxConsecutiveTextCard": 0,
+    "visualDiversityLine": "실사 49컷(64% · 고유 32장) · 도표 28컷(36%) · 글자 카드 0컷(0%) · 글자 카드 최대 연속 0 · 같은 레이아웃 최대 연속 2",
+    "visualDiversityWarnings": [],
+    "visualDiversity": {
+      "totalCuts": 77,
+      "realPhotoCount": 49,
+      "realPhotoUniqueCount": 32,
+      "chartCount": 28,
+      "textCardCount": 0,
+      "otherCount": 0,
+      "realPhotoRatio": 0.636,
+      "chartRatio": 0.364,
+      "textCardRatio": 0.0,
+      "maxConsecutiveTextCard": 0,
+      "maxConsecutiveSameLayout": 2,
+      "targetRealPhotoRatio": 0.6,
+      "targetChartRatio": 0.3,
+      "targetTextCardRatio": 0.1,
+      "moneycheck": true,
+      "audiobook": false,
+      "blocked": false,
+      "reasons": [],
+      "warnings": [],
+      "line": "실사 49컷(64% · 고유 32장) · 도표 28컷(36%) · 글자 카드 0컷(0%) · 글자 카드 최대 연속 0 · 같은 레이아웃 최대 연속 2"
+    },
+    "blankVideoSamples": 12,
+    "blankVideoFrameCount": 0,
+    "blankVideoTimes": [],
+    "uploadBlocked": "[자동 문지기] 업로드 차단 — 한 편 같은 사진 중복 51건 · 이전 편 실사 스톡 재사용 6건 (검수보고를 보고 판단해 주세요)",
+    "first15Gate": {
+      "ok": false,
+      "windowSec": 15.0,
+      "scenes": 2,
+      "seconds": 18.53,
+      "question": false,
+      "twist": false,
+      "twistHits": [],
+      "keyCut": true,
+      "keyCutTypes": [
+        "first-cut"
+      ],
+      "cuts": 4,
+      "issues": [
+        "질문 없음 — 첫 15초에 반전 질문을 넣어 주세요",
+        "반전 훅 없음 — 통념을 뒤집는 한 마디가 필요합니다"
+      ],
+      "text": "2027년 4월부터 기초연금판이 완전히 뒤바뀝니다.\n모두 같은 금액을 받던 시대는 끝납니다.\n하위 30% 이하 어르신은 월 최대 38만 원까지 받게 돼요.\n단독가구 기준 연 36만 원을 더 챙기는 셈이죠.\n소득 구간에 따라 3단계로 딱 나눠 지급됩니다. 가장 소득이 적은 하위 30% 구간이 핵심이에요.\n여기 속하면 매달 ",
+      "line": "⚠ [첫 15초 게이트] 질문 없음 — 첫 15초에 반전 질문을 넣어 주세요 · 반전 훅 없음 — 통념을 뒤집는 한 마디가 필요합니다"
+    },
+    "selfQa": {
+      "pass": false,
+      "issues": [
+        "주제 무관 이미지 (서류 창고/물류 선반 배경)"
+      ],
+      "summary": "기초연금 개편 주제와 연관성이 없는 서류 창고 및 보관 선반 배경 이미지가 사용되어 검수를 통과하지 못했습니다.",
+      "checked": 3,
+      "source": "gemini",
+      "error": "",
+      "images": [
+        "썸네일.png",
+        "썸네일_B.png",
+        "자체검수_콘택트시트.jpg"
+      ]
+    },
+    "selfQaBlocked": true,
+    "selfQaBlockReason": "자체 검수 주제 오매칭 — 주제 무관 이미지 (서류 창고/물류 선반 배경)"
+  },
+  "first15Gate": {
+    "ok": false,
+    "windowSec": 15.0,
+    "scenes": 2,
+    "seconds": 18.53,
+    "question": false,
+    "twist": false,
+    "twistHits": [],
+    "keyCut": true,
+    "keyCutTypes": [
+      "first-cut"
+    ],
+    "cuts": 4,
+    "issues": [
+      "질문 없음 — 첫 15초에 반전 질문을 넣어 주세요",
+      "반전 훅 없음 — 통념을 뒤집는 한 마디가 필요합니다"
+    ],
+    "text": "2027년 4월부터 기초연금판이 완전히 뒤바뀝니다.\n모두 같은 금액을 받던 시대는 끝납니다.\n하위 30% 이하 어르신은 월 최대 38만 원까지 받게 돼요.\n단독가구 기준 연 36만 원을 더 챙기는 셈이죠.\n소득 구간에 따라 3단계로 딱 나눠 지급됩니다. 가장 소득이 적은 하위 30% 구간이 핵심이에요.\n여기 속하면 매달 ",
+    "line": "⚠ [첫 15초 게이트] 질문 없음 — 첫 15초에 반전 질문을 넣어 주세요 · 반전 훅 없음 — 통념을 뒤집는 한 마디가 필요합니다"
+  },
+  "abSets": [
+    {
+      "id": "A",
+      "label": "A안(원안)",
+      "title": "2027년 기초연금 3구간 개편! 4월부터 부부 12만 원 더 받습니다",
+      "thumbnailLines": [
+        "2027 기초연금",
+        "부부 월12만원"
+      ],
+      "note": "유튜브 스튜디오 '테스트 및 비교'에 그대로 넣으세요"
+    },
+    {
+      "id": "B",
+      "label": "B안(숫자·손실 강조)",
+      "title": "2027년 기초연금 3구간 개편! 부부 12만 원 더 받나요",
+      "thumbnailLines": [
+        "기초연금 3구간",
+        "하위 30%라면"
+      ],
+      "note": "유튜브 스튜디오 '테스트 및 비교'에 그대로 넣으세요"
+    },
+    {
+      "id": "C",
+      "label": "C안(질문·반전)",
+      "title": "기초연금 38만 원 vs 35만 원, 구간별 실수령액 차이는",
+      "thumbnailLines": [
+        "2027년 4월 개편 손해",
+        "놓치면 손해"
+      ],
+      "note": "유튜브 스튜디오 '테스트 및 비교'에 그대로 넣으세요"
+    }
+  ],
+  "shortsFunnel": {
+    "placeholder": "{MAIN_VIDEO_URL}",
+    "mainUrl": "",
+    "endLine": "뒷원리는 아래 관련 동영상",
+    "hookLine": "진짜 이유는 아래 본편에서",
+    "ctaText": "↓ 전체 원리는 아래 관련 동영상",
+    "description": "본편에서 이어집니다\n▶ 2027년 기초연금 3구간 개편! 4월부터 부부 12만 원 더 받습니다\n진짜 이유는 아래 본편에서\n뒷원리는 아래 관련 동영상\n▶ 본편 전체 보기 {MAIN_VIDEO_URL}\n\n#Shorts",
+    "comment": "뒷원리는 아래 관련 동영상 → {MAIN_VIDEO_URL}\n진짜 이유는 아래 본편에서\n궁금한 점은 댓글로 남겨 주세요.",
+    "checklist": [
+      "쇼츠 설명란 맨 앞에 본편 URL 넣기 (자리: {MAIN_VIDEO_URL})",
+      "유튜브 스튜디오 → 콘텐츠 → 쇼츠 → '관련 동영상' → 본편 선택",
+      "쇼츠 고정댓글에 본편 링크 남기기",
+      "본편 설명란에 쇼츠 기능은 자동 연결(같은 채널 업로드 시)",
+      "🔎 업로드 직후 스튜디오 '관련 동영상' 칸에 본편이 잡혔는지 한 번 확인"
+    ]
+  },
+  "playlistAuto": {},
+  "structure": "",
+  "selfQaPass": false,
+  "selfQaIssues": [
+    "주제 무관 이미지 (서류 창고/물류 선반 배경)"
+  ],
+  "selfQaSummary": "기초연금 개편 주제와 연관성이 없는 서류 창고 및 보관 선반 배경 이미지가 사용되어 검수를 통과하지 못했습니다.",
+  "selfQa": {
+    "pass": false,
+    "issues": [
+      "주제 무관 이미지 (서류 창고/물류 선반 배경)"
+    ],
+    "summary": "기초연금 개편 주제와 연관성이 없는 서류 창고 및 보관 선반 배경 이미지가 사용되어 검수를 통과하지 못했습니다.",
+    "checked": 3,
+    "source": "gemini",
+    "error": "",
+    "images": [
+      "썸네일.png",
+      "썸네일_B.png",
+      "자체검수_콘택트시트.jpg"
+    ]
+  },
+  "selfQaBlocked": true,
+  "selfQaBlockReason": "자체 검수 주제 오매칭 — 주제 무관 이미지 (서류 창고/물류 선반 배경)",
+  "uploadBlocked": "자체 검수 주제 오매칭 — 주제 무관 이미지 (서류 창고/물류 선반 배경)",
+  "hashtags": [
+    "#기초연금",
+    "#기초연금개편",
+    "#노후준비",
+    "#머니체크TV"
+  ],
+  "chapters": [
+    {
+      "t": 0,
+      "label": "2027년 4월 개편 — 기초연금 3구간",
+      "scene": 0,
+      "sub": ""
+    },
+    {
+      "t": 19,
+      "label": "월 최대 38만 원 하위 0~30% 구간",
+      "scene": 1,
+      "sub": ""
+    },
+    {
+      "t": 41,
+      "label": "소득 구간별 차등 지급 방식 적용",
+      "scene": 2,
+      "sub": ""
+    },
+    {
+      "t": 63,
+      "label": "2027년 4월 구간별 월 수령액 비교",
+      "scene": 3,
+      "sub": ""
+    },
+    {
+      "t": 88,
+      "label": "2027년 기초연금 핵심 5가지 변화",
+      "scene": 4,
+      "sub": ""
+    },
+    {
+      "t": 109,
+      "label": "2027년 기초연금 개편 시행 일정",
+      "scene": 5,
+      "sub": ""
+    },
+    {
+      "t": 128,
+      "label": "부부 +12.4만 원 하위 30% 부부",
+      "scene": 6,
+      "sub": ""
+    },
+    {
+      "t": 155,
+      "label": "하위 45% 이하 부부 감액률 10%",
+      "scene": 7,
+      "sub": ""
+    },
+    {
+      "t": 181,
+      "label": "하위 30% 부부 월 수령액 비교",
+      "scene": 8,
+      "sub": ""
+    },
+    {
+      "t": 210,
+      "label": "부부 수령액 연도별 변화 추이",
+      "scene": 9,
+      "sub": ""
+    },
+    {
+      "t": 240,
+      "label": "35만 9천 원 중위 구간(30~45%)",
+      "scene": 10,
+      "sub": ""
+    },
+    {
+      "t": 267,
+      "label": "일반 구간 월 35만 원 지급",
+      "scene": 11,
+      "sub": ""
+    },
+    {
+      "t": 293,
+      "label": "소득인정액 산정 시 주의 항목 5가지",
+      "scene": 12,
+      "sub": ""
+    },
+    {
+      "t": 315,
+      "label": "기초연금 구간 판정 단계별 프로세스",
+      "scene": 13,
+      "sub": ""
+    },
+    {
+      "t": 338,
+      "label": "2027년 7월 직역연금 대상 기초연금 확대",
+      "scene": 14,
+      "sub": ""
+    },
+    {
+      "t": 360,
+      "label": "직역연금 유족도 조건 맞으면 지급",
+      "scene": 15,
+      "sub": ""
+    },
+    {
+      "t": 382,
+      "label": "직역연금 대상 확대 전후 수혜 인원 예시",
+      "scene": 16,
+      "sub": ""
+    },
+    {
+      "t": 400,
+      "label": "10년 누적 기초연금 수령액 비교",
+      "scene": 17,
+      "sub": ""
+    },
+    {
+      "t": 424,
+      "label": "주의할 점 · 금기",
+      "scene": 18,
+      "sub": ""
+    },
+    {
+      "t": 446,
+      "label": "감액 예외 적용 단독가구 및 부친 단독",
+      "scene": 19,
+      "sub": ""
+    },
+    {
+      "t": 471,
+      "label": "금융자산 연 4% 소득환산율 적용",
+      "scene": 20,
+      "sub": ""
+    },
+    {
+      "t": 494,
+      "label": "하루 실천 체크리스트",
+      "scene": 21,
+      "sub": ""
+    },
+    {
+      "t": 519,
+      "label": "보유 차량 가격대별 소득 반영률",
+      "scene": 22,
+      "sub": ""
+    },
+    {
+      "t": 549,
+      "label": "기초연금 탈락 시 재신청 절차",
+      "scene": 23,
+      "sub": ""
+    },
+    {
+      "t": 573,
+      "label": "탈락해도 수급희망 이력관리 신청 필수",
+      "scene": 24,
+      "sub": ""
+    },
+    {
+      "t": 596,
+      "label": "자주 묻는 질문 Q&A",
+      "scene": 25,
+      "sub": ""
+    },
+    {
+      "t": 620,
+      "label": "매달 25일 지급 2027년 4월",
+      "scene": 26,
+      "sub": ""
+    },
+    {
+      "t": 644,
+      "label": "오늘 바로 확인할 3가지",
+      "scene": 27,
+      "sub": ""
+    }
+  ],
+  "upload": {
+    "status": "skipped",
+    "reason": "자체 검수 차단 — 자체 검수 주제 오매칭 — 주제 무관 이미지 (서류 창고/물류 선반 배경)"
+  },
+  "youtubeUrl": "",
+  "shortsUrl": "",
+  "narration": {
+    "scenes": 28,
+    "sentences": 132,
+    "avgLen": 34.7,
+    "longSentences": 20,
+    "banned": 0,
+    "sensory": 0,
+    "dialogueLines": 0,
+    "dialogueScenes": 0,
+    "dialogueRatio": 0.0,
+    "aiTell": 0,
+    "recordMarkers": 0,
+    "behindMarkers": 1,
+    "attributionSeparated": false
+  },
+  "narrationText": "대본 점검: 문장 132개 · 평균 35자 · 45자 초과 20개 · 상투어 0개 · 감각 묘사 0/28장면 · 기록 0 / 해설 1 · 대사 0줄(0/28장면 · 0%) · AI 상투어 0개",
+  "script": "# 2027년 기초연금 3구간 개편! 4월부터 부부 12만 원 더 받습니다\n\n(후킹) 보건복지부 개편안 기준, 2027년 4월부터 기초연금이 3구간으로 나뉘어 최대 38만 원까지 차등 지급됩니다.\n\n[장면: 2027년 4월부터 바뀌는 기초연금 A vs B (현행 vs 2027년 3구간 차등지급): 하위 0~30%  | 2027 4m basic pension 3tier reform]\n2027년 4월부터 기초연금판이 완전히 뒤바뀝니다.\n모두 같은 금액을 받던 시대는 끝납니다.\n하위 30% 이하 어르신은 월 최대 38만 원까지 받게 돼요.\n단독가구 기준 연 36만 원을 더 챙기는 셈이죠.\n소득 구간에 따라 3단계로 딱 나눠 지급됩니다.\n\n[장면: 2027년 4월부터 바뀌는 기초연금 A vs B (현행 vs 2027년 3구간 차등지급): 하위 0~30%  | basic pension low income max 380k won]\n가장 소득이 적은 하위 30% 구간이 핵심이에요.\n여기 속하면 매달 38만 원이 통장에 들어옵니다.\n예를 들어 1년이면 456만 원을 수령하게 되죠.\n10년이면 무려 4,560만 원에 달하는 큰 돈입니다.\n저소득층 어르신을 더 두텁게 보호하려는 목적이에요.\n\n[장면: 2027년 4월부터 바뀌는 기초연금 A vs B (현행 vs 2027년 3구간 차등지급): 하위 0~30%  | basic pension differential payment system]\n그렇다면 구간은 어떻게 나눠질까요?\n전체 수급자를 0~30%, 30~45%, 45~70%로 정밀 분할합니다.\n형평성을 맞춰 필요한 곳에 더 얹어주는 원리죠.\n같은 연금이라도 소득인정액에 따라 몫이 달라집니다.\n자, 그럼 구간별로 얼마씩 차이나는지 볼까요?\n\n[장면: 2027년 4월부터 바뀌는 기초연금 A vs B (현행 vs 2027년 3구간 차등지급): 하위 0~30%  | basic pension monthly payout comparison]\n2027년 4월 개편안 기준으로 계산해 볼까요?\n하위 30%는 38만 원, 30~45%는 35만 9천 원을 받아요.\n일반 구간인 45~70%는 월 35만 원이 지급됩니다.\n최고와 최저 구간의 차이가 월 3만 원이나 나죠.\n1년이면 36만 원 차이라 결코 적지 않은 금액입니다.\n\n[장면: 2027년 4월부터 바뀌는 기초연금 A vs B (현행 vs 2027년 3구간 차등지급): 하위 0~30%  | 5 key changes in basic pension]\n핵심 변화 5가지를 딱 정리해 드릴게요.\n첫째 3구간 차등지급, 둘째 하위 30% 38만 원 인상!\n셋째 중위 구간 35만 9천 원, 넷째 부부감액 10% 축소.\n끝으로 7월부터 직역연금 수급자 일부 확대입니다.\n이 5가지를 모르면 남들보다 매달 손해를 봅니다.\n\n[장면: 2027년 4월부터 바뀌는 기초연금 A vs B (현행 vs 2027년 3구간 차등지급): 하위 0~30%  | 2027 basic pension reform timeline]\n구체적인 시행 일정도 꼭 짚고 가셔야 해요.\n1월부터 3월까지는 현행 34만 9,700원이 유지됩니다.\n본격적인 3구간 차등지급은 4월부터 적용돼요.\n7월엔 직역연금 대상자 연계 확대가 시작됩니다.\n하반기 소득 재조사 일정까지 꼼꼼히 챙기셔야겠죠?\n\n[장면: 2027년 4월부터 바뀌는 기초연금 A vs B (현행 vs 2027년 3구간 차등지급): 하위 0~30%  | 2027 senior pension couple payout increase 124000 KRW chart]\n그중에서도 가장 큰 반가운 소식은 부부 수령액이 대폭 늘어난다는 점인데요. 부부가 함께 기초연금을 받으면 깎이던 감액률이 전격 완화됩니다. 소득 하위 30%에 해당하는 어르신 부부라면 2027년 4월부터 매달 12만 4천 원을 더 받아 가시게 돼요. 1년이면 148만 8천 원이나 더 챙기시는 셈이죠. 부부 감액 비율이 20%에서 10%로 줄어들기 때문입니다.\n\n[장면: 2027년 4월부터 바뀌는 기초연금 A vs B (현행 vs 2027년 3구간 차등지급): 하위 0~30%  | senior couple pension deduction rate reduction 10 percent photo]\n이게 왜 그러냐면요. 그동안 부부가 둘 다 연금을 받으면 각각 20%씩 연금을 깎아서 지급했거든요. 같이 산다는 이유로 억울하게 깎이던 금액을 확 줄여 주는 겁니다. 2027년 4월 개편안 기준으로 하위 45% 이하 가구는 부부 감액률이 10%만 적용돼요. 부부가 함께 받아도 손에 쥐는 실수령액이 이전보다 훨씬 두툼해집니다.\n\n[장면: 2027년 4월부터 바뀌는 기초연금 A vs B (현행 vs 2027년 3구간 차등지급): 하위 0~30%  | bottom 30 percent couple monthly pension comparison bar graph]\n자, 계산 딱 해볼까요? 20% 감액을 적용받아 부부 합산 56만 원을 받던 가정을 예로 들어 볼게요. 2027년 4월부터 하위 30% 부부는 감액 10%만 빼고 매달 68만 4천 원을 받게 됩니다. 매달 12만 4천 원 차이니까 1년이면 148만 8천 원, 10년이면 무려 1,488만 원을 더 받으시는 거죠. 계산해 보니 수령액 차이가 정말 꽤 크죠?\n\n[장면: 2027년 4월부터 바뀌는 기초연금 A vs B (현행 vs 2027년 3구간 차등지급): 하위 0~30%  | senior couple pension yearly trend line graph 2025 to 2027]\n연도별 흐름으로 보면 수령액 변화가 더 눈에 띕니다. 하위 30% 부부 합산 기준으로 2025년 53만 4천 원에서 2026년엔 55만 9천 원으로 올라가고요. 2027년 1월까지 55만 9천 원으로 유지되다가 4월 개편과 함께 68만 4천 원으로 크게 뜁니다. 몇 달 차이로 월 수령액이 크게 올라가니까 본인의 소득 구간을 꼭 확인하셔야 해요.\n\n[장면: 2027년 4월부터 바뀌는 기초연금 A vs B (현행 vs 2027년 3구간 차등지급): 하위 0~30%  | middle tier 359000 KRW pension payout chart]\n혹시 하위 30%에 못 들어서 연금이 깎일까 봐 걱정되시나요? 30%에서 45% 사이인 중위 구간도 월 35만 9천 원을 받게 됩니다. 2027년 1월부터 3월까지 받던 현행 34만 9,700원보다 오히려 오른 금액이에요. 제일 아랫구간에서 살짝 벗어났다고 해서 억울하게 손해 보는 일은 없도록 중간 안전장치를 만들어 둔 겁니다.\n\n[장면: 2027년 4월부터 바뀌는 기초연금 A vs B (현행 vs 2027년 3구간 차등지급): 하위 0~30%  | general tier 350000 KRW monthly pension photo]\n그렇다면 45%에서 70% 사이 일반 구간은 어떻게 될까요? 이 구간은 월 35만 원을 받으시게 됩니다. 기존 수령액 수준을 안정적으로 유지해 주는 건데요. 1년이면 420만 원, 10년으로 계산하면 4,200만 원이라는 든든한 목돈이 꼬박꼬박 들어옵니다. 구간이 셋으로 나뉘어도 기존보다 깎이는 분은 없으니 안심하셔도 괜찮아요.\n\n[장면: 2027년 4월부터 바뀌는 기초연금 A vs B (현행 vs 2027년 3구간 차등지급): 하위 0~30%  | 5 Key Items for Income Recognition Assessment]\n내가 어느 구간일지 소득 계산할 때 꼭 짚을 게 있어요. 근로소득은 월 110만 원을 빼주지만 재산은 지역별 공제가 달라집니다. 금융자산은 2천만 원을 기본 차감해요. 반대로 4천만 원 넘는 고급 차는 100% 소득으로 잡힙니다. 증여재산은 5년 동안 따라다니니 꼼꼼히 챙기셔야 해요.\n\n[장면: 2027년 4월부터 바뀌는 기초연금 A vs B (현행 vs 2027년 3구간 차등지급): 하위 0~30%  | Step-by-Step Process for Pension Bracket Determination]\n이 산정 항목들을 바탕으로 실제 판정은 이렇게 진행됩니다. 먼저 주민센터에서 소득과 자산 데이터를 조회해요. 그다음 소득인정액을 최종 확정하게 되는데요. 여기서 하위 30%와 45%, 70% 구간이 딱 갈립니다. 결정된 개편 금액은 매달 25일에 계좌로 바로 들어와요.\n\n[장면: 2027년 4월부터 바뀌는 기초연금 A vs B (현행 vs 2027년 3구간 차등지급): 하위 0~30%  | Expansion of Basic Pension Eligibility for Occupational Pensions in July 2027]\n근데 내 혜택만 바뀌는 게 아닙니다. 2027년 7월부터 진짜 큰 변화가 찾아오는데요. 기존에 싹 제외됐던 직역연금 수급자도 대상에 들어옵니다. 공무원이나 군인, 사학연금을 받던 분 중 소득이 적은 계층까지 기초연금을 주기로 한 거죠. 문턱이 확 낮아지는 셈입니다.\n\n[장면: 2027년 4월부터 바뀌는 기초연금 A vs B (현행 vs 2027년 3구간 차등지급): 하위 0~30%  | Occupational Pension Survivors Also Eligible under Conditions]\n공무원 유족연금 받으면 기초연금 무조건 못 받는 줄 아셨죠? 실은 유족연금액과 재산을 합친 소득인정액이 기준선 안쪽에 들면 정상 지급됩니다. 옛날에 퇴직금을 일시금으로 한번에 받으신 분도 소득 환산율을 새로 정산해요. 단, 수령 시기와 감액 비율에 따라 개인차가 크니 직접 사전 조회를 해보셔야 합니다.\n\n[장면: 2027년 4월부터 바뀌는 기초연금 A vs B (현행 vs 2027년 3구간 차등지급): 하위 0~30%  | Example of Beneficiaries Before and After Occupational Pension Expansion]\n이렇게 대상이 늘어나면 얼마나 많은 분이 혜택을 볼까요? 정부 추정 예시를 보면 개편 전엔 수혜자가 10만 명에 불과했는데요. 2027년 7월 확대 적용 이후엔 25만 명까지 크게 늘어납니다. 무려 15만 명이나 새로 통장에 돈이 들어오는 거죠.\n\n[장면: 2027년 4월부터 바뀌는 기초연금 A vs B (현행 vs 2027년 3구간 차등지급): 하위 0~30%  | 10-Year Cumulative Basic Pension Payout Comparison]\n자 그럼 10년 동안 쌓이는 돈을 계산해 볼까요? 하위 30% 단독가구가 월 38만 원씩 받는다고 가정하면요. 1년 차에 456만 원이 모이고 3년 차엔 1,368만 원이 됩니다. 5년 차엔 2,280만 원, 10년 차엔 무려 4,560만 원이라는 큰 목돈이 마련돼요.\n\n[장면: 2027년 4월부터 바뀌는 기초연금 A vs B (현행 vs 2027년 3구간 차등지급): 하위 0~30%  | caution list prohibited acts basic pension]\n이렇게 큰돈이 오가는 만큼 꼭 주의해야 할 금기사항이 있습니다. 자녀 명의로 재산을 갑자기 돌리면 구상권이 청구될 수 있어요. 허위로 소득을 줄여 신고하면 연금이 환수되고 과태료까지 나옵니다. 예금을 꽁꽁 숨겨도 100% 재산으로 파악돼요. 주소지 변경을 안 하면 지급이 멈추니 꼭 챙기셔야 해요.\n\n[장면: 2027년 4월부터 바뀌는 기초연금 A vs B (현행 vs 2027년 3구간 차등지급): 하위 0~30%  | single household spouse benefit no reduction]\n하지만 반대로 감액을 안 받는 기분 좋은 예외도 있습니다. 배우자 없이 혼자 사시는 단독가구는 부부 감액 자체가 적용되지 않아요. 부부라도 한 분만 65세 이상이라면 감액 없이 100%를 다 받습니다. 예컨대 65세 남편 혼자 수급 대상이면 깎이는 돈 없이 전부 수령하게 되는 거죠. 숨은 혜택을 놓치면 정말 아깝겠죠?\n\n[장면: 2027년 4월부터 바뀌는 기초연금 A vs B (현행 vs 2027년 3구간 차등지급): 하위 0~30%  | bank account asset management financial asset rate]\n통장 관리할 때 많은 분이 실수하는 부분이 바로 금융자산인데요. 통장에 든 돈은 연 4% 소득환산율이 적용되어 매달 소득으로 잡힙니다. 만약 예적금 1억 원을 그대로 쥐고 있으면 월 33만 원의 소득이 있는 걸로 계산돼요. 이 때문에 아슬아슬하게 탈락하거나 하위 구간으로 떨어질 수 있으니 미리 나눠서 관리하는 지혜가 필요합니다.\n\n[장면: 2027년 4월부터 바뀌는 기초연금 A vs B (현행 vs 2027년 3구간 차등지급): 하위 0~30%  | daily checklist pension eligibility check]\n그럼 오늘부터 당장 뭘 챙겨야 할까요? 하루 실천 체크리스트 네 가지를 기억해 두세요. 복지로 홈페이지에서 소득인정액 모의계산을 먼저 돌려보시고요. 본인 명의의 금융자산과 주식 잔액을 꼼꼼히 점검하셔야 합니다. 자동차 가격이 4,000만 원을 넘는지 확인하고 주민센터 담당자와 사전 상담을 받아보는 게 가장 확실해요.\n\n[장면: 2027년 4월부터 바뀌는 기초연금 A vs B (현행 vs 2027년 3구간 차등지급): 하위 0~30%  | car valuation income reflection rate bar chart]\n방금 말씀드린 자동차 기준도 자세히 알아둘 필요가 있습니다. 차량 시가표준액이 3,990만 원 이하까지는 일반재산으로 4%만 소득에 반영돼요. 그런데 딱 10만 원만 넘어 4,000만 원 이상 고급차가 되면 그 가액 100%가 매달 소득으로 확 잡힙니다. 차 한 대 때문에 연금이 통째로 날아갈 수 있으니 중고차 차량 가액을 잘 따져봐야겠죠?\n\n[장면: 2027년 4월부터 바뀌는 기초연금 A vs B (현행 vs 2027년 3구간 차등지급): 하위 0~30%  | reapplication process timeline pension rejection]\n혹시 신청했다가 탈락하더라도 절대 포기하지 마세요. 주민센터에서 탈락 사유를 확인한 뒤 90일 이내에 서류를 보완해 이의신청을 하면 됩니다. 이때 수급희망 이력관리제를 꼭 신청해 두셔야 해요. 향후 기준이 느슨해지거나 재산이 줄어들어 자격이 될 때 국가에서 먼저 다시 신청하라고 알려주니 손해 볼 일이 전혀 없습니다.\n\n[장면: 2027년 4월부터 바뀌는 기초연금 A vs B (현행 vs 2027년 3구간 차등지급): 하위 0~30%  | senior welfare benefit application forms history management]\n탈락 통보를 받더라도 그냥 돌아서시면 안 됩니다.\n주민센터에서 수급희망 이력관리제를 꼭 신청해 두세요.\n이걸 신청해 놓으면 기준이 바뀔 때 복지부가 먼저 알려줍니다.\n예를 들어 재산이 조금 줄면 국가가 알아서 안내해 주는 식이죠.\n한 번 신청해 두면 나중에 받을 연금을 놓칠 일이 전혀 없습니다.\n\n[장면: 2027년 4월부터 바뀌는 기초연금 A vs B (현행 vs 2027년 3구간 차등지급): 하위 0~30%  | frequently asked questions checklist pension reform]\n자주 묻는 핵심 질문 두 가지를 딱 짚어볼까요?\n우선 국민연금을 많이 받으면 기초연금이 깎이는지 궁금하시죠.\n연금 감액 기준에 따라 월 수령액의 최대 50%까지 감액될 수 있어요.\n그럼 2027년 4월 개편 때 다시 신청을 해야 할까요?\n기존 수급자라면 별도 신청 없이 자동으로 금액이 변경됩니다.\n\n[장면: 2027년 4월부터 바뀌는 기초연금 A vs B (현행 vs 2027년 3구간 차등지급): 하위 0~30%  | calendar date 25th monthly pension payment bankbook]\n그렇다면 바뀐 연금은 언제 통장으로 들어올까요?\n2027년 4월 25일부터 3구간 차등 금액이 처음 지급됩니다.\n기초연금은 매달 25일에 들어오니 입금 계좌를 꼭 점검해 두세요.\n예를 들어 하위 30% 부부라면 매달 12만 4천 원을 더 받습니다.\n통장을 미리 확인하셔야 손해 보는 일 없이 혜택을 챙깁니다.\n\n[장면: 2027년 4월부터 바뀌는 기초연금 A vs B (현행 vs 2027년 3구간 차등지급): 하위 0~30%  | senior checklist summary 3 key steps pension]\n오늘 바로 확인하셔야 할 3가지를 짚어드릴게요.\n첫째는 본인 소득인정액이 30%, 45%, 70% 중 어느 구간인지입니다.\n둘째는 부부 수급 시 감액률 10% 축소로 더 받는 금액을 챙기는 것이죠.\n셋째는 탈락을 대비해 수급희망 이력관리제를 꼭 등록하는 겁니다.\n다음 편에서는 건강보험료 아끼는 법을 다루니 화면의 재생목록을 이어 보세요.\n",
+  "warnings": [
+    "[자체 검수] 업로드 차단 — 자체 검수 주제 오매칭 — 주제 무관 이미지 (서류 창고/물류 선반 배경)",
+    "[자체 검수] 주의 — 주제 무관 이미지 (서류 창고/물류 선반 배경)",
+    "[첫 15초 게이트] 질문 없음 — 첫 15초에 반전 질문을 넣어 주세요 · 반전 훅 없음 — 통념을 뒤집는 한 마디가 필요합니다",
+    "10:10:51  나무위키 접속 실패(HTTP Error 404: Not Found) — 위키백과로 자동 전환합니다",
+    "10:11:26  제목: 2027년 기초연금 3구간 개편! 4월부터 부부 12만 원 더 받습니다 · 장면 28개",
+    "10:23:17  심화 품질: 심화 품질 75/100점 (기준 70점) · ✓원리 ✓수치 ✗반전 ✓경고 · 뻔한 상투어 구간 0곳(0회)",
+    "10:23:17    요소: 원리=✓ · 수치=✓ · 반전=✗ · 경고=✓ · 숫자 72개 · 상투어 구간 0곳",
+    "10:26:30  심화 재작성 1장면 후: 심화 품질 75/100점 (기준 70점) · ✓원리 ✓수치 ✗반전 ✓경고 · 뻔한 상투어 구간 0곳(0회)",
+    "10:26:30  편 간 사진 중복 방지: 이전 편에 쓴 실사 자산 291건(id 144 · url 147)은 이번 편에서 건너뜁니다",
+    "10:35:53  ⚠ [경고] 동일 자산 재사용이 허용치(5%)를 넘었습니다: 9컷 재사용 (고유 자산 40/77)",
+    "10:35:53  ⚠ [경고] 영상 클립 비율이 25% 아래입니다: 24.5% (목표 25~35%)",
+    "11:03:43  [첫 15초 게이트 경고] 질문 없음 — 첫 15초에 반전 질문을 넣어 주세요 · 반전 훅 없음 — 통념을 뒤집는 한 마디가 필요합니다",
+    "11:04:22    CTR 제목[숫자형]: 2027년 기초연금 3구간 개편! 4월부터 부부 12만 원 더 받습니다",
+    "11:04:22    CTR 제목[손실 회피형]: 매달 새는 돈 — 2027년 기초연금 3구간 개편! 4월부터 부부 12만 원 더 받습니다",
+    "11:04:22    CTR 제목[질문·반전형]: 2027년 기초연금 3구간 개편! 4월부터 부부 12만 원 더 받습니다? 진짜 이유"
+  ],
+  "logTail": [
+    "11:02:23  영상 묶음 20/20 렌더링 (11초 분량)",
+    "11:02:51  챕터 카드 4장을 영상에 얹습니다",
+    "11:02:51  영상 합치는 중 1단계 1/5",
+    "11:02:51  영상 병합(무손실 복사) 4묶음 → merged_1_00.mp4",
+    "11:02:51  영상 합치는 중 1단계 2/5",
+    "11:02:51  영상 병합(무손실 복사) 4묶음 → merged_1_01.mp4",
+    "11:02:52  영상 합치는 중 1단계 3/5",
+    "11:02:52  영상 병합(무손실 복사) 4묶음 → merged_1_02.mp4",
+    "11:02:52  영상 합치는 중 1단계 4/5",
+    "11:02:52  영상 병합(무손실 복사) 4묶음 → merged_1_03.mp4",
+    "11:02:52  영상 합치는 중 1단계 5/5",
+    "11:02:52  영상 병합(무손실 복사) 4묶음 → merged_1_04.mp4",
+    "11:02:53  영상 합치는 중 2단계 1/2",
+    "11:02:53  영상 병합(무손실 복사) 4묶음 → merged_2_00.mp4",
+    "11:02:53  영상 합치는 중 3단계 1/1",
+    "11:02:53  영상 병합(무손실 복사) 2묶음 → merged_3_00.mp4",
+    "11:03:33  본편 영상 완성: C:\\히스토리메이커_설치\\히스토리메이커\\영상\\머니체크TV\\2027-01-02_1010_2027년\\본편_무음.mp4 (672초 · 1920×1080 · 음성 포함)",
+    "11:03:33  영상 확인: 672초 · 1920×1080 · 음성 포함 (본편.mp4)",
+    "11:03:37  [성우 일관성 검사] 통과: 모두 typecast · ssfm-v30 · tc_5feb2085cca1a479e73bac37 (56문단)",
+    "11:03:37  품질 게이트 통과: 그림 77/77 고유 · 중복 0 · 성우 typecast · 렌더 kenburns",
+    "11:03:40  [자동 문지기] 한 편 안 같은 사진 중복 51건 (컷 52, 52, 52, 53, 53, 53, 54, 54) — 업로드를 중단합니다",
+    "11:03:40  [자동 문지기] 이전 편에서 이미 쓴 실사 스톡 6건 재사용 (컷 18, 18, 52, 52, 69, 69) — 업로드를 중단합니다",
+    "11:03:40  원본 그림 반복 가드 통과: 원본 그림 32장(사진 컷 49 · 재사용 17컷 · 최대 연속 1 · 그림 있는 장면 23/28 · 지각 중복 0컷)",
+    "11:03:40  [시각 다양성] 실사 49컷(64% · 고유 32장) · 도표 28컷(36%) · 글자 카드 0컷(0%) · 글자 카드 최대 연속 0 · 같은 레이아웃 최대 연속 2",
+    "11:03:43  렌더 후 최종 샘플 검사 통과: 12프레임 백지·단색 0",
+    "11:03:43  [자동 문지기] 업로드 차단 — 한 편 같은 사진 중복 51건 · 이전 편 실사 스톡 재사용 6건 (검수보고를 보고 판단해 주세요)",
+    "11:03:43  자동 문지기 차단 — 유튜브 업로드만 막고 검수 미리보기(콘택트시트·검수보고)를 배달합니다",
+    "11:03:43  [첫 15초 게이트 경고] 질문 없음 — 첫 15초에 반전 질문을 넣어 주세요 · 반전 훅 없음 — 통념을 뒤집는 한 마디가 필요합니다",
+    "11:04:22  고정댓글: 저장용 5줄 체크표 + 질문 1줄",
+    "11:04:22  수익화 안전 가드: 위험 표현 0건",
+    "11:04:22    CTR 제목[숫자형]: 2027년 기초연금 3구간 개편! 4월부터 부부 12만 원 더 받습니다",
+    "11:04:22    CTR 제목[손실 회피형]: 매달 새는 돈 — 2027년 기초연금 3구간 개편! 4월부터 부부 12만 원 더 받습니다",
+    "11:04:22    CTR 제목[질문·반전형]: 2027년 기초연금 3구간 개편! 4월부터 부부 12만 원 더 받습니다? 진짜 이유",
+    "11:04:24  무료 Gemini 모델: gemini-3.5-flash, gemini-3.5-flash-lite, gemini-3.6-flash, gemini-3.7-flash",
+    "11:04:24  무료 한도(429 · gemini-3.5-flash) — 이 키는 오늘 한도 소진 [GenerateRequestsPerDayPerProjectPerModel-FreeTier]",
+    "11:04:25  무료 한도(429 · gemini-3.5-flash) — 이 키는 오늘 한도 소진 [GenerateRequestsPerDayPerProjectPerModel-FreeTier]",
+    "11:04:25  무료 한도(429 · gemini-3.5-flash) — 이 키는 오늘 한도 소진 [GenerateRequestsPerDayPerProjectPerModel-FreeTier]",
+    "11:04:26  무료 한도(429 · gemini-3.5-flash) — 이 키는 오늘 한도 소진 [GenerateRequestsPerDayPerProjectPerModel-FreeTier]",
+    "11:04:26  무료 한도(429 · gemini-3.5-flash) — 이 키는 오늘 한도 소진 [GenerateRequestsPerDayPerProjectPerModel-FreeTier]",
+    "11:04:26  무료 한도(429) — gemini-3.5-flash 모델은 지금 못 씁니다. 다음 모델 gemini-3.5-flash-lite 로 넘어갑니다",
+    "11:04:31  썸네일 배경: 얼굴 클로즈업을 뺀 넓은 장면으로 골랐습니다",
+    "11:04:32  무료 Gemini 모델: gemini-3.5-flash, gemini-3.5-flash-lite, gemini-3.6-flash, gemini-3.7-flash",
+    "11:04:32  무료 한도(429 · gemini-3.5-flash) — 이 키는 오늘 한도 소진 [GenerateRequestsPerDayPerProjectPerModel-FreeTier]",
+    "11:04:33  무료 한도(429 · gemini-3.5-flash) — 이 키는 오늘 한도 소진 [GenerateRequestsPerDayPerProjectPerModel-FreeTier]",
+    "11:04:33  무료 한도(429 · gemini-3.5-flash) — 이 키는 오늘 한도 소진 [GenerateRequestsPerDayPerProjectPerModel-FreeTier]",
+    "11:04:34  무료 한도(429 · gemini-3.5-flash) — 이 키는 오늘 한도 소진 [GenerateRequestsPerDayPerProjectPerModel-FreeTier]",
+    "11:04:34  무료 한도(429 · gemini-3.5-flash) — 이 키는 오늘 한도 소진 [GenerateRequestsPerDayPerProjectPerModel-FreeTier]",
+    "11:04:34  무료 한도(429) — gemini-3.5-flash 모델은 지금 못 씁니다. 다음 모델 gemini-3.5-flash-lite 로 넘어갑니다",
+    "11:04:36  썸네일 배경: 얼굴 클로즈업을 뺀 넓은 장면으로 골랐습니다",
+    "11:04:36  건강창고 썸네일 배경: 글자·배지 없는 원본 실사 사진으로 고름",
+    "11:04:36  썸네일 2종 완성 (A/B 테스트용)",
+    "11:04:37  무료 Gemini 모델: gemini-3.5-flash, gemini-3.5-flash-lite, gemini-3.6-flash, gemini-3.7-flash",
+    "11:05:27  무료 한도(429 · gemini-3.5-flash) — 이 키는 오늘 한도 소진 [GenerateRequestsPerDayPerProjectPerModel-FreeTier]",
+    "11:05:28  무료 한도(429 · gemini-3.5-flash) — 이 키는 오늘 한도 소진 [GenerateRequestsPerDayPerProjectPerModel-FreeTier]",
+    "11:05:28  무료 한도(429 · gemini-3.5-flash) — 이 키는 오늘 한도 소진 [GenerateRequestsPerDayPerProjectPerModel-FreeTier]",
+    "11:05:55  응답이 길이 한도에서 끊겼습니다 — 출력 한도를 4096로 늘려 다시 받습니다",
+    "11:05:56  무료 한도(429 · gemini-3.5-flash) — 이 키는 오늘 한도 소진 [GenerateRequestsPerDayPerProjectPerModel-FreeTier]",
+    "11:06:25  자체 검수: 주의 (주제 무관 이미지 (서류 창고/물류 선반 배경))",
+    "11:06:25  [자체 검수] 업로드 차단 — 자체 검수 주제 오매칭 — 주제 무관 이미지 (서류 창고/물류 선반 배경)",
+    "11:06:25  완성: C:\\히스토리메이커_설치\\히스토리메이커\\영상\\머니체크TV\\2027-01-02_1010_2027년\\본편.mp4 (약 11분 12초)"
+  ],
+  "settings": {
+    "mode": "health",
+    "storyPreset": "squat",
+    "imageEngine": "local_graphic",
+    "imageFallback": true,
+    "veoOpening": false,
+    "openingClips": 1,
+    "voiceEngine": "typecast",
+    "voice": "ko-KR-InJoonNeural",
+    "rate": "+0%",
+    "pitch": "+0Hz",
+    "bgmVolume": 0.11,
+    "sceneSec": 12,
+    "storySubs": true,
+    "autoComment": true,
+    "hfMotion": true,
+    "explainImageEngine": "",
+    "paidExplainCount": 0,
+    "typecastVoiceId": "tc_5feb2085cca1a479e73bac37",
+    "typecastModel": "ssfm-v30",
+    "typecastTempo": 0.9,
+    "typecastEmotion": "smart",
+    "hf": true,
+    "paidImage": true,
+    "eleven": false
+  },
+  "frames": [
+    {
+      "file": "frame_01.jpg",
+      "t": 28.0,
+      "label": "0:28"
+    },
+    {
+      "file": "frame_02.jpg",
+      "t": 84.0,
+      "label": "1:24"
+    },
+    {
+      "file": "frame_03.jpg",
+      "t": 140.0,
+      "label": "2:20"
+    },
+    {
+      "file": "frame_04.jpg",
+      "t": 196.0,
+      "label": "3:16"
+    },
+    {
+      "file": "frame_05.jpg",
+      "t": 252.0,
+      "label": "4:12"
+    },
+    {
+      "file": "frame_06.jpg",
+      "t": 308.0,
+      "label": "5:08"
+    },
+    {
+      "file": "frame_07.jpg",
+      "t": 364.0,
+      "label": "6:04"
+    },
+    {
+      "file": "frame_08.jpg",
+      "t": 420.0,
+      "label": "7:00"
+    },
+    {
+      "file": "frame_09.jpg",
+      "t": 476.0,
+      "label": "7:56"
+    },
+    {
+      "file": "frame_10.jpg",
+      "t": 532.0,
+      "label": "8:52"
+    },
+    {
+      "file": "frame_11.jpg",
+      "t": 588.0,
+      "label": "9:48"
+    },
+    {
+      "file": "frame_12.jpg",
+      "t": 644.0,
+      "label": "10:44"
+    }
+  ],
+  "sheet": "콘택트시트.jpg"
+}
