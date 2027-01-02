@@ -17,12 +17,18 @@
 import os
 
 # 배경 검색어 — 따뜻하고 밝은 낮 톤(창가·카페·산책길·원목 식탁). 빈 방·빈 창가 단독 문구는 쓰지 않는다.
+# v2.3.90 — 배경 1~2장으로 전체를 덮지 않는다 — 4장을 돌려 쓴다.
 BACKGROUND_QUERY_SETS = (
     ("cafe table coffee", "wooden table morning", "korean cafe table"),
     ("park path autumn", "korean living room", "korean food table"),
+    ("sunny kitchen table", "tea cup window", "warm living room"),
+    ("walking path trees", "family table dinner", "morning sunlight desk"),
 )
 
-CARD_COUNT = 9                # 핵심 대목 액자 카드 수 (8~10)
+# v2.3.90 — 핵심 대목 액자 카드 9 → 24장 (고유 실사 15~25장 이상 · 연속 같은 사진 금지)
+CARD_COUNT = 24                # 핵심 대목 액자 카드 수 (장면 45개 기준 24장)
+CARD_MIN_COUNT = 15            # 짧은 편에서도 최소 이만큼은 고유 실사로
+BACKGROUND_COUNT = len(BACKGROUND_QUERY_SETS)   # 배경 4장
 OUT_W, OUT_H = 2560, 1440     # 2K QHD
 # 액자 카드 영역 (2K 기준) — 아래 250px 는 자막·파형 자리로 비워 둔다
 CARD_X, CARD_Y, CARD_W, CARD_H = 260, 64, 2040, 1148
@@ -69,11 +75,26 @@ def key_scene_indices(n, count=CARD_COUNT):
     return out
 
 
-def background_index_for(i, n):
-    """장면 i 의 배경 번호(0 또는 1) — 앞 55%는 0, 뒤는 1 (완만한 중반 전환)."""
+def card_count_for(n, target=CARD_COUNT, min_cards=CARD_MIN_COUNT):
+    """v2.3.90 — 이 편의 액자 카드 수 (장면 45개 → 24장 · 짧은 편은 55%·최소 15장)."""
+    n = int(n or 0)
+    if n <= 0:
+        return 0
+    want = int(target) if n >= 40 else max(int(min_cards), int(round(n * 0.55)))
+    return max(1, min(n, want, int(target)))
+
+
+def background_index_for(i, n, count=None):
+    """장면 i 의 배경 번호 — count(기본 4)장을 장면 전체에 고르게 나누어 쓴다.
+
+    v2.3.90 — 전에는 배경 2장을 딱 한 번 바꿔 45장면을 덮어 '같은 배경 반복'이었다.
+    """
+    c = int(count or BACKGROUND_COUNT or 2)
     n = max(1, int(n or 1))
-    split = max(1, int(round(n * 0.55)))
-    return 0 if int(i) < split else 1
+    if c <= 1:
+        return 0
+    c = min(c, max(1, n))
+    return min(c - 1, int(int(i) * c / float(n)))
 
 
 def fit_cover(im, w, h, resample=None):
@@ -143,9 +164,11 @@ def compose_card(bg_path, photo_path, out_path, w=OUT_W, h=OUT_H,
 def build_audiobook_images(scenes, data, img_dir, settings, log=print, progress=None,
                            should_stop=None, stats=None, plan=None, searcher=None,
                            downloader=None, quality_fn=None):
-    """오디오북 레이아웃 장면 그림 목록(장면 수만큼) — 배경 1~2장 + 핵심 액자 카드 8~10장.
+    """오디오북 레이아웃 장면 그림 목록(장면 수만큼) — 배경 4장 + 핵심 액자 카드 24장.
 
     모든 사진은 senior_photos 의 실사 검색으로만 구한다(AI 그림 0장).
+    v2.3.90 — 배경 4장 · 액자 카드 24장(45장면) = 고유 실사 28장, 연속 같은 사진 0.
+      이전 편 장부(used_media_ledger.json)의 사진은 건너뛰고, 이번 편 사진을 장부에 남긴다.
     """
     from . import senior_photos as sp
     scenes = list(scenes or [])
@@ -166,10 +189,25 @@ def build_audiobook_images(scenes, data, img_dir, settings, log=print, progress=
         return []
 
     used_urls, used_ids, used_hashes = set(), set(), set()
-    log("오디오북 레이아웃: 따뜻한 배경 2장(2K) + 핵심 대목 액자 카드 %d곳 (0원 · 실사 사진만 · AI 그림 0장)"
-        % min(CARD_COUNT, n))
+    # v2.3.90 — 채널 실사 장부(최근 사용 사진) 회피
+    _led_keys = {}
+    try:
+        from . import media_ledger as _ledger_mod
+        _ch = str(settings.get("channelId") or settings.get("channel_id") or "")
+        _led_keys = _ledger_mod.channel_keys(_ch)
+        used_urls |= set(_led_keys.get("urls") or ())
+        used_ids |= set(_led_keys.get("ids") or ())
+        used_hashes |= set(_led_keys.get("sha1s") or ())
+        if used_urls or used_ids:
+            log("실사 장부 회피: 최근 사용한 사진 %d장(이전 편 액자·배경 포함)"
+                % (len(used_urls) or len(used_ids)))
+    except Exception as ex:
+        log("실사 장부를 읽지 못했습니다: %s" % str(ex)[:80])
+    _cards_n = card_count_for(n, CARD_COUNT)
+    log("오디오북 레이아웃: 따뜻한 배경 %d장(2K) + 핵심 대목 액자 카드 %d곳 (0원 · 실사 사진만 · AI 그림 0장)"
+        % (min(len(BACKGROUND_QUERY_SETS), n), _cards_n))
 
-    # 1) 배경 2장 — 따뜻하고 밝은 낮 톤
+    # 1) 배경 4장 — 따뜻하고 밝은 낮 톤 (v2.3.90)
     bgs = []
     for bi, qs in enumerate(BACKGROUND_QUERY_SETS):
         got = None
@@ -203,12 +241,12 @@ def build_audiobook_images(scenes, data, img_dir, settings, log=print, progress=
         if got.get("sha"):
             used_hashes.add(got["sha"])
         if progress:
-            progress(8.0 * (bi + 1), "배경 사진 %d/2 준비" % (bi + 1))
+            progress(8.0 * (bi + 1), "배경 사진 %d/%d 준비" % (bi + 1, len(BACKGROUND_QUERY_SETS)))
     if not bgs:
         log("[품질 경고] 오디오북 배경 사진을 찾지 못했습니다")
 
     # 2) 핵심 대목 액자 카드 — 장면 대사에서 뽑은 구체 피사체 실사 사진
-    keys = key_scene_indices(n, CARD_COUNT)
+    keys = key_scene_indices(n, _cards_n)
     key_set = set(keys)
     cards = {}
     for ki, gi in enumerate(keys):
@@ -251,27 +289,68 @@ def build_audiobook_images(scenes, data, img_dir, settings, log=print, progress=
             progress(8.0 + 90.0 * (ki + 1) / max(1, len(keys)),
                      "핵심 사진 %d/%d" % (ki + 1, len(keys)))
 
-    # 3) 장면별 배정
+    # 3) 장면별 배정 — v2.3.90: 배경을 돌려 쓰고 '바로 앞 장면과 같은 사진' 금지
     out = []
+    prev_path = ""
+    unique_paths = []
     for i in range(n):
         if i in key_set and i in cards:
-            out.append(cards[i])
+            rec = cards[i]
+            out.append(rec)
+            prev_path = str(rec.get("path") or "")
+            if prev_path and prev_path not in unique_paths:
+                unique_paths.append(prev_path)
             continue
         if bgs:
-            bg = dict(bgs[background_index_for(i, n) if len(bgs) > 1 else 0])
+            pick, _start = None, background_index_for(i, n, len(bgs))
+            for _k in range(len(bgs)):
+                _bi = (_start + _k) % len(bgs)
+                if str(bgs[_bi].get("path") or "") != prev_path:
+                    pick = bgs[_bi]
+                    break
+            if pick is None:
+                pick = bgs[_start % len(bgs)]
+            bg = dict(pick)
             bg["audiobookRole"] = "background"
             out.append(bg)
+            prev_path = str(bg.get("path") or "")
+            if prev_path and prev_path not in unique_paths:
+                unique_paths.append(prev_path)
         else:
             # 배경조차 없으면 그 장면만 카드/실사로라도 채운다
             out.append(cards.get(i) or {})
     ncard = len(cards)
+    # v2.3.90 — 이번 편에 쓴 사진(액자·배경)을 채널 장부에 남긴다 → 다음 편은 같은 사진을 피한다
+    _ledger_added = 0
+    try:
+        from . import media_ledger as _ledger_mod
+        _recs = []
+        for _r in list(cards.values()) + list(bgs):
+            if isinstance(_r, dict):
+                _recs.append({"id": _r.get("id"), "url": _r.get("url"),
+                              "path": _r.get("keyPhotoPath") or _r.get("path")})
+        _ledger_added = _ledger_mod.remember(
+            str(settings.get("channelId") or settings.get("channel_id") or "algobomyeon"),
+            _recs, episode=os.path.basename(os.path.dirname(os.path.abspath(img_dir))),
+            role="audiobook")
+    except Exception as ex:
+        log("실사 장부에 기록하지 못했습니다: %s" % str(ex)[:80])
+    # 연속 같은 사진 0 확인
+    _same_run, _prev_rp = 0, ""
+    for _r in out:
+        _rp = str((_r or {}).get("path") or "")
+        if _rp and _rp == _prev_rp:
+            _same_run += 1
+        _prev_rp = _rp
     reb = {"total": n, "backgrounds": len(bgs), "cards": ncard,
            "keyScenes": [i + 1 for i in sorted(cards.keys())],
-           "cardIndices": list(keys)}
+           "cardIndices": list(keys),
+           "uniquePhotos": len(unique_paths), "consecutiveSamePhoto": _same_run,
+           "ledgerAdded": int(_ledger_added)}
     stats["audiobook"] = reb
-    log("오디오북 그림 준비: 배경 %d장(2K) · 핵심 액자 카드 %d장 (장면 %s) · 나머지 %d장면은 배경"
+    log("오디오북 그림 준비: 배경 %d장(2K) · 핵심 액자 카드 %d장 (장면 %s) · 나머지 %d장면은 배경 · 고유 사진 %d장 · 연속 같은 사진 %d"
         % (len(bgs), ncard, ", ".join(str(i + 1) for i in sorted(cards.keys())) or "없음",
-           n - ncard))
+           n - ncard, len(unique_paths), _same_run))
     if progress:
         progress(100, "오디오북 그림 준비 완료")
     return out

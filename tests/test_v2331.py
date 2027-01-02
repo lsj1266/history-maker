@@ -136,7 +136,7 @@ class VersionTest(unittest.TestCase):
         # v2.3.56 — 상단 요약 + 자세히 절이 더 붙어 'Ken Burns' 가 13358자로 밀려 13000 → 15000
         # v2.3.58·59 상단 요약이 또 붙어 'Ken Burns' 가 15067자로 밀려 15000 → 16000
         # v2.3.61 상단 요약으로 16447자로 밀려 16000 → 17500
-        head = readme[:37000]
+        head = readme[:41000]
         for w in ("Pixabay", "실사", "2.3.31", "pixabayKey", "내 녹음", "Ken Burns", "동영상"):
             self.assertIn(w, head, w)
 

@@ -52,3 +52,4 @@ Thumbs.db
 
 # v2.3.44 편 간 실사 사진 중복 방지 기록 (이 PC 전용)
 used_media.json
+used_media_ledger.json

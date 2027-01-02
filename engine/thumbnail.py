@@ -763,6 +763,9 @@ def scene_thumb_score(record, scene, index=0):
         score -= 0.7
     if str(record.get("source") or "") == "placeholder":
         score -= 3.0
+    # v2.3.90 — 글자 카드·도표 컷은 썸네일 배경으로 뺀다(2027-01-02 머니체크 썸네일이 글자 카드였음)
+    if str(record.get("kind") or "") == "diagram" and not record.get("photo"):
+        score -= 2.5
     return score
 
 
@@ -775,6 +778,7 @@ def pick_background(scene_images, scenes=None, settings=None, reviewer=None, log
     """
     scenes = list(scenes or [])
     cands = []
+    real_cands = []
     for i, rec in enumerate(list(scene_images or [])[:24]):
         rec = rec or {}
         path = str(rec.get("path") or "")
@@ -790,8 +794,14 @@ def pick_background(scene_images, scenes=None, settings=None, reviewer=None, log
             score *= 1.0 + min(0.45, sharp / 60.0)
         score -= i * 0.05                # 앞 장면을 조금 더 선호(도입부 대표 컷)
         cands.append((score, i, path, sc))
+        if str(rec.get("kind") or "") != "diagram" and not rec.get("ai_explain") \
+                and not os.path.basename(path).lower().startswith("cut_"):
+            real_cands.append((score, i, path, sc))
     if not cands:
         return ""
+    # v2.3.90 — 원본 사진(실사) 후보가 있으면 글자 카드·도표 컷은 배경에서 뺀다
+    if real_cands:
+        cands = real_cands
     cands.sort(key=lambda x: -x[0])
     if reviewer is not None:
         for score, i, path, sc in cands[:3]:

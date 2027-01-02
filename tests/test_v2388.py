@@ -390,26 +390,33 @@ class AudiobookLayoutTest(unittest.TestCase):
         self.assertTrue(ab_mod.is_audiobook("story", "issue", {"layout": "audiobook"}))
         self.assertFalse(ab_mod.is_audiobook("history", "", {"layout": "scenes"}))
 
-    def test_key_scene_indices_spread_8_to_10(self):
-        for n in (75, 60, 30, 12):
+    def test_key_scene_indices_spread_to_24(self):
+        # v2.3.90 — 액자 카드 9 → 24장 (고유 실사 15~25장 이상)
+        self.assertEqual(ab_mod.CARD_COUNT, 24)
+        self.assertGreaterEqual(ab_mod.CARD_MIN_COUNT, 15)
+        for n in (75, 60, 45, 30, 12):
             ks = ab_mod.key_scene_indices(n)
-            self.assertGreaterEqual(len(ks), 8 if n >= 30 else 1)
-            self.assertLessEqual(len(ks), 10)
+            self.assertGreaterEqual(len(ks), 1)
+            self.assertLessEqual(len(ks), min(24, n))
+            if n >= 40:
+                self.assertEqual(len(ks), 24)
             self.assertEqual(ks, sorted(set(ks)))
             self.assertEqual(ks[0], 0)
             self.assertEqual(ks[-1], n - 1)
             for a, b in zip(ks, ks[1:]):
                 self.assertGreater(b, a)
-        ks75 = ab_mod.key_scene_indices(75, 9)
-        self.assertEqual(len(ks75), 9)
-        self.assertLessEqual(max(b - a for a, b in zip(ks75, ks75[1:])), 11)
+        ks75 = ab_mod.key_scene_indices(75, 24)
+        self.assertEqual(len(ks75), 24)
+        self.assertLessEqual(max(b - a for a, b in zip(ks75, ks75[1:])), 6)
 
-    def test_background_switches_once(self):
+    def test_background_rotates_four(self):
+        # v2.3.90 — 배경 1~2장으로 전체를 덮지 않는다: 4장을 고르게 돌려 쓴다
+        self.assertEqual(len(ab_mod.BACKGROUND_QUERY_SETS), 4)
         idxs = [ab_mod.background_index_for(i, 75) for i in range(75)]
         self.assertEqual(idxs[0], 0)
-        self.assertEqual(idxs[-1], 1)
+        self.assertEqual(idxs[-1], 3)
         switches = sum(1 for a, b in zip(idxs, idxs[1:]) if a != b)
-        self.assertEqual(switches, 1)
+        self.assertEqual(switches, 3)
 
     def test_waveform_geometry_and_cmd(self):
         ww, wh, y = video_mod.waveform_geometry(2560, 1440)
@@ -481,18 +488,24 @@ class AudiobookLayoutTest(unittest.TestCase):
                                             downloader=dl, quality_fn=self._fake_quality())
         self.assertEqual(len(out), 20)
         roles = [r.get("audiobookRole") for r in out]
-        self.assertGreaterEqual(roles.count("key"), 8)
-        self.assertLessEqual(roles.count("key"), 10)
-        self.assertGreaterEqual(roles.count("background"), 10)
+        # v2.3.90 — 액자 카드 최소 15장(20장면 중 15장) + 배경 4장
+        self.assertGreaterEqual(roles.count("key"), 15)
+        self.assertLessEqual(roles.count("key"), 24)
+        self.assertGreaterEqual(roles.count("background"), 1)
         bg_paths = {r["path"] for r in out if r.get("audiobookRole") == "background"}
-        self.assertEqual(len(bg_paths), 2)                    # 배경 1~2장 재사용(의도된 반복)
+        self.assertLessEqual(len(bg_paths), 4)
         key_paths = [r["path"] for r in out if r.get("audiobookRole") == "key"]
         self.assertEqual(len(key_paths), len(set(key_paths)))
         for p in set(r["path"] for r in out):
             self.assertTrue(os.path.isfile(p), p)
+        # v2.3.90 — 연속 같은 사진 금지
+        paths = [r["path"] for r in out]
+        self.assertEqual(sum(1 for a, b in zip(paths, paths[1:]) if a == b), 0)
         st = stats["audiobook"]
-        self.assertEqual(st["backgrounds"], 2)
+        self.assertEqual(st["backgrounds"], 4)
         self.assertEqual(st["cards"], roles.count("key"))
+        self.assertGreaterEqual(st["uniquePhotos"], 15)
+        self.assertEqual(st["consecutiveSamePhoto"], 0)
         self.assertTrue(all(r.get("source") == "pixabay" for r in out))
         self.assertTrue(all(r.get("stock") for r in out))
 

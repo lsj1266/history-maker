@@ -765,6 +765,16 @@ def _rec_is_visual(rec):
     return False, ""
 
 
+# ================================================================== v2.3.90 — 시각 다양성 게이트
+# 성재님 2027-01-02 — 머니체크 TV 새벽 2편: 콘택트시트 12칸 중 9칸이 똑같은 글자 카드인데도
+#   검수보고가 '고유 그림 179/179 · 중복 0' 으로 통과시켰다(글자 한 자만 다르면 다른 PNG 파일).
+# → 렌더된 PNG 가 아니라 **화면에 보이는 것** 기준(실사·도표·단순 글자 카드)으로 다시 센다.
+def visual_diversity_report(records, fmt="", audiobook=False, moneycheck=None):
+    """컷 기록 → 시각 다양성 집계(visual_mix.diversity_report 위임)."""
+    from . import visual_mix as _vm
+    return _vm.diversity_report(records, fmt=fmt, audiobook=audiobook, moneycheck=moneycheck)
+
+
 def strict_visual_report(records, scene_count=None):
     """컷 목록 → 그림 커버리지·빈 글자 카드·연속 유사 구도·후반 30% 커버리지 (v2.3.72).
 

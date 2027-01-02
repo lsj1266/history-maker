@@ -604,7 +604,7 @@ class ReportVersionTest(unittest.TestCase):
         self.assertIn("cutaway_shorts", rc.KINDS)
         src = _read("서버.py")
         self.assertIn("def _remote_cutaway_shorts_task(cmd):", src)
-        self.assertIn("v2.3.71", src[src.index("def _remote_cutaway_shorts_task(cmd):"):][:1000])  # v2.3.77 머리글 한 줄 추가 · v2.3.80 머리글 한 줄 추가로 800→1000
+        self.assertIn("v2.3.71", src[src.index("def _remote_cutaway_shorts_task(cmd):"):][:1200])  # v2.3.77 머리글 한 줄 추가 · v2.3.80 머리글 한 줄 추가로 800→1000 · v2.3.90 1000→1200
         mod = _read("engine/cutaway_anim.py")
         for fn in ("def register_scene(", "def build_timeline(", "def mix_voice_sfx(",
                    "def render_video(", "def make_contact_sheet(", "def run(",

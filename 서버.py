@@ -123,6 +123,7 @@ from engine import chart as chart_mod          # noqa: E402  v2.3.23 📊 랭킹
 from engine import infographic as info_mod     # noqa: E402  v2.3.28 📋 인포그래픽 다큐(요약카드·핵심라벨)
 from engine import health as health_mod        # noqa: E402  v2.3.29 💪 건강·운동 도표(건강창고 · 0원)
 from engine import used_media as used_media_mod  # noqa: E402  v2.3.44 편 간 실사 사진 중복 방지
+from engine import media_ledger as media_ledger_mod  # noqa: E402  v2.3.90 채널별 최근 사용 실사 장부(used_media_ledger.json)
 from engine import essay as essay_mod          # noqa: E402  v2.3.34 📚 교양·철학 만화 정리(밝고 깔끔한 2D 웹툰·애니 선화 비교)
 from engine import pace as pace_mod            # noqa: E402  v2.3.32 건강창고 업로드 페이스
 from engine import typecast_tts as typecast_mod  # noqa: E402  v2.3.32 Typecast 공식 성우
@@ -860,7 +861,9 @@ def run_pipeline(job, plan_override=None, script_override=None):
         _ns_flag = (job.base or {}).get(NO_STOCK_SETTING)
         if _ns_flag is None:
             _ns_flag = s.get(NO_STOCK_SETTING)
-        _no_stock = bool(_ns_flag) and story_mod.is_health(mode)
+        _no_stock = bool(_ns_flag) and story_mod.is_health(mode) and not formats_mod.is_moneycheck(_fmt)
+        if bool(_ns_flag) and formats_mod.is_moneycheck(_fmt):
+            job.log("머니체크 TV: 실사 우선 모드 — 무료 스톡 0% 해제 (실사 60% · 도표 30% · 글자 카드 10%)")
         _reuse_tts = bool((job.base or {}).get("ttsReuseOnly") is True)
         _reuse_ai = bool((job.base or {}).get("reuseAi") is True)
         if _reuse_tts:
@@ -1427,11 +1430,27 @@ def run_pipeline(job, plan_override=None, script_override=None):
                                 % (len(um_skip_ids) + len(um_skip_urls), len(um_skip_ids), len(um_skip_urls)))
                 except Exception as ex:
                     job.log("실사 사진 사용 기록을 읽지 못했습니다: %s" % str(ex)[:80])
+                # v2.3.90 — 채널별 최근 사용 실사 장부(used_media_ledger.json)도 함께 회피
+                try:
+                    _lk = media_ledger_mod.channel_keys(_ch_id)
+                    _lids = set(_lk.get("ids") or ())
+                    _lurls = set(_lk.get("urls") or ())
+                    if _lids or _lurls:
+                        um_skip_ids |= _lids
+                        um_skip_urls |= _lurls
+                        job.log("채널 실사 장부(%s): 최근 사용한 사진 id %d · url %d → 이번 편에서 회피"
+                                % (media_ledger_mod.FILENAME, len(_lids), len(_lurls)))
+                except Exception as ex:
+                    job.log("채널 실사 장부를 읽지 못했습니다: %s" % str(ex)[:80])
+            _money_build = formats_mod.is_moneycheck(_fmt)
             scene_images = health_mod.build_stills(
                 plan.get("board") or {}, len(scenes), job.folder, log=job.log,
                 progress=_progress(job, 3, 0, 100), watermark=health_wm, settings=s,
                 skip_ids=um_skip_ids, skip_urls=um_skip_urls, photo_text=health_photo_text, fmt=_fmt,
-                photos=(not _no_stock))
+                photos=(not _no_stock and not _money_build))
+            if _money_build:
+                job.log("머니체크 TV: 실사 사진은 다중 컷 단계에서 키워드 실사 풀로 배정 — 60% 실사 · 30% 도표 · 10% 글자 카드")
+                job.set_step(3, 12, "실사 풀 키워드 준비 중… (실사 60% · 도표 30% · 글자 카드 10%)")
             # v2.3.56 — 이전 편에서 이미 쓴 실사 스톡 ID·URL 스냅샷(remember 전) — 문지기 재사용 검사용
             try:
                 job.stats["umUsedKeys"] = set("id:" + str(x) for x in um_skip_ids) | \
@@ -1443,7 +1462,8 @@ def run_pipeline(job, plan_override=None, script_override=None):
             except Exception:
                 job.result["healthPhotoCredits"] = []
             job.log("건강창고 컷: %s %d컷 · 도표 %d컷 · 워터마크 '%s'"
-                    % (("실사 배경 0컷(무료 스톡 0%)" if _no_stock else "실사 배경"),
+                    % (("실사 배경 0컷(무료 스톡 0%)" if _no_stock else
+                        ("장면 도표(실사는 다중 컷에서 배정)" if _money_build else "실사 배경")),
                        sum(1 for sl in (plan.get("board") or {}).get("slides") or [] if sl.get("photo")),
                        sum(1 for sl in (plan.get("board") or {}).get("slides") or [] if not sl.get("photo")),
                        health_wm))
@@ -1507,7 +1527,23 @@ def run_pipeline(job, plan_override=None, script_override=None):
                 scene_images = img_mod.build_image_plan(
                     scenes, data, job.folder, log=job.log, progress=_progress(job, 3, 0, 100),
                     should_stop=job.stop.is_set, stats=job.stats,
-                    settings=dict(s, mode=mode, storyPreset=preset, layout=_layout_in), plan=plan)
+                    settings=dict(s, mode=mode, storyPreset=preset, layout=_layout_in,
+                                  channelId=_ch_id), plan=plan)
+                # v2.3.90 — 오디오북·실사 사진도 채널 장부에 기록 → 다음 편 같은 사진 회피
+                if _audiobook_on or story_mod.is_story(mode):
+                    try:
+                        _lr = [c for c in (scene_images or []) if isinstance(c, dict)
+                               and (c.get("stock") or c.get("url") or c.get("id"))
+                               and str(c.get("audiobookRole") or "") != ""]
+                        if _lr:
+                            _la = media_ledger_mod.remember(
+                                _ch_id or "algobomyeon", _lr,
+                                episode=os.path.basename(str(job.folder or "").rstrip("\\/")),
+                                role="audiobook")
+                            if _la:
+                                job.log("실사 장부 기록: 새 사진 %d장 → %s" % (_la, media_ledger_mod.FILENAME))
+                    except Exception as ex:
+                        job.log("실사 장부에 기록하지 못했습니다: %s" % str(ex)[:80])
         _check_stop(job)
         if not scene_images:
             raise RuntimeError("그림을 준비하지 못했습니다.")
@@ -1822,6 +1858,13 @@ def run_pipeline(job, plan_override=None, script_override=None):
                             if _added:
                                 job.log("편 간 사진 중복 방지 기록: 새 실사 자산 %d건 → %s"
                                         % (_added, used_media_mod.FILENAME))
+                            # v2.3.90 — 채널별 최근 사용 실사 장부(해시·dHash 포함)
+                            _lrecs = [c for c in scene_images if isinstance(c, dict)
+                                      and (c.get("photo_url") or c.get("photo_id") or c.get("photo_path"))]
+                            _ladd = media_ledger_mod.remember(_ch_id, _lrecs, episode=_ep, role="health")
+                            if _ladd:
+                                job.log("실사 장부 기록: 새 사진 %d장 → %s"
+                                        % (_ladd, media_ledger_mod.FILENAME))
                         except Exception as ex:
                             job.log("실사 사진 사용 기록을 남기지 못했습니다: %s" % str(ex)[:80])
                     # ============================================== v2.3.65 — 🤗 무료 AI 움직임(Wan 2.2 · 0원)
@@ -2047,6 +2090,7 @@ def run_pipeline(job, plan_override=None, script_override=None):
                 (cs0.get("periods") or [""])[0], (cs0.get("periods") or [""])[-1],
                 cs0.get("note") or ("예시 수치" if cs0.get("fallback") else "공개 자료 기반 재구성")))
         thumb_img = _pick_thumb_source(scene_images, scenes, settings=s, log=job.log)
+        _thumb_raw = False           # v2.3.90 — 썸네일 배경이 '배지가 없는 원본 사진'인가
         if health_on:
             # v2.3.44 — 건강창고 썸네일은 글자·배지가 구워 넣은 컷이 아니라 '원본 실사 사진'으로
             #   만든다(분할 썸네일 왼쪽 경계에서 글자가 잘리는 문제 원천 차단)
@@ -2056,6 +2100,7 @@ def run_pipeline(job, plan_override=None, script_override=None):
                     p0 = str(c.get("photo_path") or "")
                     if c.get("kind") == "photo" and p0 and os.path.isfile(p0):
                         _raw.append({"path": p0, "source": "health", "title": str(c.get("query") or ""),
+                                     "kind": "photo", "photo": True, "layout": str(c.get("layout") or ""),
                                      "query": str(c.get("query") or c.get("photo_query") or ""),
                                      "tags": str(c.get("tags") or c.get("photo_tags") or ""),
                                      "text": str(c.get("text") or ""),
@@ -2094,6 +2139,7 @@ def run_pipeline(job, plan_override=None, script_override=None):
                         _t = _pick_thumb_source(cand_thumb, None, settings=s, log=job.log)
                     if _t:
                         thumb_img = _t
+                        _thumb_raw = True
                         if _no_stock:
                             job.log("건강창고 썸네일 배경: 글자·배지 없는 원본 AI 설명 그림으로 고름")
                         else:
@@ -2104,6 +2150,11 @@ def run_pipeline(job, plan_override=None, script_override=None):
         # v2.3.79 — 명령(job.base)의 thumbnailBadge 를 먼저 보고, 없을 때만 저장 설정을 본다.
         #   "off"·false·none 이면 채널 지정(channelId=senior_radio)이 있어도 뱃지를 아예 그리지 않는다.
         _thumb_badge = _resolve_thumb_badge(job.base, s, _ch, _senior_story)
+        # v2.3.90 — 썸네일 배지 겹침 수리: 배경이 원본 사진이 아니면(배지가 이미 박힌 컷 PNG) 초록 배지를
+        #   또 그리지 않는다 — 2027-01-02 머니체크 썸네일 왼쪽 위 '초록 배지 뒤 노란 딱지' 겹침.
+        _tb_use = (health_wm if health_on else _thumb_badge) if (not health_on or _thumb_raw) else ""
+        if health_on and not _thumb_raw:
+            job.log("썸네일 배지: 배경 컷에 채널 배지가 이미 있어 초록 배지를 겹쳐 그리지 않습니다")
         thumbs = thumb_mod.make_variants(thumb_img, job.folder,
                                          meta.get("thumbnail_lines") or [],
                                          meta.get("thumbnail_alt_lines") or [],
@@ -2112,7 +2163,7 @@ def run_pipeline(job, plan_override=None, script_override=None):
                                          subject=meta.get("thumbnail_subject") or "",
                                          minutes=job.minutes, safe=bool(health_on or _senior_story),
                                          full=bool(health_on or _senior_story),
-                                         badge=(health_wm if health_on else _thumb_badge))
+                                         badge=_tb_use)
         thumb_path = thumbs.get("a") or ""
         thumb_b = thumbs.get("b") or ""
         if not thumb_path:
@@ -2981,12 +3032,14 @@ def _apply_curiosity_opts(settings, req=None, mode="", preset=""):
     return s
 
 
-def _apply_no_stock(settings, req=None, mode=""):
+def _apply_no_stock(settings, req=None, mode="", preset="", channel=None):
     """v2.3.58 — 무료 스톡 0% 모드 (noStockFallback) — health 모드 전용.
 
-    true 면 Pixabay 실사 사진·동영상 스톡을 한 장도 쓰지 않고 AI 설명 그림 + 핵심 문구 카드만으로
+    true 명 Pixabay 실사 사진·동영상 스톡을 한 장도 쓰지 않고 AI 설명 그림 + 핵심 문구 카드만으로
     장면을 구성한다(자동 문지기의 이전 편 실사 스톡 재사용 차단도 자연 통과).
     · 명시(false 포함)되면 설정에 그대로 반영, 미지정이면 저장된 설정을 따른다.
+    v2.3.90 — 머니체크 TV(생활경제·도표)는 항상 실사 우선 — 무료 스톡 0% 를 해제한다.
+      (2027-01-02 머니체크 2편: 글자 카드 9/12칸 지적 → 실사 60% · 도표 30% · 글자 카드 10%)
     """
     s = settings if isinstance(settings, dict) else {}
     b = req if isinstance(req, dict) else {}
@@ -2995,6 +3048,16 @@ def _apply_no_stock(settings, req=None, mode=""):
     cur = bool(s.get(NO_STOCK_SETTING))
     if b.get("noStockFallback") is not None:
         cur = bool(b.get("noStockFallback"))
+    try:
+        _ch = channel if isinstance(channel, dict) else {}
+        _fmt_ns = formats_mod.channel_format(_ch.get("id"), _ch.get("name"), _ch.get("handle"),
+                                            _ch.get("youtube_channel_id"))
+        if not _fmt_ns:
+            _fmt_ns = formats_mod.detect(mode, preset, "", "", "", "")
+        if formats_mod.is_moneycheck(_fmt_ns):
+            cur = False
+    except Exception:
+        pass
     s[NO_STOCK_SETTING] = bool(cur)
     return bool(cur)
 
@@ -3148,7 +3211,7 @@ def start_auto_batch(b):
     # v2.3.54 — 핵심 원리 유료 AI 설명 그림(Nano Banana 3 · health+curiosity 전용 · 최대 30장)
     _paid_explain = _apply_paid_explain(s, b, mode, preset)
     # v2.3.58 — 무료 스톡 0% 모드 (Pixabay 실사 스톡 차단 · AI 설명 그림 + 핵심 문구 카드)
-    _no_stock = _apply_no_stock(s, b, mode)
+    _no_stock = _apply_no_stock(s, b, mode, preset=preset, channel=_ch)
     _apply_curiosity_opts(s, b, mode, preset)
     if b.get("voiceEngine") is not None or str(b.get("geminiVoice") or "").strip():
         _apply_voice_choice(s, _voice_override(s, b), b.get("geminiVoice"))
@@ -3988,7 +4051,8 @@ def _remote_audio_fix_task(cmd):
 
 
 def _remote_cutaway_shorts_task(cmd):
-    """v2.3.88 — 🎧 인생사연 라디오 오디오북 정식 포맷(2K·실사·성우 고정·주제 5갈래) — cutaway_shorts 그대로.
+    """v2.3.90 — 🖼 실사 대폭 확대(키워드 15개·Pixabay+Wikimedia/Openverse·편내·편간 장부) · 단순 글자 카드 연속 금지 · 문장 잘림 수리 · 시각 다양성 검수 — cutaway_shorts 그대로.
+    v2.3.88 — 🎧 인생사연 라디오 오디오북 정식 포맷(2K·실사·성우 고정·주제 5갈래) — cutaway_shorts 그대로.
     v2.3.82 — 🐕 이웃 깨우기(로이창고 4311 살아 있게) — cutaway_shorts 그대로.
     v2.3.81 — 🎙 성우 일관성 하드 가드 + 🖼 그림 밝기 가드 — cutaway_shorts 그대로.
     v2.3.80 — 📤 승계 채널(1호 알고보면 TV) story 토큰 슬롯 폴백(health) — cutaway_shorts 그대로.
@@ -4546,6 +4610,47 @@ def _quality_gate(job, scene_images, narration):
                     job.log("엄격 품질 게이트 통과: " + str(_st.get("line") or ""))
         except Exception as ex:
             job.log("원본 그림 반복 점검을 건너뜁니다: %s" % str(ex)[:100])
+    # ============================================================== v2.3.90 — 🧮 시각 다양성 게이트
+    #   글자 한 자만 다른 동일 레이아웃 카드를 '고유 그림'으로 세지 않고, 화면에 보이는 것 기준으로
+    #   realPhotoCount · chartCount · textCardCount · textCardRatio · maxConsecutiveSameLayout 를 센다.
+    #   textCardRatio > 0.25 또는 머니체크/오디오북인데 realPhotoCount < 10(오디오북 고유 15장) 이면 차단.
+    try:
+        _is_health_q = bool(story_mod.is_health(qmode))
+        _q_ab_gate = bool(story_mod.is_story(qmode) and _ab_q)
+        if _is_health_q or _q_ab_gate:
+            _q_ch_q = str(_q_jb.get("channelId") or "")
+            _q_pre_q = str(_q_jb.get("preset") or _q_jb.get("storyPreset") or "")
+            _q_fmt_q = formats_mod.detect(qmode, _q_pre_q, str(_q_jb.get("axis") or ""),
+                                          _q_ch_q, "", "")
+            # v2.3.90 — 오디오북 게이트는 실제 오디오북 컷 기록(audiobookRole)이 있을 때만 (단순 시험 기록 제외)
+            _has_aud_rec = any(isinstance(_r, dict) and _r.get("audiobookRole")
+                               for _r in (scene_images or []))
+            _vd = quality_guard_mod.visual_diversity_report(
+                scene_images, fmt=_q_fmt_q, audiobook=bool(_q_ab_gate and _has_aud_rec),
+                moneycheck=bool(formats_mod.is_moneycheck(_q_fmt_q)))
+            q["realPhotoCount"] = int(_vd.get("realPhotoCount") or 0)
+            q["realPhotoUniqueCount"] = int(_vd.get("realPhotoUniqueCount") or 0)
+            q["chartCount"] = int(_vd.get("chartCount") or 0)
+            q["textCardCount"] = int(_vd.get("textCardCount") or 0)
+            q["textCardRatio"] = float(_vd.get("textCardRatio") or 0.0)
+            q["maxConsecutiveSameLayout"] = int(_vd.get("maxConsecutiveSameLayout") or 0)
+            q["maxConsecutiveTextCard"] = int(_vd.get("maxConsecutiveTextCard") or 0)
+            q["visualDiversityLine"] = str(_vd.get("line") or "")
+            q["visualDiversityWarnings"] = list(_vd.get("warnings") or [])
+            q["visualDiversity"] = _vd
+            job.log("[시각 다양성] " + str(_vd.get("line") or ""))
+            for _vw in (_vd.get("warnings") or []):
+                job.log("[시각 다양성 주의] " + str(_vw))
+            if _vd.get("blocked"):
+                q["ok"] = False
+                _vmsg = ("[시각 다양성 차단] " + " · ".join(_vd.get("reasons") or [])
+                         + " — 업로드를 차단합니다")
+                q["warnings"].append(_vmsg)
+                if not q.get("uploadBlocked"):
+                    q["uploadBlocked"] = _vmsg
+                job.log(_vmsg)
+    except Exception as ex:
+        job.log("시각 다양성 점검을 건너뛰었습니다: %s" % str(ex)[:100])
     return q
 
 

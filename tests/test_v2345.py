@@ -364,7 +364,9 @@ class MoneycheckChannelTest(unittest.TestCase):
                     "health_wm = _channel_display_name(s, _ch)",
                     "watermark=health_wm",
                     # v2.3.77 — 인생사연 라디오(senior) 배지까지: health 아니면 senior 채널명, 그 밖은 ""
-                    "badge=(health_wm if health_on else",
+                    # v2.3.90 — 썸네일 배지 겹침 수리: 원본 사진일 때만 배지(_tb_use)
+                    "_tb_use = (health_wm if health_on else _thumb_badge)",
+                    "badge=_tb_use",
                     "full=bool(health_on or _senior_story)",
                     "badge=health_mod.channel_badge(health_wm)",
                     "channel=_ch",

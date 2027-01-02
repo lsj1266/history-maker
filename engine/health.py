@@ -212,6 +212,13 @@ SUBTITLE_MATCH_WARN = 0.80      # 자막-화면 일치율이 이 아래면 경�
 ASSET_REUSE_MAX_RATIO = 0.05    # 진짜 고갈 시 허용하는 자산 재사용 상한(전체 컷 대비)
 VIDEO_EVERY = 4                 # 장편 실사 컷 중 몇 번째마다 Pixabay 영상 클립을 섞을지(기본 ON·실패 시 사진)
 
+# v2.3.90 — 머니체크 TV 실사 우선 배분: 실사 60% · 도표 30% · 단순 글자 카드 10%
+#   컷을 길게(12초) 잡아 11분을 실사 30~50장으로 덮고, 나머지는 막대·체크리스트 도표로 채운다.
+MONEY_MAX_SEG = 14.0            # 머니체크 컷 최대 길이(초)
+MONEY_MIN_SEG = 7.0             # 머니체크 컷 최소 길이(초)
+MONEY_TEXT_CARD_MAX_RATIO = 0.10   # 단순 글자 카드 하드 가드(10%)
+MONEY_CHAPTER = "moneycheck"
+
 # v2.3.39 — 자막↔화면 일치 강화 · 동작 문장 영상 클립 우선 · 8~9분 미드롤 본편
 GENERIC_MATCH_TAGS = frozenset((
     # 'senior·elderly·man·woman·home·room' 같은 광범위 일반 태그 1개만으로는 통과 금지
@@ -1341,6 +1348,51 @@ def search_photos(query, settings=None, limit=8, log=None, page=1):
     return []
 
 
+def search_photos_multi(query, settings=None, limit=10, log=None, page=1):
+    """v2.3.90 — 무료 실사 제공자를 **합쳐서** 돌려준다 (Pixabay 우선 + Wikimedia Commons/Openverse).
+
+    search_photos 는 첫 제공자 결과에서 멈춘다. 실사 풀(한 편 30~50장)은 한 검색어당 3~5장이
+    필요해, Pixabay(키가 있으면) 결과에 키 없이 되는 Openverse · Wikimedia Commons 를 **결합**한다.
+    같은 URL 은 한 번만. 반환은 관련도 순(제공자 순서 유지).
+    """
+    s = settings or {}
+    lim = max(1, int(limit or 10))
+    out = []
+    got_by = {}
+    from . import pixabay as _pb
+    pb = _pb.key_from(s)
+    pk = str(s.get("pexelsKey") or os.environ.get("PEXELS_API_KEY") or "").strip()
+    uk = str(s.get("unsplashKey") or s.get("unsplashAccessKey")
+             or os.environ.get("UNSPLASH_ACCESS_KEY") or "").strip()
+    providers = []
+    if pk:
+        providers.append(("pexels", lambda: search_pexels(query, pk, lim, page=page)))
+    if pb:
+        providers.append(("pixabay", lambda: search_pixabay(query, pb, lim, page=page)))
+    if uk:
+        providers.append(("unsplash", lambda: search_unsplash(query, uk, lim, page=page)))
+    providers.append(("openverse", lambda: search_openverse(query, lim, page=page)))
+    providers.append(("wikimedia", lambda: search_wikimedia(query, lim, page=page)))
+    errors = []
+    for name, fn in providers:
+        try:
+            got = fn() or []
+        except Exception as ex:
+            errors.append("%s: %s" % (name, str(ex)[:40]))
+            continue
+        if got:
+            before = len(out)
+            out = _merge_photos(out, got)
+            got_by[name] = len(out) - before
+    out = out[: max(lim * 2, 16)]
+    if not out and errors and log:
+        try:
+            log("실사 사진 합성 검색 실패(%s): %s" % (query, " · ".join(errors)[:100]))
+        except Exception:
+            pass
+    return out
+
+
 def download_photo(url, dest, timeout=25):
     """사진 내려받기 → PIL 로 열어 RGB JPEG 로 저장. 실패하면 예외.
 
@@ -2433,6 +2485,20 @@ def _s(value, limit=60):
     return t[:limit].rstrip() if len(t) > limit else t
 
 
+def _trim(value, limit=40):
+    """v2.3.90 — 어절(공백) 경계에서만 자른다 — 숫자·단위·낱말 중간에서 끊지 않는다.
+
+    `_s` 는 글자 수로 딱 잘라 '2027년 4월부터 월 35만 9' 처럼 숫자 중간에서 끝났다
+    (2027-01-02 머니체크 TV 콘택트시트 지적). 카드·제목 글에는 이 함수를 쓴다.
+    """
+    limit = max(4, int(limit or 40))
+    t = _s(value, 9999)
+    if len(t) <= limit:
+        return t
+    out = shorten_words(t, limit)
+    return out or t[:limit].rstrip()
+
+
 def _num(v):
     if isinstance(v, (int, float)):
         try:
@@ -2532,16 +2598,16 @@ def normalize_slide(raw, i=0, keyword="", preset=""):
         out["query"] = _s(raw.get("query") or raw.get("photoQuery") or raw.get("photo_query"), 90)
     if t == "hook":
         out["big"] = _s(raw.get("big") or raw.get("number") or raw.get("keyword"), 12) or "?"
-        out["title"] = _s(raw.get("title") or raw.get("headline") or keyword, 40) or _s(keyword, 40)
-        out["sub"] = _s(raw.get("sub") or raw.get("subtitle") or raw.get("desc"), 44)
+        out["title"] = _trim(raw.get("title") or raw.get("headline") or keyword, 40) or _trim(keyword, 40)
+        out["sub"] = _trim(raw.get("sub") or raw.get("subtitle") or raw.get("desc"), 44)
     elif t == "big_number":
         out["number"] = _s(raw.get("number") or raw.get("big") or raw.get("value"), 14) or "?"
-        out["label"] = _s(raw.get("label") or raw.get("title"), 28)
-        out["sub"] = _s(raw.get("sub") or raw.get("note") or raw.get("desc"), 40)
+        out["label"] = _trim(raw.get("label") or raw.get("title"), 28)
+        out["sub"] = _trim(raw.get("sub") or raw.get("note") or raw.get("desc"), 40)
     elif t == "photo":
         out["big"] = _s(raw.get("big") or raw.get("number") or raw.get("value"), 12) or "?"
-        out["title"] = _s(raw.get("title") or raw.get("headline") or keyword, 40) or _s(keyword, 40)
-        out["sub"] = _s(raw.get("sub") or raw.get("subtitle") or raw.get("desc"), 44)
+        out["title"] = _trim(raw.get("title") or raw.get("headline") or keyword, 40) or _trim(keyword, 40)
+        out["sub"] = _trim(raw.get("sub") or raw.get("subtitle") or raw.get("desc"), 44)
         out["query"] = out.get("query") or _s(raw.get("title") or keyword, 60)
     elif t == "stick_compare":
         left = raw.get("left") if isinstance(raw.get("left"), dict) else (
@@ -2574,10 +2640,10 @@ def normalize_slide(raw, i=0, keyword="", preset=""):
                 items.append({"name": nm, "value": val})
         if len(items) < 2:
             return None
-        out["title"] = _s(raw.get("title") or raw.get("headline") or "", 30)
+        out["title"] = _trim(raw.get("title") or raw.get("headline") or "", 30)
         out["unit"] = _s(raw.get("unit") or "", 8)
         out["items"] = items[:5]
-        out["note"] = _s(raw.get("note") or raw.get("source") or "", 40)
+        out["note"] = _trim(raw.get("note") or raw.get("source") or "", 40)
     elif t == "line":
         labels = raw.get("labels") or raw.get("periods") or []
         values = raw.get("values") if raw.get("values") is not None else raw.get("points")
@@ -2595,21 +2661,21 @@ def normalize_slide(raw, i=0, keyword="", preset=""):
         pairs = [(l, v) for l, v in zip(labs, vals) if v > 0]
         if len(pairs) < 2:
             return None
-        out["title"] = _s(raw.get("title") or raw.get("headline") or "", 30)
+        out["title"] = _trim(raw.get("title") or raw.get("headline") or "", 30)
         out["unit"] = _s(raw.get("unit") or "", 8)
         out["labels"] = [p[0] for p in pairs][:6]
         out["values"] = [p[1] for p in pairs][:6]
-        out["note"] = _s(raw.get("note") or raw.get("source") or "", 40)
+        out["note"] = _trim(raw.get("note") or raw.get("source") or "", 40)
     elif t == "checklist":
         items = raw.get("items") or raw.get("steps") or []
         if isinstance(items, str):
             items = re.split(r"[\n;]+|(?:\s\d+[.)]\s*)", items)
-        clean = [_s(re.sub(r"^\s*(?:\d+|[①-⑩]|[□✓✔-])[.)\s]*\s*", "", str(it or "")), 30)
+        clean = [_trim(re.sub(r"^\s*(?:\d+|[①-⑩]|[□✓✔-])[.)\s]*\s*", "", str(it or "")), 30)
                  for it in (items or [])]
         clean = [c for c in clean if c][:5]
         if len(clean) < 2:
             return None
-        out["title"] = _s(raw.get("title") or raw.get("headline") or "", 30)
+        out["title"] = _trim(raw.get("title") or raw.get("headline") or "", 30)
         out["items"] = clean
     elif t == "timeline":
         steps_raw = raw.get("steps") or raw.get("items") or raw.get("days") or []
@@ -2617,29 +2683,29 @@ def normalize_slide(raw, i=0, keyword="", preset=""):
         for it in (steps_raw or []):
             if isinstance(it, dict):
                 lb = _s(it.get("label") or it.get("day") or it.get("period") or it.get("when"), 8)
-                tx = _s(it.get("text") or it.get("desc") or it.get("title") or it.get("what"), 18)
+                tx = _trim(it.get("text") or it.get("desc") or it.get("title") or it.get("what"), 18)
             else:
-                s = _s(it, 30)
+                s = _trim(it, 30)
                 m = re.match(r"^(.{1,8}?)\s*[:—\-–]\s*(.+)$", s)
                 lb, tx = (m.group(1), m.group(2)) if m else (s[:6], s)
             if lb or tx:
                 steps.append({"label": lb or ("%d" % (len(steps) + 1)), "text": tx})
         if len(steps) < 2:
             return None
-        out["title"] = _s(raw.get("title") or raw.get("headline") or "", 30)
+        out["title"] = _trim(raw.get("title") or raw.get("headline") or "", 30)
         out["steps"] = steps[:5]
     elif t == "summary":
         items = raw.get("items") or raw.get("points") or []
         if isinstance(items, str):
             items = re.split(r"[\n;]+|(?:\s\d+[.)]\s*)", items)
-        clean = [_s(re.sub(r"^\s*(?:\d+|[①-⑩]|[□✓✔-])[.)\s]*\s*", "", str(it or "")), 26)
+        clean = [_trim(re.sub(r"^\s*(?:\d+|[①-⑩]|[□✓✔-])[.)\s]*\s*", "", str(it or "")), 26)
                  for it in (items or [])]
         clean = [c for c in clean if c][:4]
         if not clean and raw.get("text"):
-            clean = [_s(raw.get("text"), 26)]
+            clean = [_trim(raw.get("text"), 26)]
         if not clean:
             return None
-        out["title"] = _s(raw.get("title") or raw.get("headline") or "정리", 24)
+        out["title"] = _trim(raw.get("title") or raw.get("headline") or "정리", 24)
         out["items"] = clean
     if t in PHOTO_TYPES:
         # v2.3.56 — 🚦 포맷 격리: health 전용 동작 검색어(ACTION_QUERIES: 침대·기상·운동…)는
@@ -2929,23 +2995,23 @@ def slide_heading(slide, i=0):
     sl = slide if isinstance(slide, dict) else {}
     t = sl.get("type")
     if t == "hook":
-        return _s("%s — %s" % (sl.get("big") or "", sl.get("title") or ""), 28) or "후킹 질문"
+        return _trim("%s — %s" % (sl.get("big") or "", sl.get("title") or ""), 28) or "후킹 질문"
     if t == "big_number":
-        return _s("%s %s" % (sl.get("number") or "", sl.get("label") or ""), 28) or "핵심 숫자"
+        return _trim("%s %s" % (sl.get("number") or "", sl.get("label") or ""), 28) or "핵심 숫자"
     if t == "stick_compare":
-        return _s(sl.get("title") or "자세 비교", 28)
+        return _trim(sl.get("title") or "자세 비교", 28)
     if t == "checklist":
-        return _s(sl.get("title") or "체크리스트", 28)
+        return _trim(sl.get("title") or "체크리스트", 28)
     if t == "timeline":
-        return _s(sl.get("title") or "30일 루틴", 28)
+        return _trim(sl.get("title") or "30일 루틴", 28)
     if t == "bar":
-        return _s(sl.get("title") or "막대그래프", 28)
+        return _trim(sl.get("title") or "막대그래프", 28)
     if t == "line":
-        return _s(sl.get("title") or "꺾은선 그래프", 28)
+        return _trim(sl.get("title") or "꺾은선 그래프", 28)
     if t == "summary":
-        return _s(sl.get("title") or "정리", 28)
+        return _trim(sl.get("title") or "정리", 28)
     if t == "photo":
-        return _s(sl.get("title") or sl.get("big") or "실사 컷", 28)
+        return _trim(sl.get("title") or sl.get("big") or "실사 컷", 28)
     return "장면 %d" % (i + 1)
 
 
@@ -4000,6 +4066,19 @@ def video_queries_for_cut(text, base=None, preset="", exercise_ok=None, fmt=""):
     return out
 
 
+# v2.3.90 — 제목 첫 조각이 이 말뿐이면 제목으로 쓰지 않고 다음 조각을 본다 ('1년 / 자' 방지)
+_TITLE_SKIP_WORDS = frozenset((
+    "자", "그럼", "그러면", "이제", "그래서", "그런데", "근데", "여기서", "잠깐", "다시",
+    "먼저", "우선", "특히", "사실", "결국", "물론", "즉", "그러니까", "따라서", "하지만",
+    "그렇다면", "그리고", "예를 들어", "보세요", "자 그럼", "여기서 잠깐",
+))
+# v2.3.90 — '첫째·둘째…' 같은 순서 표시는 감탄사와 달리 제목으로 그대로 살린다 (v2.3.33 계약)
+_TITLE_ENUM_WORDS = frozenset((
+    "첫째", "둘째", "셋째", "넷째", "다섯째", "여섯째", "일곱째",
+    "첫 번째", "두 번째", "세 번째", "네 번째", "다섯 번째", "마지막", "마지막으로",
+))
+
+
 def _sentence_big(text, fallback=""):
     """문장에서 큰 핵심 숫자 — '10초', '6세트', '30일', '3배' 같은 값 우선."""
     m = re.search(r"\d[\d,\.]*\s*(?:시간|분|초|세트|회|일|주|개월|년|배|%|퍼센트|kg|cm)", str(text or ""))
@@ -4009,21 +4088,44 @@ def _sentence_big(text, fallback=""):
 
 
 def _sentence_title(text, fallback=""):
+    """v2.3.90 — 문장 → 카드 제목. 천 단위 쉼표·어절 중간에서 끊지 않는다.
+
+    예전: '2027년 4월부터 월 35만 9,000원을 받습니다' → 쉼표에서 잘려 '2027년 4월부터 월 35만 9'.
+    또 '자, 1년과 10년으로…' → 첫 조각이 '자' 뿐이라 제목이 '자'가 됐다(콘택트시트 지적).
+    """
     t = re.sub(r"\s+", " ", str(text or "")).strip()
-    first = re.split(r"[,;]|그리고|하지만|그런데|그래서", t)[0].strip(" .!?~")
-    first = first or t or str(fallback or "")
-    return _s(first, 40) or _s(fallback, 40)
+    if not t:
+        return _trim(fallback, 40) or ""
+    protected = re.sub(r"(?<=\d),(?=\d{3})", "\u2024", t)
+    raw_parts = re.split(r"[,;]|그리고|하지만|그런데|그래서", protected)
+    parts = [p.replace("\u2024", ",").strip(" .!?~") for p in raw_parts]
+    parts = [p for p in parts if p]
+    pick = ""
+    for p in parts:
+        core = p.strip(" .!?~·")
+        if core in _TITLE_SKIP_WORDS:
+            continue
+        if core in _TITLE_ENUM_WORDS:
+            pick = p                       # 첫째·둘째·마지막으로 — 순서 표시는 그대로
+            break
+        if len(core) < 6 and not re.search(r"\d", core):
+            continue
+        pick = p
+        break
+    if not pick:
+        pick = parts[0] if parts else t
+    return _trim(pick, 40) or _trim(t, 40) or _trim(fallback, 40)
 
 
 def _sentence_photo_slide(sl, text, preset="", exercise_ok=None):
-    """도표 장면의 중간 컷 — 대본 문장에서 뽀은 큰 숫자·한 줄을 실사 사진 위에 얹는다."""
+    """도표 장면의 중간 컷 — 대본 문장에서 뽑은 큰 숫자·한 줄을 실사 사진 위에 얹는다."""
     sl = sl if isinstance(sl, dict) else {}
     qs = queries_for_cut(text, [sl.get("query") or ""] if sl.get("type") in PHOTO_TYPES else [],
                          preset, exercise_ok=exercise_ok)
     return {"type": "photo",
             "big": _sentence_big(text, sl.get("number") or sl.get("big") or sl.get("title") or "?"),
             "title": _sentence_title(text, sl.get("title") or sl.get("label") or ""),
-            "sub": _s(sl.get("title") or sl.get("label") or "", 40),
+            "sub": _trim(sl.get("title") or sl.get("label") or "", 40),
             "query": qs[0] if qs else "", "_queries": qs,
             "theme": sl.get("theme") or "dark", "_variant": 1}
 
@@ -4053,7 +4155,7 @@ def key_card_slide(text="", theme="", big=""):
     num = _s(m.group(0), 12) if m else _s(big, 12)
     if num in ("?", "·"):
         num = ""
-    title = _sentence_title(t, "") or _s(t, 40) or "핵심"
+    title = _sentence_title(t, "") or _trim(t, 40) or "핵심"
     return {"type": "photo", "big": num, "title": title, "sub": "",
             "theme": theme or "dark", "photo": "", "_key_card": True}
 
@@ -4105,7 +4207,7 @@ def variant_slide(sl, part, total=1, text="", preset="", exercise_ok=None):
         return {"type": "photo",
                 "big": _sentence_big(text, sl.get("number") or sl.get("big") or ""),
                 "title": _sentence_title(text, sl.get("title") or sl.get("label") or ""),
-                "sub": _s(sl.get("sub") or sl.get("label") or "", 40),
+                "sub": _trim(sl.get("sub") or sl.get("label") or "", 40),
                 "query": qs[0] if qs else (sl.get("query") or ""), "_queries": qs,
                 "theme": sl.get("theme") or "dark", "_variant": part}
     v = dict(sl)
@@ -4804,12 +4906,155 @@ def repair_similar_shots(plan_specs, folder, topic="", log=print, graphic_report
     return rep
 
 
+# ================================================================== v2.3.90 — 머니체크 TV 실사 우선 배분
+#   성재님 2027-01-02 `"영상사진이 너무반복된다."` — 무료 스톡 0% 로 179컷을 큰 글씨 카드로 채웠다.
+#   → 키워드 10~15개로 실사 30~50장을 모아 한 장씩 배정(한 편 중복 0 · 연속 같은 사진 0),
+#     나머지 컷은 막대·꺾은선·체크리스트 도표로 채운다(실사 60% · 도표 30% · 글자 카드 10% ).
+def _sentence_chart_slide(text, theme="ivory", fallback_title=""):
+    """v2.3.90 — 머니체크 컷 하나를 문장 구절로 만든 체크리스트 도표로 (단순 글자 카드 대체)."""
+    t = re.sub(r"\s+", " ", str(text or "")).strip()
+    if not t:
+        return None
+    title = _sentence_title(t, fallback_title) or "확인할 것"
+    prot = re.sub(r"(?<=\d),(?=\d{3})", "\u2024", t).replace("\u2024", ",")
+    parts = re.split(r"[,.;]|그리고|하지만|그런데|그래서|및", prot)
+    items = []
+    for p in parts:
+        c = _trim(p, 26)
+        if c and len(c) >= 4 and c not in items:
+            items.append(c)
+        if len(items) >= 4:
+            break
+    if len(items) < 2:
+        words = [w for w in t.split() if w]
+        half = max(1, len(words) // 2)
+        items = [_trim(" ".join(words[:half]), 26), _trim(" ".join(words[half:]), 26)]
+    items = [x for x in items if x][:4]
+    if len(items) < 2:
+        return None
+    return {"type": "checklist", "title": _trim(title, 24), "items": items,
+            "theme": theme or "ivory", "_sentence_chart": True}
+
+
+def _money_keyword_score(keyword, text):
+    """풀 사진의 키워드가 이 컷 대사의 금융 낱말과 겹치는가(같은 말 1개당 1점)."""
+    try:
+        from . import formats as _fmts
+        qs = _fmts.money_topic_queries(str(text or ""), limit=3)
+    except Exception:
+        qs = []
+    if not qs:
+        return 0
+    toks = set()
+    for q in qs:
+        toks |= set(re.findall(r"[a-z]{3,}", str(q or "").lower()))
+    kt = set(re.findall(r"[a-z]{3,}", str(keyword or "").lower()))
+    return len(toks & kt)
+
+
+def _money_pick_index(pool, used, prev, text=""):
+    """실사 풀에서 아직 안 쓴 사진 하나 — 대사 단서가 맞는 키워드 우선 · 연속 같은 사진 금지."""
+    n = len(pool or [])
+    if not n:
+        return -1
+    best_i, best_s = -1, -1
+    for i, ph in enumerate(pool):
+        if used.get(i) or i == prev:
+            continue
+        sc = _money_keyword_score(ph.get("keyword") or ph.get("query") or "", text)
+        if sc > best_s:
+            best_i, best_s = i, sc
+    if best_i >= 0:
+        return best_i
+    # 풀이 바닥 — 부득이 재사용하되 바로 앞 컷과 같은 사진은 절대 쓰지 않는다
+    for k in range(1, n):
+        i = (prev + k) % n
+        if i != prev:
+            return i
+    return -1
+
+
+def _money_build_pool(board, scenes, folder, s, need, log=print, should_stop=None,
+                      searcher=None, downloader=None, skip_ids=None, skip_urls=None):
+    """v2.3.90 — 키워드 10~15개로 무료 실사 풀(30~60장)을 모은다 (Pixabay + Wikimedia/Openverse)."""
+    from . import photo_pool as pool_mod
+    from . import media_ledger as ledger_mod
+    topic = str((board or {}).get("title") or "")
+    texts = [str((sc or {}).get("text") or "") for sc in (scenes or [])]
+    kws = pool_mod.episode_keywords(topic, texts, limit=pool_mod.KEYWORD_COUNT)
+    ch = str(s.get("channelId") or s.get("channel_id") or "moneycheck")
+    led = ledger_mod.channel_keys(ch)
+    try:
+        need_n = int(need or 0)
+    except Exception:
+        need_n = 0
+    target = max(30, min((need_n or pool_mod.POOL_TARGET) + 2, pool_mod.POOL_MAX))
+    per_kw = 5 if target > 60 else pool_mod.PER_KEYWORD
+    res = pool_mod.collect_pool(kws, settings=s, out_dir=os.path.join(folder, "photos", "pool"),
+                                searcher=searcher, downloader=downloader,
+                                skip_ids=skip_ids, skip_urls=skip_urls,
+                                ledger=led, per_keyword=per_kw, target=target,
+                                max_photos=pool_mod.POOL_MAX, log=log, should_stop=should_stop,
+                                exercise_ok=False)
+    res["target"] = target
+    res["channel"] = ch
+    return res
+
+
+def _money_guard_text_cards(plan_specs, max_ratio=MONEY_TEXT_CARD_MAX_RATIO, max_run=1):
+    """v2.3.90 — 머니체크: 단순 글자 카드는 10% 이하 · 연속 2장 금지. 넘치면 체크리스트 도표로."""
+    flat = [sp for specs in (plan_specs or []) for sp in (specs or [])]
+    n = len(flat)
+    if not n:
+        return {"changed": 0, "textCards": 0, "total": 0, "ratio": 0.0, "line": ""}
+
+    def _is_card(sp):
+        sl = sp.get("slide") if isinstance(sp.get("slide"), dict) else {}
+        if sp.get("kind") == "photo" and sl.get("photo"):
+            return False
+        return str(sl.get("type") or "") in ("hook", "big_number", "photo", "")
+
+    def _to_chart(sp):
+        sl = sp.get("slide") if isinstance(sp.get("slide"), dict) else {}
+        cs = _sentence_chart_slide(sp.get("text") or "", sl.get("theme") or "ivory",
+                                   sl.get("title") or sl.get("label") or "")
+        if cs is None:
+            return False
+        sp["slide"] = cs
+        sp["kind"] = "diagram"
+        return True
+
+    changed = 0
+    run = 0
+    for sp in flat:
+        if _is_card(sp):
+            run += 1
+            if run > max_run and _to_chart(sp):
+                changed += 1
+                run = 0
+        else:
+            run = 0
+    limit = int(n * float(max_ratio))
+    for sp in reversed(list(flat)):
+        left = sum(1 for x in flat if _is_card(x))
+        if left <= limit:
+            break
+        if _is_card(sp) and _to_chart(sp):
+            changed += 1
+    left = sum(1 for x in flat if _is_card(x))
+    ratio = round(left / float(n), 3) if n else 0.0
+    return {"changed": changed, "textCards": left, "total": n, "ratio": ratio,
+            "line": "글자 카드 하드 가드: %d컷을 도표로 바꿈 · 남은 단순 글자 카드 %d/%d(%.0f%%)"
+                    % (changed, left, n, ratio * 100.0)}
+
+
 def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folder, gap=0.8,
                 settings=None, log=print, progress=None, watermark=DEFAULT_CHANNEL_NAME,
                 searcher=None, max_seg=None, min_seg=None, videos=True,
                 video_searcher=None, video_downloader=None, skip_ids=None, skip_urls=None,
                 xfade=None, photo_text=None, should_stop=None, ai_generator=None,
-                paid_ai_generator=None, fmt="", no_stock=False, reuse_ai_dir=""):
+                paid_ai_generator=None, fmt="", no_stock=False, reuse_ai_dir="",
+                downloader=None):
     """v2.3.30 — 건강창고: 긴 장면을 대본 문장 경계로 3~5초 컷으로 나누고
     컷마다 다른 실사 사진/스틱맨·도표 변형을 배정한다.
 
@@ -4824,6 +5069,7 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
     """
     from . import multicut
     from . import pixabay as _pb
+    _seg_given = (max_seg is not None, min_seg is not None)   # v2.3.90 — 호출자가 직접 준 값인지
     max_seg = float(max_seg or multicut.MAX_SEG)
     min_seg = float(min_seg or multicut.MIN_SEG)
     # v2.3.44 — 컷 전환 크로스페이드 길이(기본은 기존 multicut.XFADE 유지 · 서버는 건강창고에 0을 넘긴다)
@@ -4842,6 +5088,19 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
             fmt = _fmts.detect("health", preset, "", "", "", str(board.get("title") or ""))
     except Exception:
         fmt = ""
+    # v2.3.90 — 머니체크 TV 는 실사 우선 (무료 스톡 0% 해제 · 실사 60% · 도표 30% · 글자 카드 10%)
+    money_mode = False
+    try:
+        from . import formats as _fmts_m
+        money_mode = bool(_fmts_m.is_moneycheck(fmt))
+    except Exception:
+        money_mode = False
+    if money_mode:
+        if no_stock:
+            log("머니체크 TV: 실사 우선 모드 — 무료 스톡 0%% 해제 (실사 60%% · 도표 30%% · 글자 카드 10%%)")
+        else:
+            log("머니체크 TV: 실사 우선 모드 — 실사 60%% · 도표 30%% · 글자 카드 10%%")
+        no_stock = False
     # v2.3.50 — 일상·도시 원리: 전용 검색어 풀·금지어·동영상 비율·빠른 컷 호흡
     curio = curiosity_mod if curiosity_mod.is_curiosity_preset(preset) else None
     if curio is not None and max_seg > curio.MAX_SEG:
@@ -4877,7 +5136,14 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
         nar = nar_all[i] if i < len(nar_all) else {}
         pic = float(scp.get("duration") or 0.0)
         d = max(0.5, pic - gap - xf) if pic > 0 else float(nar.get("duration") or 4.0)
-        segs = multicut.scene_cuts(nar, d, gap=gap, max_seg=max_seg, min_seg=min_seg)
+        # v2.3.90 — 머니체크 TV 컷은 14초까지 길게 — 11분을 실사 30~50장으로 덮는다
+        #   (호출자가 더 짧은 max_seg/min_seg 를 지정하면 그 값을 따른다)
+        if money_mode:
+            _mx = min(float(max_seg), MONEY_MAX_SEG) if _seg_given[0] else MONEY_MAX_SEG
+            _mn = min(float(min_seg), MONEY_MIN_SEG) if _seg_given[1] else MONEY_MIN_SEG
+        else:
+            _mx, _mn = max_seg, min_seg
+        segs = multicut.scene_cuts(nar, d, gap=gap, max_seg=_mx, min_seg=_mn)
         sl = slides[i] if i < len(slides) and isinstance(slides[i], dict) else None
         if sl is None:
             raw = (scenes[i] if i < len(scenes) else {}).get("slide")
@@ -4908,6 +5174,10 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
                               "kind": "photo", "seg": seg, "text": text})
             elif j == 0:
                 specs.append({"slide": dict(sl), "kind": "diagram", "seg": seg, "text": text})
+            elif money_mode and k == 2:
+                # v2.3.90 — 머니체크: 도표 장면이 2컷이면 둘깈 다 도표 변형(도표 30% 목표 · 실사는 앞 장면들에서)
+                specs.append({"slide": variant_slide(sl, j, k, text, preset, exercise_ok=exercise_ok),
+                              "kind": "diagram", "seg": seg, "text": text})
             elif j % 2 == 1:
                 specs.append({"slide": _sentence_photo_slide(sl, text, preset, exercise_ok=exercise_ok),
                               "kind": "photo", "seg": seg, "text": text})
@@ -4952,6 +5222,24 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
     reuse_max = max(0, int(total_cuts * ASSET_REUSE_MAX_RATIO))
     reuse_used = 0
     log_lines = []
+    # v2.3.90 — 머니체크 TV: 실사 풀(키워드 10~15개 → 30~60장)을 미리 모은다
+    money_pool = {"photos": [], "stats": {}, "keywords": [], "target": 0}
+    money_used = {}
+    money_prev = -1
+    money_used_recs = []
+    money_guard = {"changed": 0, "textCards": 0, "total": 0, "ratio": 0.0, "line": ""}
+    if money_mode:
+        _need = sum(1 for _sp_list in plan_specs for _sp in _sp_list if _sp.get("kind") == "photo")
+        try:
+            money_pool = _money_build_pool(board, scenes, folder, s, _need, log=log,
+                                           should_stop=should_stop, searcher=searcher,
+                                           downloader=downloader, skip_ids=used_ids,
+                                           skip_urls=used_urls)
+            from . import photo_pool as _pool_mod
+            log("머니체크 실사 풀: " + _pool_mod.pool_line(money_pool) + " · 필요 %d컷" % _need)
+        except Exception as ex:
+            log("머니체크 실사 풀을 만들지 못했습니다: %s" % str(ex)[:120])
+            money_pool = {"photos": [], "stats": {}, "keywords": [], "target": 0}
     for i, specs in enumerate(plan_specs):
         for j, spec in enumerate(specs):
             if spec["kind"] != "photo":
@@ -4992,35 +5280,61 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
                         slv["_first"] = True
                     first_cut_done = first_cut_done or (i == 0 and j == 0)
                     continue
-            if spec.get("enum") and list(slv.get("_queries") or []):
-                qs = list(slv.get("_queries") or [])
-            else:
-                qs = queries_for_cut(spec["text"],
-                                     list(slv.get("_queries") or []) + [slv.get("query") or ""],
-                                     preset, exercise_ok=exercise_ok, fmt=fmt)
-                if not exercise_ok and curio is None:
-                    qs = [q for q in qs if not _query_looks_exercise(q)]
-            match_q = qs[0] if qs else ""
             is_first = (not first_cut_done) and i == 0 and j == 0
-            if curio is not None:
-                _aux = curio.aux_queries(spec["text"], limit=3)
-            elif str(fmt or "") == "moneycheck":
-                try:
-                    from . import formats as _fmts2
-                    _aux = _fmts2.money_topic_queries(spec["text"], limit=3)
-                except Exception:
-                    _aux = []
+            match_q = ""
+            rec = None
+            if money_mode:
+                # v2.3.90 — 머니체크 TV: 미리 모은 실사 풀에서 한 장씩 (한 편 중복 0 · 연속 같은 사진 금지)
+                _pool_photos = money_pool.get("photos") or []
+                _idx = _money_pick_index(_pool_photos, money_used, money_prev, spec["text"])
+                if _idx < 0:
+                    # 실사 풀이 바닥 — 단순 글자 카드 대신 문장 체크리스트 도표로
+                    _cs = _sentence_chart_slide(spec["text"], slv.get("theme") or "ivory")
+                    if _cs is not None:
+                        spec["slide"] = _cs
+                    else:
+                        spec["slide"] = _blank_break_slide(
+                            spec["text"], slv.get("theme") or "ivory",
+                            slv.get("big") or slv.get("number") or "")
+                    spec["kind"] = "diagram"
+                    first_cut_done = first_cut_done or (i == 0 and j == 0)
+                    continue
+                _mr = dict(_pool_photos[_idx])
+                match_q = str(_mr.get("keyword") or _mr.get("query") or "")
+                rec = dict(_mr, relevance=1.0, match_ok=True,
+                           reused=bool(money_used.get(_idx)), query=match_q)
+                money_used[_idx] = int(money_used.get(_idx) or 0) + 1
+                money_prev = _idx
+                money_used_recs.append(_mr)
             else:
-                _aux = aux_queries(spec["text"], limit=3)
-            if not exercise_ok:
-                _aux = [q for q in _aux if not _query_looks_exercise(q)]
-            rec = _find_cut_photo(qs, cache, used_urls, pdir, "%03d_%02d" % (i + 1, j + 1), s, searcher,
-                                  best_bright=is_first, used_ids=used_ids, match_query=match_q,
-                                  per_page=per_page, max_pages=max_pages,
-                                  used_records=used_records,
-                                  allow_reuse=(reuse_used < reuse_max),
-                                  aux_queries=_aux, match_text=spec["text"],
-                                  exercise_ok=exercise_ok, curio=curio)
+                if spec.get("enum") and list(slv.get("_queries") or []):
+                    qs = list(slv.get("_queries") or [])
+                else:
+                    qs = queries_for_cut(spec["text"],
+                                         list(slv.get("_queries") or []) + [slv.get("query") or ""],
+                                         preset, exercise_ok=exercise_ok, fmt=fmt)
+                    if not exercise_ok and curio is None:
+                        qs = [q for q in qs if not _query_looks_exercise(q)]
+                match_q = qs[0] if qs else ""
+                if curio is not None:
+                    _aux = curio.aux_queries(spec["text"], limit=3)
+                elif str(fmt or "") == "moneycheck":
+                    try:
+                        from . import formats as _fmts2
+                        _aux = _fmts2.money_topic_queries(spec["text"], limit=3)
+                    except Exception:
+                        _aux = []
+                else:
+                    _aux = aux_queries(spec["text"], limit=3)
+                if not exercise_ok:
+                    _aux = [q for q in _aux if not _query_looks_exercise(q)]
+                rec = _find_cut_photo(qs, cache, used_urls, pdir, "%03d_%02d" % (i + 1, j + 1), s, searcher,
+                                      best_bright=is_first, used_ids=used_ids, match_query=match_q,
+                                      per_page=per_page, max_pages=max_pages,
+                                      used_records=used_records,
+                                      allow_reuse=(reuse_used < reuse_max),
+                                      aux_queries=_aux, match_text=spec["text"],
+                                      exercise_ok=exercise_ok, curio=curio)
             if rec:
                 _attach_photo(slv, rec, query=str(rec.get("query") or match_q),
                               segment_idx=spec["_seg_idx"])
@@ -5062,6 +5376,23 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
                     spec["slide"] = variant_slide(base or slv, max(2, j), len(specs), spec["text"], preset)
                     spec["kind"] = "diagram"
             first_cut_done = first_cut_done or (i == 0 and j == 0)
+    # v2.3.90 — 머니체크 TV: 단순 글자 카드 하드 가드(≤10% · 연속 2장 금지) + 실사 장부 기록
+    if money_mode:
+        try:
+            money_guard = _money_guard_text_cards(plan_specs)
+            log(money_guard.get("line") or "")
+        except Exception as ex:
+            log("머니체크 글자 카드 가드를 건너뜁니다: %s" % str(ex)[:100])
+        try:
+            from . import media_ledger as _ledger_mod
+            _added = _ledger_mod.remember(
+                money_pool.get("channel") or str(s.get("channelId") or "moneycheck"),
+                money_used_recs, episode=os.path.basename(str(folder or "").rstrip("\\/")),
+                role="moneycheck")
+            if _added:
+                log("실사 장부 기록: 새 사진 %d장 → %s" % (_added, _ledger_mod.FILENAME))
+        except Exception as ex:
+            log("실사 장부에 기록하지 못했습니다: %s" % str(ex)[:80])
     # v2.3.52 — 일상·도시 원리(curiosity)만: 핵심 원리 10~15컷을 무료 AI 단면·작동 그림으로 바꾼다.
     #   v2.3.54 — explainImageEngine="nano3" 이면 25~30컷(하드 캡 30)을 Nano Banana 3(유료 Gemini 키)로 그린다.
     #   실패한 컷은 방금 고른 주제 맞는 실사를 그대로 유지한다(영상이 절대 멈추지 않음).
@@ -5707,6 +6038,7 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
                    "title": slide_heading(slv, i), "page": str(slv.get("photo_page") or ""),
                    "scene": i, "part": j, "seg": spec["seg"]["seg"], "kind": "photo" if is_photo else "diagram",
                    "text": spec["text"], "photo": is_photo,
+                   "layout": str(slv.get("type") or ("photo" if is_photo else "")),
                    "cut_no": cut_no, "segment_idx": seg_idx}
             if is_photo:
                 rec.update({"asset_id": photo_asset_id, "asset_kind": "photo",
@@ -5932,6 +6264,21 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
             except Exception:
                 pass
     rep = multicut.report(cut_plan)
+    # v2.3.90 — 🧮 시각 다양성 회계 (실사·도표·단순 글자 카드) — 글자 한 자만 다른 카드를 '고유 그림'으로 세지 않는다
+    vis_div = {}
+    try:
+        from . import visual_mix as _vm
+        vis_div = _vm.diversity_report(cut_images, fmt=fmt, audiobook=False, moneycheck=money_mode)
+        log("시각 다양성: " + str(vis_div.get("line") or ""))
+        for _w in (vis_div.get("warnings") or []):
+            log("⚠ [시각 다양성] " + str(_w))
+        if vis_div.get("blocked"):
+            log("⚠ [시각 다양성 차단] " + " · ".join(vis_div.get("reasons") or []))
+    except Exception as ex:
+        try:
+            log("시각 다양성 점검을 건너뜁니다: %s" % str(ex)[:100])
+        except Exception:
+            pass
     # v2.3.35 — 화면 반복 제거 가드: 고유 자산 / 전체 컷 · 자막-화면 일치율 로그
     asset_cuts = [c for c in cut_images if c.get("asset_id")]
     asset_ids = [str(c.get("asset_id")) for c in asset_cuts]
@@ -6050,6 +6397,12 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
             "motionOverlay": motion_overlay_rep,
             "narrationGraphics": graphic_report,
             "similarRepair": similar_repair_rep,
+            "visualDiversity": vis_div,
+            "moneyGuard": money_guard,
+            "moneyPool": {"target": int(money_pool.get("target") or 0),
+                          "photos": len(money_pool.get("photos") or []),
+                          "keywords": len(money_pool.get("keywords") or []),
+                          "stats": (money_pool.get("stats") or {})},
             "aiExplain": ai_report}
     board["cuts"] = {"count": len(cut_plan), "maxSeg": rep["maxSeg"], "avgSeg": rep["avgSeg"],
                      "photos": n_photo, "diagrams": n_diagram, "videos": n_video,
@@ -6063,7 +6416,8 @@ def expand_cuts(board, scenes, narration_scenes, scene_plan, scene_images, folde
                      "similarRepair": similar_repair_rep,
                      "uniqueSourceImageCount": int(src_image.get("uniqueSourceImageCount") or 0),
                      "repeatedSourceImageCount": int(src_image.get("repeatedSourceImageCount") or 0),
-                     "maxConsecutiveSameSource": int(src_image.get("maxConsecutiveSameSource") or 0)}
+                     "maxConsecutiveSameSource": int(src_image.get("maxConsecutiveSameSource") or 0),
+                     "visualDiversity": vis_div}
     try:
         from .util import write_json
         write_json(os.path.join(folder, "도표.json"), board)

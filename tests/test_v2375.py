@@ -94,7 +94,7 @@ class VersionContractTest(unittest.TestCase):
         self.assertIn("## v2.3.75 자세히", readme)
         self.assertIn("## v2.3.74 자세히", readme)
         # v2.3.77 상단 v2.3.77 절 추가로 30000 → 38000 (v2.3.76 절 이후)
-        self.assertIn("2.3.24", readme[:38000])
+        self.assertIn("2.3.24", readme[:42000])
 
     def test_contract_lines(self):
         c = _read(os.path.join("engine", "curiosity.py"))

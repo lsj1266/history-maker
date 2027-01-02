@@ -608,6 +608,23 @@ def build_report(result=None, folder=None, upload=None, logs=None, settings=None
     _sq_pass = bool(_selfqa.get("pass", result.get("selfQaPass", True)))
     _sq_issues = list(_selfqa.get("issues") or result.get("selfQaIssues") or [])
     _sq_summary = str(_selfqa.get("summary") or result.get("selfQaSummary") or "")
+    # v2.3.90 — 🧮 시각 다양성(화면에 보이는 것 기준: 실사·도표·단순 글자 카드) — 눈속임 차단
+    _vd0 = {}
+    _qg0 = qfile.get("qualityGate") if isinstance(qfile.get("qualityGate"), dict) else {}
+    _hc0 = result.get("healthCuts") if isinstance(result.get("healthCuts"), dict) else {}
+    for _cand in (_qg0.get("visualDiversity"), _hc0.get("visualDiversity"), result.get("visualDiversity")):
+        if isinstance(_cand, dict) and _cand.get("totalCuts"):
+            _vd0 = _cand
+            break
+    if not _vd0 and _qg0.get("textCardCount") is not None:
+        _vd0 = {k: _qg0.get(k) for k in ("realPhotoCount", "realPhotoUniqueCount", "chartCount",
+                                         "textCardCount", "textCardRatio", "maxConsecutiveSameLayout",
+                                         "maxConsecutiveTextCard")}
+        _vd0["totalCuts"] = int(_qg0.get("totalCuts") or 0)
+        _vd0["blocked"] = bool(_qg0.get("visualDiversityBlocked"))
+        _vd0["reasons"] = list(_qg0.get("visualDiversityReasons") or [])
+        _vd0["warnings"] = list(_qg0.get("visualDiversityWarnings") or [])
+        _vd0["line"] = str(_qg0.get("visualDiversityLine") or "")
     rep = {
         "kind": "히스토리메이커 검수보고",
         "version": _version(),
@@ -710,6 +727,19 @@ def build_report(result=None, folder=None, upload=None, logs=None, settings=None
                              result.get("similarRunMax") or 0),
         "tail30Coverage": float(((qfile.get("qualityGate") or {}).get("tail30Coverage")) or
                                 result.get("tail30Coverage") or 0.0),
+        # v2.3.90 — 시각 다양성(실사·도표·단순 글자 카드) — 글자 한 자만 다른 카드를 '고유 그림'으로 세지 않는다
+        "realPhotoCount": int(_vd0.get("realPhotoCount") or 0),
+        "realPhotoUniqueCount": int(_vd0.get("realPhotoUniqueCount") or 0),
+        "chartCount": int(_vd0.get("chartCount") or 0),
+        "textCardCount": int(_vd0.get("textCardCount") or 0),
+        "textCardRatio": float(_vd0.get("textCardRatio") or 0.0),
+        "maxConsecutiveSameLayout": int(_vd0.get("maxConsecutiveSameLayout") or 0),
+        "maxConsecutiveTextCard": int(_vd0.get("maxConsecutiveTextCard") or 0),
+        "visualDiversityTotalCuts": int(_vd0.get("totalCuts") or 0),
+        "visualDiversityBlocked": bool(_vd0.get("blocked")),
+        "visualDiversityReasons": list(_vd0.get("reasons") or []),
+        "visualDiversityWarnings": list(_vd0.get("warnings") or []),
+        "visualDiversityLine": str(_vd0.get("line") or ""),
         "motionOverlay": (_hc.get("motionOverlay") if isinstance(_hc.get("motionOverlay"), dict) else
                           (result.get("motionOverlay") if isinstance(result.get("motionOverlay"), dict) else {})),
         "narrationGraphics": (_hc.get("narrationGraphics") if isinstance(_hc.get("narrationGraphics"), dict) else
@@ -795,6 +825,14 @@ def build_report(result=None, folder=None, upload=None, logs=None, settings=None
             int(rep.get("perceptualDuplicateCount") or 0),
             ", ".join(str(x.get("cut")) for x in (rep.get("perceptualPairs") or [])[:8]) or "?")
         rep["warnings"] = ([_pd] + list(rep.get("warnings") or []))[:30]
+    # v2.3.90 — 시각 다양성: 단순 글자 카드 비율·실사 장수 경고/차단
+    if rep.get("visualDiversityBlocked"):
+        _vdm = "[시각 다양성] 업로드 차단 — " + " · ".join(rep.get("visualDiversityReasons") or [])
+        rep["warnings"] = ([_vdm] + list(rep.get("warnings") or []))[:30]
+        if not rep.get("uploadBlocked"):
+            rep["uploadBlocked"] = "시각 다양성 — " + " · ".join(rep.get("visualDiversityReasons") or [])
+    for _vw in (rep.get("visualDiversityWarnings") or []):
+        rep["warnings"] = (["[시각 다양성] " + str(_vw)] + list(rep.get("warnings") or []))[:30]
     return rep
 
 
@@ -866,6 +904,21 @@ def report_markdown(rep):
         r.get("totalSceneCount", r.get("scenes", 0)), r.get("uniqueImageCount", 0),
         r.get("duplicateImageCount", 0), r.get("actualVoiceEngine", "-"),
         r.get("renderModeLabel") or r.get("renderMode") or "-"))
+    # v2.3.90 — 🧮 시각 다양성(화면에 보이는 것 기준: 실사·도표·단순 글자 카드)
+    if int(r.get("visualDiversityTotalCuts") or 0) > 0 or r.get("visualDiversityLine"):
+        if r.get("visualDiversityLine"):
+            L.append("- 시각 다양성: %s%s" % (r.get("visualDiversityLine"),
+                                          " · ⚠ 표시" if r.get("visualDiversityBlocked") else ""))
+        else:
+            _tt = max(1, int(r.get("visualDiversityTotalCuts") or 0))
+            L.append("- 시각 다양성: 실사 %s컷(%.0f%% · 고유 %s장) · 도표 %s컷(%.0f%%) · 단순 글자 카드 %s컷(%.0f%%) · 글자 카드 최대 연속 %s · 같은 레이아웃 최대 연속 %s%s" % (
+                r.get("realPhotoCount", 0), float(r.get("realPhotoCount") or 0) / _tt * 100.0,
+                r.get("realPhotoUniqueCount", 0), r.get("chartCount", 0),
+                float(r.get("chartCount") or 0) / _tt * 100.0, r.get("textCardCount", 0),
+                float(r.get("textCardRatio") or 0.0) * 100.0, r.get("maxConsecutiveTextCard", 0),
+                r.get("maxConsecutiveSameLayout", 0),
+                (" · ⚠ 차단: " + " · ".join(r.get("visualDiversityReasons") or []))
+                if r.get("visualDiversityBlocked") else ""))
     # v2.3.81 — 한 편 성우 기록(혼합 검사) · 그림 밝기 가드
     if r.get("voiceSummary"):
         L.append("- 성우 기록: %s%s" % (r.get("voiceSummary"),

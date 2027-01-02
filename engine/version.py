@@ -4,5 +4,5 @@
 버전을 올릴 때는 이 파일의 VERSION만 고치고, 같은 값을 원격 version.json에도 올리면 됩니다.
 """
 
-VERSION = "2.3.89"
-BUILD = "2027-01-01"
+VERSION = "2.3.90"
+BUILD = "2027-01-02"
